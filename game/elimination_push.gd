@@ -11,6 +11,8 @@ const AI_MIN_POWER_EXCESS_W := 35.0
 const AI_MAX_WHEEL_GAP_M := 4.5
 const EPSILON := 0.00001
 
+var lap_length: float = 250.0
+
 var ends: Dictionary = {}
 var givers: Dictionary = {}
 var initiator := -1
@@ -32,12 +34,12 @@ func endpoint(rider: int, lane: float) -> float:
 	return float(ends.get(rider, lane))
 
 static func blocked(a: int, b: int, target: float, other_target: float, lanes: Array[float],
-		distances: Array[float], speeds: Array[float], metrics: Array[float], horizon: float) -> bool:
+		distances: Array[float], speeds: Array[float], metrics: Array[float], horizon: float, lap_length_m: float = 250.0) -> bool:
 	if Motion.laterally_separate(lanes[a], target, lanes[b], other_target):
 		return false
 	if Motion.moving_apart(lanes[a], target, lanes[b], other_target):
 		return false
-	var gap := Motion.signed_gap(distances[a], distances[b])
+	var gap := Motion.signed_gap(distances[a], distances[b], lap_length_m)
 	var relative := speeds[b] / metrics[b] - speeds[a] / metrics[a]
 	var clearance := Motion.MERGE_GAP
 	if absf(lanes[a] - lanes[b]) < Motion.LATERAL_CLEARANCE and absf(target - other_target) >= absf(lanes[a] - lanes[b]) - EPSILON:
@@ -66,7 +68,7 @@ func try_start(rider: int, target: float, outside: float, clock: float, lateral_
 		for other in range(lanes.size()):
 			if destinations.has(other) or finished[other] >= 0.0:
 				continue
-			if not blocked(member, other, end, lanes[other], lanes, distances, speeds, metrics, horizon):
+			if not blocked(member, other, end, lanes[other], lanes, distances, speeds, metrics, horizon, lap_length):
 				continue
 			if lanes[other] <= lanes[member]:
 				rejection = "clearance"
@@ -82,7 +84,7 @@ func try_start(rider: int, target: float, outside: float, clock: float, lateral_
 			for b in group:
 				if b <= a:
 					continue
-				if blocked(a, b, destinations[a], destinations[b], lanes, distances, speeds, metrics, horizon):
+				if blocked(a, b, destinations[a], destinations[b], lanes, distances, speeds, metrics, horizon, lap_length):
 					rejection = "clearance"
 	if not ends.is_empty():
 		rejection = "busy"

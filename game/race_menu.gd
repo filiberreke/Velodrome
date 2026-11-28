@@ -50,12 +50,15 @@ const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8]
 const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, 9]
 var gallery_grid: GridContainer
 var page := 1
+var venue_id := "velodrome"
+var venue_picker: VBoxContainer
+var training_venue_pickers: Array[VBoxContainer] = []
 var selected := 0
 var field_settings := {0: [8, 10], 3: [16, 40], 5: [12, 22], 6: [6, 6], 8: [16, 40]}
 var cards: Array[Button] = []
 var previews: Array[SubViewport] = []
 var choice_page: VBoxContainer
-var settings_page: CenterContainer
+var settings_page: ScrollContainer
 var breadcrumb: Label
 var page_title: Label
 var page_header: HBoxContainer
@@ -381,6 +384,12 @@ func _build_hub(layout: VBoxContainer) -> void:
 			artwork.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			for preview in artwork.get_children():
 				preview.custom_minimum_size = Vector2(280, 200)
+	var gent_design := Button.new()
+	gent_design.name = "GentVenuePreview"
+	gent_design.text = "GENT_OPEN_PREVIEW"
+	gent_design.custom_minimum_size.y = 40
+	gent_design.pressed.connect(func(): get_tree().change_scene_to_file("res://venues/gent/gent_preview.tscn"))
+	hub_page.add_child(gent_design)
 	races_back = _hub_button(choice_page, "RACE_MENU_MAIN_MENU", show_hub)
 	races_back.reparent(page_header)
 	page_header.move_child(races_back, 0)
@@ -686,8 +695,10 @@ func show_derny(new_training: bool = true) -> void:
 
 func show_piste_exercise(kind: String, new_training: bool = true) -> void:
 	# Opening the result of the same ride must preserve its return destination.
-	if new_training: exercise_page.omnium_origin = ""
-	if new_training: exercise_page.prepare_new_training()
+	if new_training:
+		exercise_page.omnium_origin = ""
+		exercise_page.prepare_new_training()
+		if kind == "flying_start": exercise_page.records_table.set_venue(venue_id)
 	exercise_page.configure(kind)
 	_show_section(15,preload("res://piste_exercise_session.gd").title(kind),exercise_page)
 func _exercise_environment(active: bool) -> void:
@@ -838,13 +849,17 @@ func show_ftp_twenty() -> void:
 	_show_section(8, "MENU_20_MINUTE_FTP_TEST", ftp_page)
 
 func _build_settings(layout: VBoxContainer) -> void:
-	settings_page = CenterContainer.new()
+	settings_page = ScrollContainer.new()
+	settings_page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	settings_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(settings_page)
 	var shell := PanelContainer.new()
 	shell.custom_minimum_size = Vector2(1260, 0)
 	shell.add_theme_stylebox_override("panel", MenuStyle.panel(MenuStyle.PAPER, MenuStyle.LINE, 22))
-	settings_page.add_child(shell)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_page.add_child(center)
+	center.add_child(shell)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 48)
 	shell.add_child(row)
@@ -862,6 +877,9 @@ func _build_settings(layout: VBoxContainer) -> void:
 	selected_description = label("", 22, MUTED)
 	selected_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(selected_description)
+	venue_picker = preload("res://venues/venue_selector.gd").new()
+	info.add_child(venue_picker)
+	venue_picker.selected.connect(select_venue)
 	var options := VBoxContainer.new()
 	options.custom_minimum_size.x = 570
 	options.add_theme_constant_override("separation", 18)
@@ -959,6 +977,7 @@ func _build_settings(layout: VBoxContainer) -> void:
 			if selected in [0, 3, 5, 6, 8]: show_startlist()
 			else: start_requested.emit())
 	navigation.add_child(start_button)
+	select_venue(String(difficulty_preferences.get_value("race", "venue_id", "velodrome")))
 
 func _number(parent_node: VBoxContainer, title: String, minimum: int, maximum: int, initial: int) -> SpinBox:
 	var caption := label(title, 22)
@@ -1153,7 +1172,7 @@ func show_startlist() -> void:
 	breadcrumb.text = "MENU_01_RACE_SETTINGS_02_START_LIST"
 	startlist_page.begin()
 
-func _save_difficulty(key: String, value: float) -> void:
+func _save_difficulty(key: String, value: Variant) -> void:
 	difficulty_preferences.set_value("race", key, value)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(difficulty_preferences_path.get_base_dir()))
 	difficulty_preferences.save(difficulty_preferences_path)
@@ -1200,3 +1219,25 @@ func show_omnium_archive(tournament: Dictionary) -> void:
 	tournament_page.open_archive(tournament)
 	_show_section(7,"MENU_OMNIUM_RESULTS",tournament_page)
 	tournament_back.grab_focus.call_deferred()
+
+func distance_caption(metres: int) -> String:
+	var profile = preload("res://venues/venue_catalog.gd").resolved(venue_id)
+	var distance := "%d m" % metres if metres < 1000 else "%d km" % (metres / 1000)
+	return tr("VENUE_DISTANCE_LAPS") % [distance, roundi(float(metres) / profile.lap_length_m)]
+
+func select_venue(id: String) -> void:
+	venue_id = preload("res://venues/venue_catalog.gd").resolved(id).id
+	if is_instance_valid(venue_picker): venue_picker.select(venue_id, false)
+	for picker in training_venue_pickers: picker.select(venue_id, false)
+	library.venue_id = venue_id
+	records_store.venue_id = venue_id
+	if is_instance_valid(pursuit_options): pursuit_options.library.venue_id = venue_id
+	if is_instance_valid(team_options): team_options.library.venue_id = venue_id
+	if is_instance_valid(laps_input):
+		var catalog := preload("res://venues/venue_catalog.gd")
+		laps_input.get_meta("caption").text = tr("VENUE_LAPS_CAPTION") % catalog.lap_length_label(catalog.resolved(venue_id).lap_length_m)
+	if is_instance_valid(time_trial_distance):
+		for i in time_trial_distance.item_count: time_trial_distance.set_item_text(i, distance_caption(time_trial_distance.get_item_id(i)))
+	if is_instance_valid(pursuit_flow): pursuit_flow.venue_changed()
+	if is_instance_valid(exercise_page): exercise_page.records_table.set_venue(venue_id)
+	_save_difficulty("venue_id", venue_id)

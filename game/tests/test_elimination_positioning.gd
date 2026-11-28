@@ -35,5 +35,16 @@ func _initialize() -> void:
 	check(ai._lane_safe(0, 2.38, active, distances, speeds, previous, {}), "AI can enter a compact opening between two bicycles")
 	distances[1] = 101.9
 	check(not ai._lane_safe(0, 2.38, active, distances, speeds, previous, {}), "AI still requires bicycle clearance")
+	# Riders straddling the finish line remain neighbours at every venue.
+	for lap_length in [166.6667, 250.0, 499.75]:
+		distances.assign([lap_length - 0.2, 0.2])
+		speeds.assign([12.0, 12.0])
+		previous.assign([1.78, 2.38])
+		requested.assign([1.895, 2.38])
+		done.assign([-1.0, -1.0])
+		metrics.assign([1.0, 1.0])
+		result = Motion.constrain_lanes(distances, speeds, previous, requested, done, metrics, 0.1, {}, 0.0, lap_length)
+		check(result[0] <= 1.83001, "Venue finish-line crossing blocks occupied lane: " + str(lap_length))
+		check(preload("res://elimination_push.gd").blocked(0, 1, 1.895, 2.38, previous, distances, speeds, metrics, 0.1, lap_length), "Venue finish-line push detects adjacent rider: " + str(lap_length))
 	print("ELIMINATION_POSITIONING failures=", failures)
 	quit(0 if failures == 0 else 1)

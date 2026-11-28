@@ -1,4 +1,8 @@
 extends Node3D
+const VenueCatalog := preload("res://venues/venue_catalog.gd")
+var venue = VenueCatalog.default_venue()
+var venue_world_nodes: Array[Node] = []
+const VenueRuntime := preload("res://venues/venue_runtime.gd")
 var omnium_race = preload("res://omnium/omnium_scratch_controller.gd").new()
 const MenuSkin := preload("res://menu_theme.gd")
 signal infield_riders_changed
@@ -14,7 +18,7 @@ var madison_training_environment
 var exercise_training_environment
 var stadium_environment: Environment
 var stadium_sun: DirectionalLight3D
-const RACE_AMBIENT_LIGHT_ENERGY := 0.25
+var RACE_AMBIENT_LIGHT_ENERGY: float = venue.race_ambient_energy
 var stadium_training_lighting := false
 var trainer_road_grade := 0.0
 const HUD_INTERVAL_S := 0.1
@@ -24,7 +28,7 @@ var trainer_grade_filter := TrainerControl.RouteGradeFilter.new()
 var trainer_telemetry_resume := false
 var trainer_control_was_active := false
 const HUD_POINTS_AWARD_SECONDS := 5.0
-const LAP := 250.0
+var LAP: float = venue.lap_length_m
 const ScratchRules := preload("res://scratch_lap_rules.gd")
 var scratch_rules = ScratchRules.new()
 const XScratchAI := preload("res://x_scratch_ai.gd")
@@ -106,20 +110,20 @@ var finish_subtitle: Label
 # UV values run along the banked 250 m oval; no change to _at() or race physics.
 const WOOD_TEXTURE: Texture2D = preload("res://assets/textures/velodrome_wood_pine.png")
 const BLUE_APRON_TEXTURE: Texture2D = preload("res://assets/textures/velodrome_cote_azur.png")
-const TRACK_EDGE := 0.78
-const TRACK_OUTER_EDGE := 9.03
+var TRACK_EDGE: float = venue.apron_width_m
+var TRACK_OUTER_EDGE: float = venue.track_outer_offset_m
 # The race distance measures the FRONT EDGE of the front wheel, not the rider pivot.
 # GLB front hub at +0.79 m, external tire radius 0.374 m. The extra 2 cm
 # holds the tyre just behind the line at the stationary start.
 const FRONT_WHEEL_TIP_M := 1.110
-const RADIUS := 18.0
-const STRAIGHT := (LAP - 2.0 * PI * RADIUS) / 2.0
+var RADIUS: float = venue.bend_radius_m
+var STRAIGHT := (LAP - 2.0 * PI * RADIUS) / 2.0
 # Finish is on the final straight, 2 m before the smooth bend entry.
-const FINISH_STRAIGHT_CLEARANCE_M := 2.0
-const FINISH_REFERENCE_S := preload("res://track_geometry.gd").TRANSITION * 0.5 + FINISH_STRAIGHT_CLEARANCE_M
-const PURSUIT_START_M := LAP + FINISH_REFERENCE_S - STRAIGHT * 0.5
-const NEUTRAL_DEPARTURE_M := FINISH_REFERENCE_S - STRAIGHT * 0.5
-const OPPOSITE_STRAIGHT_GATE_M := fposmod(PURSUIT_START_M + LAP * 0.5, LAP)
+var FINISH_STRAIGHT_CLEARANCE_M: float = venue.finish_straight_clearance_m
+var FINISH_REFERENCE_S: float = venue.transition_m * 0.5 + FINISH_STRAIGHT_CLEARANCE_M
+var PURSUIT_START_M := LAP + FINISH_REFERENCE_S - STRAIGHT * 0.5
+var NEUTRAL_DEPARTURE_M := FINISH_REFERENCE_S - STRAIGHT * 0.5
+var OPPOSITE_STRAIGHT_GATE_M := fposmod(PURSUIT_START_M + LAP * 0.5, LAP)
 const UDP_PORT := 51723
 # Player selection is finer than AI corridors; physical track geometry is unchanged.
 const PLAYER_LANE_STEP_M := 0.60
@@ -146,11 +150,11 @@ const DRAFT_MIN_SPEED_MPS := 4.5
 var draft_strengths: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var draft_leaders: Array[int] = [-1, -1, -1, -1]
 # The cote d'azur has a fixed cross-slope; only the wooden track banks up in bends.
-const BLUE_APRON_BANK_DEG := 12.0
-const STRAIGHT_BANK_DEG := 12.0
-const CORNER_BANK_DEG := 42.0
-const BANK_TRANSITION_M := 36.0
-var track_geometry := preload("res://track_geometry.gd").new()
+var BLUE_APRON_BANK_DEG: float = venue.apron_bank_deg
+var STRAIGHT_BANK_DEG: float = venue.straight_bank_deg
+var CORNER_BANK_DEG: float = venue.corner_bank_deg
+var BANK_TRANSITION_M: float = venue.transition_m
+var track_geometry := preload("res://track_geometry.gd").new(venue)
 const LANE_CHANGE_MPS := 1.15
 var lane_offsets: Array[float] = [1.18, 2.38, 3.58, 4.78]
 var ai_lane_targets: Array[float] = [1.18, 2.38, 3.58, 4.78]
@@ -297,6 +301,8 @@ func _configure_peloton() -> void:
 		x_ai = preload("res://keirin_ai.gd").new() if race_mode == 3 else (TempoAI.new() if race_mode == 8 else (PointsAI.new() if race_mode == 1 else (EliminationAI.new() if race_mode == 2 else XScratchAI.new())))
 		if race_mode == 1: x_ai.jury = points_rules
 		if race_mode == 8: x_ai.jury = tempo_rules
+		x_ai.LAP = LAP
+		if race_mode in [1, 8]: x_ai.intermediate_sprint.LAP = LAP
 		x_ai.reset(rider_profiles, rider_forms, lane_offsets)
 		x_ai.configure_riders(rider_identities, rider_forms)
 		x_ai.apply_ai_strength(ai_difficulty)
@@ -304,12 +310,13 @@ func _configure_peloton() -> void:
 	if race_mode == 2:
 		var rear_positions: Array[float] = []
 		elimination_push = EliminationPush.new()
+		elimination_push.lap_length = LAP
 		elimination_outward_pressed = false
 		elimination_player_offset = 0.0
 		x_ai.pushing = elimination_push
 		_elimination_clock_ready = false; _elimination_accumulator = 0.0; _elimination_ticks = 0
 		for distance in distances: rear_positions.append(distance - REAR_TRAILING_EDGE_M)
-		elimination_rules.reset(count, rear_positions, omnium_race.elimination_interval_m() if omnium_race.enabled() else EliminationRules.ELIMINATION_INTERVAL_M)
+		elimination_rules.reset(count, rear_positions, omnium_race.elimination_interval_m() if omnium_race.enabled() else LAP * 2.0)
 	pursuit_start.clear()
 	for node in bikes: node.queue_free()
 	bikes.clear()
@@ -672,9 +679,8 @@ func _ready() -> void:
 	strava_client.status_changed.connect(_on_strava_status)
 	strava_client.activity_created.connect(_on_strava_activity_created)
 	get_node("/root/ActivityUploads").status_changed.connect(_on_strava_status)
-	_build_world()
-	arena = load("res://arena.gd").new()
-	add_child(arena)
+	VenueRuntime.configure(self, venue)
+	_build_stadium()
 	_set_stadium_training_lighting(true) # Menu background uses the brighter training profile.
 	_build_hud()
 	var preferences := preload("res://display_settings.gd").new()
@@ -691,6 +697,34 @@ func _ready() -> void:
 	setup_panel.show_hub()
 	bridge_devices = preload("res://bridge_devices.gd").new()
 	add_child(bridge_devices)
+
+func _build_stadium() -> void:
+	var existing := get_children()
+	if venue.id != VenueCatalog.DEFAULT_ID: VenueRuntime.build_custom_stadium(self)
+	else:
+		_build_world()
+		arena = load(venue.arena_path).new()
+		add_child(arena)
+	for child in get_children():
+		if not existing.has(child): venue_world_nodes.append(child)
+
+func _use_venue(venue_id: String) -> bool:
+	if start_state != "SETUP": return false
+	var profile = VenueCatalog.find(venue_id)
+	if profile == null or not profile.validation_errors().is_empty(): return false
+	if profile.id == venue.id and not venue_world_nodes.is_empty(): return true
+	if broadcast_intro != null: broadcast_intro.cancel()
+	results_podium.clear()
+	for node in venue_world_nodes:
+		if is_instance_valid(node): node.free()
+	venue_world_nodes.clear()
+	VenueRuntime.configure(self, profile)
+	_build_stadium()
+	_set_stadium_training_lighting(true)
+	if broadcast_intro != null:
+		broadcast_intro.suite = arena.get_node_or_null("EuroMaxCyclingCommentaryBox")
+		broadcast_intro.light_show.configure_venue()
+	return true
 
 func _bind_bridge(port: int = UDP_PORT) -> Error:
 	bridge_bind_error = udp.bind(port, "127.0.0.1")
@@ -853,7 +887,7 @@ func _finish_neutral_start() -> void:
 	if race_mode == 2:
 		var rear: Array[float] = []
 		for distance in distances: rear.append(distance - REAR_TRAILING_EDGE_M)
-		elimination_rules.reset(rider_count, rear, omnium_race.elimination_interval_m() if omnium_race.enabled() else EliminationRules.ELIMINATION_INTERVAL_M)
+		elimination_rules.reset(rider_count, rear, omnium_race.elimination_interval_m() if omnium_race.enabled() else LAP * 2.0)
 	points_notifications.reset()
 	peloton_state.reset()
 	peloton_info.clear()
@@ -895,7 +929,7 @@ func _update_countdown_display() -> void:
 		countdown_label.hide()
 	if race_overlay == null: return
 	race_overlay.signals.set_countdown(value)
-	race_overlay.signals.update_last_lap(start_state == "RACING", maxf(0.0, _race_length() - _last_lap_progress()), _race_length(), finished)
+	race_overlay.signals.update_last_lap(start_state == "RACING", maxf(0.0, _race_length() - _last_lap_progress()), _race_length(), finished, LAP)
 
 func _last_lap_progress() -> float:
 	# Match the peloton HUD: awarded laps do not advance the race clock.
@@ -1433,6 +1467,8 @@ func _reset(omnium_archive: Dictionary = {}) -> void:
 		omnium_race.clear()
 		selected_startlist.clear(); startlist_mode = -1
 	results_completion.cancel()
+	if RenderingServer.frame_post_draw.is_connected(_grab_finish_photo): RenderingServer.frame_post_draw.disconnect(_grab_finish_photo)
+	finish_photo_capture_pending = false
 	if piste_training != null and piste_training.active:
 		piste_training.finish_session(String(TranslationServer.translate("MAIN_LEAVE_TRAINING")),false)
 		piste_training.page.environment_requested.emit(false)
@@ -1500,6 +1536,7 @@ func _reset(omnium_archive: Dictionary = {}) -> void:
 		pursuit_save_box.hide()
 		pursuit_save_button.disabled = false
 		pursuit_save_status.text = ""
+	if _restarting_event: _use_venue(String(replay_setup.get("venue_id", VenueCatalog.DEFAULT_ID)))
 	_configure_peloton()
 	_tt_prepare_event()
 	ai_think_timer = 0.0
@@ -1870,7 +1907,7 @@ func _move_lanes(dt: float) -> Array[float]:
 		if not elimination_push.ends.is_empty():
 			elimination_push.glide(previous_lanes, lane_offsets, finish_times, LANE_CHANGE_MPS * dt)
 		lane_offsets = EliminationMotion.constrain_lanes(distances, speeds, previous_lanes, lane_offsets, finish_times, metrics, dt, elimination_push.ends,
-			elimination_push.remaining_m / LANE_CHANGE_MPS)
+			elimination_push.remaining_m / LANE_CHANGE_MPS, LAP)
 		for i in range(rider_count):
 			if lane_offsets[i] != previous_lanes[i]:
 				heights[i] = _at(distances[i], lane_offsets[i]).y - _at(distances[i], previous_lanes[i]).y
@@ -2262,7 +2299,9 @@ func _update_coasting(dt: float) -> void:
 func _place_results_camera() -> void:
 	if camera == null: return
 	var podium := find_child("Podium", true, false) as Node3D
-	if podium == null: return
+	if podium == null:
+		_place_finish_camera()
+		return
 	results_podium.update(self,podium)
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = 62.0
@@ -2301,8 +2340,12 @@ func _update_visuals(dt: float) -> void:
 		team_race.hide_badges()
 	if setup_panel != null and setup_panel.visible:
 		# Quiet architectural view, independent of riders and racing cameras.
-		camera.position = Vector3(46, 42, 66)
-		camera.look_at(Vector3(0, 1.0, 0))
+		if venue.outdoor:
+			camera.position = _at(-54.0, -32.0) + Vector3.UP * 31.0
+			camera.look_at(_at(5.0, 2.0))
+		else:
+			camera.position = Vector3(10, 12, -40) if venue.id == "gent" else Vector3(46, 42, 66)
+			camera.look_at(Vector3(-4.5, 1.0, -7) if venue.id == "gent" else Vector3(0, 1.0, 0))
 		camera.fov = 68.0
 		camera.rotation.z = 0.0
 		return
@@ -2380,7 +2423,7 @@ func _follow_rider_camera(follow_distance: float, offset: float, dt: float, star
 	elif camera_mode == 3:
 		# Infield side camera to inspect rider posture and bike shape.
 		var inner_probe: Vector3 = _at(follow_distance, maxf(0.2, offset - 1.8))
-		var outer_probe: Vector3 = _at(follow_distance, minf(8.4, offset + 1.8))
+		var outer_probe: Vector3 = _at(follow_distance, minf(TRACK_OUTER_EDGE - .2, offset + 1.8))
 		# IMPORTANT: lateral track probe includes vertical banking height.
 		# Taking its 3D normal pulled the camera BELOW the infield floor in bends.
 		# Use a horizontal-only inward direction and independent camera height.
@@ -2436,8 +2479,8 @@ func _race_lighting_enabled() -> bool:
 func _set_stadium_training_lighting(training: bool) -> void:
 	stadium_training_lighting = training
 	if stadium_environment != null:
-		stadium_environment.ambient_light_energy = 0.7 if training else RACE_AMBIENT_LIGHT_ENERGY
-	if stadium_sun != null:
+		stadium_environment.ambient_light_energy = venue.training_ambient_energy if training else RACE_AMBIENT_LIGHT_ENERGY
+	if stadium_sun != null and not venue.outdoor:
 		stadium_sun.light_energy = 0.2 if training else 0.0
 	if arena != null:
 		arena.set_track_lighting_training(training)
@@ -2680,6 +2723,8 @@ func _build_hud() -> void:
 	var developer_labels: Array[Label] = [hud, note, rankings]
 	race_overlay.set_developer_texts(developer_labels)
 	minimap = race_overlay.map
+	minimap.configure_track(track_geometry, FINISH_REFERENCE_S)
+	race_overlay.lap_length_m = LAP
 	# Separate mode gallery and race configuration, above a quiet arena.
 	var menu = preload("res://race_menu.gd").new()
 	menu.keyboard_mapping = keyboard_mapping
@@ -2978,6 +3023,8 @@ func _set_menu_visible(is_visible: bool) -> void:
 
 func _training_environment_requested(active: bool) -> void:
 	if active:
+		if not _use_venue(setup_panel.venue_id): return
+		setup_panel.ftp_page.activity_venue = VenueCatalog.metadata(venue.id)
 		if training_environment == null:
 			training_environment = preload("res://training_environment.gd").new()
 			InterpolationGuard.interpolate(training_environment)
@@ -2990,6 +3037,8 @@ func _training_environment_requested(active: bool) -> void:
 
 func _workout_environment_requested(active: bool) -> void:
 	if active:
+		if not _use_venue(setup_panel.venue_id): return
+		setup_panel.workout_play_page.activity_venue = VenueCatalog.metadata(venue.id)
 		if training_environment == null:
 			training_environment = preload("res://training_environment.gd").new()
 			InterpolationGuard.interpolate(training_environment)
@@ -3021,6 +3070,7 @@ func _piste_environment_requested(active: bool) -> void:
 			page.session.phase = "RESULT"
 			page.session.reason = blocker
 			return
+		if not _use_venue(setup_panel.venue_id): return
 		if derny_training_environment == null:
 			derny_training_environment = preload("res://derny_environment.gd").new()
 			add_child(InterpolationGuard.interpolate(derny_training_environment))
@@ -3033,11 +3083,14 @@ func _piste_environment_requested(active: bool) -> void:
 
 func _exercise_environment_requested(active: bool) -> void:
 	if active:
+		var location: String = setup_panel.venue_id
+		if not setup_panel.exercise_page.omnium_origin.is_empty(): location = String(setup_panel.tournament_page.manager.state.active.get("venue_id", VenueCatalog.DEFAULT_ID))
 		var blocker := _piste_start_blocker()
 		if not blocker.is_empty():
 			setup_panel.exercise_page.session.phase = "RESULT"
 			setup_panel.exercise_page.session.reason = blocker
 			return
+		if not _use_venue(location): return
 		if exercise_training_environment == null:
 			exercise_training_environment = preload("res://piste_exercise_environment.gd").new()
 			add_child(InterpolationGuard.interpolate(exercise_training_environment))
@@ -3055,6 +3108,7 @@ func _madison_environment_requested(active: bool) -> void:
 			setup_panel.madison_page.session.phase = "RESULT"
 			setup_panel.madison_page.session.reason = blocker
 			return
+		if not _use_venue(setup_panel.venue_id): return
 		if madison_training_environment == null:
 			madison_training_environment = preload("res://madison_training_environment.gd").new()
 			add_child(InterpolationGuard.interpolate(madison_training_environment))
@@ -3076,6 +3130,7 @@ func _confirm_start() -> void:
 	if choice not in [0, 1, 2, 3, 5, 6, 7, 8]:
 		return
 	if choice in [1,2] and setup_panel.page != 4: return
+	if not _use_venue(setup_panel.venue_id): return
 	var replay: Dictionary = {}
 	var options = null
 	if choice in [1, 2]:
@@ -3097,7 +3152,7 @@ func _confirm_start() -> void:
 		demo_launch_watts = float(setup_panel.get("demo_power_input").value)
 	race_mode = 8 if choice == 8 else 3 if choice == 6 else (7 if choice == 7 else (5 if choice == 2 else (4 if choice == 1 else (2 if choice == 5 else (1 if choice == 3 else 0)))))
 	if choice == 6: keirin_percent = setup_panel.keirin_derny.value
-	race_laps = int(setup_panel.time_trial_distance.get_selected_id() / LAP) if choice == 7 else (int(options.distance_m() / LAP) if choice in [1, 2] else ((2 * (int(setup_panel.elimination_count_picker.get_selected_id()) - 2) + 2) if choice == 5 else (clampi(int(laps_input.value) / 10, 1, 12) * 10 if choice in [3, 8] else clampi(int(laps_input.value), 1, 30))))
+	race_laps = roundi(setup_panel.time_trial_distance.get_selected_id() / LAP) if choice == 7 else (roundi(options.distance_m() / LAP) if choice in [1, 2] else ((2 * (int(setup_panel.elimination_count_picker.get_selected_id()) - 2) + 2) if choice == 5 else (clampi(int(laps_input.value) / 10, 1, 12) * 10 if choice in [3, 8] else clampi(int(laps_input.value), 1, 30))))
 	if choice == 6: race_laps = 6
 	if choice == 2:
 		team_size = options.team_size()
@@ -3120,7 +3175,7 @@ func _confirm_start() -> void:
 	if choice == 7:
 		time_trial_start_type = "flying" if setup_panel.time_trial_start.selected == 1 else "standing"
 		time_trial_reference_kind = ["last", "recent", "alltime", "none"][setup_panel.time_trial_reference.selected]
-		time_trial_reference = time_trial_records.references(int(_race_length()), -1.0, time_trial_start_type).get(time_trial_reference_kind, {})
+		time_trial_reference = time_trial_records.references(roundi(_race_length()), -1.0, time_trial_start_type, venue.id).get(time_trial_reference_kind, {})
 		_prepare_pursuit({}, 0.0)
 	elif choice in [1, 2]:
 		_prepare_pursuit(replay, options.configured_cp())
@@ -3130,6 +3185,7 @@ func _confirm_start() -> void:
 	else:
 		_tt_prepare_event()
 	replay_setup = {"riders": rider_identities.duplicate(true), "forms": rider_forms.duplicate(), "replay": replay.duplicate(true), "cp": options.configured_cp() if options != null else 0.0, "team_factors": team_race.ours.position_factors.duplicate()}
+	replay_setup["venue_id"] = venue.id
 	for key in ["race_mode", "race_laps", "rider_count", "ai_difficulty", "keirin_percent", "demo_launch_watts", "time_trial_start_type", "time_trial_reference_kind", "time_trial_reference", "team_size", "team_resistance_mode", "pursuit_opponent_percent", "pursuit_opponent_country", "pursuit_opponent_config"]:
 		replay_setup[key] = get(key)
 	trainer_control.arm()
@@ -3459,9 +3515,10 @@ func _update_hud() -> void:
 	minimap.set_progress(distances)
 	# camera changes do not alter race state
 	if arena != null:
-		if race_mode == 4:
-			arena.get("board").text = "ACHTERVOLGING\n%s: %.0f m\n%s: %.0f m" % [_rider_name(0), distances[0], _rider_name(1), distances[1]]
-		else:
+		var board: Label3D = arena.get("board")
+		if race_mode == 4 and board != null:
+			board.text = "ACHTERVOLGING\n%s: %.0f m\n%s: %.0f m" % [_rider_name(0), distances[0], _rider_name(1), distances[1]]
+		elif race_mode != 4 and arena.has_method("set_ranking"):
 			arena.call("set_ranking", distances)
 	# The original result panel is intentionally hidden during the finish replay.
 	# All results move to the dedicated full-screen page after 10 seconds.
@@ -3943,7 +4000,7 @@ func _update_pursuit(dt: float) -> void:
 		_take_finish_photo(_winner_index())
 	if finish_times[0] >= 0.0 and not finished:
 		if race_mode == 7:
-			time_trial_records.add(int(_race_length()), finish_times[0], pursuit_half_crossings[0], time_trial_start_type)
+			time_trial_records.add(roundi(_race_length()), finish_times[0], pursuit_half_crossings[0], time_trial_start_type, venue.id)
 		else:
 			_register_performance()
 		finished = true
@@ -4017,7 +4074,7 @@ func _strava_result_description() -> String:
 		if time_trial_start_type == "flying": lines.append(String(TranslationServer.translate("MENU_FLYING_START_1_LEAD_IN_LAP")))
 		lines.append(tr("STRAVA_FINISH_TIME") % finish_times[0] if finish_times[0] >= 0.0 else String(TranslationServer.translate("MAIN_TIME_TRIAL_NOT_YET_COMPLETED")))
 		if not lap_times[0].is_empty():
-			lines.append(tr("STRAVA_250_M_LAP_TIMES"))
+			lines.append(tr("STRAVA_250_M_LAP_TIMES") % VenueCatalog.lap_length_label(LAP))
 			for lap in range(lap_times[0].size()):
 				lines.append(tr("STRAVA_LAP_TIME") % [lap + 1, float(lap_times[0][lap])])
 		return "\n".join(lines)
@@ -4168,12 +4225,13 @@ func _start_strava_upload() -> void:
 func _register_performance() -> void:
 	if race_mode not in [4, 5] or performance_recorded or finish_times[0] < 0.0:
 		return
-	var proof := {"version": PursuitRecords.VERSION, "physics": PursuitRecords.PHYSICS, "name": String(TranslationServer.translate("RESULT_COMPLETED_PERFORMANCE")), "time_s": finish_times[0], "distance_m": int(_race_length()), "samples": pursuit_trace}
+	var proof := {"version": PursuitRecords.VERSION, "physics": PursuitRecords.PHYSICS, "name": String(TranslationServer.translate("RESULT_COMPLETED_PERFORMANCE")), "time_s": finish_times[0], "distance_m": roundi(_race_length()), "samples": pursuit_trace}
 	if not PursuitRecords.valid(proof): return
 	if performance_context.is_empty():
 		if performance_id.is_empty(): performance_id = Crypto.new().generate_random_bytes(12).hex_encode()
 		var player: String = player_display_name.strip_edges().left(64)
-		performance_context = {"id": performance_id, "mode": race_mode, "distance_m": int(_race_length()), "team_size": team_size if race_mode == 5 else 0, "seconds": finish_times[0], "player_name": player if not player.is_empty() else String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_PLAYER")), "finished_at": Time.get_unix_time_from_system(), "finished_local": Time.get_datetime_string_from_system(false, true), "legacy": false}
+		performance_context = {"id": performance_id, "mode": race_mode, "distance_m": roundi(_race_length()), "team_size": team_size if race_mode == 5 else 0, "seconds": finish_times[0], "player_name": player if not player.is_empty() else String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_PLAYER")), "finished_at": Time.get_unix_time_from_system(), "finished_local": Time.get_datetime_string_from_system(false, true), "legacy": false}
+	performance_context.merge(VenueCatalog.metadata(venue.id))
 	performance_recorded = performance_records.add(performance_context)
 	if not performance_recorded and pursuit_save_status != null:
 		pursuit_save_status.text = performance_records.last_error
@@ -4183,7 +4241,7 @@ func _lap_credits() -> Array[int]:
 	return tempo_rules.credits if race_mode == 8 else (points_rules.credits if race_mode == 1 else scratch_rules.credits)
 
 func _race_positions() -> Array[float]:
-	return PelotonState.race_positions(distances, _lap_credits()) if race_mode in [0,1,8] else distances.duplicate()
+	return PelotonState.race_positions(distances, _lap_credits(), LAP) if race_mode in [0,1,8] else distances.duplicate()
 
 func _physical_order(positions: Array[float]) -> Array[int]:
 	var order: Array[int] = []
@@ -4333,6 +4391,7 @@ func _record_ai_performances() -> void:
 			ai_recorded[i] = true
 			var identity: Dictionary = rider_identities[i]
 			var parameters := {"cp_w":pursuit_pacer.cp_w if race_mode == 4 else float(identity.get("cp_w",0.0)), "max_power_w":float(identity.get("max_power_w",0.0)), "w_prime_j":float(identity.get("w_prime_j",0.0))}
+			parameters.merge(VenueCatalog.metadata(venue.id))
 			ai_personal_records.record(String(identity.get("id", "")), race_mode, roundi(_race_length()), ai_difficulty if race_mode in [0,1,3,8] else pursuit_opponent_percent, finish_times[i], ai_observed_peak[i], rider_forms[i], parameters)
 
 func _update_elimination_jury(dt: float) -> void:
@@ -4374,6 +4433,11 @@ func _take_elimination_photo(rider: int, line_m: float) -> void:
 		RenderingServer.frame_post_draw.connect(_grab_finish_photo, CONNECT_ONE_SHOT)
 
 func _elimination_box_target(rider: int) -> Vector3:
+	if venue.outdoor and is_instance_valid(arena):
+		return arena.infield.waiting_spots[rider % arena.infield.waiting_spots.size()]
+	if venue.id == "gent" and is_instance_valid(arena):
+		var cabins: Array = arena.infield.cabins
+		if not cabins.is_empty(): return cabins[rider % cabins.size()].to_global(Vector3(0.0, .15, 2.1))
 	var row: Node = arena.find_child("Rennersboxen", true, false) if arena != null else null
 	var roster: Dictionary = RaceCountries.roster(self)
 	var countries: Array = roster.get("start_list", [])
@@ -4395,11 +4459,26 @@ func _elimination_box_target(rider: int) -> Vector3:
 	return center + Vector3(-0.35 * float(slot % 2), 0.0, 0.75 * float(slot / 2))
 
 func _elimination_exit_gate(target: Vector3) -> float:
+	if venue.id != VenueCatalog.DEFAULT_ID: return 0.0
 	var gates: Array = preload("res://infield_layout.gd").GATE_Z
 	var best: float = float(gates[0])
 	for z in gates:
 		if absf(target.z - float(z)) < absf(target.z - best): best = float(z)
 	return best
+
+func _race_exit_distance() -> float:
+	if venue.outdoor and is_instance_valid(arena): return fposmod(arena.infield.gate_distance, LAP)
+	return OPPOSITE_STRAIGHT_GATE_M
+
+func _venue_exit_waypoints(rider: int, target: Vector3) -> PackedVector3Array:
+	if not is_instance_valid(arena): return PackedVector3Array()
+	if venue.outdoor:
+		var infield: Node3D = arena.infield
+		var slot: int = rider % infield.waiting_spots.size()
+		return PackedVector3Array([infield.to_global(Vector3(0.0, 0.135, 5.65)), infield.entry_points[slot], infield.slot_approaches[slot], target])
+	if venue.id == "gent":
+		return PackedVector3Array([Vector3(-10.9, 0.15, 0.0), Vector3(-10.5, 0.15, target.z), target])
+	return PackedVector3Array()
 
 func _update_eliminated_exit(rider: int, dt: float) -> void:
 	if race_mode == 3:
@@ -4407,7 +4486,11 @@ func _update_eliminated_exit(rider: int, dt: float) -> void:
 		return
 	var route: Dictionary = elimination_exit[rider]
 	var stage: int = int(route["stage"])
-	if stage == 4:
+	if not route.has("waypoints"):
+		route["waypoints"] = _venue_exit_waypoints(rider, route["target"])
+	var custom_route: PackedVector3Array = route["waypoints"]
+	var last_stage := 4 if custom_route.is_empty() else custom_route.size() + 1
+	if stage == last_stage:
 		coast_speeds[rider] = 0.0
 		return
 	if stage == 0:
@@ -4420,16 +4503,17 @@ func _update_eliminated_exit(rider: int, dt: float) -> void:
 		var braking: float = 2.2 if travelled > 62.0 else 1.1
 		coast_speeds[rider] = move_toward(coast_speeds[rider], target_coast_speed, braking * dt)
 		coast_distances[rider] += coast_speeds[rider] * dt / _path_metric(_rider_distance(rider, coast_distances[rider]), lane_offsets[rider])
-		if travelled >= 75.0 and absf(fposmod(coast_distances[rider], LAP) - OPPOSITE_STRAIGHT_GATE_M) <= 0.4:
+		var gate := _race_exit_distance()
+		if travelled >= 75.0 and absf(wrapf(coast_distances[rider] - gate, -LAP * 0.5, LAP * 0.5)) <= 0.4:
 			route["stage"] = 1
 			route["position"] = _at(_rider_distance(rider, coast_distances[rider]) - FRONT_WHEEL_TIP_M, lane_offsets[rider])
 			route["heading"] = _direction(_rider_distance(rider, coast_distances[rider]), lane_offsets[rider])
 	else:
-		# The gate at z=0 is a real gap in the inner boarding. Once inside,
-		# travel along the infield access corridor to the appropriate country cabin.
+		# Follow the stadium's infield access corridor to the assigned waiting place.
 		var current: Vector3 = route["position"]
 		var gate_z: float = float(route["gate_z"])
 		var destination: Vector3 = Vector3(-9.6, 0.15, gate_z) if stage == 1 else (Vector3(-14.1, 0.15, gate_z) if stage == 2 else Vector3(route["target"]))
+		if not custom_route.is_empty(): destination = custom_route[stage - 1]
 		var vector: Vector3 = destination - current
 		vector.y = 0.0
 		var speed: float = minf(3.1, maxf(0.0, vector.length() * 1.5))
@@ -4440,10 +4524,8 @@ func _update_eliminated_exit(rider: int, dt: float) -> void:
 			current.y = 0.15
 			route["position"] = current
 		if current.distance_to(destination) < 0.12:
-			if stage < 3: route["stage"] = stage + 1
-			else:
-				route["stage"] = 4
-				coast_speeds[rider] = 0.0
+			route["stage"] = stage + 1
+			if route["stage"] == last_stage: coast_speeds[rider] = 0.0
 	elimination_exit[rider] = route
 
 func _clear_elimination_feedback() -> void:
