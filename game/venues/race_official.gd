@@ -170,6 +170,7 @@ func _process(delta: float) -> void:
 		return
 	var state: String = String(game.get("start_state"))
 	var racing: bool = state == "RACING"
+	var flying_lap: bool = int(game.get("race_mode")) == 9
 	var finished: bool = bool(game.get("finished"))
 	var dists: Array = game.get("distances")
 	var times: Array = game.get("finish_times")
@@ -210,7 +211,7 @@ func _process(delta: float) -> void:
 	# Start: during a neutral/flying lap the distance is measured to the
 	# actual line. Standing starts cannot fire 5 m before the stationary grid;
 	# those use the countdown and RACING transition instead.
-	if not official_start_fired:
+	if not official_start_fired and not flying_lap:
 		if state in ["NEUTRAL", "RUN_UP"]:
 			if lead >= official_lap_m - OFFICIAL_START_READY_M:
 				_official_ready()
@@ -242,6 +243,8 @@ func _process(delta: float) -> void:
 
 	var bell_line: float = length - official_lap_m
 	var bell_approach: bool = (racing or finished) and length > official_lap_m and lead >= bell_line - OFFICIAL_BELL_EARLY_M and tail < bell_line and not official_finish_completed
+	if flying_lap:
+		bell_approach = racing and lead < 25.0
 	if bell_approach and not official_bell_active:
 		official_bell_active = true
 		_official_play("VO_LastLapBell")

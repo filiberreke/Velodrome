@@ -533,6 +533,8 @@ func _update_solo(data: Dictionary) -> void:
 	var reference_splits: Array = reference.get("splits", []) if kind != "none" else []
 	var titles := {"last": String(TranslationServer.translate("RACE_MENU_LAST_RIDE")), "recent": String(TranslationServer.translate("MENU_RECENT_PB_60_DAYS")), "alltime": String(TranslationServer.translate("MENU_ALL_TIME_PB"))}
 	solo_reference_label.text = String(TranslationServer.translate("HUD_LEAD_IN_LAP_CLOCK_STARTS_AT_GO")) if data.get("run_up", false) else (String(TranslationServer.translate("HUD_TIME_PER_HALF_LAP")) if reference_splits.is_empty() else str(titles.get(kind, String(TranslationServer.translate("HUD_REFERENCE")))))
+	if data.get("flying_lap", false) and data.get("run_up", false):
+		solo_reference_label.text = tr("FLYING_LAP_CLOCK_AT_BELL")
 	var crossings: Array = data.get("solo_crossings", [])
 	var count := roundi(float(data.get("solo_distance_m", 500)) / (lap_length_m * .5))
 	var completed: int = mini(crossings.size(), count)

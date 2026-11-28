@@ -26,6 +26,10 @@ var time_trial_settings: VBoxContainer
 var time_trial_start: OptionButton
 var time_trial_distance: OptionButton
 var time_trial_reference: OptionButton
+var flying_lap_settings: VBoxContainer
+var flying_lap_variant: OptionButton
+var flying_lap_record_label: Label
+var flying_lap_records := preload("res://flying_lap_records.gd").new()
 var bridge_status_text := "MENU_DEMO_AVAILABLE"
 var bridge_seen := false
 var bridge_live := false
@@ -40,14 +44,16 @@ const MODES := [
 	{"key": "keirin", "title": "MENU_KEIRIN", "hint": "RACE_MENU_FOLLOW_THE_PACE_UNLEASH_YOUR_SPRINT", "detail": "RACE_MENU_SIX_RIDERS_RANDOMLY_DRAWN_STARTING_POSITIONS_THREE_LAPS_BEHIND_TH", "race_id": 3},
 	{"key": "time_trial", "title": "RACE_MENU_TIME_TRIAL", "hint": "RACE_MENU_YOU_AGAINST_THE_CLOCK", "detail": "RACE_MENU_500_M_OR_1_KM_WITH_A_STANDING_OR_FLYING_START_AND_COMPARISONS_EVE", "race_id": 7},
 	{"key": "tempo", "title": "RACE_MENU_TEMPO_RACE", "hint": "RACE_MENU_KEEP_THE_PACE_HIGH", "detail": "RACE_MENU_40_LAPS_FROM_LAP_5_THE_FIRST_RIDER_ACROSS_THE_LINE_EARNS_ONE_POIN", "race_id": 8},
-	{"key": "records", "title": "MENU_RECORDS", "hint": "MENU_YOUR_FASTEST_TIMES_EVER", "detail": "MENU_TOP_10_INDIVIDUAL_AND_TEAM_PURSUIT", "race_id": -1}
+	{"key": "records", "title": "MENU_RECORDS", "hint": "MENU_YOUR_FASTEST_TIMES_EVER", "detail": "MENU_TOP_10_INDIVIDUAL_AND_TEAM_PURSUIT", "race_id": -1},
+	{"key": "flying_lap", "title": "FLYING_LAP_TITLE", "hint": "FLYING_LAP_HINT", "detail": "FLYING_LAP_DETAIL", "race_id": 9}
 ]
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
 const ACCENT := MenuStyle.BLUE
 const RECORDS_INDEX := 9
-const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8]
-const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, 9]
+const FLYING_LAP_INDEX := 10
+const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX]
+const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX, 9]
 var gallery_grid: GridContainer
 var page := 1
 var venue_id := "velodrome"
@@ -198,7 +204,7 @@ func _ready() -> void:
 	choice_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(choice_page)
 	gallery_grid = GridContainer.new()
-	gallery_grid.columns = 5
+	gallery_grid.columns = 6
 	gallery_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gallery_grid.add_theme_constant_override("h_separation", 18)
 	gallery_grid.add_theme_constant_override("v_separation", 18)
@@ -948,6 +954,19 @@ func _build_settings(layout: VBoxContainer) -> void:
 	for item in [String(TranslationServer.translate("RACE_MENU_LAST_RIDE")), String(TranslationServer.translate("MENU_RECENT_PB_60_DAYS")), String(TranslationServer.translate("MENU_ALL_TIME_PB")), String(TranslationServer.translate("RACE_MENU_NO_COMPARISON"))]:
 		time_trial_reference.add_item(item)
 	time_trial_settings.add_child(time_trial_reference)
+	flying_lap_settings = VBoxContainer.new()
+	flying_lap_settings.add_theme_constant_override("separation", 12)
+	options.add_child(flying_lap_settings)
+	flying_lap_settings.add_child(label("FLYING_LAP_VARIANT", 22))
+	flying_lap_variant = OptionButton.new()
+	flying_lap_variant.add_item("FLYING_LAP_SOLO")
+	flying_lap_variant.add_item("FLYING_LAP_LEADOUT")
+	flying_lap_variant.item_selected.connect(func(_index: int): _refresh_flying_lap_record())
+	flying_lap_settings.add_child(flying_lap_variant)
+	flying_lap_record_label = label("", 22)
+	flying_lap_record_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	flying_lap_settings.add_child(flying_lap_record_label)
+	LocalizedText.bind(flying_lap_record_label, &"text", _flying_lap_record_text)
 	demo_settings = VBoxContainer.new()
 	demo_settings.add_theme_constant_override("separation", 8)
 	options.add_child(demo_settings)
@@ -973,7 +992,7 @@ func _build_settings(layout: VBoxContainer) -> void:
 	start_button.add_theme_stylebox_override("hover", panel_style(MenuStyle.BLUE.lightened(.10)))
 	MenuStyle.primary(start_button)
 	start_button.pressed.connect(func() -> void:
-		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
+		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8, FLYING_LAP_INDEX] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
 			if selected in [0, 3, 5, 6, 8]: show_startlist()
 			else: start_requested.emit())
 	navigation.add_child(start_button)
@@ -1033,6 +1052,8 @@ func select_mode(index: int) -> void:
 	selected_art.texture = previews[selected].get_texture()
 	race_settings.visible = selected in [0, 3, 5, 6, 8]
 	time_trial_settings.visible = selected == 7
+	flying_lap_settings.visible = selected == FLYING_LAP_INDEX
+	if flying_lap_settings.visible: _refresh_flying_lap_record()
 	count_input.visible = selected not in [5,6]
 	count_input.get_meta("caption").visible = selected not in [5,6]
 	elimination_count_picker.visible = selected == 5
@@ -1058,10 +1079,10 @@ func select_mode(index: int) -> void:
 	pursuit_options.visible = selected == 1
 	team_options.visible = selected == 2
 	team_scroll.visible = selected == 2
-	demo_settings.visible = selected in [0, 1, 2, 3, 5, 6, 7, 8] and not bridge_seen and not bridge_unavailable
-	status_label.text = "MENU_READY_TO_START_CONFIGURE_YOUR_RACE" if selected in [0, 1, 2, 3, 5, 6, 7, 8] else "MENU_PLAYABLE_SOON_THIS_RACE_MODE_IS_STILL_IN_DEVELOPMENT"
-	start_button.disabled = selected not in [0, 1, 2, 3, 5, 6, 7, 8]
-	start_button.text = "RACE_OPEN_START_LIST" if selected in [0, 3, 5, 6, 8] else "RACE_MENU_START_RACE" if selected in [1, 2, 7] else "MENU_COMING_SOON_3"
+	demo_settings.visible = selected in PLAYABLE and not bridge_seen and not bridge_unavailable
+	status_label.text = "MENU_READY_TO_START_CONFIGURE_YOUR_RACE" if selected in PLAYABLE else "MENU_PLAYABLE_SOON_THIS_RACE_MODE_IS_STILL_IN_DEVELOPMENT"
+	start_button.disabled = selected not in PLAYABLE
+	start_button.text = "RACE_OPEN_START_LIST" if selected in [0, 3, 5, 6, 8] else "RACE_MENU_START_RACE" if selected in PLAYABLE else "MENU_COMING_SOON_3"
 	if selected in [1, 2]:
 		(pursuit_options if selected == 1 else team_options).refresh_rides()
 	update_bridge_status(bridge_seen, bridge_live, bridge_unavailable)
@@ -1078,8 +1099,8 @@ func update_bridge_status(seen: bool, live: bool, unavailable: bool) -> void:
 	bridge_status_text = String(TranslationServer.translate("MENU_TRAINER_CONNECTED")) if live else (String(TranslationServer.translate("MENU_TRAINER_FOUND_WAITING_FOR_DATA")) if seen else String(TranslationServer.translate("MENU_DEMO_AVAILABLE_NO_TRAINER")))
 	if unavailable:
 		bridge_status_text = String(TranslationServer.translate("MENU_CONNECTION_BUSY_CLOSE_THE_OTHER_GAME_INSTANCE"))
-	demo_settings.visible = selected in [0, 1, 2, 3, 5, 6, 7, 8] and not seen and not unavailable
-	start_button.disabled = unavailable or selected not in [0, 1, 2, 3, 5, 6, 7, 8]
+	demo_settings.visible = selected in PLAYABLE and not seen and not unavailable
+	start_button.disabled = unavailable or selected not in PLAYABLE
 	if selected in [1, 2]:
 		start_button.disabled = start_button.disabled or not (pursuit_options if selected == 1 else team_options).can_start()
 	if pursuit_flow != null and pursuit_flow.visible: pursuit_flow.update_bridge()
@@ -1240,4 +1261,14 @@ func select_venue(id: String) -> void:
 		for i in time_trial_distance.item_count: time_trial_distance.set_item_text(i, distance_caption(time_trial_distance.get_item_id(i)))
 	if is_instance_valid(pursuit_flow): pursuit_flow.venue_changed()
 	if is_instance_valid(exercise_page): exercise_page.records_table.set_venue(venue_id)
+	if selected == FLYING_LAP_INDEX: _refresh_flying_lap_record()
 	_save_difficulty("venue_id", venue_id)
+
+func _refresh_flying_lap_record() -> void:
+	flying_lap_record_label.text = _flying_lap_record_text()
+
+func _flying_lap_record_text() -> String:
+	var venues := preload("res://venues/venue_catalog.gd")
+	var seconds := flying_lap_records.best(venue_id, flying_lap_variant.selected == 1)
+	var result := "%.3f s" % seconds if seconds > 0.0 else tr("FLYING_LAP_NO_RECORD")
+	return tr("FLYING_LAP_TRACK_RECORD") % [venues.lap_length_label(venues.resolved(venue_id).lap_length_m), result]

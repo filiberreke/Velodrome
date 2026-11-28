@@ -14,18 +14,18 @@ func run_test() -> void:
 	root.add_child(menu)
 	menu.start_requested.connect(func() -> void: starts += 1)
 	await settle()
-	check(menu.cards.size() == 10 and menu.gallery_grid.columns == 5, "Nine disciplines and Records in a five-by-two gallery")
+	check(menu.cards.size() == 11 and menu.gallery_grid.columns == 6, "Ten disciplines and Records fit in two rows")
 	var order: Array[String] = []
 	for card in menu.gallery_grid.get_children(): order.append(String(card.name))
-	check(order == ["scratch", "pursuit", "team_pursuit", "points", "elimination", "madison", "keirin", "time_trial", "tempo", "records"], "Visual order matches the approved mockup without changing existing race IDs")
+	check(order == ["scratch", "pursuit", "team_pursuit", "points", "elimination", "madison", "keirin", "time_trial", "tempo", "flying_lap", "records"], "Flying Lap appears among the disciplines before Records")
 	for resolution in [Vector2i(1280,720), Vector2i(1600,900), Vector2i(1920,1080), Vector2i(2560,1440)]:
 		root.size = resolution
 		await settle()
 		var bounds := root.get_visible_rect()
 		for card in menu.cards:
 			check(bounds.encloses(card.get_global_rect()), "Every tile fits at %s" % resolution)
-		for i in range(10):
-			for j in range(i + 1, 10): check(not menu.cards[i].get_global_rect().intersects(menu.cards[j].get_global_rect()), "Gallery cards do not overlap")
+		for i in range(menu.cards.size()):
+			for j in range(i + 1, menu.cards.size()): check(not menu.cards[i].get_global_rect().intersects(menu.cards[j].get_global_rect()), "Gallery cards do not overlap")
 	for index in range(menu.MODES.size()):
 		if index in menu.PLAYABLE or index == menu.RECORDS_INDEX: continue
 		menu.cards[index].pressed.emit()
