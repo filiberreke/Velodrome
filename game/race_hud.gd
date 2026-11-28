@@ -752,6 +752,7 @@ func update_race(data: Dictionary) -> void:
 	gap_caption.text = String(TranslationServer.translate("RACE_HUD_TO_LAST")) if bool(data.get("elimination", false)) else (String(TranslationServer.translate("HUD_PELOTON")) if not str(data.get("peloton_gap", "")).is_empty() else String(TranslationServer.translate("HUD_LEAD_POSITION")))
 	status_label.text = data.get("notice", "")
 	status_panel.visible = not status_label.text.is_empty() and signals.countdown_label.text.is_empty()
+	map.set_eliminated_riders(data.get("eliminated", []) if bool(data.get("elimination", false)) else [])
 	map.set_progress(data["distances"])
 	map.set_race_leader(data.get("race_positions", []) if bool(data.get("points_race", false)) else [])
 	map.set_colors(data["colours"])
