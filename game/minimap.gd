@@ -9,6 +9,12 @@ var track_bounds := Rect2()
 var rider_colours: Array[Color] = []
 var peloton: Dictionary = {}
 var leader_id := -1
+var eliminated_riders: Array = []
+
+func set_eliminated_riders(values: Array) -> void:
+    eliminated_riders = values.duplicate()
+    queue_redraw()
+
 
 func set_race_leader(positions: Array) -> void:
     leader_id = -1
@@ -101,7 +107,7 @@ func _draw() -> void:
     if not progress.is_empty():
         _draw_rider_dot(0)
 
-    if leader_id >= 0 and leader_id < progress.size():
+    if leader_id >= 0 and leader_id < progress.size() and not eliminated_riders.has(leader_id):
         var at := _point(progress[leader_id])
         var outward := (at - Vector2(size.x * .5, size.y * .53)).normalized()
         var label_at := at + outward * 20.0 + Vector2(-6, 7)
@@ -110,6 +116,7 @@ func _draw() -> void:
         draw_string(ThemeDB.fallback_font, label_at, "L", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 
 func _draw_rider_dot(i: int) -> void:
+        if eliminated_riders.has(i): return
         var pos: Vector2 = _point(progress[i])
         draw_circle(pos, 7.0 if i == 0 else 5.6, Color.WHITE if i == 0 else Color("0a1725"))
         var colour: Color = rider_colours[i] if i < rider_colours.size() else COLORS[i % COLORS.size()]
