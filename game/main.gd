@@ -955,8 +955,11 @@ func _update_countdown_display() -> void:
 		race_overlay.signals.update_last_lap(start_state == "RACING", maxf(0.0, _race_length() - _last_lap_progress()), _race_length(), finished, LAP)
 
 func _last_lap_progress() -> float:
+	# Once the jury opens the final sprint, a trailing rider cannot ring late.
+	if race_mode == 1 and points_rules.finish_clock >= 0.0:
+		return _race_length()
 	# Match the peloton HUD: awarded laps do not advance the race clock.
-	if race_mode in [0, 8]:
+	if race_mode in [0, 1, 8]:
 		return float(peloton_info.get("center", distances[0] - float(_lap_credits()[0]) * LAP))
 	return distances[0]
 
