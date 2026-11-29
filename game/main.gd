@@ -643,6 +643,7 @@ const LEAN_MIN_SPEED_KMH := 12.0
 const LEAN_FULL_SPEED_KMH := 47.0
 const CAMERA_NAMES := ["CLOSE", "WIDE", "POV", "SIDE"]
 var arena: Node3D
+var training_3d := preload("res://media_mode/training_3d.gd").new()
 var last_right := false
 var last_left := false
 # Real KICKR FTMS notifications only (never demo/arcade data).
@@ -714,6 +715,10 @@ func _ready() -> void:
 	setup_panel.show_hub()
 	bridge_devices = preload("res://bridge_devices.gd").new()
 	add_child(bridge_devices)
+	# Native child windows sit above Godot dialogs. Return to the track when
+	# opening a dialog so the user can see and operate it.
+	for dialog in [exit_menu.backdrop, preferences.panel_root, bridge_devices.panel_root]:
+		dialog.visibility_changed.connect(_close_training_media_for_dialog.bind(dialog))
 
 func _build_stadium() -> void:
 	var existing := get_children()
@@ -763,7 +768,7 @@ func _physics_process(delta: float) -> void:
 	var in_training: bool = (piste_training != null and piste_training.active) or (training_environment != null and training_environment.active)
 	var menu_background: bool = setup_panel != null and setup_panel.visible
 	var use_training_lighting := in_training or menu_background or not _race_lighting_enabled()
-	if use_training_lighting != stadium_training_lighting and not broadcast_intro.light_show.running:
+	if use_training_lighting != stadium_training_lighting and not broadcast_intro.light_show.running and not get_viewport().disable_3d:
 		_set_stadium_training_lighting(use_training_lighting)
 	_read_bridge()
 	if piste_training != null and piste_training.active:
@@ -2829,6 +2834,7 @@ func _build_hud() -> void:
 	menu.start_requested.connect(_confirm_start)
 	menu.training_environment_requested.connect(_training_environment_requested)
 	menu.workout_environment_requested.connect(_workout_environment_requested)
+	menu.ftp_ramp_hud.media.mode_changed.connect(_set_training_media_mode)
 	menu.piste_environment_requested.connect(_piste_environment_requested)
 	menu.exercise_environment_requested.connect(_exercise_environment_requested)
 	menu.madison_environment_requested.connect(_madison_environment_requested)
@@ -3107,6 +3113,18 @@ func _set_menu_visible(is_visible: bool) -> void:
 	if arena != null and arena.get("board") != null:
 		arena.get("board").visible = not is_visible
 
+func _close_training_media_for_dialog(dialog: Control) -> void:
+	if dialog.is_visible_in_tree():
+		setup_panel.ftp_ramp_hud.media.set_active(false)
+
+func _set_training_media_mode(enabled: bool) -> void:
+	if enabled:
+		training_environment.media_mode = true
+		training_3d.suspend(self)
+	else:
+		training_3d.restore(self)
+		training_environment.media_mode = false
+
 func _training_environment_requested(active: bool) -> void:
 	if active:
 		if not _use_venue(setup_panel.venue_id): return
@@ -3117,7 +3135,9 @@ func _training_environment_requested(active: bool) -> void:
 			add_child(training_environment)
 		broadcast_intro.cancel()
 		training_environment.enter()
+		setup_panel.ftp_ramp_hud.media.set_session_ready(true)
 	elif training_environment != null:
+		setup_panel.ftp_ramp_hud.media.set_session_ready(false)
 		training_environment.leave()
 		exit_menu.set_exit_visible(true)
 
@@ -3132,7 +3152,9 @@ func _workout_environment_requested(active: bool) -> void:
 		broadcast_intro.cancel()
 		training_environment.training_page = setup_panel.workout_play_page
 		training_environment.enter()
+		setup_panel.ftp_ramp_hud.media.set_session_ready(true)
 	elif training_environment != null:
+		setup_panel.ftp_ramp_hud.media.set_session_ready(false)
 		training_environment.leave()
 		training_environment.training_page = null
 		exit_menu.set_exit_visible(true)

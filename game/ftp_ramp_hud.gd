@@ -18,6 +18,7 @@ var stop_test: Button
 var current_step := -999
 var step_labels: Dictionary = {}
 var twenty_detail: Label
+var media: Control
 
 func reset_for_session() -> void:
 	current_step = -999
@@ -49,6 +50,16 @@ func _ready() -> void:
 	_build_steps()
 	_build_profile()
 	_build_stop()
+	var background := ColorRect.new()
+	background.color = Color("101722")
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+	move_child(background, 0)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.hide()
+	media = preload("res://media_mode/training_media.gd").new()
+	add_child(media)
+	media.mode_changed.connect(func(enabled: bool): background.visible = enabled)
 
 func _build_dial() -> void:
 	ramp_dial = preload("res://ftp_ramp_dial.gd").new()

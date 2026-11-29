@@ -1,0 +1,135 @@
+extends SceneTree
+## Exercise the training presentation using the real loopback trainer protocol.
+
+class Game extends "res://main.gd":
+	var port := 0
+	func _bind_bridge(_port: int = UDP_PORT) -> Error:
+		return super._bind_bridge(port)
+
+var failures := 0
+var browser_reports := 0
+
+
+func _initialize() -> void:
+	call_deferred("run")
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+
+func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() < 2:
+		push_error("Expected telemetry port and trainer command port")
+		quit(1)
+		return
+	var native := "--native" in args
+	var game := Game.new()
+	game.port = int(args[0])
+	root.add_child(game)
+	var menu = game.setup_panel
+	var page = menu.workout_play_page
+	var hud = menu.ftp_ramp_hud
+	var media = hud.media
+	page.trainer.port = int(args[1])
+	menu.ftp_page.trainer.port = int(args[1])
+
+	for i in range(250):
+		await create_timer(0.02).timeout
+		if page.live(game._now_s()): break
+	check(page.live(game._now_s()), "Trainer telemetry reached the workout")
+	page.load_workout({"id": "media-test", "name": "Media test",
+		"blocks": [{"kind": "SteadyState", "duration": 180, "power_low": 0.65,
+			"power_high": 0.65, "events": []}]})
+	menu._show_section(14, "Workout", page)
+	page.begin()
+	for i in range(250):
+		await create_timer(0.02).timeout
+		if page.test.phase == "ERG": break
+	check(page.test.phase == "ERG" and page.trainer.owned, "Trainer confirmed the workout target over UDP")
+	if failures > 0:
+		print("Workout phase: ", page.test.phase, " / ", page.result.text)
+		quit(1)
+		return
+
+	var environment = game.training_environment
+	var original_mode: Node.ProcessMode = game.arena.process_mode
+	var original_3d := root.disable_3d
+	var original_animator: Node = game.bikes[0].get_child(0).animator
+	var original_subviewport: int = game.finish_photo_viewport.render_target_update_mode
+	var stop: Button = hud.stop_test
+	if native:
+		check(media.available and not media.toggle_button.disabled, "WRY is available in the training HUD")
+		if failures > 0:
+			quit(1)
+			return
+
+	for cycle in range(2):
+		if native:
+			media.toggle_button.pressed.emit()
+			media.browser.ipc_message.connect(_browser_report, CONNECT_DEFERRED)
+			media.browser.call("load_html",
+				"<script>window.ipc.postMessage('media-test-ready')</script>")
+		else:
+			media.mode_changed.emit(true)
+		var bike_position: Vector3 = game.bikes[0].position
+		var distance: float = environment.distance
+		var elapsed: float = page.test.elapsed
+		var sample_count: int = page.activity_samples.size()
+		var target: int = page.test.target(page.now_s())
+		await create_timer(2.4).timeout
+		if native:
+			check(browser_reports == cycle + 1, "The native WebView rendered a local test document")
+			check(not media.toolbar.get_global_rect().intersects(game.bridge_devices.open_button.get_global_rect()),
+				"The media toolbar leaves the trainer connection button accessible")
+		check(root.disable_3d and game.arena.process_mode == Node.PROCESS_MODE_DISABLED,
+			"3D rendering and stadium processing are disabled in media mode")
+		check(not original_animator.can_process() and game.bikes[0].position == bike_position,
+			"Rider animation and poses are suspended")
+		check(game.finish_photo_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+			"Auxiliary 3D viewport is suspended")
+		check(page.test.running() and page.test.elapsed > elapsed and page.trainer.owned
+			and page.trainer.state.get("confirmed_target_w") == target,
+			"The same workout and trainer lease advance in media mode")
+		check(page.activity_samples.size() > sample_count and environment.distance > distance,
+			"Activity samples and training distance advance in media mode")
+		check(hud.profile_graph.is_visible_in_tree() and hud.profile_graph.elapsed > elapsed
+			and not hud.profile_graph.samples.is_empty() and stop.is_visible_in_tree(),
+			"The original workout graph and stop button stay visible")
+
+		if cycle == 0:
+			if native:
+				media.toggle_button.pressed.emit()
+			else:
+				media.mode_changed.emit(false)
+			await create_timer(0.2).timeout
+			check(root.disable_3d == original_3d and game.arena.process_mode == original_mode
+				and original_animator.can_process() and game.bikes[0].position != bike_position,
+				"Returning to the track restores rendering and animation")
+			check(page.test.running() and page.trainer.owned, "Returning to the track keeps the active workout")
+
+	if not native:
+		media.mode_changed.emit(false)
+	stop.pressed.emit()
+	for i in range(200):
+		await create_timer(0.02).timeout
+		if page.release_complete(): break
+	check(root.disable_3d == original_3d and not media.active and not environment.active and page.release_complete(),
+		"Stopping the workout releases the trainer and exits media mode")
+	check(game.finish_photo_viewport.render_target_update_mode == original_subviewport,
+		"Auxiliary viewport settings are restored")
+	if not page.activity_virtual:
+		var path: String = root.get_node("ActivityUploads").store.path(str(page.selected_activity.get("id", "")), "fit")
+		var fit := FileAccess.get_file_as_bytes(path)
+		check(fit.size() > 16 and fit.slice(8, 12).get_string_from_ascii() == ".FIT",
+			"Original workout recorder produced a FIT file")
+	print("VIRTUAL_BRIDGE_OK" if failures == 0 else "TRAINING_MEDIA_FAILED: %d" % failures)
+	quit(0 if failures == 0 else 1)
+
+
+func _browser_report(message: String) -> void:
+	if message == "media-test-ready":
+		browser_reports += 1

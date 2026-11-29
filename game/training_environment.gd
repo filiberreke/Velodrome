@@ -6,6 +6,7 @@ const CAMP := Vector3(-12.6, 0.0, -10.0)
 var game: Node3D
 var training_page: Control
 var active := false
+var media_mode := false
 var distance := 0.0
 var start_distance := 0.0
 var saved: Array[Dictionary] = []
@@ -173,6 +174,7 @@ func advance(dt: float) -> void:
 	var live: bool = (page.test.running() or bool(page.get("twenty_warmup"))) and page.fresh(page.now_s())
 	var speed: float = clampf(page.last_speed_kmh / 3.6, 0.0, 35.0) if live else 0.0
 	distance += speed * dt / game._path_metric(distance, 1.18)
+	if media_mode: return
 	var bike: Node3D = game.bikes[0]
 	var point: Vector3 = game._at(distance, 1.18)
 	var forward: Vector3 = game._direction(distance, 1.18)

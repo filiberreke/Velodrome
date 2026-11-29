@@ -38,3 +38,6 @@ dist/
 
 # Isolated local Godot test settings, logs and captures
 /.test-user/
+
+# Optional Godot WRY binaries installed for the media-mode proof of concept
+/game/addons/godot_wry/

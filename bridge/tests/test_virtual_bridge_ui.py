@@ -344,6 +344,16 @@ class VirtualBridgeTests(unittest.TestCase):
         self.run_integration('test_workout_virtual_bridge.gd')
 
     @unittest.skipUnless(os.environ.get('GODOT_BIN'), 'Set GODOT_BIN for actual Godot integration')
+    def test_workout_presentation_switch_keeps_trainer_lease(self):
+        self.bridge.mode = 'RELEASED'
+        self.bridge.desired_mode = 'ERG'
+        self.bridge.released = True
+        self.bridge.power.set(175)
+        self.bridge.cadence.set(85)
+        self.bridge.speed.set(32)
+        self.run_integration('test_training_media.gd')
+
+    @unittest.skipUnless(os.environ.get('GODOT_BIN'), 'Set GODOT_BIN for actual Godot integration')
     def test_piste_flying_and_take_lap_start_and_release(self):
         self.bridge.mode = 'RELEASED'
         self.bridge.desired_mode = 'ERG'
