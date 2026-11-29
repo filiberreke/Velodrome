@@ -4,6 +4,9 @@ func _initialize() -> void:
 	var catalog = Catalog.new()
 	assert(catalog.load_catalog(), catalog.error)
 	assert(catalog.entries.size() == 48)
+	for rider in catalog.entries:
+		var helmet_path := "res://assets/riders/national_kits/%s/helmet.png" % rider.country
+		assert(ResourceLoader.exists(helmet_path, "Texture2D"), "Missing helmet for " + String(rider.country))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 30
 	var player := {"id":"player", "country":"belgium", "name":"Speler"}

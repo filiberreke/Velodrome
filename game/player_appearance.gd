@@ -39,6 +39,7 @@ func _init(path: String = SAVE_PATH) -> void:
 		{"id": "configured", "label": "APPEARANCE_CURRENT_SELECTION", "path": ""},
 		{"id": "default", "label": "APPEARANCE_DEFAULT_COLOURS", "path": ""},
 		{"id": "white", "label": "APPEARANCE_WHITE", "path": "res://assets/riders/national_kits/denmark/helmet.png"},
+		{"id": "belgium", "label": "RIDER_BELGIUM", "path": "res://assets/riders/national_kits/belgium/helmet.png"},
 	]
 	# Use resource paths directly so exported builds do not depend on raw JSON inclusion.
 	for id in COUNTRY_NAMES:

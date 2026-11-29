@@ -256,6 +256,11 @@ func _configure_peloton() -> void:
 		if omnium_race.enabled(): rider_forms[i] = 1.0
 		var kit: Dictionary = configured.get("jersey", {})
 		kit = kit.duplicate()
+		if omnium_race.enabled() and i > 0 and not kit.has("helmet_png"):
+			var country := RaceCountries.valid_country(String(configured.get("country", ""))).to_lower()
+			var helmet_path := "res://assets/riders/national_kits/%s/helmet.png" % country
+			if not country.is_empty() and ResourceLoader.exists(helmet_path, "Texture2D"):
+				kit["helmet_png"] = helmet_path
 		kit["number"] = clampi(int(kit.get("number", i + 1)), 1, 99)
 		rider_kits.append(kit)
 	var count: int = rider_count
