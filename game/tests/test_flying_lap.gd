@@ -29,12 +29,15 @@ func run() -> void:
 		for with_leadout in [false, true]:
 			test_race(venue_id, with_leadout, true)
 	test_race("gent", true, false)
+	test_race("gent", true, true, false)
+	test_draft()
 	await test_menu()
+	await create_timer(0.1).timeout
 	DirAccess.remove_absolute(record_path)
 	print("Flying lap: %d failures" % failures)
 	quit(0 if failures == 0 else 1)
 
-func test_race(venue_id: String, with_leadout: bool, take_exchange: bool) -> void:
+func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, release_on_cue: bool = true) -> void:
 	var race := Model.new()
 	root.add_child(race)
 	race.VenueRuntime.configure(race, race.VenueCatalog.resolved(venue_id))
@@ -50,12 +53,17 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool) -> voi
 	var run_up = race.flying_start
 	var leadout := race.flying_lap_leadout
 	var pressed := false
+	var released := false
 	var previous_distance := 0.0
 	var next_sample := 0.0
 	while race.start_state == "RUN_UP" and run_up.elapsed < 150.0:
 		if with_leadout and take_exchange and not pressed and leadout.madison.can_grab:
 			race._keyboard_race_action("madison_grab")
 			pressed = true
+		if pressed and release_on_cue and not released and leadout.distances[0] >= leadout.bend_exit_m:
+			check(leadout.controls_leadout() and leadout.release_distance < 0.0, "Holding the hand does not trigger an automatic hand-sling")
+			leadout.grab_button("keyboard", false)
+			released = true
 		record_telemetry(race, next_sample)
 		if race._training_seconds() >= next_sample: next_sample += 0.2
 		run_up.step(race, DT)
@@ -72,10 +80,14 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool) -> voi
 	if with_leadout:
 		check(leadout.handoff_done and race.rider_count == 1, "Only the race rider is timed")
 		check(pressed == take_exchange, "The Madison input window is available during the approach")
-		if take_exchange:
-			check(absf(leadout.release_distance - leadout.bend_exit_m) < 0.35 and leadout.madison.efficiency > 0.0, "The hand-sling transfers speed at the bend exit at " + venue_id)
+		if released:
+			check(absf(leadout.release_distance - leadout.bend_exit_m) < 0.5 and leadout.madison.efficiency > 0.0, "Releasing at the bend exit transfers speed at " + venue_id)
+			check(leadout.madison.release_reason == "player", "The actual release input triggers the hand-sling")
+		elif take_exchange:
+			check(leadout.madison.release_reason == "max_hold" and leadout.madison.efficiency == 0.0, "Holding beyond the release window gives no boost")
 		else:
 			check(leadout.release_distance < 0.0, "A missed exchange lets the race continue without a hand-sling")
+		check(race._draft_drag_reduction(0) == 0.0, "Slipstream ends before the timed lap")
 	while not race.finished and race.clock < 150.0:
 		record_telemetry(race, next_sample)
 		if race._training_seconds() >= next_sample: next_sample += 0.2
@@ -89,6 +101,35 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool) -> voi
 	var best := race.flying_lap_records.best(venue_id, with_leadout)
 	check(best > 0.0 and best <= race.finish_times[0], "Completed lap updates its venue and start option record")
 	check(not race.flying_lap_records.record(venue_id, with_leadout, best + 1.0), "A slower attempt preserves the record")
+	race.free()
+
+func test_draft() -> void:
+	var race := Model.new()
+	root.add_child(race)
+	race.race_mode = race.FLYING_LAP_MODE
+	race.race_laps = 1
+	race.flying_lap_with_leadout = true
+	race._configure_peloton()
+	race._prepare_flying_lap()
+	race._begin_riding()
+	var leadout := race.flying_lap_leadout
+	race.watts = 350.0
+	race.player_lane = 0
+	for tick in range(900):
+		race.flying_start.step(race, DT)
+	check(is_equal_approx(leadout.lane_offsets[0], race.LANES[0]) and leadout.lane_offsets[1] == leadout.lane_offsets[0], "The race rider tracks the lead-out across lanes")
+	var speed := leadout.speeds[0]
+	var expected_reduction := race._single_wheel_drag_reduction(leadout.WHEEL_GAP_M, 0.0) * race._race_draft_speed_factor(speed)
+	var air_drag := race.LEGACY_AIR_DRAG * speed * speed
+	var expected_power := race.watts / (1.0 - expected_reduction * air_drag / (air_drag + race.LEGACY_ROLLING_FORCE_N))
+	race.flying_start.step(race, DT)
+	check(is_equal_approx(race._draft_drag_reduction(0), expected_reduction), "In the wheel, draft matches an ordinary race at the same gap and speed")
+	check(is_equal_approx(leadout.leader_power_w, expected_power) and leadout.leader_power_w > race.watts, "Lead-out watts recover the power saved by riding in the draft")
+	var unassisted_speed := race._next_speed(speed, race.watts, DT)
+	check(leadout.speeds[1] > unassisted_speed, "The race rider goes faster at the same power")
+	race.watts = 0.0
+	race.flying_start.step(race, DT)
+	check(leadout.leader_power_w == 0.0, "Draft cannot generate leader power when the player coasts")
 	race.free()
 
 func record_telemetry(race: Model, next_sample: float) -> void:
@@ -121,24 +162,32 @@ func test_menu() -> void:
 	var race_lane := race.lane_offsets[0]
 	race._steer_player(-1)
 	race.flying_start.step(race, DT)
-	check(race.flying_lap_leadout.lane_offsets[0] < race_lane and race.lane_offsets[0] == race_lane, "Steering before the exchange affects the lead-out")
+	check(race.flying_lap_leadout.lane_offsets[0] < race_lane and race.lane_offsets[0] == race.flying_lap_leadout.lane_offsets[0], "Steering the lead-out also moves the following rider")
 	var leadout := race.flying_lap_leadout
-	race.player_lane = race.LANES.find(leadout.GIVER_LANE)
-	leadout.distances.assign([leadout.grab_m - 80.0, leadout.grab_m - 83.0])
+	# Start the exchange approach from the outside edge to exercise automatic positioning.
+	race.player_lane = race.LANES.size() - 1
+	leadout.lane_offsets.fill(race.LANES[-1])
+	leadout.distances.assign([leadout.grab_m - 80.0, leadout.grab_m - 80.0 - leadout.WHEEL_GAP_M])
 	leadout.speeds.fill(14.0)
 	var grabbed := false
+	var released := false
 	var rendered_exchange := false
 	for frame in range(1200):
 		if race.start_state != "RUN_UP": break
 		if leadout.madison.can_grab and not grabbed:
 			race._ride_raw_button({"source_button": "A", "pressed": true}, false)
 			grabbed = true
+			check(is_equal_approx(leadout.lane_offsets[0], leadout.GIVER_LANE) and is_equal_approx(leadout.lane_offsets[1], leadout.RECEIVER_LANE), "Automatic positioning finds a valid exchange from the outside lane")
+			check(race._draft_drag_reduction(0) == 0.0, "Riders are out of the slipstream at the exchange")
+		if grabbed and not released and leadout.distances[0] >= leadout.bend_exit_m:
+			race._ride_raw_button({"source_button": "A", "pressed": false}, false)
+			released = true
 		if leadout.handoff_done:
 			race._steer_player(-1)
 		race.flying_start.step(race, DT)
 		race._update_visuals(DT)
 		rendered_exchange = rendered_exchange or is_instance_valid(leadout.animation.rig_g)
-	check(grabbed and rendered_exchange and leadout.madison.efficiency > 0.0, "Ride A starts the animated hand-sling")
+	check(grabbed and released and rendered_exchange and leadout.madison.efficiency > 0.0, "Ride A starts and releases the animated hand-sling")
 	check(race.lane_offsets[0] < leadout.RECEIVER_LANE and not leadout.leadout.visible, "Steering after the exchange affects the race rider and the lead-out leaves")
 	check(race.start_state == "RACING" and race.race_overlay.signals.last_lap_announced, "The bell rings at the timed start")
 	race._restart_same_race()

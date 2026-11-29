@@ -185,7 +185,7 @@ func _update_grab_window(game) -> void:
 	grab_left = (approach_distance-interval.y)/(approach_distance+2.5)
 	grab_right = (approach_distance-interval.x)/(approach_distance+2.5)
 
-func step(game, dt: float, release_progress: float = -1.0) -> void:
+func step(game, dt: float, sling_phase: float = -1.0) -> void:
 	if dt <= 0.0: return
 	cooldown = maxf(0.0, cooldown - dt)
 	if game.finished or game.finish_times[0] >= 0.0 or game.finish_times[1] >= 0.0:
@@ -247,7 +247,7 @@ func step(game, dt: float, release_progress: float = -1.0) -> void:
 						_impulse = minf(max_impulse_mps, maxf(0.0, game.speeds[giver]) * impulse_speed_fraction)
 						_change(Phase.SLING)
 					elif phase == Phase.SLING:
-						sling_t = peak_t * release_progress if release_progress >= 0.0 else clampf(elapsed / sling_seconds, 0.0, 1.0)
+						sling_t = clampf(sling_phase, 0.0, 1.0) if sling_phase >= 0.0 else clampf(elapsed / sling_seconds, 0.0, 1.0)
 						efficiency = precision * envelope(sling_t) * (1.0 if advanced else 0.7)
 						if (not advanced and sling_t >= peak_t) or sling_t >= 1.0:
 							if not advanced: sling_t = peak_t
