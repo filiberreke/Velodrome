@@ -76,11 +76,9 @@ func _lane_safe(i: int, candidate: float, active: Array[int], distances: Array[f
 		var gap: float=Motion.signed_gap(distances[i],distances[j],LAP)
 		var relative: float=speeds[j]/_metric(j,other,lanes)-speeds[i]/_metric(i,candidate,lanes)
 		var departure: float=absf(candidate-lanes[i])/INSIDE_LANE_CHANGE_MPS+0.05
-		var existing_horizon: float=departure
-		if absf(lanes[i]-lanes[j])<Motion.LATERAL_CLEARANCE and Motion.leaves_safely(gap,relative,existing_horizon):
+		if absf(lanes[i] - lanes[j]) < Motion.LATERAL_CONTACT and Motion.leaves_safely(gap,relative,departure):
 			continue
-		var future: float=gap+relative*departure
-		if gap*future<=0.0 or minf(absf(gap),absf(future))<Motion.MERGE_GAP: return false
+		if not Motion.can_merge(gap, relative, departure): return false
 	return true
 
 func _plan_lines(active: Array[int], distances: Array[float], speeds: Array[float], lanes: Array[float], clock: float, urgency: float, final_pair: bool) -> void:
@@ -227,7 +225,7 @@ func _deliver_motion(active: Array[int], distances: Array[float], speeds: Array[
 		for j in done:
 			var gap: float=float(coordinates[j])-float(coordinates[i])
 			var clearance := Motion.MIN_GAP
-			var same_lane := absf(lanes[j] - lanes[i]) < Motion.LATERAL_CLEARANCE
+			var same_lane := absf(lanes[j] - lanes[i]) < Motion.LATERAL_CONTACT
 			if reserved and not same_lane and (pushing.ends.has(i) or pushing.ends.has(j)) and gap >= Motion.MERGE_GAP - Push.EPSILON:
 				if not Motion.laterally_separate(lanes[i], pushing.endpoint(i, lanes[i]), lanes[j], pushing.endpoint(j, lanes[j])):
 					same_lane = true

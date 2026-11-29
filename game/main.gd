@@ -44,6 +44,8 @@ const EliminationPush := preload("res://elimination_push.gd")
 var elimination_push := EliminationPush.new()
 var elimination_outward_pressed := false
 var elimination_player_offset := 0.0
+const ELIMINATION_STEERING_TIMEOUT := 10.0
+var _elimination_steering_left := 0.0
 var _elimination_trainer_lateral_rise := 0.0
 const ELIMINATION_PHYSICS_STEP := 1.0 / 60.0
 var _elimination_accumulator := 0.0
@@ -322,6 +324,7 @@ func _configure_peloton() -> void:
 		elimination_push.lap_length = LAP
 		elimination_outward_pressed = false
 		elimination_player_offset = 0.0
+		_elimination_steering_left = 0.0
 		x_ai.pushing = elimination_push
 		_elimination_clock_ready = false; _elimination_accumulator = 0.0; _elimination_ticks = 0
 		for distance in distances: rear_positions.append(distance - REAR_TRAILING_EDGE_M)
@@ -1276,15 +1279,20 @@ func _steer_player(direction: int) -> void:
 	if race_mode == 3:
 		if keirin.phase == "FREE": player_lane = 2 if direction > 0 else 0
 		return
-	if race_mode == 2 and start_state == "RACING":
-		if direction < 0 and elimination_push.held(0, elimination_simulation_time()):
+	if race_mode == 2:
+		if start_state == "RACING" and direction < 0 and elimination_push.held(0, elimination_simulation_time()):
 			return
-		elimination_outward_pressed = direction > 0
+		var previous_target := _elimination_player_target()
 		if absf(elimination_player_offset) > EliminationPush.EPSILON:
-			var grid_position := (_elimination_player_target() - LANES[0]) / EliminationMotion.LANE_SPACING
+			var grid_position := (previous_target - LANES[0]) / EliminationMotion.LANE_SPACING
 			player_lane = clampi(ceili(grid_position) if direction > 0 else floori(grid_position), 0, LANES.size() - 1)
 			elimination_player_offset = 0.0
-			return
+		else:
+			player_lane = clampi(player_lane + direction, 0, LANES.size() - 1)
+		if not is_equal_approx(_elimination_player_target(), previous_target):
+			_elimination_steering_left = ELIMINATION_STEERING_TIMEOUT
+			elimination_outward_pressed = start_state == "RACING" and direction > 0
+		return
 	player_lane = clampi(player_lane + direction, 0, LANES.size() - 1)
 
 func _read_bridge() -> void:
@@ -1886,6 +1894,12 @@ func _ai_choose_power(i: int, dt: float) -> float:
 func _elimination_player_target() -> float:
 	return LANES[player_lane] + elimination_player_offset
 
+func _hold_elimination_player_lane(lane: float) -> void:
+	player_lane = clampi(roundi((lane - LANES[0]) / EliminationMotion.LANE_SPACING), 0, LANES.size() - 1)
+	elimination_player_offset = lane - LANES[player_lane]
+	elimination_outward_pressed = false
+	_elimination_steering_left = 0.0
+
 func _elimination_try_pushes(dt: float, metrics: Array[float]) -> void:
 	if start_state != "RACING":
 		return
@@ -1909,9 +1923,7 @@ func _elimination_try_push(rider: int, target: float, now: float, metrics: Array
 		var destination: float = elimination_push.ends[moved]
 		if moved == 0:
 			if moved != rider:
-				player_lane = clampi(roundi((destination - LANES[0]) / EliminationMotion.LANE_SPACING), 0, LANES.size() - 1)
-				elimination_player_offset = destination - LANES[player_lane]
-				elimination_outward_pressed = false
+				_hold_elimination_player_lane(destination)
 		else:
 			x_ai.lane_targets[moved] = destination
 		if not results_completion.active and moved < bikes.size():
@@ -1935,6 +1947,10 @@ func _move_lanes(dt: float) -> Array[float]:
 	var previous_lanes: Array[float] = []
 	var metrics: Array[float] = []
 	if race_mode == 2:
+		if _elimination_steering_left > 0.0:
+			_elimination_steering_left -= dt
+			if _elimination_steering_left <= 0.000001:
+				_hold_elimination_player_lane(elimination_push.endpoint(0, lane_offsets[0]))
 		previous_lanes = lane_offsets.duplicate()
 		for i in range(rider_count):
 			metrics.append(_path_metric(distances[i], previous_lanes[i]))
@@ -1955,6 +1971,9 @@ func _move_lanes(dt: float) -> Array[float]:
 			elimination_push.glide(previous_lanes, lane_offsets, finish_times, LANE_CHANGE_MPS * dt)
 		lane_offsets = EliminationMotion.constrain_lanes(distances, speeds, previous_lanes, lane_offsets, finish_times, metrics, dt, elimination_push.ends,
 			elimination_push.remaining_m / LANE_CHANGE_MPS, LAP)
+		if _elimination_steering_left > 0.0 and is_equal_approx(lane_offsets[0], _elimination_player_target()):
+			_elimination_steering_left = 0.0
+			elimination_outward_pressed = false
 		for i in range(rider_count):
 			if lane_offsets[i] != previous_lanes[i]:
 				heights[i] = _at(distances[i], lane_offsets[i]).y - _at(distances[i], previous_lanes[i]).y

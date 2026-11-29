@@ -2,6 +2,7 @@ extends VBoxContainer
 const Style := preload("res://menu_theme.gd")
 const Formats := preload("res://omnium/omnium_formats.gd")
 const Countries := preload("res://rennersboxen/race_countries.gd")
+const DEFAULT_RIDER_COUNT := 16
 var menu
 var manager = preload("res://omnium/omnium_manager.gd").new()
 var draft = preload("res://omnium/omnium_selection.gd").new()
@@ -88,7 +89,7 @@ func refresh() -> void:
 func generate(category: String) -> void:
 	if roster_locked(): return
 	var rng := RandomNumberGenerator.new(); rng.randomize()
-	draft.riders = draft.catalog.generate(player(), 24, category, rng)
+	draft.riders = draft.catalog.generate(player(), DEFAULT_RIDER_COUNT, category, rng)
 	editing = true; refresh()
 
 func manual() -> void:

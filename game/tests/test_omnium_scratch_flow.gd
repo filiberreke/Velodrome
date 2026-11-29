@@ -12,6 +12,11 @@ func run() -> void:
 	var page = menu.tournament_page
 	page.manager.store.folder = "user://omnium_flow_test_" + str(Time.get_ticks_usec())
 	page.manager.state = {"version":1,"active":{},"archive":[]}
+	assert(page.draft.catalog.load_catalog())
+	for category in ["men", "women", "mixed"]:
+		page.generate(category)
+		assert(page.draft.riders.size() == 16 and page.draft.opponent_count() == 15)
+	page.editing = false
 	var catalog := Catalog.new(); assert(catalog.load_catalog())
 	var rng := RandomNumberGenerator.new(); rng.seed = 30
 	var riders := catalog.generate(page.player(), 8, "mixed", rng)

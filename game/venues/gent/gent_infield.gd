@@ -186,11 +186,18 @@ func _jury()->void:
 	box("SmallLapDisplay",Vector3.ZERO,Vector3(1.02,.60,.26),mat("111923"),lap_display)
 	for side in [-1.0,1.0]:
 		var digit:=label3("6",Vector3(0,0,side*.142),.48,Color("f7e9ce"),lap_display);digit.rotation.y=PI if side<0 else 0.0
-	beam("BellPost",Vector3(.70,0,-.6),Vector3(.70,1.65,-.6),.055,mat("67777c"),jury_zone)
-	beam("BellBracket",Vector3(.70,1.65,-.6),Vector3(1.08,1.65,-.6),.055,mat("67777c"),jury_zone)
-	var bell:=MeshInstance3D.new();bell.name="FinishBell";var mesh:=CylinderMesh.new();mesh.top_radius=.09;mesh.bottom_radius=.20;mesh.height=.25;mesh.radial_segments=20
-	bell.mesh=mesh;bell.material_override=mat("bd9b4e",.55);bell.position=Vector3(1.08,1.48,-.6);jury_zone.add_child(bell)
-	beam("BellClapper",Vector3(1.08,1.45,-.6),Vector3(1.08,1.29,-.6),.035,mat("514e40"),jury_zone)
+	var post_top := Vector3(.70, 1.65, -.6)
+	var mount := Vector3(1.08, post_top.y, post_top.z)
+	var metal := mat("67777c")
+	beam("BellPost", Vector3(post_top.x, 0.0, post_top.z), post_top, .055, metal, jury_zone)
+	beam("BellBracket", post_top, mount, .055, metal, jury_zone)
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = .09; mesh.bottom_radius = .20; mesh.height = .25; mesh.radial_segments = 20
+	var bell := MeshInstance3D.new()
+	bell.name = "FinishBell"; bell.mesh = mesh; bell.material_override = mat("bd9b4e", .55)
+	bell.position = mount - Vector3.UP * mesh.height * .5
+	jury_zone.add_child(bell)
+	beam("BellClapper", bell.position, bell.position - Vector3.UP * .18, .035, mat("514e40"), jury_zone)
 
 func _hospitality_tables()->void:
 	for p in [Vector2(-5,24),Vector2(0,28),Vector2(5.2,25.5),Vector2(8.2,17),Vector2(8.1,9)]:

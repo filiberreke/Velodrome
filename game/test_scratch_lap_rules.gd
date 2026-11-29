@@ -33,5 +33,26 @@ func _initialize() -> void:
 	positions[3] = 749.5
 	rules.examine(positions, ends, 11.0)
 	assert(rules.credits[3] == 1)
+	# The front of the Gent bunch can lap a rider before its tail gets there.
+	# Both riders remain eligible for a second lap and repeat samples count once.
+	rules.LAP_M = 1000.0 / 6.0
+	rules.reset(5)
+	var lap: float = rules.LAP_M
+	positions = [500.0, 504.0, 508.0, 500.0 + lap - 3.0, 508.0 - lap + 3.0]
+	rules.examine(positions, ends, 20.0)
+	positions = [502.0, 506.0, 510.0, positions[3] + 4.0, positions[4]]
+	rules.examine(positions, ends, 21.0)
+	assert(rules.credits == [0, 0, 0, 1, -1])
+	assert(rules.events.size() == 2)
+	rules.examine(positions, ends, 22.0)
+	assert(rules.events.size() == 2)
+	positions = [502.0 + lap, 506.0 + lap, 510.0 + lap, positions[3] + 2.0 * lap, positions[4]]
+	rules.examine(positions, ends, 23.0)
+	assert(rules.credits == [0, 0, 0, 2, -2])
+	assert(rules.events.size() == 4)
+	# A rider two laps down can regain a lap by catching the same bunch.
+	positions[4] = positions[0] - lap + 1.0
+	rules.examine(positions, ends, 24.0)
+	assert(rules.credits[4] == -1 and rules.events.size() == 5)
 	print("SCRATCH_LAP_RULES_OK")
 	quit(0)

@@ -5,7 +5,10 @@ const LANE_SPACING := 0.60
 const LANES := [1.18, 1.78, 2.38, 2.98, 3.58, 4.18, 4.78, 5.38, 5.98, 6.58, 7.18]
 const MIN_GAP := 2.0
 const LATERAL_CLEARANCE := 0.55 # Adjacent 0.60 m lines remain separate.
+const LATERAL_CONTACT := LATERAL_CLEARANCE - 0.00001 # Shared by lane moves and the speed cap.
 const MERGE_GAP := MIN_GAP + 0.05
+const MERGE_REACTION_SECONDS := 0.25
+const MERGE_BRAKING_MPS2 := 2.0
 
 static func signed_gap(a: float, b: float, lap_length: float = 250.0) -> float:
 	return fposmod(b-a+lap_length*0.5,lap_length)-lap_length*0.5
@@ -14,14 +17,21 @@ static func leaves_safely(gap: float, relative_speed: float, duration: float, cl
 	var future := gap+relative_speed*duration
 	return gap*future>0.0 and minf(absf(gap),absf(future))>=clearance-0.00001
 
+static func can_merge(gap: float, relative_speed: float, duration: float) -> bool:
+	# The faster follower needs room to react and match the wheel ahead.
+	var closing_speed := maxf(0.0, -signf(gap) * relative_speed)
+	var reaction_distance := closing_speed * maxf(duration, MERGE_REACTION_SECONDS)
+	var braking_distance := closing_speed * closing_speed / (2.0 * MERGE_BRAKING_MPS2)
+	return absf(gap) >= MERGE_GAP + reaction_distance + braking_distance - 0.00001
+
 static func laterally_separate(a: float, a_next: float, b: float, b_next: float) -> bool:
 	var first := a-b; var last := a_next-b_next
-	return first*last>0.0 and minf(absf(first),absf(last))>=LATERAL_CLEARANCE-0.00001
+	return first * last > 0.0 and minf(absf(first), absf(last)) >= LATERAL_CONTACT
 
 static func moving_apart(a: float, a_next: float, b: float, b_next: float) -> bool:
 	# Recover from existing overlap without permitting a crossing through a rider.
 	var first := a-b; var last := a_next-b_next
-	return absf(first)<LATERAL_CLEARANCE and first*last>=0.0 and absf(last)>absf(first)+0.000001
+	return absf(first)<LATERAL_CONTACT and first*last>=0.0 and absf(last)>absf(first)+0.000001
 
 static func constrain_lanes(distances: Array[float], speeds: Array[float], previous: Array[float], requested: Array[float], done: Array[float], metrics: Array[float], dt: float, reserved: Dictionary = {}, reservation_seconds: float = 0.0, lap_length: float = 250.0) -> Array[float]:
 	var result: Array[float] = requested.duplicate()
@@ -54,11 +64,10 @@ static func constrain_lanes(distances: Array[float], speeds: Array[float], previ
 							result[a] = previous[a]
 						continue
 				var relative := reference_b - reference_a
-				var future := gap + relative * dt
-				if gap*future>0.0 and minf(absf(gap),absf(future))>=MERGE_GAP: continue
+				if can_merge(gap, relative, dt): continue
 				# Existing legal followers may move apart without a new-merge buffer.
 				var first: float = previous[a]-previous[b]; var last: float = result[a]-result[b]
-				if absf(first)<LATERAL_CLEARANCE and leaves_safely(gap,relative,dt): continue
+				if absf(first)<LATERAL_CONTACT and leaves_safely(gap,relative,dt): continue
 				if absf(last)>absf(first) and leaves_safely(gap,relative,dt): continue
 				# The group was accepted as one move. A new lateral request
 				# cannot enter its reserved corridor during the glide.

@@ -299,6 +299,71 @@ func test_reserved_corridor() -> void:
 	check(is_equal_approx(resolved[2], lanes[2]), "An outside rider cannot enter a close reserved corridor while the current merge gap still fits")
 	check(is_equal_approx(resolved[1], requested[1]), "The reservation progresses without displacing the outside rider")
 
+func test_close_cut_in() -> void:
+	for gap in [1.5, 2.4, 5.0]:
+		# A previously chosen AI lane is still locked when the player catches up.
+		var g := make_game([1.18, 1.74, 5.38, 5.98], [249.0, 249.0 + gap, 230.0, 230.0])
+		g.clock = 30.0
+		g.speeds.assign([12.0, 0.5, 12.0, 12.0])
+		g.baseline_speed = 12.0
+		g.x_ai.lane_targets[1] = g.LANES[0]
+		g.x_ai.lane_lock[1] = g.clock + 2.0
+		var minimum_speed := g.speeds[0]
+		for tick in range(36):
+			step(g, g.ELIMINATION_PHYSICS_STEP)
+			minimum_speed = minf(minimum_speed, g.speeds[0])
+		check(minimum_speed > 11.0, "A slow rider cutting in %.1f m ahead cannot abruptly brake the player (min %.2f m/s)" % [gap, minimum_speed])
+		check(g.distances[0] > g.distances[1], "Player can pass the slow rider on their own line")
+		check(g.lane_offsets[0] == g.LANES[0], "Player keeps manual steering during the pass")
+		g.free()
+
+func test_player_steers_into_slower_wheel() -> void:
+	for direction: int in [-1, 1]:
+		var start_lane := 1 if direction < 0 else 0
+		var target_lane := start_lane + direction
+		var g := make_game([Motion.LANES[start_lane], Motion.LANES[target_lane], 5.38, 5.98],
+			[249.0, 255.0, 230.0, 230.0], start_lane)
+		g.clock = 30.0
+		g.speeds.assign([12.0, 0.5, 12.0, 12.0])
+		g.baseline_speed = 12.0
+		g.x_ai.lane_lock[1] = g.clock + 2.0
+		g._steer_player(direction)
+		step(g, 0.1)
+		check(absf(g.lane_offsets[0] - g.lane_offsets[1]) >= Motion.LATERAL_CLEARANCE - 0.00001, "Unsafe player lane change waits outside the slower rider's corridor")
+		var minimum_speed := g.speeds[0]
+		for tick in range(90):
+			step(g, g.ELIMINATION_PHYSICS_STEP)
+			minimum_speed = minf(minimum_speed, g.speeds[0])
+		check(minimum_speed > 11.0, "Steering %d into slower traffic keeps the player rolling (min %.2f m/s)" % [direction, minimum_speed])
+		check(is_equal_approx(g.lane_offsets[0], g.LANES[target_lane]), "Steering %d completes once the player passes safely" % direction)
+		g.free()
+
+func test_blocked_lane_change_expires() -> void:
+	for direction: int in [-1, 1]:
+		# At the outside edge the obstruction cannot be displaced by a push.
+		var start_lane := 1 if direction < 0 else 9
+		var start: float = Motion.LANES[start_lane]
+		var target: float = Motion.LANES[start_lane + direction]
+		for seconds: int in [9, 10]:
+			var g := make_game([start, target, 3.58, 4.18], [60.0, 60.0, 45.0, 45.0], start_lane)
+			g.x_ai.lane_lock[1] = 20.0
+			g._steer_player(direction)
+			# Keep the obstruction alongside for a known amount of simulated riding time.
+			for tick in range(seconds * 60):
+				g._move_lanes(g.ELIMINATION_PHYSICS_STEP)
+			var blocked_offset := g.lane_offsets[0]
+			check((blocked_offset - start) * (blocked_offset - target) < 0.0, "Blocked lane change reaches only the edge of the occupied corridor")
+			g.distances[1] += 20.0
+			step(g, 0.6)
+			if seconds == 9:
+				check(is_equal_approx(g.lane_offsets[0], target), "A lane cleared before ten seconds still accepts the pending change")
+			else:
+				check(is_equal_approx(g.lane_offsets[0], blocked_offset), "A lane cleared after ten seconds never triggers the expired change")
+				g._steer_player(direction)
+				step(g, 0.6)
+				check(is_equal_approx(g.lane_offsets[0], target), "A fresh steering request works from the position where the old one expired")
+			g.free()
+
 func add_rider_visuals(g: Game) -> Array:
 	var visuals: Array = []
 	for i in range(g.rider_count):
@@ -346,6 +411,9 @@ func run() -> void:
 	test_frame_intervals()
 	test_recording_and_simultaneous_input()
 	test_reserved_corridor()
+	test_close_cut_in()
+	test_player_steers_into_slower_wheel()
+	test_blocked_lane_change_expires()
 	test_cascade_animation_roles()
 	print("ELIMINATION_PUSHING checks=", checks, " failures=", failures)
 	quit(int(failures > 0))

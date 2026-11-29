@@ -22,6 +22,7 @@ func run() -> void:
 		check(game.venue.id == "gent" and game.omnium_race.enabled(), "Discipline starts in Gent: " + stages[i])
 		game.broadcast_intro.finish(); game.demo_launch_watts = 320; game.watts = 320
 		game._begin_riding(); game._finish_neutral_start()
+		if i == 0: check_scratch_lap_display(game)
 		if i == 2: check(absf(game.elimination_rules.interval_m - game.LAP) < .001, "Short omnium eliminates every actual lap")
 		var ticks := 0
 		while not game._all_riders_finished() and ticks < 40000:
@@ -37,3 +38,23 @@ func run() -> void:
 	game.free(); await process_frame
 	print("GENT_OMNIUM_RACES_OK" if failures == 0 else "GENT_OMNIUM_RACES_FAILED %d" % failures)
 	quit(0 if failures == 0 else 1)
+
+func check_scratch_lap_display(game: Node3D) -> void:
+	var lap: float = game.LAP
+	var jury = game.scratch_rules
+	var before: Array[float] = [2.0 * lap - 11.0, lap - 2.0, lap - 3.0, lap - 4.0, lap - 5.0, lap - 6.0, lap - 7.0, lap - 8.0]
+	var after: Array[float] = before.duplicate()
+	var arrivals: Array[float] = game.finish_times.duplicate()
+	after[0] += 12.0
+	jury.advance(before, after, 1.0, 1.0, arrivals, game.race_laps)
+	check(jury.credits[0] == 1, "Scratch jury recognizes the player's lap gain")
+	game.arena.set_ranking(after)
+	for face in game.arena.infield.lap_display.get_children():
+		if face is Label3D: check(face.text == str(game.race_laps - 1), "Both faces count the first race lap at its credited passage")
+	before = after.duplicate()
+	after[1] += 5.0
+	jury.advance(before, after, 2.0, 1.0, arrivals, game.race_laps)
+	game.arena.set_ranking(after)
+	for face in game.arena.infield.lap_display.get_children():
+		if face is Label3D: check(face.text == str(game.race_laps - 1), "The bunch crossing the same race lap does not count twice")
+	jury.reset(game.rider_count)

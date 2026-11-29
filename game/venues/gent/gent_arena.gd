@@ -47,12 +47,15 @@ func _track() -> void:
 		var s: float=(float(i)+0.25)*venue.lap_length_m/20.0
 		sponsor_track(sponsors[i][0],s,5.1,sponsors[i][1],i)
 	var verts:=PackedVector3Array()
-	for i in 700:
-		var a: Vector3=track.at(venue.lap_length_m*float(i)/700.0,7.8)
-		var b: Vector3=track.at(venue.lap_length_m*float(i+1)/700.0,7.8)
+	# Match the wood ring's tessellation so the two meshes share the entire edge.
+	var steps := ceili(venue.lap_length_m * 5.0)
+	var edge: float = venue.track_outer_offset_m
+	for i in steps:
+		var a: Vector3 = track.at(venue.lap_length_m * float(i) / steps, edge)
+		var b: Vector3 = track.at(venue.lap_length_m * float(i + 1) / steps, edge)
 		verts.append_array(PackedVector3Array([a,b,a+Vector3.UP*0.90,b,b+Vector3.UP*0.90,a+Vector3.UP*0.90]))
 	surface("GentRedOuterBoarding",verts,mat(BOARDING_RED))
-	branding_ring("GentWhiteLogoRedOuterBoarding",7.76,.10,.68,28)
+	branding_ring("GentWhiteLogoRedOuterBoarding",edge - .04,.10,.68,28)
 func _hall() -> void:
 	box("GentFloor",Vector3(0,-0.24,0),Vector3(68,0.28,86),mat("343638"))
 	# A rectangular low ceiling, not the radial crown of Vélodrome.
@@ -158,7 +161,12 @@ func set_ranking(distances: Array) -> void:
 	for rank in mini(3, order.size()):
 		text += "%d  %s    " % [rank + 1, host_game._rider_name(order[rank])]
 	board.text = text
-	var progress: float = host_game._last_lap_progress() if host_game.race_mode in [0, 8] else float(distances.max())
-	var remaining := clampi(host_game.race_laps - floori(progress / venue.lap_length_m), 0, host_game.race_laps)
+	var completed: int
+	if host_game.race_mode == 0:
+		completed = host_game.scratch_rules.completed_laps
+	else:
+		var progress: float = host_game._last_lap_progress() if host_game.race_mode == 8 else float(distances.max())
+		completed = floori(progress / venue.lap_length_m)
+	var remaining := clampi(host_game.race_laps - completed, 0, host_game.race_laps)
 	for face in infield.lap_display.get_children():
 		if face is Label3D: face.text = str(remaining)

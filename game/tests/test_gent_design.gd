@@ -49,6 +49,11 @@ func run()->void:
 	check(not scene.arena.has_node("InfinityScreen") and scene.find_child("Rennersboxen",true,false)==null,"No automatic Vélodrome decor import")
 	check(scene.arena.seat_count>2000 and scene.arena.spectator_count>1000,"Own Gent terraces and crowd")
 	check(scene.arena.get_node("GentWhiteLogoRedOuterBoarding").get_meta("brand_panels")==28,"White Vélodrome logo on red repeats around the outer boarding")
+	var wood_vertices: PackedVector3Array = scene.arena.get_node("GentWood").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var boarding_vertices: PackedVector3Array = scene.arena.get_node("GentRedOuterBoarding").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(wood_vertices.size() == boarding_vertices.size(), "Wood and boarding use the same edge subdivisions")
+	for i in range(0, mini(wood_vertices.size(), boarding_vertices.size()), 6):
+		check(wood_vertices[i + 2] == boarding_vertices[i] and wood_vertices[i + 4] == boarding_vertices[i + 1], "Boarding shares the wood edge without a gap")
 	var floor_logo=scene.arena.infield.get_node("GentWhiteLogoInnerWalkway")
 	check(floor_logo.get_meta("brand_panels")==24,"White Vélodrome logo is painted on the inner apron floor")
 	check(scene.arena.infield.find_child("GentWhiteLogoRedInfieldBoarding",false,false)==null,"No advertisements hang in the infield fence")
@@ -88,6 +93,13 @@ func check_photo_layout(scene,track)->void:
 	var finish:Vector3=track.at(0.0,0.0)
 	check(absf(field.jury_zone.position.z-finish.z)<.01 and field.jury_zone.position.x>0,"Jury is beside the actual finish line")
 	check(field.jury_zone.has_node("FinishBell") and field.jury_zone.has_node("LapDisplayCantilever"),"Jury has a bell and cantilevered lap counter")
+	var bell: MeshInstance3D = field.jury_zone.get_node("FinishBell")
+	var post: MeshInstance3D = field.jury_zone.get_node("BellPost")
+	var bracket: MeshInstance3D = field.jury_zone.get_node("BellBracket")
+	var bell_top := bell.global_position + Vector3.UP * (bell.mesh as CylinderMesh).height * .5
+	var bracket_tip := bracket.to_global(Vector3(0, 0, -(bracket.mesh as BoxMesh).size.z * .5))
+	var post_top := post.to_global(Vector3(0, 0, -(post.mesh as BoxMesh).size.z * .5))
+	check(bell_top.is_equal_approx(bracket_tip) and post_top.is_equal_approx(bracket.global_position * 2.0 - bracket_tip), "Bell, bracket and post are connected")
 	var display:Vector3=field.lap_display.global_position
 	check(absf(display.x-finish.x)<.8 and absf(display.z-finish.z)<1.0 and display.y>2.7,"Small lap display hangs at the inner track edge by the finish")
 	check(field.press_zones.size()==2,"Two press areas in the near bend")

@@ -92,7 +92,9 @@ func box(label: String, p: Vector3, size3: Vector3, material: Material, parent: 
 	parent.add_child(n); return n
 func beam(label: String, a: Vector3, b: Vector3, width: float, material: Material, parent: Node3D = self) -> void:
 	var n := box(label, (a+b)*0.5, Vector3(width,width,a.distance_to(b)), material, parent)
-	n.look_at_from_position((a+b)*0.5,b,Vector3.UP if absf((b-a).normalized().y)<0.99 else Vector3.RIGHT)
+	# The endpoints and the box position are in the parent's coordinate system.
+	var direction := (b - a).normalized()
+	n.basis = Basis.looking_at(direction, Vector3.UP if absf(direction.y) < .99 else Vector3.RIGHT)
 func label3(text: String, p: Vector3, size: float, colour: Color, parent: Node3D = self) -> Label3D:
 	var n := Label3D.new(); n.text = text; n.font_size = 64; n.pixel_size = size/64.0
 	n.modulate = colour; n.outline_size = 0; n.position = p; parent.add_child(n); return n
