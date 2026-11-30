@@ -419,15 +419,20 @@ func _build_hub(layout: VBoxContainer) -> void:
 	personal_row.add_theme_constant_override("separation", 16)
 	hub_page.add_child(personal_row)
 	_personal_hub_tile(personal_row, "MENU_MY_RIDER", "MENU_CUSTOMISE_YOUR_RIDER_COMING_SOON", "rider")
-	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "PERFORMANCE_TILE_HINT", "palmares", show_performance)
-	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "RIDES_TILE_HINT", "rides", show_activity_history.bind("rides"))
+	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "PERFORMANCE_TILE_HINT", "performance_awards", show_performance)
+	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "RIDES_TILE_HINT", "ride_analysis", show_activity_history.bind("rides"))
 	for tile_row in [first_row, second_row, personal_row]:
 		for tile in tile_row.get_children():
 			var artwork: Control = tile.get_child(0).get_child(1)
-			artwork.custom_minimum_size = Vector2(280, 200)
+			var has_personal_preview: bool = tile.name in [&"PERFORMANCE_TITLE", &"MENU_MY_RIDES"]
+			artwork.custom_minimum_size = Vector2(280, 168 if has_personal_preview else 200)
 			artwork.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			for preview in artwork.get_children():
-				preview.custom_minimum_size = Vector2(280, 200)
+				preview.custom_minimum_size = artwork.custom_minimum_size
+			if has_personal_preview:
+				var title: Label = tile.get_child(0).get_child(0).get_child(0)
+				title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				title.add_theme_font_size_override("font_size", 30)
 	var gent_design := Button.new()
 	gent_design.name = "GentVenuePreview"
 	gent_design.text = "GENT_OPEN_PREVIEW"
