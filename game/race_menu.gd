@@ -703,7 +703,11 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	if node == workout_editor_page: focus = workout_editor_page.name_edit
 	if node == workout_play_page: focus = workout_play_page.start_button
 	if node == ftp_page: focus = ftp_page.start_button if not ftp_page.start_button.disabled else ftp_page.back_button
-	if focus != null: focus.grab_focus.call_deferred()
+	if focus != null:
+		var reference: WeakRef = weakref(focus)
+		(func():
+			var target := reference.get_ref() as Control
+			if target != null and target.is_visible_in_tree(): target.grab_focus()).call_deferred()
 
 func show_hub() -> void:
 	_show_section(0, "MENU_WELCOME_TO_VELODROME", hub_page)
@@ -1180,7 +1184,8 @@ func bridge_action(button: String) -> void:
 			else: dialog.canceled.emit()
 		return
 	if page == 20:
-		for option in performance_page.filters.values():
+		for option in performance_page.find_children("*", "OptionButton", true, false):
+			if not option.is_visible_in_tree(): continue
 			var popup: PopupMenu = option.get_popup()
 			if not popup.visible: continue
 			if button == "B": popup.hide()

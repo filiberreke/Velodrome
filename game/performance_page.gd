@@ -2,7 +2,8 @@ extends VBoxContainer
 
 const Style := preload("res://menu_theme.gd")
 const Catalog := preload("res://performance_catalog.gd")
-const Metrics := preload("res://activity_metrics.gd")
+const Dashboard := preload("res://ride_dashboard.gd")
+const Analysis := preload("res://ride_analysis.gd")
 const Records := preload("res://activity_records.gd")
 const PAGE_SIZE := 10
 
@@ -27,6 +28,18 @@ var detail_entry: Dictionary = {}
 var detail_origin: Control
 var detail_measurements := false
 var reset_dialog: ConfirmationDialog
+var ride_tools: HFlowContainer
+var ride_summary_panel: VBoxContainer
+var ride_summary_label: Label
+var ride_distribution: HFlowContainer
+var ride_search: LineEdit
+var ride_sort: OptionButton
+var ride_period: OptionButton
+var ride_stats := {}
+var ride_stats_folder := ""
+var analysis_generation := 0
+var dashboard: VBoxContainer
+const SORT_FIELDS := ["date", "duration_s", "distance_m", "avg_power_w", "intensity", "tss"]
 
 func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -36,11 +49,14 @@ func _ready() -> void:
 	listing = VBoxContainer.new()
 	listing.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(listing)
-	var filter_row := HBoxContainer.new()
+	_build_ride_tools()
+	var filter_row := HFlowContainer.new()
 	listing.add_child(filter_row)
 	for item in [["type", "PERFORMANCE_TYPE"], ["venue", "PERFORMANCE_VENUE"],
-		["difficulty", "PERFORMANCE_DIFFICULTY"], ["source", "PERFORMANCE_SOURCE"], ["context", "PERFORMANCE_CONTEXT"]]:
+		["difficulty", "PERFORMANCE_DIFFICULTY"], ["source", "PERFORMANCE_SOURCE"], ["context", "PERFORMANCE_CONTEXT"],
+		["intensity", "RIDES_INTENSITY"]]:
 		var box := VBoxContainer.new()
+		box.custom_minimum_size.x = 135
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		filter_row.add_child(box)
 		box.add_child(menu.label(item[1], 16))
@@ -76,6 +92,48 @@ func _ready() -> void:
 	uploads.changed.connect(_activity_changed)
 	detail.hide()
 
+func _build_ride_tools() -> void:
+	ride_summary_panel = VBoxContainer.new()
+	listing.add_child(ride_summary_panel)
+	var heading := HFlowContainer.new()
+	heading.add_theme_constant_override("h_separation", 14)
+	ride_summary_panel.add_child(heading)
+	heading.add_child(menu.label("RIDES_TRAINING_SUMMARY", 22, Style.BLUE))
+	ride_period = OptionButton.new()
+	heading.add_child(ride_period)
+	ride_period.item_selected.connect(func(_index): _update_ride_summary())
+	ride_summary_label = menu.label("", 18)
+	ride_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ride_summary_panel.add_child(ride_summary_label)
+	ride_distribution = HFlowContainer.new()
+	ride_distribution.add_theme_constant_override("h_separation", 12)
+	ride_summary_panel.add_child(ride_distribution)
+	ride_tools = HFlowContainer.new()
+	listing.add_child(ride_tools)
+	ride_search = LineEdit.new()
+	ride_search.name = "RideSearch"
+	ride_search.custom_minimum_size = Vector2(220, 42)
+	ride_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ride_search.clear_button_enabled = true
+	ride_search.text_changed.connect(func(_value): _changed_filter(0))
+	ride_tools.add_child(ride_search)
+	ride_sort = OptionButton.new()
+	ride_sort.name = "RideSort"
+	ride_sort.item_selected.connect(_changed_filter)
+	ride_tools.add_child(ride_sort)
+
+func _localize_ride_tools() -> void:
+	var period_selection := maxi(0, ride_period.selected)
+	var sort_selection := maxi(0, ride_sort.selected)
+	ride_period.clear()
+	for key in ["RIDES_7_DAYS", "RIDES_30_DAYS", "RIDES_YEAR"]: ride_period.add_item(tr(key))
+	ride_period.select(period_selection)
+	ride_sort.clear()
+	for key in ["RIDES_SORT_DATE", "RIDES_SORT_DURATION", "RIDES_SORT_DISTANCE", "RIDES_SORT_POWER", "RIDES_SORT_INTENSITY", "RIDES_SORT_TSS"]:
+		ride_sort.add_item(tr(key))
+	ride_sort.select(sort_selection)
+	ride_search.placeholder_text = tr("RIDES_SEARCH")
+
 func _button(parent: Node, title: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
@@ -92,6 +150,9 @@ func open(value: String) -> void:
 	listing.show()
 	var retain_filters := section == value
 	section = value
+	ride_tools.visible = section == "rides"
+	ride_summary_panel.visible = section == "rides"
+	if section == "rides": _localize_ride_tools()
 	back_button.text = _back_caption()
 	page_index = 0
 	_load_filters(retain_filters)
@@ -110,6 +171,9 @@ func _source_entries() -> Array:
 
 func _load_filters(retain_filters: bool) -> void:
 	entries = _source_entries()
+	if section == "rides" and ride_stats_folder != uploads.store.folder:
+		ride_stats.clear()
+		ride_stats_folder = uploads.store.folder
 	var types := {}
 	var venues := {}
 	var levels := {}
@@ -128,10 +192,101 @@ func _load_filters(retain_filters: bool) -> void:
 	_populate("difficulty", levels, retain_filters)
 	_populate("source", sources, retain_filters)
 	_populate("context", {"standalone":tr("PERFORMANCE_STANDALONE"), "omnium":tr("MENU_OMNIUM")}, retain_filters)
+	if section == "rides": _intensity_filter(retain_filters)
 	if section == "race" and not retain_filters:
 		filters.context.select(2 if filters.context.get_item_metadata(2) == "standalone" else 1)
 	filters.difficulty.get_parent().visible = section in ["race", "records"]
 	filters.context.get_parent().visible = section == "race"
+	filters.intensity.get_parent().visible = section == "rides"
+	analysis_generation += 1
+	if section == "rides": _scan_ride_stats.call_deferred(analysis_generation)
+
+func _intensity_filter(retain: bool) -> void:
+	var option: OptionButton = filters.intensity
+	var selected := maxi(0, option.selected) if retain else 0
+	option.clear()
+	option.add_item(tr("PERFORMANCE_ALL"))
+	for level in range(1, 6):
+		option.add_icon_item(preload("res://workout_intensity.gd").filter_icon(level), Dashboard.intensity_label(level))
+		option.set_item_metadata(level, level)
+	option.add_item(tr("PERFORMANCE_UNKNOWN"))
+	option.set_item_metadata(6, 0)
+	option.select(selected)
+
+func _ride_stats(entry: Dictionary) -> Dictionary:
+	var id := str(entry.id)
+	if not ride_stats.has(id):
+		var data: Dictionary = uploads.store.analysis_for(entry)
+		data.merge(entry)
+		ride_stats[id] = data
+	return ride_stats[id]
+
+func _scan_ride_stats(generation: int) -> void:
+	var deadline := Time.get_ticks_msec() + 6
+	for entry in entries:
+		if generation != analysis_generation or not is_visible_in_tree() or not listing.visible: return
+		_ride_stats(entry)
+		if Time.get_ticks_msec() >= deadline:
+			await get_tree().process_frame
+			deadline = Time.get_ticks_msec() + 6
+	if generation != analysis_generation or not is_visible_in_tree() or not listing.visible: return
+	_update_ride_summary()
+	if filters.intensity.selected > 0 or ride_sort.selected > 0:
+		var focused := get_viewport().gui_get_focus_owner()
+		var active_id := str(focused.get_meta("activity_id", "")) if is_instance_valid(focused) else ""
+		_render(false)
+		if not active_id.is_empty(): _restore_focus.call_deferred(_ride_row_focus(active_id))
+
+func _ride_row_focus(id: String) -> Control:
+	for cell in table.get_children():
+		if cell.get_meta("activity_id", "") == id: return cell
+	return back_button
+
+func _stamp(entry: Dictionary) -> float:
+	return float(entry.get("started_unix", entry.get("ended_unix", 0)))
+
+func _update_ride_summary() -> void:
+	if section != "rides": return
+	_clear(ride_distribution)
+	var period := maxi(0, ride_period.selected)
+	var now := Time.get_unix_time_from_system()
+	var start: float = now - [7, 30, 365][period] * 86400.0
+	var counts := [0, 0, 0, 0, 0, 0]
+	var count := 0
+	var tss_count := 0
+	var tss := 0.0
+	var distance := 0.0
+	var distance_count := 0
+	var duration := 0.0
+	var duration_count := 0
+	for entry in entries:
+		var stamp := _stamp(entry)
+		if stamp < start or stamp > now or not entry.get("final", true): continue
+		count += 1
+		if not ride_stats.has(str(entry.id)):
+			ride_summary_label.text = tr("RIDES_CALCULATING")
+			return
+		var stats: Dictionary = ride_stats[str(entry.id)]
+		counts[int(stats.get("intensity", 0))] += 1
+		if Analysis.number(stats.get("tss")):
+			tss_count += 1
+			tss += float(stats.tss)
+		if Analysis.number(stats.get("distance_m")):
+			distance_count += 1
+			distance += float(stats.distance_m)
+		if Analysis.number(stats.get("duration_s")):
+			duration_count += 1
+			duration += float(stats.duration_s)
+	ride_summary_label.text = tr("RIDES_PERIOD_TOTALS") % [count,
+		Catalog.record_value("finish_seconds", duration) if duration_count > 0 else "—",
+		tr("PERFORMANCE_KM") % (distance / 1000.0) if distance_count > 0 else "—",
+		tr("RIDES_DECIMAL") % tss if tss_count > 0 else "—", tss_count, count]
+	for level in range(1, 6):
+		var cell := HBoxContainer.new()
+		cell.add_child(Dashboard.intensity_icon(level))
+		cell.add_child(menu.label(str(counts[level]), 16))
+		ride_distribution.add_child(cell)
+	if counts[0] > 0: ride_distribution.add_child(menu.label(tr("RIDES_UNSCORED_COUNT") % counts[0], 16))
 
 func _populate(key: String, values: Dictionary, retain: bool) -> void:
 	var option: OptionButton = filters[key]
@@ -158,7 +313,14 @@ func _includes(entry: Dictionary) -> bool:
 	for key in filters:
 		if not filters[key].get_parent().visible: continue
 		var selected: Variant = filters[key].get_selected_metadata()
-		if selected != null and selected != values[key]: return false
+		if selected == null: continue
+		if key == "intensity":
+			if not ride_stats.has(str(entry.id)) or selected != int(ride_stats[str(entry.id)].get("intensity", 0)): return false
+		elif selected != values[key]: return false
+	if section == "rides" and not ride_search.text.strip_edges().is_empty():
+		var term := ride_search.text.strip_edges().to_lower()
+		return term in " ".join([Catalog.kind(entry), _training_title(entry), str(entry.get("title", "")),
+			Catalog.venue(str(entry.get("venue_id", ""))), _date(entry)]).to_lower()
 	return true
 
 func _changed_filter(_index: int) -> void:
@@ -177,15 +339,17 @@ func _clear(parent: Node) -> void:
 		parent.remove_child(child)
 		child.queue_free()
 
-func _render() -> void:
+func _render(reset_scroll: bool = true) -> void:
 	_clear(table)
-	scroll.set_deferred("scroll_vertical", 0)
+	if reset_scroll: scroll.set_deferred("scroll_vertical", 0)
 	var rows: Array = []
 	if section == "records":
 		rows = model.best(record_candidates).filter(func(record): return _includes(record.entry))
 	else:
 		rows = entries.filter(_includes)
 		rows.reverse()
+		if section == "rides" and ride_sort.selected > 0:
+			rows.sort_custom(_ride_before.bind(SORT_FIELDS[ride_sort.selected]))
 	var last_page := maxi(0, ceili(float(rows.size()) / PAGE_SIZE) - 1)
 	page_index = clampi(page_index, 0, last_page)
 	var headings := ["PERFORMANCE_DATE", "PERFORMANCE_TYPE", "PERFORMANCE_VENUE",
@@ -195,7 +359,7 @@ func _render() -> void:
 			"PERFORMANCE_CATEGORY", "PERFORMANCE_RESULT", ""]
 	elif section == "rides":
 		headings = ["PERFORMANCE_DATE", "PERFORMANCE_TYPE", "RECORDS_PAGE_DISTANCE",
-			"RIDES_AVG_POWER", "RIDES_PEAK_POWER", "RIDES_AVG_HEART_RATE", "PERFORMANCE_SOURCE", ""]
+			"RIDES_AVG_POWER", "RIDES_PEAK_POWER", "RIDES_AVG_HEART_RATE", "RIDES_INTENSITY", "RIDES_TSS", "PERFORMANCE_SOURCE", ""]
 	table.columns = headings.size()
 	if rows.is_empty():
 		table.columns = 1
@@ -203,7 +367,7 @@ func _render() -> void:
 	else:
 		for i in range(headings.size()):
 			var heading: String = headings[i]
-			_cell(tr(heading) if not heading.is_empty() else "", true, 1.0, section == "rides" and i in [2, 3, 4, 5])
+			_cell(tr(heading) if not heading.is_empty() else "", true, 1.0, section == "rides" and i in [2, 3, 4, 5, 7])
 		for value in rows.slice(page_index * PAGE_SIZE, (page_index + 1) * PAGE_SIZE):
 			if section == "records": _record_row(value)
 			elif section == "rides": _ride_row(value)
@@ -211,8 +375,20 @@ func _render() -> void:
 	previous.disabled = page_index == 0
 	next.disabled = page_index == last_page
 	page_label.text = tr("PERFORMANCE_PAGE") % [page_index + 1, last_page + 1]
+	if section == "rides":
+		page_label.text += " · " + tr("RIDES_MATCH_COUNT") % rows.size()
+		_update_ride_summary()
 
-func _cell(text: String, header: bool, weight: float = 1.0, right_aligned: bool = false) -> void:
+func _ride_before(a: Dictionary, b: Dictionary, key: String) -> bool:
+	var left: Variant = ride_stats.get(str(a.id), a).get(key)
+	var right: Variant = ride_stats.get(str(b.id), b).get(key)
+	var first := float(left) if Analysis.number(left) else -1.0
+	var second := float(right) if Analysis.number(right) else -1.0
+	if first != second: return first > second
+	if _stamp(a) != _stamp(b): return _stamp(a) > _stamp(b)
+	return str(a.id) > str(b.id)
+
+func _cell(text: String, header: bool, weight: float = 1.0, right_aligned: bool = false, min_width: float = 0.0) -> void:
 	var label: Label = menu.label(text, 16 if header else 18, Style.BLUE if header else Style.INK)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -224,7 +400,7 @@ func _cell(text: String, header: bool, weight: float = 1.0, right_aligned: bool 
 	if right_aligned: label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.tooltip_text = text
-	label.custom_minimum_size.y = 36
+	label.custom_minimum_size = Vector2(min_width, 36)
 	label.add_theme_stylebox_override("normal", Style.panel(Style.PALE if header else Style.PAPER, Color.TRANSPARENT, 8, 4))
 	table.add_child(label)
 
@@ -243,17 +419,21 @@ func _activity_row(entry: Dictionary) -> void:
 	_activity_details_button(entry)
 
 func _ride_row(entry: Dictionary) -> void:
-	var summary: Dictionary = uploads.store.ride_summary(entry)
+	var summary := _ride_stats(entry)
 	var kind := Catalog.kind(entry)
 	var name := _training_title(entry)
 	if not name.is_empty() and name != kind: kind += "\n" + name
-	_cell(_date(entry), false)
-	_cell(kind, false, 1.35)
+	_cell(_date(entry), false, 1.0, false, 216)
+	_cell(kind, false, 1.35, false, 186)
 	_cell(_measurement(summary, "distance_m", "PERFORMANCE_KM", 0.001), false, 1.0, true)
 	_cell(_measurement(summary, "avg_power_w", "PERFORMANCE_WATTS"), false, 1.0, true)
 	_cell(_measurement(summary, "max_power_w", "PERFORMANCE_WATTS"), false, 1.0, true)
 	_cell(_measurement(summary, "avg_heart_rate_bpm", "PERFORMANCE_BPM"), false, 1.0, true)
-	_cell(tr(Catalog.SOURCES[Catalog.source(entry)]), false)
+	var level := int(summary.get("intensity", 0))
+	if level > 0: table.add_child(Dashboard.intensity_icon(level))
+	else: _cell("—", false)
+	_cell(_measurement(summary, "tss", "RIDES_DECIMAL"), false, 1.0, true)
+	_cell(tr(Catalog.SOURCES[Catalog.source(entry)]), false, 1.0, false, 176)
 	_activity_details_button(entry)
 
 func _measurement(summary: Dictionary, key: String, format: String, scale: float = 1.0) -> String:
@@ -263,6 +443,7 @@ func _measurement(summary: Dictionary, key: String, format: String, scale: float
 
 func _activity_details_button(entry: Dictionary) -> void:
 	var button := _button(table, "PERFORMANCE_DETAILS", Callable())
+	button.set_meta("activity_id", entry.id)
 	button.pressed.connect(func(): show_detail(entry, button, section == "rides"))
 
 func _record_row(record: Dictionary) -> void:
@@ -331,7 +512,7 @@ func _summary(entry: Dictionary) -> PackedStringArray:
 		elif not str(entry.get("reason", "")).is_empty(): values.append(tr(str(entry.reason)))
 	return values
 
-func show_detail(entry: Dictionary, origin: Control, measurements: bool = false) -> void:
+func show_detail(entry: Dictionary, origin: Control, measurements: bool = false, initial_tab: int = 0) -> void:
 	listing.hide()
 	_clear(detail)
 	detail_id = str(entry.id)
@@ -339,7 +520,7 @@ func show_detail(entry: Dictionary, origin: Control, measurements: bool = false)
 	detail_origin = origin
 	detail_measurements = measurements
 	detail.show()
-	back_button.text = "PERFORMANCE_RESULT" if measurements and section != "rides" else "ERG_OVERVIEW"
+	back_button.text = "RIDES_BACK_TO_LIST" if section == "rides" else ("PERFORMANCE_RESULT" if measurements else "ERG_OVERVIEW")
 	var inner_scroll := ScrollContainer.new()
 	inner_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	inner_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -351,18 +532,20 @@ func show_detail(entry: Dictionary, origin: Control, measurements: bool = false)
 	inner_scroll.add_child(body)
 	var title := _training_title(entry)
 	if title.is_empty(): title = Catalog.kind(entry)
-	body.add_child(menu.label(title, 28, Style.BLUE))
-	var info := GridContainer.new()
-	info.columns = 2
-	body.add_child(info)
-	_detail_cell(info, "PERFORMANCE_DATE", _date(entry))
-	_detail_cell(info, "PERFORMANCE_TYPE", Catalog.kind(entry))
-	_detail_cell(info, "PERFORMANCE_VENUE", Catalog.venue(str(entry.get("venue_id", ""))))
-	_detail_cell(info, "PERFORMANCE_SOURCE", tr(Catalog.SOURCES[Catalog.source(entry)]))
 	var saved_activity: bool = not entry.get("legacy_record", false) and not entry.has("omnium_record")
 	if measurements:
-		_show_measurements(body, info, entry)
+		dashboard = Dashboard.new()
+		body.add_child(dashboard)
+		dashboard.setup(entry, uploads.store, title, _date(entry), " · ".join(_summary(entry)), initial_tab)
 	else:
+		body.add_child(menu.label(title, 28, Style.BLUE))
+		var info := GridContainer.new()
+		info.columns = 2
+		body.add_child(info)
+		_detail_cell(info, "PERFORMANCE_DATE", _date(entry))
+		_detail_cell(info, "PERFORMANCE_TYPE", Catalog.kind(entry))
+		_detail_cell(info, "PERFORMANCE_VENUE", Catalog.venue(str(entry.get("venue_id", ""))))
+		_detail_cell(info, "PERFORMANCE_SOURCE", tr(Catalog.SOURCES[Catalog.source(entry)]))
 		if entry.has("player_name"): _detail_cell(info, "OMNIUM_OMNIUM_PAGE_PLAYER", str(entry.player_name))
 		_detail_cell(info, "PERFORMANCE_RESULT", " · ".join(_summary(entry)))
 		if not str(entry.get("omnium_id", "")).is_empty(): _detail_cell(info, "MENU_OMNIUM", str(entry.omnium_id))
@@ -372,7 +555,14 @@ func show_detail(entry: Dictionary, origin: Control, measurements: bool = false)
 	if saved_activity:
 		var actions := preload("res://activity_actions.gd").new()
 		actions.activity_id = detail_id
-		body.add_child(actions)
+		if measurements:
+			var footer := HBoxContainer.new()
+			detail.add_child(footer)
+			_scroll_buttons(footer, inner_scroll)
+			actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			footer.add_child(actions)
+		else:
+			body.add_child(actions)
 	if section == "records" and not measurements:
 		_button(body, "PERFORMANCE_RESET", _confirm_reset.bind(entry))
 		if entry.has("omnium_record"):
@@ -380,40 +570,19 @@ func show_detail(entry: Dictionary, origin: Control, measurements: bool = false)
 				if str(tournament.id) == entry.omnium_record:
 					_button(body, "PERFORMANCE_OMNIUM_ARCHIVE", menu.show_omnium_archive.bind(tournament))
 					break
-	back_button.grab_focus.call_deferred()
+	_restore_focus.call_deferred(back_button)
 
-func _show_measurements(body: VBoxContainer, info: GridContainer, entry: Dictionary) -> void:
-	var samples: Array = uploads.store.samples_for(detail_id)
-	var summary := Metrics.summary(samples)
-	summary.merge(entry, true)
-	if summary.has("duration_s"): _detail_cell(info, "HISTORY_DURATION", Catalog.record_value("finish_seconds", summary.duration_s))
-	_detail_cell(info, "RECORDS_PAGE_DISTANCE", _measurement(summary, "distance_m", "PERFORMANCE_KM", 0.001))
-	var fields := [["game_speed_kmh", "PERFORMANCE_SPEED", "PERFORMANCE_KMH"], ["power_w", "PERFORMANCE_POWER", "PERFORMANCE_WATTS"],
-		["heart_rate_bpm", "PERFORMANCE_HEART_RATE", "PERFORMANCE_BPM"], ["cadence_rpm", "PERFORMANCE_CADENCE", "PERFORMANCE_RPM"]]
-	for row in fields:
-		var values := PackedStringArray()
-		if summary.has("avg_" + row[0]): values.append(tr("PERFORMANCE_AVERAGE") % (tr(row[2]) % float(summary["avg_" + row[0]])))
-		if summary.has("max_" + row[0]): values.append(tr("PERFORMANCE_MAXIMUM") % (tr(row[2]) % float(summary["max_" + row[0]])))
-		_detail_cell(info, row[1], " · ".join(values))
-	if not samples.is_empty() and Metrics.FIELDS.any(func(field): return summary.has("max_" + field)):
-		var graph := preload("res://training_graph.gd").new()
-		body.add_child(graph)
-		graph.set_samples(samples)
-	body.add_child(menu.label("RIDES_BEST_POWER", 22, Style.BLUE))
-	var best: Dictionary = entry.best_power_w if entry.has("best_power_w") else Metrics.best_average_power(samples)
-	var windows := HBoxContainer.new()
-	windows.name = "RideBestPower"
-	body.add_child(windows)
-	for seconds in Metrics.POWER_WINDOWS:
-		var panel := PanelContainer.new()
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.add_theme_stylebox_override("panel", Style.panel(Style.PAPER, Style.LINE, 10, 8))
-		windows.add_child(panel)
-		var metrics := VBoxContainer.new()
-		panel.add_child(metrics)
-		var duration := tr("RIDES_SECONDS") % seconds if seconds < 60 else tr("RIDES_MINUTES") % (seconds / 60)
-		metrics.add_child(menu.label(duration, 16, Style.MUTED))
-		metrics.add_child(menu.label(_measurement(best, str(seconds), "PERFORMANCE_WATTS"), 22))
+func _scroll_buttons(footer: HBoxContainer, container: ScrollContainer) -> void:
+	var buttons := HBoxContainer.new()
+	footer.add_child(buttons)
+	var up := _button(buttons, "↑", func(): container.scroll_vertical -= roundi(container.size.y * 0.75))
+	var down := _button(buttons, "↓", func(): container.scroll_vertical += roundi(container.size.y * 0.75))
+	up.tooltip_text = "RIDES_SCROLL_UP"
+	down.tooltip_text = "RIDES_SCROLL_DOWN"
+	var bar := container.get_v_scroll_bar()
+	var update := func(): buttons.visible = bar.max_value > bar.page + 1
+	buttons.hide()
+	bar.changed.connect(update)
 
 func _detail_cell(info: GridContainer, caption: String, value: String) -> void:
 	if value.is_empty(): return
@@ -458,12 +627,10 @@ func go_back() -> void:
 		detail.hide()
 		listing.show()
 		back_button.text = _back_caption()
-		var row := detail_origin.get_index() if is_instance_valid(detail_origin) else -1
+		var id := str(detail_entry.id)
 		_load_filters(true)
 		_render()
-		var target: Control = table.get_child(row) if row >= 0 and row < table.get_child_count() else back_button
-		if target.focus_mode == Control.FOCUS_NONE: target = back_button
-		_restore_focus.call_deferred(target)
+		_restore_focus.call_deferred(_ride_row_focus(id))
 	elif section == "race": menu.show_performance_races()
 	elif section == "rides": menu.show_hub()
 	else: menu.show_performance()
@@ -471,7 +638,8 @@ func go_back() -> void:
 func _restore_focus(target: Control) -> void:
 	if is_instance_valid(target) and target.is_visible_in_tree(): target.grab_focus()
 
-func _activity_changed(_id: String) -> void:
+func _activity_changed(id: String) -> void:
+	ride_stats.erase(id)
 	if not is_visible_in_tree() or not listing.visible: return
 	_load_filters(true)
 	_render()
@@ -479,7 +647,8 @@ func _activity_changed(_id: String) -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_TRANSLATION_CHANGED or not is_node_ready() or not is_visible_in_tree(): return
 	if detail.visible and not detail_entry.is_empty():
-		show_detail(detail_entry, detail_origin, detail_measurements)
+		show_detail(detail_entry, detail_origin, detail_measurements, dashboard.active_tab if detail_measurements and is_instance_valid(dashboard) else 0)
 	elif listing.visible:
+		if section == "rides": _localize_ride_tools()
 		_load_filters(true)
 		_render()

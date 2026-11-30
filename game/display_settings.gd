@@ -35,6 +35,7 @@ var fullscreen_check: CheckButton
 var rider_name_input: LineEdit
 var rider_weight_input: SpinBox
 var rider_ftp_input: SpinBox
+var rider_max_hr_input: SpinBox
 const Appearance = preload("res://player_appearance.gd")
 var appearance
 var keyboard_settings: Control
@@ -140,6 +141,7 @@ func _save_rider_profile() -> void:
 	var cfg := ConfigFile.new()
 	preload("res://config_paths.gd").load_user(cfg,"rider_profile.cfg")
 	if rider_ftp_input != null: cfg.set_value("rider","ftp_w",roundi(rider_ftp_input.value))
+	cfg.set_value("rider", "hr_max_bpm", roundi(rider_max_hr_input.value))
 	cfg.set_value("rider", "name", get_parent().get("player_display_name"))
 	cfg.set_value("rider", "weight_kg", get_parent().get("player_weight_kg"))
 	cfg.save(preload("res://config_paths.gd").user_path("rider_profile.cfg"))
@@ -257,6 +259,14 @@ func _build_menu() -> void:
 	rider_ftp_input.step = 1
 	rider_ftp_input.value = preload("res://player_profile.gd").new().ftp()
 	box.add_child(rider_ftp_input)
+	var hr_label := Label.new()
+	hr_label.text = "RIDES_HR_MAX_PROFILE"
+	box.add_child(hr_label)
+	rider_max_hr_input = SpinBox.new()
+	rider_max_hr_input.min_value = 0
+	rider_max_hr_input.max_value = 250
+	rider_max_hr_input.value = preload("res://player_profile.gd").new().analysis_references().get("hr_max_bpm", 0)
+	box.add_child(rider_max_hr_input)
 	_build_appearance_controls(box, player_tab)
 	var display_tab := HBoxContainer.new()
 	display_tab.name = "Beeld"
@@ -515,6 +525,7 @@ func _select_id(choice: OptionButton, id: String) -> void:
 
 func _sync_appearance_controls() -> void:
 	rider_ftp_input.value = preload("res://player_profile.gd").new().ftp()
+	rider_max_hr_input.value = preload("res://player_profile.gd").new().analysis_references().get("hr_max_bpm", 0)
 	rider_name_input.text = str(get_parent().get("player_display_name"))
 	rider_weight_input.value = float(get_parent().get("player_weight_kg"))
 	_select_id(suit_choice, appearance.suit_id)

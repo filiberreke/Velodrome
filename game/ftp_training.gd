@@ -64,6 +64,7 @@ var upload_button: Button
 var upload_status := ""
 var selected_activity: Dictionary = {}
 var activity_venue: Dictionary = {}
+var activity_analysis_references := {}
 var activity_samples: Array[Dictionary] = []
 var activity_distance := 0.0
 var activity_started_unix := 0
@@ -84,6 +85,7 @@ func _complete_activity() -> void:
 	if not selected_activity.is_empty() or activity_samples.size() < 2: return
 	selected_activity = {"version":1,"started_local":activity_started_local,"id":"ftp_%d" % activity_started_unix + "_%08x" % randi(),"kind":"ftp_test","demo":activity_virtual,"training_title_key":"FTP_20_MINUTE_FTP" if twenty_mode else "MENU_FTP_RAMP_TEST_2","title":String(TranslationServer.translate("FTP_20_MINUTE_FTP")) if twenty_mode else String(TranslationServer.translate("MENU_FTP_RAMP_TEST_2")),"reason":test.reason,"started_unix":activity_started_unix,"duration_s":float(activity_samples[-1].time_s),"distance_m":activity_distance,"samples":activity_samples.duplicate(true),"ftp_w":test.ftp(),"ftp_reference_w":player_profile.ftp()}
 	selected_activity.merge(activity_venue)
+	selected_activity["analysis_references"] = activity_analysis_references
 	selected_activity["power_source"] = activity_power_source()
 	selected_activity["demo"] = activity_power_mask & 3 == 2
 	var store := preload("res://training_store.gd").new()
@@ -220,6 +222,7 @@ func begin() -> void:
 	activity_samples.clear()
 	activity_distance = 0.0
 	activity_started_unix = int(Time.get_unix_time_from_system())
+	activity_analysis_references = player_profile.analysis_references()
 	activity_power_mask = 0
 	activity_started_local = Time.get_datetime_string_from_system().replace("T"," ")
 	if twenty_mode:
@@ -394,6 +397,7 @@ func _begin_twenty() -> void:
 	ramp_samples.clear()
 	activity_distance = 0.0
 	activity_started_unix = int(Time.get_unix_time_from_system())
+	activity_analysis_references = player_profile.analysis_references()
 	activity_power_mask = 0
 	var now := now_s()
 	if test.running() or twenty_warmup or not _twenty_fresh(now) or not release_complete(): return

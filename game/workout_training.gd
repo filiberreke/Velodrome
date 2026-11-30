@@ -53,6 +53,7 @@ func begin() -> void:
 	reset_session(now,trainer)
 	ramp_chart_start = session_now(now)
 	activity_started_unix = int(Time.get_unix_time_from_system())
+	activity_analysis_references = player_profile.analysis_references()
 	activity_power_mask = 0
 	activity_started_local = Time.get_datetime_string_from_system().replace("T"," ")
 	upload_status = ""
@@ -125,6 +126,7 @@ func finish(message: String) -> void:
 		}
 		var archive := preload("res://training_store.gd").new()
 		activity.merge(activity_venue)
+		activity["analysis_references"] = activity_analysis_references
 		selected_activity = activity
 		upload_status = String(TranslationServer.translate("FTP_TRAINING_SAVED_LOCALLY")) if archive.save(activity) else archive.error
 

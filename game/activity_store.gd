@@ -6,11 +6,9 @@ var indexed_folder := ""
 var index: Dictionary = {}
 var ordered: Array[Dictionary] = []
 var index_dirty := true
-var ride_summary_folder := ""
-var ride_summaries := {}
 
 const Metrics := preload("res://activity_metrics.gd")
-const RIDE_FIELDS := ["distance_m", "avg_power_w", "max_power_w", "avg_heart_rate_bpm"]
+const Analysis := preload("res://ride_analysis.gd")
 
 func path(id: String, extension: String = "json") -> String:
 	if id.is_empty() or id != id.validate_filename() or id.contains(".."): return ""
@@ -60,6 +58,7 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 	activity.merge({"version":1, "status":"unavailable", "upload_id":"", "activity_id":"", "attempts":0, "retry_at":0}, true)
 	activity.merge(Metrics.summary(samples))
 	if not samples.is_empty():
+		if not save_samples(id, samples) and metadata.get("training_history", false): return {}
 		activity["has_metrics_summary"] = true
 		if activity.get("final", true):
 			activity["best_power_w"] = Metrics.best_average_power(samples)
@@ -86,8 +85,11 @@ func _write_payload(filename: String, payload: PackedByteArray) -> bool:
 	return result == OK and DirAccess.rename_absolute(filename + ".tmp", filename) == OK
 
 func save_samples(id: String, samples: Array) -> bool:
-	ride_summaries.erase(id)
-	return _write_payload(path(id, "samples"), JSON.stringify(samples).to_utf8_buffer())
+	var filename := path(id, "samples")
+	if filename.is_empty(): return false
+	var written := _write_payload(filename, JSON.stringify(samples).to_utf8_buffer())
+	if written and FileAccess.file_exists(path(id, "analysis")): DirAccess.remove_absolute(path(id, "analysis"))
+	return written
 
 func samples_for(id: String) -> Array:
 	if FileAccess.file_exists(path(id, "samples")):
@@ -95,22 +97,35 @@ func samples_for(id: String) -> Array:
 		if data is Array: return data
 	return Metrics.fit_samples(path(id, "fit"))
 
-func ride_summary(entry: Dictionary) -> Dictionary:
-	if entry.get("has_metrics_summary", false) or RIDE_FIELDS.all(func(field): return entry.has(field)):
-		return entry
-	if ride_summary_folder != folder:
-		ride_summary_folder = folder
-		ride_summaries.clear()
-	var id := str(entry.id)
-	if not ride_summaries.has(id):
-		var measured := Metrics.summary(samples_for(id))
-		var metrics := {}
-		for field in RIDE_FIELDS:
-			if measured.has(field): metrics[field] = measured[field]
-		ride_summaries[id] = metrics
-	var result: Dictionary = ride_summaries[id].duplicate()
-	result.merge(entry, true)
-	return result
+func analysis_for(entry: Dictionary, samples: Variant = null, with_curve: bool = false) -> Dictionary:
+	var id := str(entry.get("id", ""))
+	var filename := path(id, "analysis")
+	if filename.is_empty(): return {}
+	var signature := [Analysis.VERSION, Analysis.references(entry), entry.get("power_source"),
+		entry.get("demo", false), entry.get("duration_s"), entry.get("best_power_w", {})]
+	for extension in ["samples", "fit"]:
+		var source := path(id, extension)
+		if FileAccess.file_exists(source):
+			var file := FileAccess.open(source, FileAccess.READ)
+			signature.append([FileAccess.get_modified_time(source), file.get_length() if file != null else -1])
+		else:
+			signature.append(null)
+	var key := JSON.stringify(signature).sha256_text()
+	var data := {}
+	var cached_summary := false
+	if FileAccess.file_exists(filename):
+		var cached: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename))
+		if cached is Dictionary and cached.get("key") == key and cached.get("data") is Dictionary:
+			if not with_curve or cached.data.has("curve"): return cached.data
+			data = cached.data
+			cached_summary = true
+	var readings: Array = samples_for(id) if samples == null else samples
+	if not cached_summary: data = Analysis.calculate(entry, readings)
+	if with_curve:
+		data["curve"] = Metrics.best_average_power(readings, Analysis.WINDOWS)
+		data.curve.merge(entry.get("best_power_w", {}))
+	_write_payload(filename, JSON.stringify({"key":key, "data":data}).to_utf8_buffer())
+	return data
 
 func all() -> Array[Dictionary]:
 	if indexed_folder != folder:
