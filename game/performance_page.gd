@@ -1,6 +1,6 @@
 extends VBoxContainer
 
-const Style := preload("res://menu_theme.gd")
+const Style := preload("res://ride_analysis_theme.gd")
 const Catalog := preload("res://performance_catalog.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
 const Analysis := preload("res://ride_analysis.gd")
@@ -31,6 +31,7 @@ var reset_dialog: ConfirmationDialog
 var ride_tools: HFlowContainer
 var ride_summary_panel: VBoxContainer
 var ride_summary_label: Label
+var ride_summary_values: HFlowContainer
 var ride_distribution: HFlowContainer
 var ride_search: LineEdit
 var ride_sort: OptionButton
@@ -42,15 +43,18 @@ var dashboard: VBoxContainer
 const SORT_FIELDS := ["date", "duration_s", "distance_m", "avg_power_w", "intensity", "tss"]
 
 func _ready() -> void:
+	theme = Style.create()
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	uploads = get_node("/root/ActivityUploads")
 	model = Records.new(uploads.store)
 	model.pursuit = menu.records_store
 	listing = VBoxContainer.new()
 	listing.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	listing.add_theme_constant_override("separation", 13)
 	add_child(listing)
 	_build_ride_tools()
 	var filter_row := HFlowContainer.new()
+	filter_row.add_theme_constant_override("h_separation", 12)
 	listing.add_child(filter_row)
 	for item in [["type", "PERFORMANCE_TYPE"], ["venue", "PERFORMANCE_VENUE"],
 		["difficulty", "PERFORMANCE_DIFFICULTY"], ["source", "PERFORMANCE_SOURCE"], ["context", "PERFORMANCE_CONTEXT"],
@@ -59,11 +63,11 @@ func _ready() -> void:
 		box.custom_minimum_size.x = 135
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		filter_row.add_child(box)
-		box.add_child(menu.label(item[1], 16))
+		box.add_child(menu.label(item[1], 15, Style.MUTED))
 		var option := OptionButton.new()
 		option.fit_to_longest_item = false
 		option.clip_text = true
-		option.custom_minimum_size.y = 42
+		option.custom_minimum_size.y = 36
 		box.add_child(option)
 		filters[item[0]] = option
 		option.item_selected.connect(_changed_filter)
@@ -74,16 +78,20 @@ func _ready() -> void:
 	listing.add_child(scroll)
 	table = GridContainer.new()
 	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	table.add_theme_constant_override("h_separation", 10)
-	table.add_theme_constant_override("v_separation", 5)
+	table.add_theme_constant_override("h_separation", 22)
+	table.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(table)
 	var paging := HBoxContainer.new()
-	paging.alignment = BoxContainer.ALIGNMENT_CENTER
+	paging.alignment = BoxContainer.ALIGNMENT_END
+	paging.add_theme_constant_override("separation", 12)
 	listing.add_child(paging)
 	previous = _button(paging, "PERFORMANCE_PREVIOUS", _turn.bind(-1))
-	page_label = menu.label("", 18)
+	page_label = menu.label("", 15, Style.MUTED)
+	page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	paging.add_child(page_label)
 	next = _button(paging, "PERFORMANCE_NEXT", _turn.bind(1))
+	Style.quiet_button(previous)
+	Style.quiet_button(next)
 	detail = VBoxContainer.new()
 	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(detail)
@@ -94,25 +102,33 @@ func _ready() -> void:
 
 func _build_ride_tools() -> void:
 	ride_summary_panel = VBoxContainer.new()
+	ride_summary_panel.add_theme_constant_override("separation", 6)
 	listing.add_child(ride_summary_panel)
 	var heading := HFlowContainer.new()
 	heading.add_theme_constant_override("h_separation", 14)
 	ride_summary_panel.add_child(heading)
-	heading.add_child(menu.label("RIDES_TRAINING_SUMMARY", 22, Style.BLUE))
+	var summary_title: Label = menu.label("RIDES_TRAINING_SUMMARY", 22, Style.INK)
+	summary_title.add_theme_font_override("font", Style.strong())
+	summary_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heading.add_child(summary_title)
 	ride_period = OptionButton.new()
 	heading.add_child(ride_period)
 	ride_period.item_selected.connect(func(_index): _update_ride_summary())
-	ride_summary_label = menu.label("", 18)
+	ride_summary_values = HFlowContainer.new()
+	ride_summary_values.add_theme_constant_override("h_separation", 40)
+	ride_summary_panel.add_child(ride_summary_values)
+	ride_summary_label = menu.label("", 14, Style.MUTED)
 	ride_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ride_summary_panel.add_child(ride_summary_label)
 	ride_distribution = HFlowContainer.new()
 	ride_distribution.add_theme_constant_override("h_separation", 12)
 	ride_summary_panel.add_child(ride_distribution)
 	ride_tools = HFlowContainer.new()
+	ride_tools.add_theme_constant_override("h_separation", 12)
 	listing.add_child(ride_tools)
 	ride_search = LineEdit.new()
 	ride_search.name = "RideSearch"
-	ride_search.custom_minimum_size = Vector2(220, 42)
+	ride_search.custom_minimum_size = Vector2(220, 38)
 	ride_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ride_search.clear_button_enabled = true
 	ride_search.text_changed.connect(func(_value): _changed_filter(0))
@@ -207,7 +223,7 @@ func _intensity_filter(retain: bool) -> void:
 	option.clear()
 	option.add_item(tr("PERFORMANCE_ALL"))
 	for level in range(1, 6):
-		option.add_icon_item(preload("res://workout_intensity.gd").filter_icon(level), Dashboard.intensity_label(level))
+		option.add_item("%s · %s" % [tr("RIDES_INTENSITY_SCORE") % level, Dashboard.intensity_label(level)])
 		option.set_item_metadata(level, level)
 	option.add_item(tr("PERFORMANCE_UNKNOWN"))
 	option.set_item_metadata(6, 0)
@@ -248,6 +264,7 @@ func _stamp(entry: Dictionary) -> float:
 func _update_ride_summary() -> void:
 	if section != "rides": return
 	_clear(ride_distribution)
+	_clear(ride_summary_values)
 	var period := maxi(0, ride_period.selected)
 	var now := Time.get_unix_time_from_system()
 	var start: float = now - [7, 30, 365][period] * 86400.0
@@ -277,16 +294,26 @@ func _update_ride_summary() -> void:
 		if Analysis.number(stats.get("duration_s")):
 			duration_count += 1
 			duration += float(stats.duration_s)
-	ride_summary_label.text = tr("RIDES_PERIOD_TOTALS") % [count,
-		Catalog.record_value("finish_seconds", duration) if duration_count > 0 else "—",
-		tr("PERFORMANCE_KM") % (distance / 1000.0) if distance_count > 0 else "—",
-		tr("RIDES_DECIMAL") % tss if tss_count > 0 else "—", tss_count, count]
+	for stat in [
+		["RIDES_ACTIVITY_COUNT", str(count)],
+		["HISTORY_DURATION", Catalog.record_value("finish_seconds", duration) if duration_count > 0 else "—"],
+		["RECORDS_PAGE_DISTANCE", tr("PERFORMANCE_KM") % (distance / 1000.0) if distance_count > 0 else "—"],
+		["RIDES_TOTAL_TSS", tr("RIDES_DECIMAL") % tss if tss_count > 0 else "—"],
+	]:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 2)
+		ride_summary_values.add_child(column)
+		column.add_child(menu.label(tr(stat[0]).to_upper(), 13, Style.MUTED))
+		var reading: Label = menu.label(stat[1], 25, Style.INK)
+		reading.add_theme_font_override("font", Style.numbers())
+		column.add_child(reading)
+	ride_summary_label.text = tr("RIDES_TSS_COVERAGE") % [tss_count, count]
+	ride_distribution.add_child(menu.label("RIDES_INTENSITY", 14, Style.MUTED))
 	for level in range(1, 6):
-		var cell := HBoxContainer.new()
-		cell.add_child(Dashboard.intensity_icon(level))
-		cell.add_child(menu.label(str(counts[level]), 16))
+		var cell: Label = menu.label("%s: %d" % [tr("RIDES_INTENSITY_SCORE") % level, counts[level]], 14, Style.INK)
+		cell.tooltip_text = Dashboard.intensity_label(level)
 		ride_distribution.add_child(cell)
-	if counts[0] > 0: ride_distribution.add_child(menu.label(tr("RIDES_UNSCORED_COUNT") % counts[0], 16))
+	if counts[0] > 0: ride_distribution.add_child(menu.label(tr("RIDES_UNSCORED_COUNT") % counts[0], 14, Style.MUTED))
 
 func _populate(key: String, values: Dictionary, retain: bool) -> void:
 	var option: OptionButton = filters[key]
@@ -389,19 +416,20 @@ func _ride_before(a: Dictionary, b: Dictionary, key: String) -> bool:
 	return str(a.id) > str(b.id)
 
 func _cell(text: String, header: bool, weight: float = 1.0, right_aligned: bool = false, min_width: float = 0.0) -> void:
-	var label: Label = menu.label(text, 16 if header else 18, Style.BLUE if header else Style.INK)
+	var label: Label = menu.label(text.to_upper() if header else text, 14 if header else 17, Style.MUTED if header else Style.INK)
+	if header: label.add_theme_font_override("font", Style.strong())
+	elif right_aligned: label.add_theme_font_override("font", Style.numbers())
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	label.size_flags_stretch_ratio = weight
-	if weight > 1.0:
+	if header or weight > 1.0:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.max_lines_visible = 2
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if right_aligned: label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.tooltip_text = text
-	label.custom_minimum_size = Vector2(min_width, 36)
-	label.add_theme_stylebox_override("normal", Style.panel(Style.PALE if header else Style.PAPER, Color.TRANSPARENT, 8, 4))
+	label.custom_minimum_size = Vector2(min_width, 34)
 	table.add_child(label)
 
 func _activity_row(entry: Dictionary) -> void:
@@ -422,16 +450,16 @@ func _ride_row(entry: Dictionary) -> void:
 	var summary := _ride_stats(entry)
 	var kind := Catalog.kind(entry)
 	var name := _training_title(entry)
-	if not name.is_empty() and name != kind: kind += "\n" + name
+	if not name.is_empty() and name != kind: kind += " · " + name
 	_cell(_date(entry), false, 1.0, false, 216)
-	_cell(kind, false, 1.35, false, 186)
+	_cell(kind, false, 1.0, false, 238)
 	_cell(_measurement(summary, "distance_m", "PERFORMANCE_KM", 0.001), false, 1.0, true)
 	_cell(_measurement(summary, "avg_power_w", "PERFORMANCE_WATTS"), false, 1.0, true)
 	_cell(_measurement(summary, "max_power_w", "PERFORMANCE_WATTS"), false, 1.0, true)
 	_cell(_measurement(summary, "avg_heart_rate_bpm", "PERFORMANCE_BPM"), false, 1.0, true)
 	var level := int(summary.get("intensity", 0))
-	if level > 0: table.add_child(Dashboard.intensity_icon(level))
-	else: _cell("—", false)
+	_cell(tr("RIDES_INTENSITY_SCORE") % level if level > 0 else "—", false)
+	table.get_child(-1).tooltip_text = Dashboard.intensity_label(level)
 	_cell(_measurement(summary, "tss", "RIDES_DECIMAL"), false, 1.0, true)
 	_cell(tr(Catalog.SOURCES[Catalog.source(entry)]), false, 1.0, false, 176)
 	_activity_details_button(entry)
@@ -442,7 +470,10 @@ func _measurement(summary: Dictionary, key: String, format: String, scale: float
 	return tr(format) % (float(value) * scale)
 
 func _activity_details_button(entry: Dictionary) -> void:
-	var button := _button(table, "PERFORMANCE_DETAILS", Callable())
+	var button := _button(table, tr("PERFORMANCE_DETAILS") + "  →", Callable())
+	Style.quiet_button(button)
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button.custom_minimum_size.y = 36
 	button.set_meta("activity_id", entry.id)
 	button.pressed.connect(func(): show_detail(entry, button, section == "rides"))
 
@@ -538,7 +569,7 @@ func show_detail(entry: Dictionary, origin: Control, measurements: bool = false,
 		body.add_child(dashboard)
 		dashboard.setup(entry, uploads.store, title, _date(entry), " · ".join(_summary(entry)), initial_tab)
 	else:
-		body.add_child(menu.label(title, 28, Style.BLUE))
+		body.add_child(menu.label(title, 28, Style.INK))
 		var info := GridContainer.new()
 		info.columns = 2
 		body.add_child(info)

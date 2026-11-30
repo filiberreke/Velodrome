@@ -2,18 +2,21 @@ extends Control
 
 signal selection_changed(start: float, end: float)
 
-const Style := preload("res://menu_theme.gd")
+const Style := preload("res://ride_analysis_theme.gd")
+const MenuStyle := preload("res://menu_theme.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const Metrics := preload("res://activity_metrics.gd")
 const SERIES := [
-	["power_w", "PERFORMANCE_POWER", "W", Color("986b29")],
-	["heart_rate_bpm", "PERFORMANCE_HEART_RATE", "bpm", Color("b03f52")],
-	["game_speed_kmh", "PERFORMANCE_SPEED", "km/h", Color("2c5889")],
-	["cadence_rpm", "PERFORMANCE_CADENCE", "rpm", Color("2b8063")],
+	["power_w", "PERFORMANCE_POWER", "W", Style.POWER],
+	["heart_rate_bpm", "PERFORMANCE_HEART_RATE", "bpm", Style.HEART],
+	["game_speed_kmh", "PERFORMANCE_SPEED", "COMMON_SPEED_UNIT", Style.SPEED],
+	["cadence_rpm", "PERFORMANCE_CADENCE", "rpm", Style.CADENCE],
 ]
-const LANE := 94.0
-const LANE_TOP := 28.0
-const LANE_BOTTOM := 79.0
+const LANE := 86.0
+const LANE_TOP := 12.0
+const LANE_BOTTOM := 72.0
+const LABEL_RAIL := 166.0
+const SCALE_RAIL := 64.0
 
 var samples: Array = []
 var enabled := [true, true, true, true]
@@ -110,11 +113,14 @@ func select_time_range(start: float, end: float) -> void:
 	_select(clampf(start - origin, 0, axis[-1]), clampf(end - origin, 0, axis[-1]))
 	zoom_selection()
 
+func _plot_width() -> float:
+	return maxf(1.0, size.x - LABEL_RAIL - SCALE_RAIL)
+
 func _x(value: float) -> float:
-	return 14.0 + (value - view.x) / (view.y - view.x) * maxf(1, size.x - 28.0)
+	return LABEL_RAIL + (value - view.x) / (view.y - view.x) * _plot_width()
 
 func _at(x: float) -> float:
-	return lerpf(view.x, view.y, clampf((x - 14.0) / maxf(1, size.x - 28.0), 0.0, 1.0))
+	return lerpf(view.x, view.y, clampf((x - LABEL_RAIL) / _plot_width(), 0.0, 1.0))
 
 func _index(value: float) -> int:
 	var right := mini(axis.size() - 1, axis.bsearch(value))
@@ -204,48 +210,77 @@ func _build() -> void:
 			if values[i] != null: maximum = maxf(maximum, float(values[i]))
 		var paths := []
 		var points := PackedVector2Array()
-		var ceiling := maxf(1, ceilf(maximum / 10.0) * 10.0)
+		var ceiling := _axis_ceiling(maximum)
 		var min_step := maxi(1, ceili(float(last - first) / maxf(1, size.x * 2.0)))
 		for i in range(first, last):
 			if values[i] == null or (i > first and Metrics._sample_seconds(samples[i]) - Metrics._sample_seconds(samples[i - 1]) > 2.0):
 				if not points.is_empty(): paths.append(points)
 				points = PackedVector2Array()
 			if values[i] != null and (i % min_step == 0 or points.is_empty() or i == last - 1):
-				points.append(Vector2(clampf(_x(axis[i]), 14, maxf(14, size.x - 14)), lerpf(LANE_BOTTOM, LANE_TOP, float(values[i]) / ceiling)))
+				points.append(Vector2(clampf(_x(axis[i]), LABEL_RAIL, LABEL_RAIL + _plot_width()), lerpf(LANE_BOTTOM, LANE_TOP, float(values[i]) / ceiling)))
 		if not points.is_empty(): paths.append(points)
 		traces[index] = {"paths":paths, "scale":ceiling, "values":values}
 
+static func _axis_ceiling(maximum: float) -> float:
+	if maximum <= 0.0: return 2.0
+	var half := maximum / 2.0
+	var magnitude := pow(10.0, floorf(log(half) / log(10.0)))
+	for multiple in [1.0, 2.0, 2.5, 5.0, 10.0]:
+		if half <= magnitude * multiple:
+			return 2.0 * magnitude * multiple
+	return maximum
+
 func _draw() -> void:
-	draw_style_box(Style.panel(Style.PAPER, Style.LINE, 10, 0), Rect2(Vector2.ZERO, size))
+	draw_style_box(MenuStyle.panel(Style.SURFACE, Style.LINE, 0, 10), Rect2(Vector2.ZERO, size))
 	if dirty: _build()
-	var font := get_theme_default_font()
 	if traces.is_empty():
-		draw_string(font, Vector2(14, 33), "—", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.MUTED)
+		draw_string(Style.sans(), Vector2(18, 33), "—", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.MUTED)
 		return
+	var font := Style.sans()
+	var digits := Style.numbers()
+	var plot_right := LABEL_RAIL + _plot_width()
 	var y := 0.0
+	var inspecting := cursor >= view.x and cursor <= view.y
+	var cursor_index := _index(cursor) if inspecting else -1
 	for index in traces:
 		var series: Array = SERIES[index]
 		var trace: Dictionary = traces[index]
-		var reading: Variant = trace.values[_index(cursor)] if cursor >= view.x and cursor <= view.y else null
-		var caption := "%s  ·  %s  ·  %s 0–%.0f %s" % [tr(series[1]), "—" if reading == null else "%.0f %s" % [reading, series[2]], tr("RIDES_SCALE"), trace.scale, series[2]]
-		draw_string(font, Vector2(14, y + 23), caption, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28, 16, series[3])
-		for tick in [LANE_TOP, (LANE_TOP + LANE_BOTTOM) / 2.0, LANE_BOTTOM]:
-			draw_line(Vector2(14, y + tick), Vector2(size.x - 14, y + tick), Style.LINE)
+		var unit := tr(series[2])
+		var reading: Variant = trace.values[cursor_index] if inspecting else null
+		var caption := ("—" if reading == null else "%.0f %s" % [reading, unit]) if inspecting else unit
+		draw_line(Vector2(17, y + 23), Vector2(29, y + 23), series[3], 3, true)
+		draw_string(Style.strong(), Vector2(37, y + 28), tr(series[1]), HORIZONTAL_ALIGNMENT_LEFT, LABEL_RAIL - 46, 15, Style.INK)
+		draw_string(digits, Vector2(17, y + 57), caption, HORIZONTAL_ALIGNMENT_LEFT, LABEL_RAIL - 31, 18, series[3])
+		for i in range(5):
+			var x := lerpf(LABEL_RAIL, plot_right, i / 4.0)
+			draw_line(Vector2(x, y + LANE_TOP), Vector2(x, y + LANE_BOTTOM), Style.GRID)
+		for i in range(3):
+			var fraction := i / 2.0
+			var tick_y := y + lerpf(LANE_BOTTOM, LANE_TOP, fraction)
+			draw_line(Vector2(LABEL_RAIL, tick_y), Vector2(plot_right, tick_y), Style.LINE if i == 0 else Style.GRID)
+			var tick := String.num(float(trace.scale) * fraction, 2).trim_suffix(".0")
+			draw_string(digits, Vector2(plot_right + 7, tick_y + 4), tick, HORIZONTAL_ALIGNMENT_RIGHT, SCALE_RAIL - 20, 12, Style.MUTED)
+		if selected.y > selected.x:
+			var start := _x(clampf(selected.x, view.x, view.y))
+			var end := _x(clampf(selected.y, view.x, view.y))
+			draw_rect(Rect2(start, y + LANE_TOP, end - start, LANE_BOTTOM - LANE_TOP), Style.SELECTED)
 		draw_set_transform(Vector2(0, y))
 		for points in trace.paths:
-			if points.size() > 1: draw_polyline(points, series[3], 2.0, true)
-			else: draw_circle(points[0], 2, series[3])
+			if points.size() > 1: draw_polyline(points, series[3], 2.3, true)
+			else: draw_circle(points[0], 2.5, series[3], true, -1.0, true)
 		draw_set_transform(Vector2.ZERO)
+		if inspecting:
+			var cursor_x := _x(cursor)
+			draw_dashed_line(Vector2(cursor_x, y + LANE_TOP), Vector2(cursor_x, y + LANE_BOTTOM), Style.MUTED, 1.0, 3.0)
+			if reading != null and axis[cursor_index] >= view.x and axis[cursor_index] <= view.y:
+				var point := Vector2(_x(axis[cursor_index]), y + lerpf(LANE_BOTTOM, LANE_TOP, float(reading) / float(trace.scale)))
+				draw_circle(point, 4.2, series[3], true, -1.0, true)
+				draw_circle(point, 2, Style.SURFACE, true, -1.0, true)
 		y += LANE
-	if selected.y > selected.x:
-		var from := _x(clampf(selected.x, view.x, view.y))
-		var to := _x(clampf(selected.y, view.x, view.y))
-		draw_rect(Rect2(from, 28, to - from, y - 28), Color(0.15, 0.35, 0.50, 0.14))
-	if cursor >= view.x and cursor <= view.y:
-		draw_line(Vector2(_x(cursor), 28), Vector2(_x(cursor), y), Style.BLUE)
 	for i in range(5):
 		var tick := lerpf(view.x, view.y, i / 4.0)
 		var seconds := int(tick)
-		var label := "%.2f km" % (tick / 1000.0) if distance_mode else "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
-		draw_string(font, Vector2(clampf(_x(tick) - 24, 14, size.x - 68), y + 15), label, HORIZONTAL_ALIGNMENT_LEFT, 60, 13, Style.MUTED)
-	if has_focus(): draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), Style.BLUE, false, 2.0)
+		var label := tr("PERFORMANCE_KM") % (tick / 1000.0) if distance_mode else "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+		draw_string(digits, Vector2(_x(tick) - 44, y + 8), label, HORIZONTAL_ALIGNMENT_CENTER, 88, 13, Style.MUTED)
+	draw_string(font, Vector2(17, y + 8), tr("RECORDS_PAGE_DISTANCE" if distance_mode else "RIDES_TIME"), HORIZONTAL_ALIGNMENT_LEFT, LABEL_RAIL - 30, 13, Style.MUTED)
+	if has_focus(): draw_style_box(MenuStyle.focus_ring(10), Rect2(Vector2.ZERO, size))

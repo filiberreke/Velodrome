@@ -212,13 +212,15 @@ func run() -> void:
 		and page.entries.any(func(entry): return entry.get("kind") == "race"), "My Rides includes ERG, track and race activities")
 	check(page.table.get_child(12).text == "12.00 km" and page.table.get_child(14).text == "400 W"
 		and page.table.get_child(15).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
-	check(page.table.get_child(16) is TextureRect and page.table.get_child(17).text != "—", "Measured ride shows ERG flames and TSS")
+	check(page.table.get_child(16).text.ends_with("/5") and page.table.get_child(17).text != "—", "Measured ride shows intensity and TSS")
+	check(not page.table.get_child(12).has_theme_stylebox_override("normal"), "Numeric values have no cell boxes")
+	check(page.table.get_child(12).horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT, "Numeric columns align to the right")
 	check(page.table.get_child(23).text == "225 W" and page.table.get_child(24).text == "270 W"
 		and page.table.get_child(25).text == "158 bpm" and page.table.get_child(27).text == "—", "Legacy FIT supplies row statistics without inventing TSS")
 	check("1/2 rides" in page.ride_summary_label.text, "Seven-day rollup counts rides with actual TSS")
 	var level := int(uploads.store.analysis_for(measured).intensity)
 	select_value(page.filters.intensity, level)
-	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "steady_ride", "Filter by number of flames")
+	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "steady_ride", "Filter by intensity score")
 	page.filters.intensity.select(0)
 	page.filters.intensity.item_selected.emit(0)
 	page.ride_search.text = "Flying Lap"
