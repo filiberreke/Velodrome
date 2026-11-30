@@ -6,8 +6,11 @@ var indexed_folder := ""
 var index: Dictionary = {}
 var ordered: Array[Dictionary] = []
 var index_dirty := true
+var ride_summary_folder := ""
+var ride_summaries := {}
 
 const Metrics := preload("res://activity_metrics.gd")
+const RIDE_FIELDS := ["distance_m", "avg_power_w", "max_power_w", "avg_heart_rate_bpm"]
 
 func path(id: String, extension: String = "json") -> String:
 	if id.is_empty() or id != id.validate_filename() or id.contains(".."): return ""
@@ -56,6 +59,10 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 	activity.merge(metadata, true)
 	activity.merge({"version":1, "status":"unavailable", "upload_id":"", "activity_id":"", "attempts":0, "retry_at":0}, true)
 	activity.merge(Metrics.summary(samples))
+	if not samples.is_empty():
+		activity["has_metrics_summary"] = true
+		if activity.get("final", true):
+			activity["best_power_w"] = Metrics.best_average_power(samples)
 	if not activity.has("ended_unix") and int(activity.get("started_unix", 0)) > 0 and activity.has("duration_s"):
 		activity.ended_unix = int(activity.started_unix) + float(activity.duration_s)
 	var fit_eligible: bool = metadata.get("fit_eligible", true)
@@ -79,6 +86,7 @@ func _write_payload(filename: String, payload: PackedByteArray) -> bool:
 	return result == OK and DirAccess.rename_absolute(filename + ".tmp", filename) == OK
 
 func save_samples(id: String, samples: Array) -> bool:
+	ride_summaries.erase(id)
 	return _write_payload(path(id, "samples"), JSON.stringify(samples).to_utf8_buffer())
 
 func samples_for(id: String) -> Array:
@@ -86,6 +94,23 @@ func samples_for(id: String) -> Array:
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path(id, "samples")))
 		if data is Array: return data
 	return Metrics.fit_samples(path(id, "fit"))
+
+func ride_summary(entry: Dictionary) -> Dictionary:
+	if entry.get("has_metrics_summary", false) or RIDE_FIELDS.all(func(field): return entry.has(field)):
+		return entry
+	if ride_summary_folder != folder:
+		ride_summary_folder = folder
+		ride_summaries.clear()
+	var id := str(entry.id)
+	if not ride_summaries.has(id):
+		var measured := Metrics.summary(samples_for(id))
+		var metrics := {}
+		for field in RIDE_FIELDS:
+			if measured.has(field): metrics[field] = measured[field]
+		ride_summaries[id] = metrics
+	var result: Dictionary = ride_summaries[id].duplicate()
+	result.merge(entry, true)
+	return result
 
 func all() -> Array[Dictionary]:
 	if indexed_folder != folder:

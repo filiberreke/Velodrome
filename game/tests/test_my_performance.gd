@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Catalog := preload("res://performance_catalog.gd")
+const Metrics := preload("res://activity_metrics.gd")
 const Store := preload("res://activity_store.gd")
 const Records := preload("res://activity_records.gd")
 const Game := preload("res://main.gd")
@@ -36,6 +37,33 @@ func capture(name: String) -> void:
 	var image := root.get_texture().get_image()
 	check(image.save_png(capture_folder.path_join(name + ".png")) == OK, "Screenshot " + name)
 
+func test_power_windows() -> Array[Dictionary]:
+	var samples: Array[Dictionary] = []
+	for second in range(1201):
+		var watts := 400 if second >= 10 and second < 15 else 200
+		samples.append({"time_s":second, "power_w":watts, "distance_m":10 * second,
+			"game_speed_kmh":36.0, "cadence_rpm":90, "heart_rate_bpm":155})
+	var best := Metrics.best_average_power(samples)
+	for seconds in [5, 30, 60, 120, 480, 1200]:
+		check(is_equal_approx(best.get(str(seconds), -1.0), 200.0 + 1000.0 / seconds),
+			"Best power averages the complete %d-second window" % seconds)
+	var irregular := [{"time_s":0.0,"power_w":200}, {"time_s":1.0,"power_w":100},
+		{"time_s":2.5,"power_w":400}, {"time_s":4.0,"power_w":400},
+		{"time_s":6.0,"power_w":400}, {"time_s":7.0,"power_w":50},
+		{"time_s":8.0,"power_w":50}]
+	var mid_sample := Metrics.best_average_power(irregular)
+	check(is_equal_approx(mid_sample.get("5", -1.0), 370.0), "Best window can start between two samples")
+	irregular[3].power_held = true
+	check(Metrics.best_average_power(irregular).is_empty(), "Held readings interrupt the power window")
+	irregular[3].erase("power_held")
+	irregular.remove_at(3)
+	check(Metrics.best_average_power(irregular).is_empty(), "A gap interrupts the power window")
+	check(Metrics.best_average_power(SAMPLES).is_empty(), "Short rides do not get estimates for longer windows")
+	var coasting := [{"time_s":0.0,"power_w":0}, {"time_s":2.0,"power_w":0},
+		{"time_s":4.0,"power_w":0}, {"time_s":5.0,"power_w":0}]
+	check(Metrics.best_average_power(coasting).get("5", -1.0) == 0, "Recorded zero watts remain valid")
+	return samples
+
 func run() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture="): capture_folder = argument.trim_prefix("--capture=")
@@ -45,6 +73,7 @@ func run() -> void:
 	var fixture := "user://performance_test_%d" % Time.get_ticks_usec()
 	uploads.store.folder = fixture
 	check(uploads.store.all().is_empty(), "A new installation has an empty archive")
+	var steady := test_power_windows()
 	var legacy := preload("res://training_store.gd").new()
 	legacy.folder = fixture + "/legacy"
 	var workout := {"version":1, "id":"existing_training", "kind":"free_ride", "started_unix":1730000000,
@@ -135,6 +164,18 @@ func run() -> void:
 	check(not winners.any(func(item): return item.entry.id.begins_with("scratch_")), "Restart does not repopulate reset category")
 	check(winners.any(func(item): return item.entry.get("difficulty") == 90), "Reset leaves other percentages intact")
 	check(not restarted.load_activity("scratch_0").is_empty(), "Reset leaves the activity intact")
+	var measured: Dictionary = uploads.store.capture({"id":"steady_ride", "kind":"race", "race_mode":7,
+		"started_unix":1730050000, "power_source":"physical"}, steady)
+	check(measured.best_power_w.has("1200") and is_equal_approx(uploads.store.load_activity(measured.id).best_power_w["5"], 400.0),
+		"New rides persist their best average power from original samples")
+	var saved_samples := Metrics.fit_samples(uploads.store.path(measured.id, "fit"))
+	check(is_equal_approx(Metrics.best_average_power(saved_samples).get("480", -1.0), 200.0 + 1000.0 / 480.0),
+		"Existing FIT files support the same window calculation")
+	var old_fit: Dictionary = uploads.store.capture({"id":"old_fit", "kind":"race", "race_mode":9,
+		"started_unix":1730049000}, SAMPLES)
+	for field in ["has_metrics_summary", "best_power_w", "avg_power_w", "max_power_w", "avg_heart_rate_bpm", "distance_m"]:
+		old_fit.erase(field)
+	check(uploads.store.save(old_fit), "Save a legacy ride with FIT and no metrics metadata")
 
 	var game := Game.new()
 	game.ride_power_mask = 1
@@ -161,18 +202,39 @@ func run() -> void:
 	check(rides_tile != null and rides_tile.get_index() == 2, "My Rides keeps its original slot")
 	await capture("01-main-menu")
 	rides_tile.pressed.emit()
-	check(menu.training_history_page.visible, "My Rides opens the existing training history")
-	menu.show_hub()
+	var page = menu.performance_page
+	check(page.visible and page.section == "rides" and page.table.columns == 8, "My Rides opens the shared activity archive with measurement columns")
+	check(page.entries.any(func(entry): return entry.get("kind") == "erg_workout")
+		and page.entries.any(func(entry): return entry.get("kind") == "free_ride")
+		and page.entries.any(func(entry): return entry.get("kind") == "race"), "My Rides includes ERG, track and race activities")
+	check(page.table.get_child(10).text == "12.00 km" and page.table.get_child(12).text == "400 W"
+		and page.table.get_child(13).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
+	check(page.table.get_child(19).text == "225 W" and page.table.get_child(20).text == "270 W"
+		and page.table.get_child(21).text == "158 bpm", "Visible legacy FIT supplies missing row statistics")
+	await capture("08-my-rides")
+	page.table.get_child(15).pressed.emit()
+	var windows: HBoxContainer = page.detail.find_child("RideBestPower", true, false)
+	check(page.detail_measurements and windows.get_child_count() == 6 and windows.get_child(0).get_child(0).get_child(1).text == "400 W",
+		"Ride details show all six power windows")
+	await capture("09-ride-measurements")
+	menu.bridge_action("B")
+	check(page.listing.visible and page.section == "rides", "Details return to My Rides")
+	menu.bridge_action("B")
+	check(menu.hub_page.visible, "My Rides returns to the main menu")
 	performance_tile.pressed.emit()
 	await process_frame
 	check(menu.performance_hub.visible, "Performance hub opens from main tile")
 	await capture("02-my-performance")
 	menu.performance_hub.find_child("PERFORMANCE_TRAINING", true, false).pressed.emit()
-	var page = menu.performance_page
 	check(page.table.get_child_count() == 35, "Training list includes four entries and one heading row")
 	await capture("03-training")
 	page.table.get_child(13).pressed.emit()
+	check(not page.detail_measurements and page.detail.find_child("RideBestPower", true, false) == null, "Performance details focus on results")
 	await capture("06-activity-details")
+	page.detail.find_child("RideMeasurements", true, false).pressed.emit()
+	check(page.detail_measurements, "A result opens the matching ride measurements")
+	menu.bridge_action("B")
+	check(page.detail.visible and not page.detail_measurements, "Measurements from a result return to that result")
 	menu.bridge_action("B")
 	menu.bridge_action("B")
 	check(menu.performance_hub.visible, "Controller back returns from training to performance hub")

@@ -383,7 +383,7 @@ func show_performance_races() -> void:
 
 func show_activity_history(section: String) -> void:
 	performance_page.open(section)
-	var title: String = {"training":"PERFORMANCE_TRAINING", "race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS"}[section]
+	var title: String = {"training":"PERFORMANCE_TRAINING", "race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS", "rides":"MENU_MY_RIDES"}[section]
 	_show_section(20, title, performance_page)
 
 func show_performance_archive() -> void:
@@ -419,8 +419,8 @@ func _build_hub(layout: VBoxContainer) -> void:
 	personal_row.add_theme_constant_override("separation", 16)
 	hub_page.add_child(personal_row)
 	_personal_hub_tile(personal_row, "MENU_MY_RIDER", "MENU_CUSTOMISE_YOUR_RIDER_COMING_SOON", "rider")
-	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "", "palmares", show_performance)
-	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "MENU_ALL_SAVED_ACTIVITIES", "rides", show_training_history)
+	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "PERFORMANCE_TILE_HINT", "palmares", show_performance)
+	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "RIDES_TILE_HINT", "rides", show_activity_history.bind("rides"))
 	for tile_row in [first_row, second_row, personal_row]:
 		for tile in tile_row.get_children():
 			var artwork: Control = tile.get_child(0).get_child(1)
