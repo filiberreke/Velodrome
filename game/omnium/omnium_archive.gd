@@ -40,6 +40,9 @@ func render(page: Node) -> void:
 	for i in range(tournament.results.size()):
 		page.button(String(TranslationServer.translate("OMNIUM_VIEW_RESULTS")) + titles[i+1], page.open_result.bind(i))
 		page.activity_actions(page.body, tournament, i)
+	var repeat: Button = page.button("PERFORMANCE_REPEAT_OMNIUM", page.repeat_archive.bind(tournament))
+	repeat.disabled = page.roster_locked()
+
 func value(tournament: Dictionary, id: String, index: int) -> int:
 	if index >= tournament.results.size(): return 0
 	var result: Dictionary = tournament.results[index]

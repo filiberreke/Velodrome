@@ -247,11 +247,17 @@ func _present(dt: float) -> void:
 func _capture_sample() -> void:
 	if not demo and not game.setup_panel.ftp_page.fresh(game._now_s()): return
 	if not samples.is_empty() and total_elapsed <= float(samples[-1].time_s): return
-	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1.0 if demo else game.cadence,"draft_pct":reduction*100,"target_kmh":session.target_kmh,"derny_speed_kmh":motor.speed_mps*3.6,"derny_power_w":motor.power_w,"assisted":session.phase=="RUNUP","power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
+	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1.0 if demo else game.cadence,"draft_pct":reduction*100,"target_kmh":session.target_kmh,"derny_speed_kmh":motor.speed_mps*3.6,"derny_power_w":motor.power_w,"assisted":session.phase=="RUNUP","power_virtual":game.trainer_virtual,"power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
 	last_sample = total_elapsed
 	hud.graph.set_samples(samples)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
+	activity["power_source"] = "manual" if demo or activity.get("demo", false) else "physical"
+	if not demo:
+		for sample in samples:
+			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("demo", false)):
+				activity.power_source = "mixed"
+				break
 	activity.merge({"samples":samples,"duration_s":total_elapsed,"distance_m":total_distance,"assisted_seconds":assisted_seconds,"completed_kmh":session.completed_kmh,"reason":session.reason,"final":final},true)
 	var saved: bool = store.save(activity)
 	save_status = String(TranslationServer.translate("PISTE_EXERCISE_PAGE_TRAINING_SAVED_IN_THE_GAME")) if saved else "Opslaan mislukt: " + store.error
@@ -259,7 +265,7 @@ func _persist(final: bool) -> void:
 		last_save = total_elapsed
 		if final:
 			saved_final = true
-			game.get_node("/root/ActivityUploads").capture_training(activity, game.trainer_virtual)
+
 func finish_session(reason: String, show_result: bool = true) -> void:
 	session.stop(reason)
 	_capture_sample()

@@ -51,7 +51,17 @@ func add(distance_m: int, seconds: float, crossings: Array, start_type: String =
 
 func references(distance_m: int, now: float = -1.0, start_type: String = "standing", venue_id: String = "velodrome") -> Dictionary:
 	if now < 0.0: now = Time.get_unix_time_from_system()
-	var rides: Array = all_rides().filter(func(r): return Venues.compatible(r, venue_id) and int(r["distance_m"]) == distance_m and str(r.get("start_type", "standing")) == start_type and float(r["finished_at"]) <= now)
+	var rides: Array = all_rides()
+	var tree := Engine.get_main_loop() as SceneTree
+	var uploads := tree.root.get_node_or_null("ActivityUploads") if tree != null else null
+	if uploads != null:
+		for entry in uploads.store.all():
+			if int(entry.get("race_mode", -1)) != 7 or not entry.get("result", {}).has("splits"): continue
+			var trial := {"id":entry.id, "distance_m":entry.get("event_distance_m", 0), "start_type":entry.get("start_type", "standing"),
+				"seconds":entry.result.get("finish_seconds", 0), "finished_at":entry.get("ended_unix", 0), "splits":entry.result.splits}
+			trial.merge(entry)
+			if valid(trial): rides.append(trial)
+	rides = rides.filter(func(r): return Venues.compatible(r, venue_id) and int(r["distance_m"]) == distance_m and str(r.get("start_type", "standing")) == start_type and float(r["finished_at"]) <= now)
 	rides.sort_custom(func(a, b): return float(a["finished_at"]) > float(b["finished_at"]))
 	var result := {"last": {}, "alltime": {}, "recent": {}}
 	if rides.is_empty(): return result

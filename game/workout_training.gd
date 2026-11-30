@@ -53,6 +53,7 @@ func begin() -> void:
 	reset_session(now,trainer)
 	ramp_chart_start = session_now(now)
 	activity_started_unix = int(Time.get_unix_time_from_system())
+	activity_power_mask = 0
 	activity_started_local = Time.get_datetime_string_from_system().replace("T"," ")
 	upload_status = ""
 	_reset_ramp_dashboard()
@@ -70,6 +71,7 @@ func begin() -> void:
 	stop_button.grab_focus()
 func _process(dt: float) -> void:
 	var now := now_s()
+	track_activity_power_hold(now)
 	var clock := session_now(now)
 	var advancing := minf(dt,maxf(0,clock-last_session_clock))
 	last_session_clock = clock
@@ -114,18 +116,18 @@ func finish(message: String) -> void:
 			covered += dt
 		var average: float = energy / covered if covered > 0.0 else 0.0
 		var activity := {
-			"version":1, "id":"erg_%d" % activity_started_unix, "kind":"erg_workout", "demo":activity_virtual,
+			"version":1, "id":"erg_%d" % activity_started_unix + "_%08x" % randi(), "kind":"erg_workout", "demo":activity_power_mask & 3 == 2, "power_source":activity_power_source(),
 			"title":str(item.get("name","ERG-workout")), "reason":test.reason,
 			"started_unix":activity_started_unix, "started_local":activity_started_local,
 			"duration_s":float(activity_samples[-1].time_s), "distance_m":activity_distance,
 			"samples":activity_samples.duplicate(true), "mean_power_w":average,
-			"ftp_reference_w":float(ftp_input.value)
+			"ftp_reference_w":float(ftp_input.value), "partial":test.elapsed + 0.001 < test.duration()
 		}
 		var archive := preload("res://training_store.gd").new()
 		activity.merge(activity_venue)
 		selected_activity = activity
 		upload_status = String(TranslationServer.translate("FTP_TRAINING_SAVED_LOCALLY")) if archive.save(activity) else archive.error
-		get_node("/root/ActivityUploads").capture_training(activity, activity_virtual)
+
 	_release(now_s())
 	if active_environment:
 		active_environment = false

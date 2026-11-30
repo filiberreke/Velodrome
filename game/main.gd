@@ -659,8 +659,12 @@ var recording_message := ""
 var recording_folder := ""
 var ride_activity_id := ""
 var ride_activity_saved := ""
+var ride_result_final := false
+var ride_power_mask := 0
+var ride_power_held := false
 var ride_completed := false
 var ride_start_unix: int = 0
+var ride_start_local := ""
 var strava_export_path := ""
 var fit_export_path := ""
 var fit_gps_export_path := ""
@@ -757,6 +761,7 @@ func _begin_dropout(since: float) -> void:
 	# Only bridge a dropout while actually racing on a real trainer.
 	if dropout_since < 0.0 and trainer_seen and _riding() and not finished:
 		dropout_since = since
+		if not race_paused and not ride_activity_id.is_empty(): ride_power_held = true
 
 func _physics_process(delta: float) -> void:
 	# Change lighting only on mode transitions, not every frame.
@@ -871,13 +876,15 @@ func _riding() -> bool:
 
 func _begin_riding() -> void:
 	running = true
-	ride_activity_id = "race_%d_%08x" % [int(Time.get_unix_time_from_system()), randi()]
+	ride_start_unix = int(Time.get_unix_time_from_system())
+	ride_start_local = Time.get_datetime_string_from_system(false, true)
+	ride_activity_id = "race_" + Crypto.new().generate_random_bytes(16).hex_encode()
+	ride_power_mask = 2 if not trainer_seen or trainer_virtual else 1
 	_reset_pc_energy()
 	if not trainer_seen:
 		watts = demo_launch_watts
 	else:
 		recording_active = true
-		ride_start_unix = int(Time.get_unix_time_from_system())
 	if race_mode in [0, 1, 2, 8]:
 		neutral_start.begin(self)
 	elif race_mode == 3:
@@ -1340,6 +1347,7 @@ func _set_trainer_disabled(disabled: bool) -> void:
 	trainer_disabled = disabled
 	if not disabled: return # Wait for a fresh valid sample before using a trainer.
 	_save_recording("trainer_disabled")
+	if _riding() and not finished: ride_power_mask |= 2
 	trainer_seen = false
 	trainer_ready = false
 	trainer_virtual = false
@@ -1403,6 +1411,7 @@ func _process_bridge_packet(packet: Dictionary) -> void:
 		trainer_ready = bool(packet.get("valid", false))
 		connected = trainer_ready
 		if trainer_ready:
+			if not race_paused and _riding() and not finished: ride_power_mask |= 2 if trainer_virtual else 1
 			watts = maxf(0.0, _bridge_number(packet.get("power_w"), 0.0))
 			trainer_speed_kmh = _bridge_number(packet.get("speed_kmh"), -1.0)
 			cadence = _bridge_number(packet.get("cadence_rpm"), -1.0)
@@ -1416,7 +1425,7 @@ func _process_bridge_packet(packet: Dictionary) -> void:
 			# even when no sequence number is provided.
 			var tick: int = Time.get_ticks_msec()
 			var accept: bool = sample_id > last_sample_id if sample_id >= 0 else tick - last_record_tick >= FALLBACK_SAMPLE_INTERVAL_MS
-			if not race_paused and recording_active and not recording_saved and accept:
+			if not race_paused and recording_active and accept:
 				if sample_id >= 0:
 					last_sample_id = sample_id
 				last_record_tick = tick
@@ -1547,8 +1556,12 @@ func _reset(omnium_archive: Dictionary = {}) -> void:
 	demo_fit_records = []
 	ride_activity_id = ""
 	ride_activity_saved = ""
+	ride_result_final = false
+	ride_power_mask = 0
+	ride_power_held = false
 	ride_completed = false
 	ride_start_unix = 0
+	ride_start_local = ""
 	strava_export_path = ""
 	fit_export_path = ""
 	fit_gps_export_path = ""
@@ -2113,6 +2126,7 @@ func _update_race(dt: float) -> void:
 		current.y -= _elimination_trainer_lateral_rise
 	var grade: float = TrainerControl.route_grade(previous, current)
 	trainer_road_grade = trainer_grade_filter.step(grade, maxf(dt, 0.0))
+	if finished and not ride_result_final and _all_riders_finished(): _archive_completed_ride()
 	omnium_race.sample(self)
 
 func _elimination_metric_for(i: int, lane: float) -> float:
@@ -3290,6 +3304,13 @@ func _confirm_start() -> void:
 # Full real trainer records, including the original measurement times.
 func _save_recording(reason: String) -> void:
 	if reason in ["finish", "elimination"]:
+		if recording_active and ride_power_mask == 1 and not ride_records.is_empty():
+			var finish: float = neutral_start.elapsed + flying_start.elapsed + finish_times[0]
+			if finish_times[0] >= 0 and finish > float(ride_records[-1].time_s):
+				ride_records.append({"time_s":finish, "distance_m":_training_distance(),
+					"game_speed_kmh":speeds[0] * 3.6, "trainer_speed_kmh":trainer_speed_kmh,
+					"power_w":watts, "cadence_rpm":cadence, "heart_rate_bpm":trainer_heart_rate_bpm,
+					"lane":player_lane + 1, "draft_pct":_draft_drag_reduction(0) * 100.0})
 		recording_active = false
 		ride_completed = true
 		_archive_completed_ride()
@@ -3437,7 +3458,7 @@ func _confirm_demo_fit_export(with_gps: bool) -> void:
 # Export FIT v1.0. Does not require Strava credentials, Python, or an online connection.
 # The GPS coordinates are fictional; FIT indoor is the default/recommended export.
 func _export_strava_fit(with_gps: bool, demo_confirmed: bool = false) -> void:
-	if with_gps and not ride_activity_saved.is_empty():
+	if with_gps and not ride_activity_saved.is_empty() and FileAccess.file_exists(get_node("/root/ActivityUploads").store.path(ride_activity_saved, "fit")):
 		var uploads := get_node("/root/ActivityUploads")
 		var folder := OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
 		if folder.is_empty(): folder = OS.get_user_data_dir().path_join("recordings")
@@ -3574,7 +3595,7 @@ func _update_hud() -> void:
 	if race_overlay != null: race_overlay.set_keyboard_hints(keyboard_mapping, _keyboard_profile())
 	if setup_panel != null and setup_panel.visible:
 		setup_panel.footer_label.text = keyboard_mapping.menu_hint()
-		setup_panel.update_bridge_status(trainer_seen, connected and trainer_ready, bridge_bind_error != OK)
+		setup_panel.update_bridge_status(trainer_seen, connected and trainer_ready, bridge_bind_error != OK, trainer_virtual)
 		return
 	var status := "KICKR LIVE" if connected else (String(TranslationServer.translate("HUD_KICKR_WAITING_FOR_DATA")) if trainer_seen else "DEMO (startpreset %.0f W)" % demo_launch_watts)
 	if not connected and _power_hold_active():
@@ -3961,7 +3982,7 @@ func _prepare_flying_lap() -> void:
 
 func _prepare_pursuit(replay: Dictionary, cp: float) -> void:
 	performance_context.clear()
-	performance_id = Crypto.new().generate_random_bytes(12).hex_encode()
+	performance_id = ride_activity_id if not ride_activity_id.is_empty() else Crypto.new().generate_random_bytes(12).hex_encode()
 	performance_recorded = false
 	pursuit_half_crossings = [[], []]
 	pursuit_half_stats = [[], []]
@@ -4127,9 +4148,14 @@ func _update_pursuit(dt: float) -> void:
 		_take_finish_photo(_winner_index())
 	if finish_times[0] >= 0.0 and not finished:
 		if race_mode == 7:
-			time_trial_records.add(roundi(_race_length()), finish_times[0], pursuit_half_crossings[0], time_trial_start_type, venue.id)
+			if ride_activity_id.is_empty():
+				time_trial_records.add(roundi(_race_length()), finish_times[0], pursuit_half_crossings[0], time_trial_start_type, venue.id)
 		elif race_mode == FLYING_LAP_MODE:
-			flying_lap_new_record = flying_lap_records.record(venue.id, flying_lap_with_leadout, finish_times[0])
+			if setup_panel == null:
+				flying_lap_new_record = flying_lap_records.record(venue.id, flying_lap_with_leadout, finish_times[0])
+			else:
+				var previous: float = setup_panel.best_flying_lap(venue.id, flying_lap_with_leadout, _ride_power_source())
+				flying_lap_new_record = previous <= 0.0 or finish_times[0] < previous
 		else:
 			_register_performance()
 		finished = true
@@ -4189,7 +4215,7 @@ func _on_strava_activity_created(activity_id: String) -> void:
 func _strava_activity_title() -> String:
 	if omnium_race.enabled(): return "Vélodrome - Omnium - " + String({"scratch":String(TranslationServer.translate("RACE_MENU_SCRATCH_RACE")), "tempo":String(TranslationServer.translate("RACE_MENU_TEMPO_RACE")), "elimination":String(TranslationServer.translate("RACE_MENU_ELIMINATION_RACE")), "points":String(TranslationServer.translate("RACE_MENU_POINTS_RACE"))}.get(omnium_race.discipline(), ""))
 	for mode in preload("res://race_menu.gd").MODES:
-		if int(mode["race_id"]) == race_mode:
+		if int(mode.get("race_id", -1)) == race_mode:
 			return "Velodrome - " + String(TranslationServer.translate(mode["title"]))
 	return "Velodrome"
 
@@ -4322,11 +4348,14 @@ func _player_activity_samples() -> Array[Dictionary]:
 	return ride_records if ride_records.size() >= 2 else demo_fit_records
 
 func _start_strava_upload() -> void:
-	if ride_completed and ride_records.size() >= 2 and not trainer_virtual:
+	if ride_completed and not ride_activity_saved.is_empty():
 		_archive_completed_ride()
 		if not ride_activity_saved.is_empty():
 			var uploads := get_node("/root/ActivityUploads")
 			var entry: Dictionary = uploads.store.load_activity(ride_activity_saved)
+			if entry.get("status") == "unavailable":
+				_on_strava_status(tr("ACTIVITY_UNAVAILABLE"))
+				return
 			if entry.get("status") in ["pending", "retry", "failed"] and str(entry.get("upload_id", "")).is_empty():
 				entry.title = strava_desired_title; entry.description = strava_desired_description
 				uploads.store.save(entry)
@@ -4361,11 +4390,12 @@ func _register_performance() -> void:
 	var proof := {"version": PursuitRecords.VERSION, "physics": PursuitRecords.PHYSICS, "name": String(TranslationServer.translate("RESULT_COMPLETED_PERFORMANCE")), "time_s": finish_times[0], "distance_m": roundi(_race_length()), "samples": pursuit_trace}
 	if not PursuitRecords.valid(proof): return
 	if performance_context.is_empty():
-		if performance_id.is_empty(): performance_id = Crypto.new().generate_random_bytes(12).hex_encode()
+		if performance_id.is_empty(): performance_id = ride_activity_id if not ride_activity_id.is_empty() else Crypto.new().generate_random_bytes(12).hex_encode()
 		var player: String = player_display_name.strip_edges().left(64)
 		performance_context = {"id": performance_id, "mode": race_mode, "distance_m": roundi(_race_length()), "team_size": team_size if race_mode == 5 else 0, "seconds": finish_times[0], "player_name": player if not player.is_empty() else String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_PLAYER")), "finished_at": Time.get_unix_time_from_system(), "finished_local": Time.get_datetime_string_from_system(false, true), "legacy": false}
 	performance_context.merge(VenueCatalog.metadata(venue.id))
-	performance_recorded = performance_records.add(performance_context)
+	performance_context["activity_ref"] = ride_activity_id
+	performance_recorded = not ride_activity_id.is_empty() or performance_records.add(performance_context)
 	if not performance_recorded and pursuit_save_status != null:
 		pursuit_save_status.text = performance_records.last_error
 
@@ -4730,13 +4760,77 @@ func _upload_training(activity: Dictionary) -> void:
 	strava_screenshot_path = ""
 	strava_client.begin_export(ProjectSettings.globalize_path("user://training_upload.fit"),strava_desired_title,strava_desired_description)
 
+func _ride_power_source() -> String:
+	if ride_power_mask == 3 or (ride_power_mask == 1 and ride_power_held): return "mixed"
+	if ride_power_mask == 1: return "physical"
+	if ride_power_mask == 2: return "manual"
+	return "unknown"
+
+func _archived_race_result(complete: bool) -> Dictionary:
+	var result := {}
+	if race_mode == 2 and elimination_rules.eliminated.has(0):
+		result.rank = rider_count - elimination_rules.eliminated.find(0)
+		result.outcome = "PERFORMANCE_ELIMINATED"
+	elif finish_times[0] >= 0.0:
+		result.finish_seconds = finish_times[0]
+	if complete and race_mode not in [7, FLYING_LAP_MODE] and not result.has("rank"):
+		if race_mode == 5:
+			result.rank = 2 if team_race.better(1, 0) else 1
+		else:
+			var rank := 1
+			for rider in range(1, rider_count):
+				if _race_better(rider, 0): rank += 1
+			result.rank = rank
+	if complete and race_mode in [1, 8]:
+		result.points = tempo_rules.points[0] if race_mode == 8 else points_rules.points[0]
+	if complete and race_mode in [0, 1, 8]:
+		result.lap_credit = _lap_credits()[0]
+	if race_mode == 7: result.splits = pursuit_half_crossings[0].duplicate()
+	return result
+
 func _archive_completed_ride() -> void:
-	if not ride_activity_saved.is_empty(): return
-	if not ride_completed or not trainer_seen or trainer_virtual: return
-	if ride_activity_id.is_empty() or ride_records.size() < 2: return
-	var metadata := {"id":ride_activity_id, "kind":"race", "race_mode":race_mode, "started_unix":ride_start_unix, "title":_strava_activity_title(), "description":_strava_activity_description()}
+	if not ride_completed or ride_activity_id.is_empty() or ride_start_unix <= 0: return
+	var uploads := get_node("/root/ActivityUploads")
+	var complete := _all_riders_finished()
+	if not ride_activity_saved.is_empty():
+		if complete and not ride_result_final:
+			ride_result_final = uploads.finish_race(ride_activity_saved, _archived_race_result(true), _strava_activity_description())
+		return
+	var metadata := {"id":ride_activity_id, "kind":"race", "race_mode":race_mode,
+		"started_unix":ride_start_unix, "started_local":ride_start_local,
+		"ended_unix":Time.get_unix_time_from_system(), "duration_s":neutral_start.elapsed + flying_start.elapsed + maxf(0, finish_times[0]),
+		"distance_m":_training_distance(), "event_distance_m":roundi(_race_length()),
+		"title":_strava_activity_title(), "description":_strava_activity_description(),
+		"power_source":_ride_power_source(), "export_only":ride_power_mask > 0, "fit_eligible":trainer_seen and not trainer_virtual and ride_power_mask in [0, 1],
+		"location":VenueCatalog.location(venue.id), "result":_archived_race_result(complete),
+		"result_final":complete, "participants":rider_count, "player_name":player_display_name}
+	metadata.merge(VenueCatalog.metadata(venue.id))
+	match race_mode:
+		4, 5:
+			metadata["difficulty"] = pursuit_opponent_percent
+			metadata["opponent_kind"] = "ai" if pursuit_replay.is_empty() else "replay"
+			if race_mode == 5:
+				metadata["team_size"] = team_size
+				metadata["resistance_mode"] = team_resistance_mode
+		7:
+			metadata["start_type"] = time_trial_start_type
+		9:
+			metadata["start_type"] = "flying"
+			metadata["leadout"] = flying_lap_with_leadout
+		3:
+			metadata["difficulty"] = keirin_percent
+		_:
+			metadata["difficulty"] = ai_difficulty
 	if omnium_race.enabled():
 		metadata["omnium_id"] = str(omnium_race.context.id)
 		metadata["discipline"] = omnium_race.discipline()
 		metadata["attempt_id"] = str(omnium_race.attempt.id)
-	ride_activity_saved = get_node("/root/ActivityUploads").capture(metadata, ride_records, true)
+		metadata["format"] = omnium_race.context.get("format", "")
+		metadata["difficulty"] = omnium_race.context.get("strength", ai_difficulty)
+	var samples := ride_records if not ride_records.is_empty() else demo_fit_records
+	if ride_records.is_empty() and ride_power_mask == 2:
+		for sample in samples: sample.erase("cadence_rpm")
+	if not metadata.fit_eligible and not metadata.export_only and not samples.is_empty():
+		uploads.store.save_samples(ride_activity_id, samples)
+	ride_activity_saved = uploads.capture(metadata, samples, true)
+	ride_result_final = not ride_activity_saved.is_empty() and complete

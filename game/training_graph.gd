@@ -2,7 +2,7 @@ extends Control
 const Meter := preload("res://power_meter.gd")
 const Style := preload("res://menu_theme.gd")
 ## Full-session trends; separate labelled scales, gaps for missing sensors.
-const SERIES := [["game_speed_kmh", "Snelheid", "km/u", 40.0, Style.BLUE], ["power_w", "Vermogen", "W", 200.0, Color("986b29")], ["heart_rate_bpm", "Hartslag", "bpm", 160.0, Color("b03f52")], ["cadence_rpm", "Cadans", "rpm", 100.0, Color("2b8063")]]
+const SERIES := [["game_speed_kmh", "PERFORMANCE_SPEED", "km/u", 40.0, Style.BLUE], ["power_w", "PERFORMANCE_POWER", "W", 200.0, Color("986b29")], ["heart_rate_bpm", "PERFORMANCE_HEART_RATE", "bpm", 160.0, Color("b03f52")], ["cadence_rpm", "PERFORMANCE_CADENCE", "rpm", 100.0, Color("2b8063")]]
 var samples: Array = []
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -32,7 +32,7 @@ func _draw() -> void:
 			var value: Variant = sample.get(series[0])
 			if valid(value): maximum = maxf(maximum, ceil(float(value) / 20) * 20)
 			latest = value
-		var label := "%s %s %s · schaal 0–%.0f" % [series[1], "%.0f" % float(latest) if valid(latest) else "—", series[2], maximum]
+		var label := tr("PERFORMANCE_GRAPH_SCALE") % [tr(series[1]), "%.0f" % float(latest) if valid(latest) else "—", series[2], maximum]
 		draw_string(font, Vector2(16 + (index%columns) * (size.x-32)/columns, 24+(index/columns)*20), label, HORIZONTAL_ALIGNMENT_LEFT, (size.x-32)/columns-8, 15, series[4])
 		if series[0] == "power_w":
 			for i in range(samples.size()-1):

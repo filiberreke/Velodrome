@@ -36,3 +36,9 @@ static func compatible(data: Dictionary, venue_id: String) -> bool:
 	if not (length is int or length is float) or not is_finite(float(length)): return false
 	if not (version is int or version is float) or float(version) != 1.0: return false
 	return data.get("venue_id", DEFAULT_ID) is String and String(data.get("venue_id", DEFAULT_ID)) == profile.id and is_equal_approx(float(length), profile.lap_length_m)
+
+static func location(venue_id: String) -> Dictionary:
+	match venue_id:
+		"gent": return {"latitude":51.03874, "longitude":3.72083, "lap_length_m":500.0 / 3.0}
+		"roubaix": return {"latitude":50.67810, "longitude":3.20520, "lap_length_m":500.0}
+		_: return {"latitude":53.0, "longitude":-30.0, "virtual":true}

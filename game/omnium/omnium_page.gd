@@ -24,6 +24,7 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
 	add_child(scroll)
 	body = VBoxContainer.new(); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
@@ -62,15 +63,12 @@ func refresh() -> void:
 	if not archived_tournament.is_empty():
 		back_button.text = "OMNIUM_OMNIUM_PAGE_PAST_TOURNAMENTS"; archive_view.render(self); return
 	if archive_list:
-		back_button.text = "OMNIUM_OMNIUM_PAGE_TOURNAMENTS"; archive_view.render_list(self); return
+		back_button.text = "PERFORMANCE_RACES"; archive_view.render_list(self); return
 	if not opened:
 		var tile = preload("res://omnium/omnium_tile.gd").new()
 		tile.menu = menu; tile.manager = manager
 		tile.pressed.connect(func(): opened = true; refresh())
 		body.add_child(tile)
-		var archive_tile := button(String(TranslationServer.translate("OMNIUM_PAST_TOURNAMENTS_D_SAVED")) % manager.state.archive.size(), open_archive_list)
-		archive_tile.custom_minimum_size.y = 88
-		archive_tile.add_theme_font_size_override("font_size",24)
 		return
 	if editing: render_editor(); return
 	if not manager.clock_warning.is_empty(): body.add_child(menu.label(manager.clock_warning, 20))
@@ -208,7 +206,11 @@ func go_back() -> void:
 	if is_instance_valid(picker_layer): picker_layer.queue_free(); return
 	if result_index >= 0: result_index = -1
 	elif not archived_tournament.is_empty(): archived_tournament = {}; archive_list = true
-	elif archive_list: archive_list = false; opened = false
+	elif archive_list:
+		archive_list = false
+		opened = false
+		menu.show_performance_races()
+		return
 	elif editing: editing = false
 	elif choosing_startlist and manager.state.active.is_empty(): choosing_startlist = false
 	elif opened: opened = false
@@ -260,12 +262,21 @@ func confirm_roster_change(action: Callable, clear_list: bool) -> void:
 func open_archive_list() -> void:
 	archive_list = true; opened = false; archived_tournament = {}; result_index = -1; refresh()
 func open_archive(tournament: Dictionary) -> void:
+	archive_list = true
 	archived_tournament = tournament.duplicate(true); result_index = -1; archive_view.sort_column = 5; archive_view.descending = true; refresh()
+func repeat_archive(tournament: Dictionary) -> void:
+	confirm_roster_change(func():
+		menu.show_omnium_details()
+		draft.format_id = str(tournament.get("format", "short"))
+		draft.strength = float(tournament.get("strength", 80))
+		draft.venue_id = str(tournament.get("venue_id", "velodrome"))
+		copy_previous(tournament), false)
+
 func open_result(index: int) -> void:
 	result_index = index; refresh(); body.get_parent().set_deferred("scroll_vertical",0)
 
 func activity_actions(parent: Node, tournament: Dictionary, index: int) -> void:
 	var result: Dictionary = tournament.results[index]
 	var row := preload("res://activity_actions.gd").new()
-	row.activity_id = str(result.get("activity_id", ""))
+	row.activity_id = preload("res://activity_records.gd").omnium_activity_id(tournament, result, index)
 	parent.add_child(row)

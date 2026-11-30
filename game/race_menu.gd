@@ -14,7 +14,9 @@ const Records := preload("res://pursuit_records.gd")
 var keyboard_mapping: RefCounted = preload("res://keyboard_mapping.gd").new()
 var library = Records.new()
 var records_store = preload("res://performance_records.gd").new()
-var records_page: VBoxContainer
+var performance_hub: VBoxContainer
+var performance_races: VBoxContainer
+var performance_page: VBoxContainer
 var pursuit_flow: VBoxContainer
 var startlist_page: VBoxContainer
 var footer_label: Label
@@ -33,6 +35,7 @@ var flying_lap_records := preload("res://flying_lap_records.gd").new()
 var bridge_status_text := "MENU_DEMO_AVAILABLE"
 var bridge_seen := false
 var bridge_live := false
+var bridge_virtual := false
 var bridge_unavailable := false
 const MODES := [
 	{"key": "scratch", "title": "RACE_MENU_SCRATCH_RACE", "hint": "RACE_MENU_ONE_PELOTON_ONE_FINISH", "detail": "RACE_MENU_START_WITH_ONE_NEUTRALISED_LAP_STAY_SHELTERED_CHOOSE_YOUR_MOMENT_", "race_id": 0},
@@ -44,16 +47,14 @@ const MODES := [
 	{"key": "keirin", "title": "MENU_KEIRIN", "hint": "RACE_MENU_FOLLOW_THE_PACE_UNLEASH_YOUR_SPRINT", "detail": "RACE_MENU_SIX_RIDERS_RANDOMLY_DRAWN_STARTING_POSITIONS_THREE_LAPS_BEHIND_TH", "race_id": 3},
 	{"key": "time_trial", "title": "RACE_MENU_TIME_TRIAL", "hint": "RACE_MENU_YOU_AGAINST_THE_CLOCK", "detail": "RACE_MENU_500_M_OR_1_KM_WITH_A_STANDING_OR_FLYING_START_AND_COMPARISONS_EVE", "race_id": 7},
 	{"key": "tempo", "title": "RACE_MENU_TEMPO_RACE", "hint": "RACE_MENU_KEEP_THE_PACE_HIGH", "detail": "RACE_MENU_40_LAPS_FROM_LAP_5_THE_FIRST_RIDER_ACROSS_THE_LINE_EARNS_ONE_POIN", "race_id": 8},
-	{"key": "records", "title": "MENU_RECORDS", "hint": "MENU_YOUR_FASTEST_TIMES_EVER", "detail": "MENU_TOP_10_INDIVIDUAL_AND_TEAM_PURSUIT", "race_id": -1},
 	{"key": "flying_lap", "title": "FLYING_LAP_TITLE", "hint": "FLYING_LAP_HINT", "detail": "FLYING_LAP_DETAIL", "race_id": 9}
 ]
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
 const ACCENT := MenuStyle.BLUE
-const RECORDS_INDEX := 9
-const FLYING_LAP_INDEX := 10
+const FLYING_LAP_INDEX := 9
 const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX]
-const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX, 9]
+const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX]
 var gallery_grid: GridContainer
 var page := 1
 var venue_id := "velodrome"
@@ -212,7 +213,7 @@ func _ready() -> void:
 	cards.resize(MODES.size())
 	previews.resize(MODES.size())
 	for i in DISPLAY_ORDER:
-		if i != RECORDS_INDEX: previews[i] = Preview.make(self, MODES[i]["key"])
+		previews[i] = Preview.make(self, MODES[i]["key"])
 		var card := Button.new()
 		card.name = MODES[i]["key"]
 		card.custom_minimum_size = Vector2(0, 282)
@@ -234,15 +235,10 @@ func _ready() -> void:
 		content.add_theme_constant_override("separation", 10)
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(content)
-		var art: Control
-		if i == RECORDS_INDEX:
-			art = preload("res://records_tile_art.gd").new()
-		else:
-			var image := TextureRect.new()
-			image.texture = previews[i].get_texture()
-			image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			art = image
+		var art := TextureRect.new()
+		art.texture = previews[i].get_texture()
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		art.custom_minimum_size = Vector2(0, 164)
 		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -253,7 +249,7 @@ func _ready() -> void:
 		mode_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		mode_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content.add_child(mode_title)
-		var status := label("TOP 10" if i == RECORDS_INDEX else (String(TranslationServer.translate("MENU_PLAY")) if i in PLAYABLE else String(TranslationServer.translate("MENU_COMING_SOON"))), 13, MUTED)
+		var status := label("MENU_PLAY" if i in PLAYABLE else "MENU_COMING_SOON", 13, MUTED)
 		status.name = "Status"
 		status.position = Vector2(20, 18)
 		# Available modes need no extra badge; keep status available to accessibility/tests.
@@ -268,14 +264,10 @@ func _ready() -> void:
 	startlist_page = preload("res://startlist_page.gd").new()
 	startlist_page.menu = self
 	layout.add_child(startlist_page)
-	records_page = preload("res://records_page.gd").new()
-	records_page.store = records_store
-	layout.add_child(records_page)
-	place_back(records_page.back_button, records_page)
-	records_page.back_requested.connect(show_choices)
 	footer_label = label("MENU_ARROW_KEYS_SELECT_A_CONFIRM_B_BACK_Z_F10_SETTINGS", 17, MUTED)
 	layout.add_child(footer_label)
 	_build_hub(layout)
+	_build_performance(layout)
 	show_hub()
 
 func _hub_button(parent: Container, caption: String, action: Callable) -> Button:
@@ -293,7 +285,7 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	LocalizedText.bind(button, &"tooltip_text", func(): return "%s · %s" % [tr(caption), tr(description)])
+	LocalizedText.bind(button, &"tooltip_text", func(): return tr(caption) if description.is_empty() else "%s · %s" % [tr(caption), tr(description)])
 	for state in ["normal", "hover", "pressed"]:
 		button.add_theme_stylebox_override(state, MenuStyle.panel(MenuStyle.PAPER if state == "normal" else MenuStyle.PALE, MenuStyle.LINE if state == "normal" else ACCENT, 0, 12))
 	parent.add_child(button)
@@ -316,6 +308,7 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	copy.add_child(title)
 	var detail := label(description, 19, MUTED)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.visible = not description.is_empty()
 	copy.add_child(detail)
 	var images := HBoxContainer.new()
 	images.name = "Afbeeldingen"
@@ -340,8 +333,8 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	button.pressed.connect(action)
 	return button
 
-func _personal_hub_tile(parent: Container, caption: String, description: String, art_kind: String, available: bool) -> void:
-	var tile := _hub_tile(parent, caption, description, [], show_training_history if available else _personal_coming_soon.bind(caption))
+func _personal_hub_tile(parent: Container, caption: String, description: String, art_kind: String, action: Callable = Callable()) -> void:
+	var tile := _hub_tile(parent, caption, description, [], action if action.is_valid() else _personal_coming_soon.bind(caption))
 	var images: HBoxContainer = tile.get_child(0).get_child(1)
 	for child in images.get_children():
 		images.remove_child(child)
@@ -350,8 +343,53 @@ func _personal_hub_tile(parent: Container, caption: String, description: String,
 	art.kind = art_kind
 	art.custom_minimum_size = Vector2(180, 130)
 	images.add_child(art)
-	if not available:
+	if not action.is_valid():
 		LocalizedText.bind(tile, &"tooltip_text", func(): return String(tr(caption)) + tr("MENU_COMING_SOON_2"))
+
+func _build_performance(layout: VBoxContainer) -> void:
+	performance_hub = VBoxContainer.new()
+	performance_races = VBoxContainer.new()
+	for content in [performance_hub, performance_races]:
+		content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		layout.add_child(content)
+		var back := _hub_button(content, "RACE_MENU_MAIN_MENU" if content == performance_hub else "PERFORMANCE_TITLE", show_hub if content == performance_hub else show_performance)
+		place_back(back, content)
+	var tiles := HBoxContainer.new()
+	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tiles.add_theme_constant_override("separation", 16)
+	performance_hub.add_child(tiles)
+	tiles.size_flags_stretch_ratio = 1.0
+	performance_hub.add_spacer(false)
+	_personal_hub_tile(tiles, "PERFORMANCE_TRAINING", "", "rides", show_activity_history.bind("training"))
+	_personal_hub_tile(tiles, "PERFORMANCE_RACES", "", "rider", show_performance_races)
+	_personal_hub_tile(tiles, "MENU_RECORDS", "", "palmares", show_records)
+	var races := HBoxContainer.new()
+	races.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	races.add_theme_constant_override("separation", 16)
+	performance_races.add_child(races)
+	performance_races.add_spacer(false)
+	_personal_hub_tile(races, "PERFORMANCE_STANDALONE", "", "rides", show_activity_history.bind("race"))
+	_personal_hub_tile(races, "PERFORMANCE_OMNIUM_ARCHIVE", "", "palmares", show_performance_archive)
+	performance_page = preload("res://performance_page.gd").new()
+	performance_page.menu = self
+	layout.add_child(performance_page)
+	place_back(performance_page.back_button, performance_page)
+
+func show_performance() -> void:
+	_show_section(18, "PERFORMANCE_TITLE", performance_hub)
+
+func show_performance_races() -> void:
+	_show_section(19, "PERFORMANCE_RACES", performance_races)
+
+func show_activity_history(section: String) -> void:
+	performance_page.open(section)
+	var title: String = {"training":"PERFORMANCE_TRAINING", "race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS"}[section]
+	_show_section(20, title, performance_page)
+
+func show_performance_archive() -> void:
+	tournament_page.open_archive_list()
+	_show_section(7, "PERFORMANCE_OMNIUM_ARCHIVE", tournament_page)
+	tournament_back.grab_focus.call_deferred()
 
 func _personal_coming_soon(_caption: String) -> void:
 	pass
@@ -380,9 +418,9 @@ func _build_hub(layout: VBoxContainer) -> void:
 	personal_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	personal_row.add_theme_constant_override("separation", 16)
 	hub_page.add_child(personal_row)
-	_personal_hub_tile(personal_row, "MENU_MY_RIDER", "MENU_CUSTOMISE_YOUR_RIDER_COMING_SOON", "rider", false)
-	_personal_hub_tile(personal_row, "MENU_PALMARE_S", "MENU_RECORDS_AND_ACHIEVEMENTS_COMING_SOON", "palmares", false)
-	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "MENU_ALL_SAVED_ACTIVITIES", "rides", true)
+	_personal_hub_tile(personal_row, "MENU_MY_RIDER", "MENU_CUSTOMISE_YOUR_RIDER_COMING_SOON", "rider")
+	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "", "rides", show_performance)
+	_personal_hub_tile(personal_row, "MENU_PALMARE_S", "MENU_RECORDS_AND_ACHIEVEMENTS_COMING_SOON", "palmares")
 	for tile_row in [first_row, second_row, personal_row]:
 		for tile in tile_row.get_children():
 			var artwork: Control = tile.get_child(0).get_child(1)
@@ -630,7 +668,7 @@ func _hide_hub_pages() -> void:
 			workout_play_page.reparent(menu_layout)
 	menu_margin.show()
 	menu_tint.show()
-	for node in [hub_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]: node.hide()
+	for node in [hub_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]: node.hide()
 
 func _show_section(index: int, caption: String, node: Control) -> void:
 	if madison_page.scene != null and madison_page.scene.active: _madison_environment(false)
@@ -639,7 +677,7 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	if workout_play_page.test.running(): workout_play_page.finish(String(TranslationServer.translate("MAIN_LEAVE_TRAINING")))
 	if ftp_page.test.running() or ftp_page.twenty_warmup: ftp_page.finish(String(TranslationServer.translate("MENU_EXIT_TEST")))
 	_hide_hub_pages()
-	for child in [choice_page, settings_page, records_page, pursuit_flow, startlist_page]: child.hide()
+	for child in [choice_page, settings_page, pursuit_flow, startlist_page]: child.hide()
 	page = index
 	page_title.add_theme_font_size_override("font_size", 44)
 	page_title.text = caption
@@ -1025,7 +1063,6 @@ func show_choices() -> void:
 	page_title.text = "RACE_MENU_CHOOSE_YOUR_RACE"
 	choice_page.show()
 	settings_page.hide()
-	records_page.hide()
 	breadcrumb.text = "MENU_01_RACE_MODE_02_SETTINGS"
 	if not cards.is_empty():
 		cards[selected].grab_focus.call_deferred()
@@ -1036,10 +1073,7 @@ func select_mode(index: int) -> void:
 	footer_label.show()
 	page_title.add_theme_font_size_override("font_size",44)
 	selected = clampi(index, 0, MODES.size() - 1)
-	if selected == RECORDS_INDEX:
-		show_records()
-		return
-	records_page.hide()
+	if not DISPLAY_ORDER.has(selected): selected = DISPLAY_ORDER[0]
 	if startlist_page != null: startlist_page.hide()
 	if pursuit_flow != null: pursuit_flow.hide()
 	page = 2
@@ -1092,7 +1126,8 @@ func select_mode(index: int) -> void:
 		footer_label.hide()
 		pursuit_flow.begin(selected == 2)
 
-func update_bridge_status(seen: bool, live: bool, unavailable: bool) -> void:
+func update_bridge_status(seen: bool, live: bool, unavailable: bool, virtual: bool = bridge_virtual) -> void:
+	bridge_virtual = virtual
 	bridge_seen = seen
 	bridge_live = live
 	bridge_unavailable = unavailable
@@ -1115,7 +1150,7 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20]:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
@@ -1129,6 +1164,29 @@ func bridge_action(button: String) -> void:
 	if not visible:
 		return
 	if page == 7 and tournament_page.handle_navigation(button): return
+	if page == 20 and is_instance_valid(performance_page.reset_dialog):
+		var dialog: ConfirmationDialog = performance_page.reset_dialog
+		if button == "B": dialog.canceled.emit()
+		elif button in ["LEFT", "RIGHT"]:
+			var target := dialog.get_cancel_button() if dialog.gui_get_focus_owner() == dialog.get_ok_button() else dialog.get_ok_button()
+			target.grab_focus()
+		elif button == "A":
+			if dialog.gui_get_focus_owner() == dialog.get_ok_button(): dialog.confirmed.emit()
+			else: dialog.canceled.emit()
+		return
+	if page == 20:
+		for option in performance_page.filters.values():
+			var popup: PopupMenu = option.get_popup()
+			if not popup.visible: continue
+			if button == "B": popup.hide()
+			var action: String = {"UP":"ui_up", "DOWN":"ui_down", "A":"ui_accept"}.get(button, "")
+			if not action.is_empty():
+				for pressed in [true, false]:
+					var popup_event := InputEventAction.new()
+					popup_event.action = action
+					popup_event.pressed = pressed
+					popup.push_input(popup_event)
+			return
 	if page == 5:
 		startlist_page.bridge_action(button)
 		return
@@ -1148,6 +1206,9 @@ func bridge_action(button: String) -> void:
 		elif page == 14: workout_play_page.leave()
 		elif page == 15: exercise_page.leave()
 		elif page == 16: madison_page.leave()
+		elif page == 18: show_hub()
+		elif page == 19: show_performance()
+		elif page == 20: performance_page.go_back()
 		elif page == 17:
 			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
 			else: show_training()
@@ -1168,17 +1229,20 @@ func bridge_action(button: String) -> void:
 		get_viewport().push_input(event)
 
 func show_records() -> void:
-	_hide_hub_pages()
-	footer_label.hide()
-	page_title.add_theme_font_size_override("font_size",44)
-	if startlist_page != null: startlist_page.hide()
-	if pursuit_flow != null: pursuit_flow.hide()
-	page = 3
-	page_title.text = "MENU_RECORDS"
-	breadcrumb.text = "MENU_YOUR_FASTEST_TIMES_ON_THE_TRACK"
-	choice_page.hide(); settings_page.hide(); records_page.show()
-	records_page.open_records()
-	records_page.back_button.grab_focus.call_deferred()
+	show_activity_history("records")
+
+func best_flying_lap(id: String, leadout: bool, source: String) -> float:
+	if not is_instance_valid(performance_page):
+		return flying_lap_records.best(id, leadout) if source == "unknown" else 0.0
+	var model = performance_page.model
+	var best := 0.0
+	model.flying = flying_lap_records
+	for record in model.best(model.candidates([], 9)):
+		var entry: Dictionary = record.entry
+		if entry.get("race_mode") != 9 or entry.get("venue_id") != id or entry.get("leadout") != leadout: continue
+		if entry.get("power_source", "unknown") != source: continue
+		if best <= 0.0 or float(record.value) < best: best = float(record.value)
+	return best
 
 func show_startlist() -> void:
 	if selected not in [0, 3, 5, 6, 8] or bridge_unavailable: return
@@ -1187,7 +1251,6 @@ func show_startlist() -> void:
 	choice_page.hide()
 	settings_page.hide()
 	pursuit_flow.hide()
-	records_page.hide()
 	footer_label.hide()
 	page_title.text = "RACE_MENU_YOUR_START_LIST"
 	breadcrumb.text = "MENU_01_RACE_SETTINGS_02_START_LIST"
@@ -1238,7 +1301,7 @@ func show_omnium_details() -> void:
 
 func show_omnium_archive(tournament: Dictionary) -> void:
 	tournament_page.open_archive(tournament)
-	_show_section(7,"MENU_OMNIUM_RESULTS",tournament_page)
+	_show_section(7,"PERFORMANCE_OMNIUM_ARCHIVE",tournament_page)
 	tournament_back.grab_focus.call_deferred()
 
 func distance_caption(metres: int) -> String:
@@ -1269,6 +1332,8 @@ func _refresh_flying_lap_record() -> void:
 
 func _flying_lap_record_text() -> String:
 	var venues := preload("res://venues/venue_catalog.gd")
-	var seconds := flying_lap_records.best(venue_id, flying_lap_variant.selected == 1)
+	var source := "physical" if bridge_seen and not bridge_virtual else "manual"
+	var seconds := best_flying_lap(venue_id, flying_lap_variant.selected == 1, source)
+	if seconds <= 0.0: seconds = best_flying_lap(venue_id, flying_lap_variant.selected == 1, "unknown")
 	var result := "%.3f s" % seconds if seconds > 0.0 else tr("FLYING_LAP_NO_RECORD")
 	return tr("FLYING_LAP_TRACK_RECORD") % [venues.lap_length_label(venues.resolved(venue_id).lap_length_m), result]

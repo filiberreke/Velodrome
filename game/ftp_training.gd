@@ -71,6 +71,7 @@ var activity_started_local := ""
 var result_view_restored := false
 func _record_activity(at: float, power: float) -> void:
 	if not test.running() and not twenty_warmup: return
+	activity_power_mask |= 2 if activity_virtual else 1
 	var elapsed := maxf(0.0,at-ramp_chart_start)
 	var speed := maxf(0.0,last_speed_kmh)
 	if not activity_samples.is_empty():
@@ -81,11 +82,13 @@ func _record_activity(at: float, power: float) -> void:
 	activity_samples.append({"time_s":elapsed,"distance_m":activity_distance,"game_speed_kmh":speed,"power_w":power,"cadence_rpm":cadence_rpm,"heart_rate_bpm":heart_rate_bpm if heart_rate_bpm > 0 else null})
 func _complete_activity() -> void:
 	if not selected_activity.is_empty() or activity_samples.size() < 2: return
-	selected_activity = {"version":1,"started_local":activity_started_local,"id":"ftp_%d" % activity_started_unix,"kind":"ftp_test","demo":activity_virtual,"title":String(TranslationServer.translate("FTP_20_MINUTE_FTP")) if twenty_mode else String(TranslationServer.translate("MENU_FTP_RAMP_TEST_2")),"reason":test.reason,"started_unix":activity_started_unix,"duration_s":float(activity_samples[-1].time_s),"distance_m":activity_distance,"samples":activity_samples.duplicate(true),"ftp_w":test.ftp(),"ftp_reference_w":player_profile.ftp()}
+	selected_activity = {"version":1,"started_local":activity_started_local,"id":"ftp_%d" % activity_started_unix + "_%08x" % randi(),"kind":"ftp_test","demo":activity_virtual,"training_title_key":"FTP_20_MINUTE_FTP" if twenty_mode else "MENU_FTP_RAMP_TEST_2","title":String(TranslationServer.translate("FTP_20_MINUTE_FTP")) if twenty_mode else String(TranslationServer.translate("MENU_FTP_RAMP_TEST_2")),"reason":test.reason,"started_unix":activity_started_unix,"duration_s":float(activity_samples[-1].time_s),"distance_m":activity_distance,"samples":activity_samples.duplicate(true),"ftp_w":test.ftp(),"ftp_reference_w":player_profile.ftp()}
 	selected_activity.merge(activity_venue)
+	selected_activity["power_source"] = activity_power_source()
+	selected_activity["demo"] = activity_power_mask & 3 == 2
 	var store := preload("res://training_store.gd").new()
 	upload_status = String(TranslationServer.translate("FTP_TRAINING_SAVED_LOCALLY")) if store.save(selected_activity) else store.error
-	get_node("/root/ActivityUploads").capture_training(selected_activity, activity_virtual)
+
 
 var ftp_persisted := false
 var ftp_save_message := ""
@@ -97,6 +100,7 @@ var last_speed_kmh := 0.0
 var gear := -1
 var telemetry_ok := false
 var activity_virtual := false
+var activity_power_mask := 0
 var bridge_update_needed := false
 var confirmation_since := -1.0
 var confirmation_target := -1
@@ -216,6 +220,7 @@ func begin() -> void:
 	activity_samples.clear()
 	activity_distance = 0.0
 	activity_started_unix = int(Time.get_unix_time_from_system())
+	activity_power_mask = 0
 	activity_started_local = Time.get_datetime_string_from_system().replace("T"," ")
 	if twenty_mode:
 		_begin_twenty()
@@ -256,7 +261,12 @@ func leave() -> void:
 	environment_requested.emit(false)
 	back_requested.emit()
 
+func track_activity_power_hold(now: float) -> void:
+	if (test.running() or twenty_warmup) and fresh(now) and not live(now):
+		activity_power_mask |= 4
+
 func _process(_delta: float) -> void:
+	track_activity_power_hold(now_s())
 	if twenty_mode:
 		if twenty_warmup:
 			if _ftp_pause_expired(now_s()) or not is_visible_in_tree(): finish(String(TranslationServer.translate("FTP_FTP_TEST_STOPPED_PAUSED_OR_EXITED")))
@@ -384,6 +394,7 @@ func _begin_twenty() -> void:
 	ramp_samples.clear()
 	activity_distance = 0.0
 	activity_started_unix = int(Time.get_unix_time_from_system())
+	activity_power_mask = 0
 	var now := now_s()
 	if test.running() or twenty_warmup or not _twenty_fresh(now) or not release_complete(): return
 	ftp_persisted = false
@@ -429,3 +440,11 @@ func _refresh_twenty() -> void:
 		else: result.text += String(TranslationServer.translate("FTP_TEST_INCOMPLETE_YOUR_EXISTING_FTP_IS_RETAINED"))
 	else:
 		result.text = "FTP_UPDATE_THE_BRIDGE_FOR_THE_FTP_TEST" if bridge_update_needed else "FTP_TRAINER_READY_START_BEGINS_WITH_5_MINUTES_OF_FREE_WARM_UP" if _twenty_fresh(now_s()) else "FTP_WAIT_FOR_FRESH_TRAINER_DATA"
+
+func activity_power_source() -> String:
+	if activity_power_mask & 4 and activity_power_mask & 1: return "mixed"
+	match activity_power_mask & 3:
+		1: return "physical"
+		2: return "manual"
+		3: return "mixed"
+		_: return "unknown"

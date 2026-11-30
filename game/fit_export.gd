@@ -104,11 +104,13 @@ static func build(samples: Array[Dictionary], start_unix: int, with_gps: bool, l
             continue # FIT timestamps use whole seconds; emit at most one per second
         prior_timestamp = ts
         var distance: float = maxf(0.0, float(s["distance_m"]) - first_d)
-        var speed: float = maxf(0.0, float(s["game_speed_kmh"]) / 3.6)
-        var power: int = clampi(roundi(float(s["power_w"])), 0, 65534)
-        var rpm: float = float(s["cadence_rpm"])
+        var speed: float = float(s.get("game_speed_kmh", -1)) / 3.6
+        var speed_mm_s := clampi(roundi(speed * 1000.0), 0, 65534) if speed >= 0 else 65535
+        var watts: float = float(s.get("power_w", -1))
+        var power := clampi(roundi(watts), 0, 65534) if watts >= 0 else 65535
+        var rpm: float = float(s.get("cadence_rpm", -1))
         var cadence_value: int = clampi(roundi(rpm), 0, 254) if rpm >= 0.0 else 255
-        var values: Array = [ts, clampi(roundi(distance * 100.0), 0, 2147483647), clampi(roundi(speed * 1000.0), 0, 65534), power, cadence_value, heart_rate_value(s.get("heart_rate_bpm"))]
+        var values: Array = [ts, clampi(roundi(distance * 100.0), 0, 2147483647), speed_mm_s, power, cadence_value, heart_rate_value(s.get("heart_rate_bpm"))]
         if with_gps:
             values.append_array(_semicircles_position(distance) if location.is_empty() else _location_position(distance, location))
         body.append_array(_message(1, fields_record, values))
@@ -130,7 +132,8 @@ static func build(samples: Array[Dictionary], start_unix: int, with_gps: bool, l
 
 # Optional real venue coordinates; older callers retain their original virtual track.
 static func _location_position(distance_m: float, location: Dictionary) -> Array[int]:
-    var point := _point_at(distance_m)
+    var scale := maxf(0.01, float(location.get("lap_length_m", TRACK_LENGTH)) / TRACK_LENGTH)
+    var point := _point_at(distance_m / scale) * scale
     var latitude := float(location.get("latitude", CENTER_LAT))
     var longitude := float(location.get("longitude", CENTER_LON))
     var lat := latitude + point.y / 111320.0

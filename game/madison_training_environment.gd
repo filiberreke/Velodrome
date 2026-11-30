@@ -263,6 +263,12 @@ func _present(dt: float) -> void:
 	hud.update_training(self)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
+	activity["power_source"] = "manual" if demo or activity.get("demo", false) else "physical"
+	if not demo:
+		for sample in samples:
+			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("demo", false)):
+				activity.power_source = "mixed"
+				break
 	activity.merge({"samples":samples,"duration_s":total_elapsed,"distance_m":total_distance,"reason":session.reason,"final":final,"attempts":page.progress.attempts,"successes":page.progress.successes,"target":page.progress.target,"completed":page.progress.complete(),"exchanges":exchange_results.duplicate(true),"peak_power_w":session.peak_w,"mean_power_w":session.energy_j/maxf(.001,session.elapsed)},true)
 	var ok: bool = store.save(activity)
 	save_status = String(TranslationServer.translate("TRAINING_ACTIVITY_SAVED")) if ok else "Opslaan mislukt: "+store.error
@@ -270,7 +276,7 @@ func _persist(final: bool) -> void:
 		last_save = total_elapsed
 		if final:
 			saved_final = true
-			game.get_node("/root/ActivityUploads").capture_training(activity, game.trainer_virtual)
+
 func _score_interrupted(reason: String) -> void:
 	if pending_trial and madison.active and madison.phase in [madison.Phase.GRAB,madison.Phase.SLING]:
 		madison.failure_reason = reason
