@@ -2,6 +2,12 @@
 
 Deze proef op `feature/media-mode-cef-poc` gebruikt Godot CEF 2.2.1 met CEF 156.0.31 op Godot 4.7.2. Chromium tekent als een Godot-textuur in de bestaande trainings-HUD. Velodrome gebruikt de Compatibility-renderer, dus de proef gebruikt softwarematige browserweergave. **Media**, **Piste**, **Stop training** en de inklapbare grafiek werken via dezelfde trainingssessie.
 
+## Windows x64-testbuild
+
+[Download Velodrome Mediamodus voor Windows x64 (339 MB)](../../downloads/Velodrome-Mediamodus-Windows-x64.zip). Open de link op GitHub en kies **Download**. Pak de volledige ZIP uit en start `Velodrome.exe`. De Sporza-link en instructies voor de virtuele bridge staan in `LEESMIJ.txt`.
+
+De export komt van commit `6f1bfbc` en gebruikt Godot CEF 2.1.1 met CEF 154.0.34, H.264 en AAC. De Windows-app startte via Wine en laadde Chromium. Sporza, Widevine en audio moeten nog op een echte Windows-pc worden getest.
+
 ## Starten
 
 1. Pak de map `dist/addons/godot_cef` uit de volledige release-zip uit naar `game/addons/godot_cef`. Gebruik in deze proefcheckout alleen de CEF-addon. De kleinere Store-zip biedt de instelling **Godot CEF Setup** om alleen de benodigde platformruntime te downloaden.
