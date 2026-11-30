@@ -1,0 +1,223 @@
+extends SceneTree
+
+const Catalog := preload("res://performance_catalog.gd")
+const Store := preload("res://activity_store.gd")
+const Records := preload("res://activity_records.gd")
+const Game := preload("res://main.gd")
+const SAMPLES: Array[Dictionary] = [
+	{"time_s":0.0, "distance_m":0.0, "game_speed_kmh":35.0, "power_w":210.0, "cadence_rpm":95.0},
+	{"time_s":1.0, "distance_m":10.0, "game_speed_kmh":36.0, "power_w":240.0, "cadence_rpm":96.0, "heart_rate_bpm":158},
+	{"time_s":2.0, "distance_m":20.0, "game_speed_kmh":37.0, "power_w":270.0, "cadence_rpm":97.0, "heart_rate_bpm":161}
+]
+const NO_SAMPLES: Array[Dictionary] = []
+var failures := 0
+var capture_folder := ""
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(condition: bool, description: String) -> void:
+	if condition: return
+	failures += 1
+	push_error(description)
+
+func select_value(option: OptionButton, marker: Variant) -> void:
+	for i in range(option.item_count):
+		if str(option.get_item_metadata(i)) == str(marker):
+			option.select(i)
+			option.item_selected.emit(i)
+			return
+	check(false, "Filter choice is available: " + str(marker))
+
+func capture(name: String) -> void:
+	if capture_folder.is_empty(): return
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	check(image.save_png(capture_folder.path_join(name + ".png")) == OK, "Screenshot " + name)
+
+func run() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--capture="): capture_folder = argument.trim_prefix("--capture=")
+	if not capture_folder.is_empty(): DirAccess.make_dir_recursive_absolute(capture_folder)
+	var uploads := root.get_node("ActivityUploads")
+	var original_folder: String = uploads.store.folder
+	var fixture := "user://performance_test_%d" % Time.get_ticks_usec()
+	uploads.store.folder = fixture
+	check(uploads.store.all().is_empty(), "A new installation has an empty archive")
+	var legacy := preload("res://training_store.gd").new()
+	legacy.folder = fixture + "/legacy"
+	var workout := {"version":1, "id":"existing_training", "kind":"free_ride", "started_unix":1730000000,
+		"samples":SAMPLES, "demo":false, "final":true, "venue_id":"gent"}
+	check(legacy.save(workout), "Create pre-existing training fixture")
+	var same := workout.duplicate()
+	same.erase("samples")
+	same["title"] = "Existing Strava title"
+	uploads.store.capture(same, SAMPLES)
+	var receipt: Dictionary = uploads.store.load_activity(same.id)
+	receipt.status = "uploaded"
+	receipt.activity_id = "1234567"
+	uploads.store.save(receipt)
+	workout.id = "old_checkpoint"
+	workout.final = false
+	check(legacy.save(workout), "Create old checkpoint fixture")
+	workout.id = "old_incomplete"
+	workout.erase("samples")
+	check(legacy.save(workout), "Create incomplete legacy metadata fixture")
+	uploads.migrate_training(legacy.folder)
+	uploads.migrate_training(legacy.folder)
+	check(uploads.store.all().size() == 3, "Migration keeps one activity per source ID")
+	receipt = uploads.store.load_activity("existing_training")
+	check(receipt.status == "uploaded" and receipt.activity_id == "1234567" and receipt.title == "Existing Strava title",
+		"Existing FIT and Strava receipt survive migration")
+	check(Catalog.source(receipt) == "unknown", "Legacy power source remains unknown")
+	check(not FileAccess.file_exists(uploads.store.path("old_checkpoint", "fit")), "Historical checkpoint receives no invented FIT")
+	check(FileAccess.file_exists(legacy.folder.path_join("old_checkpoint.json")), "Legacy source remains readable")
+	var fit: Array = preload("res://activity_metrics.gd").fit_samples(uploads.store.path("existing_training", "fit"))
+	check(fit.size() == 3 and not fit[0].has("heart_rate_bpm") and fit[2].heart_rate_bpm == 161, "Read saved FIT without inventing missing heart rate")
+	var live := {"id":"current_training", "kind":"erg_workout", "title":"Tempo 3 × 5", "power_source":"physical",
+		"started_unix":1730000100, "venue_id":"gent", "samples":SAMPLES}
+	check(uploads.capture_training(live, false, false, true) == live.id, "Write recoverable checkpoint")
+	check(not FileAccess.file_exists(uploads.store.path(live.id, "fit")), "Checkpoint is not queued")
+	check(uploads.capture_training(live, false, true, true) == live.id, "Finalize checkpoint under the same ID")
+	check(uploads.store.load_activity(live.id).status == "pending", "FIT becomes available on completion")
+	var location: Dictionary = uploads.store.load_activity(live.id).location
+	var gent := preload("res://venues/venue_catalog.gd").location("gent")
+	check(is_equal_approx(location.latitude, gent.latitude) and is_equal_approx(location.longitude, gent.longitude)
+		and is_equal_approx(location.lap_length_m, gent.lap_length_m), "Venue GPS follows the saved venue")
+	var restarted := Store.new()
+	restarted.folder = fixture
+	check(restarted.export_fit(live.id, fixture.path_join("copy.fit")) == OK, "Export real data after reopening storage")
+	var seed := {"kind":"race", "race_mode":0, "venue_id":"gent", "geometry_version":1,
+		"participants":8, "difficulty":80, "event_distance_m":2000, "power_source":"physical", "fit_eligible":false}
+	for i in range(12):
+		var race := seed.duplicate()
+		race.id = "scratch_%d" % i
+		race.started_unix = 1730010000 + i
+		race.result = {"rank":i + 1}
+		uploads.store.capture(race, NO_SAMPLES)
+	for spec in [[80, "manual", "gent"], [90, "physical", "gent"], [80, "physical", "roubaix"], [80, "unknown", "gent"]]:
+		var race := seed.duplicate()
+		race.id = "race_%s_%s_%s" % spec
+		race.started_unix = 1730030000
+		race.difficulty = spec[0]
+		race.power_source = spec[1]
+		race.venue_id = spec[2]
+		race.result = {"rank":2}
+		uploads.store.capture(race, NO_SAMPLES)
+	var racers := []
+	for i in range(8): racers.append({"id":str(i), "name":"Rider %d" % i, "country":"NL", "is_player":i == 0})
+	var omnium := {"id":"archive_fixture", "status":"completed", "ended":1730040000, "riders":racers,
+		"format":"short", "strength":80, "venue_id":"gent", "results":[]}
+	for kind in ["scratch", "tempo", "elimination", "points"]:
+		var result := {"discipline":kind, "order":["0","1","2","3","4","5","6","7"], "finish_times":{"0":300.0}}
+		if kind == "points": result.points = {"0":20}
+		omnium.results.append(result)
+	var first_ref := Records.omnium_activity_id(omnium, omnium.results[0], 0)
+	omnium.results[0].activity_id = first_ref
+	var state := {"active":{}, "archive":[omnium]}
+	uploads.migrate_omniums(state)
+	uploads.migrate_omniums(state)
+	check(uploads.store.load_activity(first_ref).result.rank == 1, "Old omnium results link to a single real result")
+	check(uploads.store.all().filter(func(entry): return entry.get("omnium_id") == omnium.id).size() == 4,
+		"Repeated omnium migration produces four parts")
+	var records := Records.new(uploads.store)
+	var candidates := records.candidates([omnium])
+	var winners := records.best(candidates)
+	check(winners.any(func(item): return item.entry.id == "scratch_0"), "Best result survives outside latest ten")
+	check(winners.any(func(item): return item.entry.get("race_mode") == 10 and item.metric == "points" and item.value == 140),
+		"Omnium record uses existing scoring")
+	var category := Catalog.category(uploads.store.load_activity("scratch_0"))
+	check(winners.filter(func(item): return item.entry.id.begins_with("scratch_")).size() == 1, "Slower results cannot replace a better rank")
+	check(records.reset_category(category, candidates), "Persist selective record reset")
+	var restored_records := Records.new(restarted)
+	winners = restored_records.best(restored_records.candidates([omnium]))
+	check(not winners.any(func(item): return item.entry.id.begins_with("scratch_")), "Restart does not repopulate reset category")
+	check(winners.any(func(item): return item.entry.get("difficulty") == 90), "Reset leaves other percentages intact")
+	check(not restarted.load_activity("scratch_0").is_empty(), "Reset leaves the activity intact")
+
+	var game := Game.new()
+	game.ride_power_mask = 1
+	check(game._ride_power_source() == "physical", "Physical power is independent of navigation device")
+	game.ride_power_held = true
+	check(game._ride_power_source() == "mixed", "Held power excludes a fully measured record")
+	game.ride_power_held = false
+	game.ride_power_mask = 3
+	check(game._ride_power_source() == "mixed", "Changing power source excludes a fully measured record")
+	game.free()
+	var screen = load("res://main.tscn").instantiate()
+	root.add_child(screen)
+	screen.set_physics_process(false)
+	await process_frame
+	var menu = screen.setup_panel
+	menu.tournament_page.manager.state = {"version":1, "active":{}, "archive":[omnium]}
+	TranslationServer.set_locale("en")
+	await process_frame
+	check(TranslationServer.translate("PERFORMANCE_TITLE") == "My Performance", "English translation loaded")
+	check(menu.hub_page.find_child("MENU_MY_RIDES", true, false) == null, "Old My Rides tile removed")
+	await capture("01-main-menu")
+	menu.hub_page.find_child("PERFORMANCE_TITLE", true, false).pressed.emit()
+	await process_frame
+	check(menu.performance_hub.visible, "Performance hub opens from main tile")
+	await capture("02-my-performance")
+	menu.performance_hub.find_child("PERFORMANCE_TRAINING", true, false).pressed.emit()
+	var page = menu.performance_page
+	check(page.table.get_child_count() == 35, "Training list includes four entries and one heading row")
+	await capture("03-training")
+	page.table.get_child(13).pressed.emit()
+	await capture("06-activity-details")
+	menu.bridge_action("B")
+	menu.bridge_action("B")
+	check(menu.performance_hub.visible, "Controller back returns from training to performance hub")
+	menu.performance_hub.find_child("PERFORMANCE_RACES", true, false).pressed.emit()
+	menu.performance_races.find_child("PERFORMANCE_STANDALONE", true, false).pressed.emit()
+	select_value(page.filters.type, 0)
+	select_value(page.filters.venue, "gent")
+	select_value(page.filters.source, "physical")
+	select_value(page.filters.difficulty, 80)
+	check(page.table.get_child_count() == 77 and not page.next.disabled, "Combined filters show first ten of twelve")
+	await capture("04-races")
+	page.next.pressed.emit()
+	check(page.table.get_child_count() == 21 and page.next.disabled, "Older two races remain accessible")
+	page.table.get_child(13).pressed.emit()
+	check(page.detail.visible and page.detail.get_child_count() == 1, "Missing measurements permit opening detail")
+	menu.bridge_action("B")
+	check(page.listing.visible and page.page_index == 1, "Details return to the same page and filters")
+	menu.bridge_action("B")
+	menu.performance_races.find_child("PERFORMANCE_OMNIUM_ARCHIVE", true, false).pressed.emit()
+	check(menu.tournament_page.archive_list, "Archive opens under Races")
+	menu.tournament_page.open_archive(omnium)
+	await capture("05-omnium-archive")
+	menu.bridge_action("B")
+	menu.bridge_action("B")
+	check(menu.performance_races.visible, "Archive back returns to performance races")
+	menu.show_choices()
+	check(menu.gallery_grid.find_child("records", true, false) == null, "Race gallery has no Records tile")
+	menu.show_tournaments()
+	check(not menu.tournament_page.archive_list and menu.tournament_page.body.get_child_count() == 1, "Tournament menu has only live omnium entry")
+	menu.show_records()
+	check(page.section == "records" and page.visible, "Records opens under Performance")
+	await capture("07-records")
+	await process_frame
+	TranslationServer.set_locale("nl")
+	check(TranslationServer.translate("PERFORMANCE_TITLE") == "Mijn prestaties", "Dutch translation loaded")
+	screen.queue_free()
+	await process_frame
+
+	var bulk := Store.new()
+	bulk.folder = fixture.path_join("bulk")
+	for i in range(1500):
+		bulk.capture({"id":"bulk_%d" % i, "kind":"race", "race_mode":0, "started_unix":1730050000+i, "fit_eligible":false}, [])
+	var fresh := Store.new()
+	fresh.folder = bulk.folder
+	var start := Time.get_ticks_usec()
+	var memory := OS.get_static_memory_usage()
+	check(fresh.all().size() == 1500, "Index loads all 1,500 metadata entries")
+	var cold_ms := (Time.get_ticks_usec() - start) / 1000.0
+	var memory_delta := OS.get_static_memory_usage() - memory
+	start = Time.get_ticks_usec()
+	check(fresh.all().size() == 1500, "Cached metadata remains complete")
+	print("PERFORMANCE_INDEX cold_ms=%.2f warm_ms=%.2f memory_delta_bytes=%d" % [cold_ms, (Time.get_ticks_usec() - start) / 1000.0, memory_delta])
+	uploads.store.folder = original_folder
+	print("MY_PERFORMANCE failures=", failures)
+	quit(1 if failures else 0)

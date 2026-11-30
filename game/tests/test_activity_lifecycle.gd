@@ -31,7 +31,7 @@ func run() -> void:
 	check(uploads.store.load_activity("aborted").is_empty(), "Aborted race never queues an upload")
 	game.ride_activity_id = "virtual"; game.trainer_virtual = true
 	game._save_recording("finish")
-	check(uploads.store.load_activity("virtual").is_empty(), "Virtual trainer race never queues an upload")
+	check(uploads.store.load_activity("virtual").get("status") == "unavailable", "Virtual trainer race stays local without queuing an upload")
 	game.trainer_virtual = false
 	game.omnium_race.context = {"id":"test_tournament"}; game.omnium_race.attempt = {"id":"test_attempt"}
 	game.ride_activity_id = "omnium_scratch"; game.ride_activity_saved = ""; game.race_mode = 0

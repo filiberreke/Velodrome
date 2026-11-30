@@ -158,15 +158,15 @@ func check_keyboard_navigation(game: Node) -> void:
 		menu.show_choices()
 		menu_key(menu, code)
 		check(menu.page == 1, "Unhandled arrow/unmapped key preserves gallery: %d" % code)
-	for page in [1, 2, 3, 5]:
+	for page in [1, 2, 5, 20]:
 		if page == 1: menu.show_choices()
 		elif page == 2: menu.select_mode(0)
-		elif page == 3: menu.show_records()
+		elif page == 20: menu.show_records()
 		else: menu.select_mode(0); menu.show_startlist()
 		menu_key(menu, KEY_UP)
 		check(menu.page == page, "Unhandled arrow preserves page %d" % page)
 		menu_key(menu, KEY_ESCAPE)
-		check(menu.page == (0 if page == 1 else 2 if page == 5 else 1), "Back navigates from page %d" % page)
+		check(menu.page == (0 if page == 1 else 2 if page == 5 else 18 if page == 20 else 1), "Back navigates from page %d" % page)
 	menu.show_choices()
 	check(game.keyboard_mapping.assign("menu", "back", KEY_F8).is_empty(), "Back can be rebound")
 	menu_key(menu, KEY_ESCAPE)
