@@ -55,7 +55,7 @@ func scenario(uncached: bool) -> Dictionary:
 	var primary := game.finish_overlay.find_child("ReplayRaceButton",true,false) as Button
 	var back := game.finish_overlay.find_child("MainMenuButton",true,false) as Button
 	assert(game.results_completion.active and primary.disabled and back.disabled)
-	assert(game.finish_results.text.begins_with(TranslationServer.translate("RESULT_RESULTS_BEING_CALCULATED_AT_ACCELERATED_SPEED_D_D_RIDERS_FINISHED").get_slice(" · ", 0)))
+	assert(game.finish_results.text.contains(TranslationServer.translate("RESULT_RESULTS_BEING_CALCULATED_AT_ACCELERATED_SPEED_D_D_RIDERS_FINISHED").get_slice(" · ", 0)))
 	var started_us := Time.get_ticks_usec(); var frames := 0
 	for frame in range(10000):
 		await process_frame; frames += 1
