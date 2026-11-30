@@ -3,7 +3,10 @@ const Records := preload("res://time_trial_records.gd")
 class Model extends "res://main.gd":
 	func _ready() -> void: set_physics_process(false)
 	func _spawn_peloton() -> void: pass
-	func _save_recording(_reason: String) -> void: pass
+	func _save_recording(reason: String) -> void:
+		if reason == "finish":
+			ride_completed = true
+			_archive_completed_ride()
 	func _take_finish_photo(_winner: int) -> void: pass
 class Screen extends "res://main.gd":
 	func _bind_bridge(_port: int = UDP_PORT) -> Error: return super._bind_bridge(0)

@@ -19,7 +19,7 @@ func run_test()->void:
 	var menu=game.setup_panel
 	var order:Array[String]=[]
 	for entry in menu.MODES:order.append(entry.key)
-	check(order==["scratch","pursuit","team_pursuit","points","madison","elimination","keirin","time_trial","tempo","records"],"Elimination directly precedes keirin; Records remains last")
+	check(order==["scratch","pursuit","team_pursuit","points","elimination","madison","keirin","time_trial","tempo","flying_lap"],"The race gallery keeps all disciplines including elimination and flying lap")
 	for i in range(7):
 		var riders:=0
 		for node in menu.previews[i].get_child(0).get_children():

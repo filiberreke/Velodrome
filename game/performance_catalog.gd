@@ -67,4 +67,13 @@ static func category(entry: Dictionary) -> String:
 	return JSON.stringify(values)
 
 static func record_value(metric: String, value: float) -> String:
-	return preload("res://records_page.gd").time_text(value) if metric == "finish_seconds" else str(int(value))
+	if metric != "finish_seconds": return str(int(value))
+	var centiseconds := roundi(value * 100.0)
+	return "%02d:%02d.%02d" % [centiseconds / 6000, (centiseconds / 100) % 60, centiseconds % 100]
+
+static func legacy_time(entry: Dictionary, mode: int, origin: String) -> Dictionary:
+	var id := str(entry.get("id", JSON.stringify(entry).sha256_text()))
+	return {"id":"legacy_%s_%s" % [origin, id], "kind":"race", "race_mode":mode,
+		"venue_id":entry.get("venue_id", Venues.DEFAULT_ID), "geometry_version":entry.get("geometry_version", 1),
+		"event_distance_m":int(entry.distance_m), "ended_unix":entry.get("finished_at", 0),
+		"result":{"finish_seconds":entry.seconds}, "legacy_record":true, "player_name":entry.get("player_name", "")}

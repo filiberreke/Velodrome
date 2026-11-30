@@ -112,3 +112,9 @@ func all() -> Array[Dictionary]:
 func export_fit(id: String, destination: String) -> Error:
 	if load_activity(id).is_empty() or not FileAccess.file_exists(path(id, "fit")): return ERR_FILE_NOT_FOUND
 	return DirAccess.copy_absolute(path(id, "fit"), destination)
+
+func record_exclusions() -> Dictionary:
+	var filename := folder.path_join("record-resets.state")
+	if not FileAccess.file_exists(filename): return {}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename))
+	return data if data is Dictionary else {}

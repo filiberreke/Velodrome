@@ -137,8 +137,7 @@ func _cell(row: HBoxContainer, value: String, weight: float, right: bool = false
 	return label
 
 static func time_text(seconds: float) -> String:
-	var centiseconds: int = roundi(seconds * 100.0)
-	return "%02d:%02d.%02d" % [centiseconds / 6000, (centiseconds / 100) % 60, centiseconds % 100]
+	return preload("res://performance_catalog.gd").record_value("finish_seconds", seconds)
 
 func open_records() -> void:
 	# A newly completed time trial should be visible without guessing its filters.

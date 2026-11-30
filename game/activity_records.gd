@@ -19,12 +19,12 @@ func candidates(omniums: Array = [], only_mode: int = -1) -> Array:
 	for entry in pursuit._read():
 		if not str(entry.get("activity_ref", "")).is_empty() and not store.load_activity(entry.activity_ref).is_empty(): continue
 		if not store.load_activity(str(entry.id)).is_empty(): continue
-		var legacy := _legacy_time(entry, int(entry.mode), "pursuit")
+		var legacy := Catalog.legacy_time(entry, int(entry.mode), "pursuit")
 		if int(entry.mode) == 5: legacy.team_size = int(entry.team_size)
 		entries.append(legacy)
-	for entry in preload("res://time_trial_records.gd").new().all_rides():
+	for entry in preload("res://time_trial_records.gd").new().legacy_rides():
 		if not str(entry.get("activity_ref", "")).is_empty() and not store.load_activity(entry.activity_ref).is_empty(): continue
-		var legacy := _legacy_time(entry, 7, "time_trial")
+		var legacy := Catalog.legacy_time(entry, 7, "time_trial")
 		legacy.start_type = str(entry.get("start_type", "standing"))
 		entries.append(legacy)
 	entries.append_array(_legacy_flying())
@@ -50,7 +50,7 @@ func _legacy_flying() -> Array:
 
 func best(entries: Array) -> Array[Dictionary]:
 	var winners := {}
-	var excluded: Dictionary = _exclusions()
+	var excluded: Dictionary = store.record_exclusions()
 	for entry in entries:
 		var mode := int(entry.get("race_mode", -1))
 		var category := Catalog.category(entry)
@@ -73,7 +73,7 @@ func best(entries: Array) -> Array[Dictionary]:
 	return output
 
 func reset_category(category: String, entries: Array) -> bool:
-	var excluded := _exclusions()
+	var excluded: Dictionary = store.record_exclusions()
 	var ids: Dictionary = excluded.get(category, {})
 	for entry in entries:
 		if Catalog.category(entry) == category: ids[entry.id] = true
@@ -81,25 +81,12 @@ func reset_category(category: String, entries: Array) -> bool:
 	# Replacement is atomic. The existing exclusions survive a partial write.
 	return store._write_payload(store.folder.path_join("record-resets.state"), JSON.stringify(excluded).to_utf8_buffer())
 
-func _exclusions() -> Dictionary:
-	var filename: String = store.folder.path_join("record-resets.state")
-	if not FileAccess.file_exists(filename): return {}
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename))
-	return data if data is Dictionary else {}
-
 static func _better(entry: Dictionary, value: float, previous: Dictionary, metric: String) -> bool:
 	if value != float(previous.value):
 		return value > float(previous.value) if metric == "points" else value < float(previous.value)
 	var stamp := float(entry.get("ended_unix", entry.get("started_unix", 0)))
 	var previous_stamp := float(previous.entry.get("ended_unix", previous.entry.get("started_unix", 0)))
 	return str(entry.id) < str(previous.entry.id) if stamp == previous_stamp else stamp < previous_stamp
-
-static func _legacy_time(entry: Dictionary, mode: int, origin: String) -> Dictionary:
-	var id := str(entry.get("id", JSON.stringify(entry).sha256_text()))
-	return {"id":"legacy_%s_%s" % [origin, id], "kind":"race", "race_mode":mode,
-		"venue_id":entry.get("venue_id", Venues.DEFAULT_ID), "geometry_version":entry.get("geometry_version", 1),
-		"event_distance_m":int(entry.distance_m), "ended_unix":entry.get("finished_at", 0),
-		"result":{"finish_seconds":entry.seconds}, "legacy_record":true, "player_name":entry.get("player_name", "")}
 
 static func _omnium_record(tournament: Dictionary, by_id: Dictionary) -> Dictionary:
 	if tournament.get("status") != "completed" or tournament.get("results", []).size() != 4: return {}
