@@ -73,6 +73,7 @@ func enter() -> void:
 	samples = []; last_sample = -1; last_save = 0; saved_final = false; assisted_seconds = 0; too_close = false
 	var stamp := Time.get_datetime_string_from_system().replace(":","-")
 	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":"madison","title":"Aflossingstraining","started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo or game.trainer_virtual,"advanced":madison.advanced}
+	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
 	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	if not demo:
 		game.setup_panel.ftp_page.reset_session(game._now_s(),game.trainer_control)

@@ -34,7 +34,7 @@ static func summary(samples: Array) -> Dictionary:
 
 ## Integrate the last observed power up to the next reading. Start a new run
 ## at missing or held readings instead of counting a gap as measured effort.
-static func best_average_power(samples: Array) -> Dictionary:
+static func best_average_power(samples: Array, windows: Array = POWER_WINDOWS) -> Dictionary:
 	var best := {}
 	var times := PackedFloat64Array()
 	var energy := PackedFloat64Array()
@@ -45,7 +45,7 @@ static func best_average_power(samples: Array) -> Dictionary:
 		var end := _sample_seconds(after)
 		if end == start: continue
 		if not _valid_power(before) or not _valid_power(after) or start < 0 or end < start or end - start > POWER_MAX_GAP_S + TIME_EPSILON:
-			_measure_power_run(times, energy, best)
+			_measure_power_run(times, energy, best, windows)
 			times.clear()
 			energy.clear()
 			continue
@@ -54,7 +54,7 @@ static func best_average_power(samples: Array) -> Dictionary:
 			energy.append(0.0)
 		times.append(end)
 		energy.append(energy[-1] + float(before.power_w) * (end - start))
-	_measure_power_run(times, energy, best)
+	_measure_power_run(times, energy, best, windows)
 	return best
 
 static func _valid_power(sample: Dictionary) -> bool:
@@ -65,9 +65,9 @@ static func _sample_seconds(sample: Dictionary) -> float:
 	var value: Variant = sample.get("time_s")
 	return float(value) if (value is int or value is float) and is_finite(float(value)) else -1.0
 
-static func _measure_power_run(times: PackedFloat64Array, energy: PackedFloat64Array, best: Dictionary) -> void:
+static func _measure_power_run(times: PackedFloat64Array, energy: PackedFloat64Array, best: Dictionary, windows: Array) -> void:
 	if times.size() < 2: return
-	for window in POWER_WINDOWS:
+	for window in windows:
 		if times[-1] - times[0] + TIME_EPSILON < window: break
 		var highest := 0.0
 		var left := 0

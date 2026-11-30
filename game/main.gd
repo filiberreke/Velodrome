@@ -662,6 +662,7 @@ var ride_activity_saved := ""
 var ride_result_final := false
 var ride_power_mask := 0
 var ride_power_held := false
+var ride_analysis_references := {}
 var ride_completed := false
 var ride_start_unix: int = 0
 var ride_start_local := ""
@@ -877,6 +878,7 @@ func _riding() -> bool:
 func _begin_riding() -> void:
 	running = true
 	ride_start_unix = int(Time.get_unix_time_from_system())
+	ride_analysis_references = preload("res://player_profile.gd").new().analysis_references()
 	ride_start_local = Time.get_datetime_string_from_system(false, true)
 	ride_activity_id = "race_" + Crypto.new().generate_random_bytes(16).hex_encode()
 	ride_power_mask = 2 if not trainer_seen or trainer_virtual else 1
@@ -4785,7 +4787,23 @@ func _archived_race_result(complete: bool) -> Dictionary:
 		result.points = tempo_rules.points[0] if race_mode == 8 else points_rules.points[0]
 	if complete and race_mode in [0, 1, 8]:
 		result.lap_credit = _lap_credits()[0]
-	if race_mode == 7: result.splits = pursuit_half_crossings[0].duplicate()
+	if race_mode in [4, 5, 7, FLYING_LAP_MODE]: result.splits = pursuit_half_crossings[0].duplicate()
+	if race_mode == 2 and elimination_rules.eliminated.has(0):
+		result.eliminated_at_s = clock
+	if race_mode in [1, 8]:
+		var jury = tempo_rules if race_mode == 8 else points_rules
+		result.sprints = []
+		for sprint in jury.sprints:
+			var place: int = sprint.order.find(0)
+			if place >= 0:
+				result.sprints.append({"lap":sprint.lap, "rank":place + 1, "points":sprint.awards[place]})
+		result.lap_events = []
+		for event in jury.events:
+			if event.rider == 0: result.lap_events.append({"seconds":event.seconds, "delta":event.delta})
+	elif race_mode == 0:
+		result.lap_events = []
+		for event in scratch_rules.events:
+			if event.rider == 0: result.lap_events.append({"seconds":event.time_s, "delta":1 if event.kind == "gain" else -1})
 	return result
 
 func _archive_completed_ride() -> void:
@@ -4805,6 +4823,9 @@ func _archive_completed_ride() -> void:
 		"location":VenueCatalog.location(venue.id), "result":_archived_race_result(complete),
 		"result_final":complete, "participants":rider_count, "player_name":player_display_name}
 	metadata.merge(VenueCatalog.metadata(venue.id))
+	metadata["analysis_references"] = ride_analysis_references
+	metadata["lap_times_s"] = lap_times[0].duplicate()
+	metadata["lap_timer_offset_s"] = neutral_start.elapsed + flying_start.elapsed
 	match race_mode:
 		4, 5:
 			metadata["difficulty"] = pursuit_opponent_percent
@@ -4830,7 +4851,5 @@ func _archive_completed_ride() -> void:
 	var samples := ride_records if not ride_records.is_empty() else demo_fit_records
 	if ride_records.is_empty() and ride_power_mask == 2:
 		for sample in samples: sample.erase("cadence_rpm")
-	if not metadata.fit_eligible and not metadata.export_only and not samples.is_empty():
-		uploads.store.save_samples(ride_activity_id, samples)
 	ride_activity_saved = uploads.capture(metadata, samples, true)
 	ride_result_final = not ride_activity_saved.is_empty() and complete

@@ -57,13 +57,19 @@ func capture_training(activity: Dictionary, virtual: bool = false, final: bool =
 	metadata["training_title"] = str(activity.get("title", ""))
 	metadata["training_history"] = true
 	metadata["final"] = final
-	metadata["power_source"] = "unknown" if historical else str(activity.get("power_source", "manual" if simulated else "unknown"))
+	metadata["power_source"] = str(activity.get("power_source", "manual" if simulated else "unknown"))
+	if not historical:
+		if existing.has("analysis_references"):
+			metadata["analysis_references"] = existing.analysis_references
+		elif not metadata.has("analysis_references"):
+			metadata["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
 	metadata["export_only"] = final and not historical
 	metadata["fit_eligible"] = final and not simulated and not historical and not activity.get("partial", false) and metadata.power_source != "mixed"
 	var venues := preload("res://venues/venue_catalog.gd")
 	if not historical and not str(activity.get("venue_id", "")).is_empty(): metadata["location"] = venues.location(str(activity.get("venue_id", "")))
 	metadata.merge(preload("res://training_activity_metadata.gd").build(activity), true)
-	if keep_training and not samples.is_empty() and not store.save_samples(id, samples): return ""
+	if keep_training and not existing.is_empty() and (historical or existing.status != "unavailable"):
+		if not samples.is_empty() and not store.save_samples(id, samples): return ""
 	if not existing.is_empty():
 		existing.merge(metadata)
 		if existing.status == "unavailable" and not historical:
@@ -141,6 +147,8 @@ func finish_race(id: String, result: Dictionary, description: String) -> bool:
 	var entry := store.load_activity(id)
 	if entry.is_empty(): return false
 	if entry.get("result_final", false): return true
+	if entry.get("result", {}).has("eliminated_at_s"):
+		result["eliminated_at_s"] = entry.result.eliminated_at_s
 	entry.result = result
 	entry.result_final = true
 	entry.description = description

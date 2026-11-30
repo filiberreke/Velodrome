@@ -1,0 +1,118 @@
+extends SceneTree
+
+const Analysis := preload("res://ride_analysis.gd")
+const Store := preload("res://activity_store.gd")
+const Profile := preload("res://player_profile.gd")
+const Dashboard := preload("res://ride_dashboard.gd")
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(condition: bool, message: String) -> void:
+	if condition: return
+	failures += 1
+	push_error(message)
+
+func readings(seconds: int, watts: float, bpm: float) -> Array[Dictionary]:
+	var samples: Array[Dictionary] = []
+	for i in range(seconds + 1):
+		var sample := {"time_s":i, "distance_m":i * 10, "game_speed_kmh":36, "cadence_rpm":90}
+		if watts >= 0: sample.power_w = watts
+		if bpm > 0: sample.heart_rate_bpm = bpm
+		samples.append(sample)
+	return samples
+
+func run() -> void:
+	var refs := {"ftp_w":250, "hr_max_bpm":200, "weight_kg":75}
+	var entry := {"id":"steady", "kind":"race", "power_source":"physical", "analysis_references":refs,
+		"started_unix":int(Time.get_unix_time_from_system()), "lap_length_m":250, "lap_times_s":[25.0, 25.0]}
+	var steady := readings(3600, 250, 160)
+	var data := Analysis.calculate(entry, steady)
+	check(is_equal_approx(data.get("np", NAN), 250.0), "Steady NP equals power")
+	check(is_equal_approx(data.get("if", NAN), 1.0) and is_equal_approx(data.get("vi", NAN), 1.0), "Steady IF and VI")
+	check(is_equal_approx(data.get("tss", NAN), 100.0), "One hour at FTP equals 100 TSS")
+	check(is_equal_approx(data.get("work_kj", NAN), 900.0) and is_equal_approx(data.get("kcal", NAN), 900.0 / (4.184 * 0.24)), "Time-integrated work and estimated calories")
+	check(is_equal_approx(data.get("watts_kg", NAN), 250.0 / 75.0), "Historical watts per kilogram")
+	check(data.power_zones[3] == 3600 and data.hr_zones[3] == 3600, "Zone boundaries")
+	check(data.get("intensity") == 4, "70/30 intensity blend on the ERG scale")
+	var sprint := Analysis.calculate(entry, readings(15, 430, 100))
+	check(sprint.get("intensity") == 5 and not sprint.has("tss"), "Short sprint earns flames without extrapolated TSS")
+	var disconnected := Analysis.calculate(entry, readings(120, -1, 180))
+	check(disconnected.get("intensity", 0) > 0 and not disconnected.has("tss") and not disconnected.has("np"), "Heart rate fallback without guessed power")
+	var power_only := Analysis.calculate(entry, readings(120, 250, -1))
+	check(power_only.get("intensity") == 5 and not power_only.has("hr_zones"), "Missing heart rate uses measured power")
+	var gap := readings(120, 250, 160)
+	for i in range(10, 70):
+		gap[i]["power_held"] = true
+	var interrupted := Analysis.calculate(entry, gap)
+	check(not interrupted.has("tss"), "Held power never fills missing coverage")
+	var variable := readings(60, 200, -1)
+	for i in range(30, 61): variable[i].power_w = 400
+	var fourth := 0.0
+	for i in range(31): fourth += pow(200.0 + 200.0 * i / 30.0, 4)
+	check(is_equal_approx(Analysis.calculate(entry, variable).get("np", NAN), pow(fourth / 31.0, 0.25)), "NP uses only full rolling windows and fourth-power weighting")
+	var irregular := readings(62, 200, -1)
+	for i in range(1, irregular.size() - 1, 2): irregular[i].time_s = i - 0.2
+	check(is_equal_approx(Analysis.calculate(entry, irregular).get("np", NAN), 200.0), "Irregular sample timing integrates a steady signal")
+	var manual := entry.duplicate()
+	manual.power_source = "manual"
+	check(Analysis.calculate(manual, readings(120, 1200, -1)).get("intensity", 0) == 0, "Simulated power cannot score intensity")
+	check(Analysis.references({"ftp_reference_w":200, "analysis_references":{}}).is_empty(), "A current ride with an unset FTP does not inherit the default trainer target")
+	check(Analysis.references({"ftp_reference_w":250}).get("ftp_w") == 250, "Recognize a legacy saved ride reference")
+	var laps := Analysis.laps(entry, steady)
+	check(laps.size() == 2 and laps[0].seconds == 25.0 and laps[0].power_w == 250.0, "Official lap timing and sample averages")
+	var old_laps := Analysis.laps({"kind":"race", "result":{"splits":[12, 25, 38, 50]}}, steady)
+	check(old_laps.size() == 2 and old_laps[0].seconds == 25.0 and not old_laps[0].has("power_w"), "Legacy half-lap crossings preserve official times without an assumed sensor offset")
+	var archive := Store.new()
+	archive.folder = "user://ride_analysis_test_%d" % Time.get_ticks_usec()
+	var original := archive.capture(entry, steady)
+	var legacy := {"id":"legacy", "kind":"race", "started_unix":entry.started_unix - 100, "power_source":"physical"}
+	var legacy_capture := archive.capture(legacy, readings(60, 200, -1))
+	DirAccess.remove_absolute(archive.path(legacy_capture.id, "samples"))
+	var from_fit := archive.analysis_for(legacy_capture)
+	check(from_fit.get("np", 0) == 200 and not from_fit.has("tss") and not from_fit.has("intensity"), "Legacy FIT preserves NP without assuming current FTP")
+	var profile := Profile.new()
+	profile.path = archive.folder.path_join("profile.cfg")
+	check(profile.analysis_references().is_empty(), "Default physics settings do not become historical references")
+	profile.set_ftp(300)
+	check(float(profile.analysis_references().ftp_w) == 300 and float(archive.load_activity(original.id).analysis_references.ftp_w) == 250, "Profile edits preserve ride reference")
+	check(float(archive.analysis_for(original).tss) == 100 and FileAccess.file_exists(archive.path(original.id, "analysis")), "Versioned analysis is persisted")
+	check(not archive.analysis_for(original).has("curve") and archive.analysis_for(original, steady, true).curve["3600"] == 250.0, "Duration curve is cached on demand")
+	check(archive.save_samples(original.id, readings(3600, 125, -1)) and float(archive.analysis_for(original).get("np", NAN)) == 125, "Replacing raw samples invalidates the cache")
+	var page := Dashboard.new()
+	root.add_child(page)
+	page.setup(original, archive, "Time trial", "2026-01-01", "")
+	check(page.tab_buttons.size() == 4 and page.tabs[0].visible, "Dashboard defaults to Overview")
+	page.tab_buttons[1].pressed.emit()
+	var graph := page.find_child("RideGraph", true, false)
+	check(graph != null and graph.distance_available and page.tabs[1].visible, "Analysis exposes a shared graph")
+	if graph != null:
+		graph.set_axis(true)
+		graph.set_smoothing(5)
+		graph.zoom(0.5)
+		check(graph.distance_mode and graph.smoothing == 5 and graph.view.y - graph.view.x < float(graph.axis[-1]), "Distance, smoothing and zoom")
+		var navigate := InputEventAction.new()
+		navigate.action = "ui_right"
+		navigate.pressed = true
+		graph._gui_input(navigate)
+		check(graph.cursor > graph.view.x, "Controller action moves the graph cursor")
+	await process_frame
+	page.tab_buttons[2].pressed.emit()
+	check(page.find_child("RideBestPower", true, false).get_child_count() == 6, "Power tab shows all standard windows")
+	await process_frame
+	page.tab_buttons[3].pressed.emit()
+	check(page.tabs[3].visible and page.find_children("*", "GridContainer", true, false).size() == 1, "Laps shows recorded timing table")
+	var lap_grid: GridContainer = page.find_children("*", "GridContainer", true, false)[0]
+	lap_grid.get_child(5).pressed.emit()
+	check(page.active_tab == 1 and graph.selected == Vector2(0, 25) and graph.view == graph.selected, "Lap button selects and zooms its sample range")
+	TranslationServer.set_locale("nl")
+	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analyse", "Dutch translations imported")
+	TranslationServer.set_locale("en")
+	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analysis", "English translations imported")
+	page.free()
+	var folder := DirAccess.open(archive.folder)
+	for filename in folder.get_files(): folder.remove(filename)
+	DirAccess.remove_absolute(archive.folder)
+	print("RIDE_ANALYSIS failures=", failures)
+	quit(1 if failures else 0)

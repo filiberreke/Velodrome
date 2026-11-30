@@ -164,15 +164,18 @@ func run() -> void:
 	check(not winners.any(func(item): return item.entry.id.begins_with("scratch_")), "Restart does not repopulate reset category")
 	check(winners.any(func(item): return item.entry.get("difficulty") == 90), "Reset leaves other percentages intact")
 	check(not restarted.load_activity("scratch_0").is_empty(), "Reset leaves the activity intact")
+	var today := int(Time.get_unix_time_from_system())
 	var measured: Dictionary = uploads.store.capture({"id":"steady_ride", "kind":"race", "race_mode":7,
-		"started_unix":1730050000, "power_source":"physical"}, steady)
+		"started_unix":today - 1200, "power_source":"physical", "analysis_references":{"ftp_w":250},
+		"lap_length_m":250, "lap_times_s":[25.0, 25.0]}, steady)
 	check(measured.best_power_w.has("1200") and is_equal_approx(uploads.store.load_activity(measured.id).best_power_w["5"], 400.0),
 		"New rides persist their best average power from original samples")
 	var saved_samples := Metrics.fit_samples(uploads.store.path(measured.id, "fit"))
 	check(is_equal_approx(Metrics.best_average_power(saved_samples).get("480", -1.0), 200.0 + 1000.0 / 480.0),
 		"Existing FIT files support the same window calculation")
 	var old_fit: Dictionary = uploads.store.capture({"id":"old_fit", "kind":"race", "race_mode":9,
-		"started_unix":1730049000}, SAMPLES)
+		"started_unix":today - 3600}, SAMPLES)
+	DirAccess.remove_absolute(uploads.store.path(old_fit.id, "samples"))
 	for field in ["has_metrics_summary", "best_power_w", "avg_power_w", "max_power_w", "avg_heart_rate_bpm", "distance_m"]:
 		old_fit.erase(field)
 	check(uploads.store.save(old_fit), "Save a legacy ride with FIT and no metrics metadata")
@@ -203,20 +206,44 @@ func run() -> void:
 	await capture("01-main-menu")
 	rides_tile.pressed.emit()
 	var page = menu.performance_page
-	check(page.visible and page.section == "rides" and page.table.columns == 8, "My Rides opens the shared activity archive with measurement columns")
+	check(page.visible and page.section == "rides" and page.table.columns == 10, "My Rides opens with measurement, intensity and TSS columns")
 	check(page.entries.any(func(entry): return entry.get("kind") == "erg_workout")
 		and page.entries.any(func(entry): return entry.get("kind") == "free_ride")
 		and page.entries.any(func(entry): return entry.get("kind") == "race"), "My Rides includes ERG, track and race activities")
-	check(page.table.get_child(10).text == "12.00 km" and page.table.get_child(12).text == "400 W"
-		and page.table.get_child(13).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
-	check(page.table.get_child(19).text == "225 W" and page.table.get_child(20).text == "270 W"
-		and page.table.get_child(21).text == "158 bpm", "Visible legacy FIT supplies missing row statistics")
+	check(page.table.get_child(12).text == "12.00 km" and page.table.get_child(14).text == "400 W"
+		and page.table.get_child(15).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
+	check(page.table.get_child(16) is TextureRect and page.table.get_child(17).text != "—", "Measured ride shows ERG flames and TSS")
+	check(page.table.get_child(23).text == "225 W" and page.table.get_child(24).text == "270 W"
+		and page.table.get_child(25).text == "158 bpm" and page.table.get_child(27).text == "—", "Legacy FIT supplies row statistics without inventing TSS")
+	check("1/2 rides" in page.ride_summary_label.text, "Seven-day rollup counts rides with actual TSS")
+	var level := int(uploads.store.analysis_for(measured).intensity)
+	select_value(page.filters.intensity, level)
+	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "steady_ride", "Filter by number of flames")
+	page.filters.intensity.select(0)
+	page.filters.intensity.item_selected.emit(0)
+	page.ride_search.text = "Flying Lap"
+	page.ride_search.text_changed.emit(page.ride_search.text)
+	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "old_fit", "Search finds the localized ride type")
+	page.ride_search.clear()
+	page.ride_search.text_changed.emit("")
+	page.ride_sort.select(5)
+	page.ride_sort.item_selected.emit(5)
+	check(page.table.get_child(19).get_meta("activity_id") == "steady_ride", "TSS sort places missing values last")
+	page.ride_sort.select(0)
+	page.ride_sort.item_selected.emit(0)
 	await capture("08-my-rides")
-	page.table.get_child(15).pressed.emit()
-	var windows: HBoxContainer = page.detail.find_child("RideBestPower", true, false)
+	page.table.get_child(19).pressed.emit()
+	check(page.dashboard.active_tab == 0, "Ride row opens Overview")
+	await capture("09-ride-overview")
+	page.dashboard.tab_buttons[1].pressed.emit()
+	await capture("10-ride-analysis")
+	page.dashboard.tab_buttons[2].pressed.emit()
+	var windows: HFlowContainer = page.detail.find_child("RideBestPower", true, false)
 	check(page.detail_measurements and windows.get_child_count() == 6 and windows.get_child(0).get_child(0).get_child(1).text == "400 W",
 		"Ride details show all six power windows")
-	await capture("09-ride-measurements")
+	await capture("11-ride-power")
+	page.dashboard.tab_buttons[3].pressed.emit()
+	await capture("12-ride-laps")
 	menu.bridge_action("B")
 	check(page.listing.visible and page.section == "rides", "Details return to My Rides")
 	menu.bridge_action("B")
@@ -249,7 +276,7 @@ func run() -> void:
 	page.next.pressed.emit()
 	check(page.table.get_child_count() == 21 and page.next.disabled, "Older two races remain accessible")
 	page.table.get_child(13).pressed.emit()
-	check(page.detail.visible and page.detail.get_child_count() == 1, "Missing measurements permit opening detail")
+	check(page.detail.visible and not page.detail_measurements, "Missing measurements permit opening result detail")
 	menu.bridge_action("B")
 	check(page.listing.visible and page.page_index == 1, "Details return to the same page and filters")
 	menu.bridge_action("B")
