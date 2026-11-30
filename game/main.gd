@@ -1019,6 +1019,8 @@ func _input(event: InputEvent) -> void:
 			keyboard_held.erase(key.keycode)
 			get_viewport().set_input_as_handled()
 		return
+	if setup_panel != null and setup_panel.ftp_ramp_hud.media.has_browser_focus():
+		return
 	var action: String = keyboard_mapping.action_for("global", key)
 	if not action.is_empty():
 		if not key.echo: preferences.toggle_menu()

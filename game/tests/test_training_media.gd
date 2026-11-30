@@ -8,6 +8,7 @@ class Game extends "res://main.gd":
 
 var failures := 0
 var browser_reports := 0
+var browser_submissions := 0
 
 
 func _initialize() -> void:
@@ -75,7 +76,22 @@ func run() -> void:
 			media.toggle_button.pressed.emit()
 			player = media.browser
 			player.ipc_message.connect(_browser_report, CONNECT_DEFERRED)
-			var test_document := "<script>window.sendIpcMessage('media-test-ready')</script>"
+			var test_document := """
+				<form><input aria-label="Search"
+					style="position:fixed;inset:0;width:100%;height:100%"></form>
+				<script>
+					document.querySelector('form').addEventListener('submit', event => {
+						event.preventDefault();
+						window.sendIpcMessage('media-test-submitted:' + document.querySelector('input').value);
+						const audio = new AudioContext();
+						const tone = audio.createOscillator();
+						tone.connect(audio.destination);
+						tone.start();
+						tone.stop(audio.currentTime + 2);
+					});
+					window.sendIpcMessage('media-test-ready');
+				</script>
+			"""
 			player.set("url", "data:text/html," + test_document.uri_encode())
 			if cycle == 0:
 				check(hud.profile_graph.is_visible_in_tree(), "The graph starts expanded")
@@ -127,7 +143,9 @@ func run() -> void:
 
 		if cycle == 0:
 			if native:
+				await _check_browser_input_and_audio(player, media, page)
 				media.toggle_button.pressed.emit()
+				check(not media.audio_player.playing, "Returning to the track stops browser audio")
 			else:
 				media.mode_changed.emit(false)
 			await create_timer(0.2).timeout
@@ -172,3 +190,37 @@ func run() -> void:
 func _browser_report(message: String) -> void:
 	if message == "media-test-ready":
 		browser_reports += 1
+	elif message == "media-test-submitted:v":
+		browser_submissions += 1
+
+
+func _check_browser_input_and_audio(player: Control, media: Control, page: Control) -> void:
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = player.get_global_transform_with_canvas() * (player.size / 2.0)
+		click.pressed = pressed
+		root.push_input(click, true)
+	for i in range(50):
+		if root.gui_get_focus_owner() is LineEdit:
+			break
+		await create_timer(0.02).timeout
+	check(root.gui_get_focus_owner() is LineEdit and player.is_ancestor_of(root.gui_get_focus_owner()),
+		"The webpage search field has focus through CEF's text input control")
+	for keycode in [KEY_V, KEY_ENTER]:
+		for pressed in [true, false]:
+			var event := InputEventKey.new()
+			event.keycode = keycode
+			event.pressed = pressed
+			event.unicode = 118 if keycode == KEY_V else 13
+			root.push_input(event, true)
+		await create_timer(0.1).timeout
+	var heard_audio := false
+	for i in range(100):
+		if media.audio_player.playing and AudioServer.get_bus_peak_volume_left_db(0, 0) > -30.0:
+			heard_audio = true
+			break
+		await create_timer(0.02).timeout
+	check(browser_submissions == 1, "Enter submits the typed webpage query once")
+	check(page.test.running() and page.trainer.owned, "Enter in the browser leaves the workout and trainer lease active")
+	check(heard_audio, "Browser audio reaches the Godot output bus")

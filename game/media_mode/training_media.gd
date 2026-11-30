@@ -23,6 +23,7 @@ var graph_toggle_button: Button
 var status: Label
 var browser_area: Control
 var browser: Control
+var audio_player: AudioStreamPlayer
 var https_url := RegEx.create_from_string("^https://[a-zA-Z0-9.-]+(?::[0-9]+)?(?:[/?#][^\\s]*)?$")
 
 
@@ -31,6 +32,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var display := DisplayServer.get_name().to_lower()
 	available = ClassDB.class_exists("CefTexture") and display != "headless"
+	audio_player = AudioStreamPlayer.new()
+	add_child(audio_player)
+	set_process(false)
 
 	toggle_button = Button.new()
 	toggle_button.text = "TRAINING_MEDIA_MODE"
@@ -122,11 +126,33 @@ func set_active(enabled: bool) -> void:
 		mode_changed.emit(true)
 		_open_browser()
 	else:
+		set_process(false)
+		audio_player.stop()
+		audio_player.stream = null
 		if is_instance_valid(browser):
 			browser.hide()
 			browser.queue_free()
 			browser = null
 		mode_changed.emit(false)
+
+
+func has_browser_focus() -> bool:
+	if not active or not is_instance_valid(browser):
+		return false
+	var focused := get_viewport().gui_get_focus_owner()
+	# CEF gives its own child LineEdit focus when editing a webpage field.
+	return focused != null and (focused == browser or browser.is_ancestor_of(focused))
+
+
+func _process(_delta: float) -> void:
+	if not audio_player.playing:
+		if not browser.has_audio_data():
+			return
+		audio_player.stream = browser.create_audio_stream()
+		audio_player.play()
+	var playback := audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if playback != null:
+		browser.push_audio_to_playback(playback)
 
 
 func _update_graph_layout() -> void:
@@ -150,6 +176,7 @@ func _open_browser() -> void:
 	browser.load_error.connect(_page_load_failed.bind(browser), CONNECT_DEFERRED)
 	browser_area.add_child(browser)
 	browser.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	set_process(browser.is_audio_capture_enabled())
 	_navigate(PROVIDERS["YouTube"] if address.text.is_empty() else address.text)
 
 

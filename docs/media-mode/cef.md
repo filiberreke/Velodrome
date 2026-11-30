@@ -6,7 +6,9 @@ Deze proef op `feature/media-mode-cef-poc` gebruikt Godot CEF 2.2.1 met CEF 156.
 
 [Download Velodrome Mediamodus voor Windows x64 (339 MB)](../../downloads/Velodrome-Mediamodus-Windows-x64.zip). Open de link op GitHub en kies **Download**. Pak de volledige ZIP uit en start `Velodrome.exe`. De Sporza-link en instructies voor de virtuele bridge staan in `LEESMIJ.txt`.
 
-De export komt van commit `6f1bfbc` en gebruikt Godot CEF 2.1.1 met CEF 154.0.34, H.264 en AAC. De Windows-app startte via Wine en laadde Chromium. Sporza, Widevine en audio moeten nog op een echte Windows-pc worden getest.
+De Windows-export gebruikt Godot CEF 2.1.1 met CEF 154.0.34, H.264 en AAC. De Windows-proef bevestigde YouTube-beeld en bracht twee problemen aan het licht: stille video's en Enter in het zoekveld dat de training stopte.
+
+De bijgewerkte export stuurt browseraudio via Godots audio-uitgang en geeft het webveld voorrang bij toetsenbordinvoer. Voor Godot CEF 2.1.1 is ook de [Enter-correctie](../../packaging/windows-media-poc/godot-cef-enter.patch) nodig. Pas de patch toe op de broncode van 2.1.1 en bouw `gdcef.dll` opnieuw met CEF 154.0.34. Vanaf Godot CEF 2.2.1 zit de correctie voor Enter in de addon. Bevestig het YouTube-geluid en het zoeken tijdens een training op Windows met de vernieuwde ZIP.
 
 ## Starten
 
