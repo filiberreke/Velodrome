@@ -20,6 +20,8 @@ Start een ERG-workout of FTP-test en klik in de trainings-HUD op **Media**. Kies
 
 Klik onder de video op **Grafiek inklappen** om de speler meer hoogte te geven. Klik op **Grafiek uitklappen** om de bijgewerkte vermogensgrafiek weer te zien. De piste toont de grafiek altijd. Mediamodus onthoudt de keuze tot het einde van de training.
 
+**Stop training** staat links onder **Volgende stap**. Tijdens een ERG-workout loopt de speler door tot de rechtermarge. Bij FTP-tests blijft er rechts ruimte voor de testpanelen.
+
 ## Training en rendering
 
 De mediamodus schakelt de 3D-rendering van de hoofdviewport en de updates van de 3D-subviewports uit. Tijdens de wissel pauzeren de visuele scènevertakkingen en de handmatig aangestuurde trap- en camera-animatie. De 2D-HUD en vermogensgrafiek blijven actief, buiten de rechthoek van de native WebView. Bij terugkeer krijgt de 3D-scène haar eerdere instellingen terug.

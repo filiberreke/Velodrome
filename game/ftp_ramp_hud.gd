@@ -61,6 +61,8 @@ func _ready() -> void:
 	add_child(media)
 	media.mode_changed.connect(func(enabled: bool): background.visible = enabled)
 	media.graph_visibility_changed.connect(graph_panel.set_visible)
+	media.reserve_ftp_space(ftp_panel.visible)
+	ftp_panel.visibility_changed.connect(func(): media.reserve_ftp_space(ftp_panel.visible))
 
 func _build_dial() -> void:
 	ramp_dial = preload("res://ftp_ramp_dial.gd").new()
@@ -120,13 +122,8 @@ func _build_stop() -> void:
 	stop_test = Button.new()
 	stop_test.text = "FTP_RAMP_HUD_STOP_TEST"
 	stop_test.custom_minimum_size = Vector2(260, 48)
-	stop_test.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	stop_test.offset_left = -310
-	stop_test.offset_right = -32
-	stop_test.offset_top = 702
-	stop_test.offset_bottom = 752
 	stop_test.pressed.connect(_stop_ramp)
-	add_child(stop_test)
+	left_stack.add_child(stop_test)
 
 func _stop_ramp() -> void:
 	if ftp_page != null: ftp_page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))

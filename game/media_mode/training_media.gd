@@ -63,7 +63,7 @@ func _ready() -> void:
 	toolbar.add_child(open)
 
 	footer = HBoxContainer.new()
-	_place(footer, 442, 0, -442, 0, true)
+	_place(footer, 442, 0, -32, 0, true)
 	footer.anchor_top = 1.0
 	footer.anchor_bottom = 1.0
 	status = Label.new()
@@ -77,7 +77,7 @@ func _ready() -> void:
 	footer.add_child(graph_toggle_button)
 	browser_area = Control.new()
 	browser_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(browser_area, 442, 250, -442, 250, true)
+	_place(browser_area, 442, 250, -32, 250, true)
 	browser_area.anchor_bottom = 1.0
 	_update_graph_layout()
 	browser_area.resized.connect(_resize_browser)
@@ -97,6 +97,12 @@ func _place(control: Control, left: float, top: float, right: float, bottom: flo
 	control.offset_top = top
 	control.offset_right = right
 	control.offset_bottom = bottom
+
+
+func reserve_ftp_space(reserve: bool) -> void:
+	var right_offset := -442.0 if reserve else -32.0
+	footer.offset_right = right_offset
+	browser_area.offset_right = right_offset
 
 
 func set_session_ready(ready_to_show: bool) -> void:

@@ -95,6 +95,10 @@ func run() -> void:
 		var sample_count: int = page.activity_samples.size()
 		var target: int = page.test.target(page.now_s())
 		await create_timer(2.4).timeout
+		var stop_rect := stop.get_global_rect()
+		var dial_rect: Rect2 = hud.ramp_dial.get_global_rect()
+		check(is_equal_approx(stop_rect.position.x, dial_rect.position.x) and stop_rect.position.y >= dial_rect.end.y,
+			"The stop button is below the dial in the left column")
 		if native:
 			check(browser_reports == cycle + 1, "The native WebView rendered a local test document")
 			check(not media.toolbar.get_global_rect().intersects(game.bridge_devices.open_button.get_global_rect()),
@@ -104,6 +108,9 @@ func run() -> void:
 				"Collapsing the graph enlarges the same native WebView")
 			check(media.graph_toggle_button.is_visible_in_tree() and not media.graph_toggle_button.get_global_rect().intersects(media.browser_area.get_global_rect()),
 				"The expand button remains accessible below the player")
+			var player_rect: Rect2 = media.browser_area.get_global_rect()
+			check(is_equal_approx(player_rect.end.x, hud.get_global_rect().end.x - 32.0) and not player_rect.intersects(stop_rect),
+				"The player extends to the right margin without covering the stop button")
 		check(root.disable_3d and game.arena.process_mode == Node.PROCESS_MODE_DISABLED,
 			"3D rendering and stadium processing are disabled in media mode")
 		check(not original_animator.can_process() and game.bikes[0].position == bike_position,
@@ -146,6 +153,18 @@ func run() -> void:
 		var fit := FileAccess.get_file_as_bytes(path)
 		check(fit.size() > 16 and fit.slice(8, 12).get_string_from_ascii() == ".FIT",
 			"Original workout recorder produced a FIT file")
+
+	if native:
+		var ftp = menu.ftp_page
+		menu.show_ftp()
+		ftp.begin()
+		await create_timer(0.1).timeout
+		media.toggle_button.pressed.emit()
+		check(media.active and hud.ftp_panel.is_visible_in_tree() and hud.step_panel.is_visible_in_tree() and
+			media.browser_area.get_global_rect().end.x < hud.ftp_panel.get_global_rect().position.x,
+			"An FTP test reserves space for the metrics and step panels beside the player")
+		ftp.leave()
+
 	print("VIRTUAL_BRIDGE_OK" if failures == 0 else "TRAINING_MEDIA_FAILED: %d" % failures)
 	quit(0 if failures == 0 else 1)
 
