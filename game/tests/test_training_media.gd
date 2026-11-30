@@ -67,12 +67,26 @@ func run() -> void:
 			quit(1)
 			return
 
+	var expanded_browser_height := 0.0
+	var expanded_area_height := 0.0
 	for cycle in range(2):
+		var player: Control
 		if native:
 			media.toggle_button.pressed.emit()
-			media.browser.ipc_message.connect(_browser_report, CONNECT_DEFERRED)
-			media.browser.call("load_html",
+			player = media.browser
+			player.ipc_message.connect(_browser_report, CONNECT_DEFERRED)
+			player.call("load_html",
 				"<script>window.ipc.postMessage('media-test-ready')</script>")
+			if cycle == 0:
+				check(hud.profile_graph.is_visible_in_tree(), "The graph starts expanded")
+				expanded_browser_height = player.size.y
+				expanded_area_height = media.browser_area.size.y
+			else:
+				check(not hud.profile_graph.is_visible_in_tree(), "Media remembers the graph setting during the workout")
+				media.graph_toggle_button.pressed.emit()
+				check(hud.profile_graph.is_visible_in_tree() and is_equal_approx(player.size.y, expanded_browser_height),
+					"Expanding the graph restores the original player height")
+			media.graph_toggle_button.pressed.emit()
 		else:
 			media.mode_changed.emit(true)
 		var bike_position: Vector3 = game.bikes[0].position
@@ -85,6 +99,11 @@ func run() -> void:
 			check(browser_reports == cycle + 1, "The native WebView rendered a local test document")
 			check(not media.toolbar.get_global_rect().intersects(game.bridge_devices.open_button.get_global_rect()),
 				"The media toolbar leaves the trainer connection button accessible")
+			check(not hud.profile_graph.is_visible_in_tree() and player == media.browser
+				and player.size.y > expanded_browser_height and media.browser_area.size.y > expanded_area_height,
+				"Collapsing the graph enlarges the same native WebView")
+			check(media.graph_toggle_button.is_visible_in_tree() and not media.graph_toggle_button.get_global_rect().intersects(media.browser_area.get_global_rect()),
+				"The expand button remains accessible below the player")
 		check(root.disable_3d and game.arena.process_mode == Node.PROCESS_MODE_DISABLED,
 			"3D rendering and stadium processing are disabled in media mode")
 		check(not original_animator.can_process() and game.bikes[0].position == bike_position,
@@ -96,9 +115,8 @@ func run() -> void:
 			"The same workout and trainer lease advance in media mode")
 		check(page.activity_samples.size() > sample_count and environment.distance > distance,
 			"Activity samples and training distance advance in media mode")
-		check(hud.profile_graph.is_visible_in_tree() and hud.profile_graph.elapsed > elapsed
-			and not hud.profile_graph.samples.is_empty() and stop.is_visible_in_tree(),
-			"The original workout graph and stop button stay visible")
+		check(hud.profile_graph.elapsed > elapsed and not hud.profile_graph.samples.is_empty() and stop.is_visible_in_tree(),
+			"The workout graph continues to update and the stop button stays visible")
 
 		if cycle == 0:
 			if native:
@@ -110,6 +128,7 @@ func run() -> void:
 				and original_animator.can_process() and game.bikes[0].position != bike_position,
 				"Returning to the track restores rendering and animation")
 			check(page.test.running() and page.trainer.owned, "Returning to the track keeps the active workout")
+			check(hud.profile_graph.is_visible_in_tree(), "The track always shows the workout graph")
 
 	if not native:
 		media.mode_changed.emit(false)
@@ -119,6 +138,7 @@ func run() -> void:
 		if page.release_complete(): break
 	check(root.disable_3d == original_3d and not media.active and not environment.active and page.release_complete(),
 		"Stopping the workout releases the trainer and exits media mode")
+	check(media.graph_expanded and hud.graph_panel.visible, "A new workout starts with the graph expanded")
 	check(game.finish_photo_viewport.render_target_update_mode == original_subviewport,
 		"Auxiliary viewport settings are restored")
 	if not page.activity_virtual:

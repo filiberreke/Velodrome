@@ -60,6 +60,7 @@ func _ready() -> void:
 	media = preload("res://media_mode/training_media.gd").new()
 	add_child(media)
 	media.mode_changed.connect(func(enabled: bool): background.visible = enabled)
+	media.graph_visibility_changed.connect(graph_panel.set_visible)
 
 func _build_dial() -> void:
 	ramp_dial = preload("res://ftp_ramp_dial.gd").new()

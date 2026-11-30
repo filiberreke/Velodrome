@@ -1475,3 +1475,5 @@ HUD_ELIMINATION_PUSH_EFFORT,"Pushing effort: −%.0f W (%.1f s)","Duwinspanning:
 "TRAINING_MEDIA_INVALID_URL","Enter a valid HTTPS link.","Voer een geldige HTTPS-link in."
 "TRAINING_MEDIA_LOADING","Loading…","Laden…"
 "TRAINING_MEDIA_PROVIDER","Provider ▾","Aanbieder ▾"
+"TRAINING_MEDIA_COLLAPSE_GRAPH","Collapse graph","Grafiek inklappen"
+"TRAINING_MEDIA_EXPAND_GRAPH","Expand graph","Grafiek uitklappen"

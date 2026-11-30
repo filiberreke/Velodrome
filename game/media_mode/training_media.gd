@@ -1,6 +1,7 @@
 extends Control
 ## WRY draws a native child window. Keep its rectangle clear of Godot HUD controls.
 signal mode_changed(enabled: bool)
+signal graph_visibility_changed(shown: bool)
 
 const PROVIDERS := {
 	"YouTube": "https://www.youtube.com/",
@@ -13,9 +14,12 @@ const PROVIDERS := {
 var active := false
 var session_ready := false
 var available := false
+var graph_expanded := true
 var toggle_button: Button
 var toolbar: HBoxContainer
 var address: LineEdit
+var footer: HBoxContainer
+var graph_toggle_button: Button
 var status: Label
 var browser_area: Control
 var browser: Control
@@ -58,18 +62,30 @@ func _ready() -> void:
 	open.pressed.connect(func(): _navigate(address.text))
 	toolbar.add_child(open)
 
+	footer = HBoxContainer.new()
+	_place(footer, 442, 0, -442, 0, true)
+	footer.anchor_top = 1.0
+	footer.anchor_bottom = 1.0
 	status = Label.new()
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(status, 442, 790, -442, 824, true)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(status)
+	graph_toggle_button = Button.new()
+	graph_toggle_button.pressed.connect(func():
+		graph_expanded = not graph_expanded
+		_update_graph_layout()
+	)
+	footer.add_child(graph_toggle_button)
 	browser_area = Control.new()
 	browser_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(browser_area, 442, 250, -442, 782, true)
+	_place(browser_area, 442, 250, -442, 250, true)
+	browser_area.anchor_bottom = 1.0
+	_update_graph_layout()
 	browser_area.resized.connect(_resize_browser)
 	# Stretch can change physical pixels with the logical HUD size held constant.
 	get_window().size_changed.connect(_resize_browser, CONNECT_DEFERRED)
 
 	toolbar.hide()
-	status.hide()
+	footer.hide()
 	browser_area.hide()
 	visibility_changed.connect(func(): if not is_visible_in_tree(): set_active(false))
 
@@ -87,6 +103,7 @@ func set_session_ready(ready_to_show: bool) -> void:
 	session_ready = ready_to_show
 	toggle_button.disabled = not (available and session_ready)
 	if not session_ready:
+		graph_expanded = true
 		set_active(false)
 
 
@@ -95,9 +112,10 @@ func set_active(enabled: bool) -> void:
 		return
 	active = enabled
 	toolbar.visible = enabled
-	status.visible = enabled
+	footer.visible = enabled
 	browser_area.visible = enabled
 	toggle_button.text = "TRAINING_PISTE_MODE" if enabled else "TRAINING_MEDIA_MODE"
+	_update_graph_layout()
 	if enabled:
 		mode_changed.emit(true)
 		_open_browser()
@@ -107,6 +125,15 @@ func set_active(enabled: bool) -> void:
 			browser.queue_free()
 			browser = null
 		mode_changed.emit(false)
+
+
+func _update_graph_layout() -> void:
+	graph_visibility_changed.emit(not active or graph_expanded)
+	var footer_top := -290.0 if graph_expanded else -60.0
+	footer.offset_top = footer_top
+	footer.offset_bottom = footer_top + 34.0
+	browser_area.offset_bottom = footer_top - 8.0
+	graph_toggle_button.text = "TRAINING_MEDIA_COLLAPSE_GRAPH" if graph_expanded else "TRAINING_MEDIA_EXPAND_GRAPH"
 
 
 func _open_browser() -> void:

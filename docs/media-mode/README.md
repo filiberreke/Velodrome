@@ -18,6 +18,8 @@ Voeg op Linux `--display-driver x11` toe aan het laatste commando. Installeer We
 
 Start een ERG-workout of FTP-test en klik in de trainings-HUD op **Media**. Kies een aanbieder of plak een HTTPS-link. Klik **Piste** om de 3D-weergave te hervatten. De speler sluit bij terugschakelen, bij het einde van de training en bij het openen van een dialoog die anders onder de native WebView zou vallen. Bij opnieuw openen laadt de speler het laatst ingevoerde adres. Als WRY ontbreekt of de Godot-displaydriver ongeschikt is, blijft de knop uitgeschakeld.
 
+Klik onder de video op **Grafiek inklappen** om de speler meer hoogte te geven. Klik op **Grafiek uitklappen** om de bijgewerkte vermogensgrafiek weer te zien. De piste toont de grafiek altijd. Mediamodus onthoudt de keuze tot het einde van de training.
+
 ## Training en rendering
 
 De mediamodus schakelt de 3D-rendering van de hoofdviewport en de updates van de 3D-subviewports uit. Tijdens de wissel pauzeren de visuele scènevertakkingen en de handmatig aangestuurde trap- en camera-animatie. De 2D-HUD en vermogensgrafiek blijven actief, buiten de rechthoek van de native WebView. Bij terugkeer krijgt de 3D-scène haar eerdere instellingen terug.
