@@ -154,9 +154,16 @@ func run() -> void:
 	TranslationServer.set_locale("en")
 	await process_frame
 	check(TranslationServer.translate("PERFORMANCE_TITLE") == "My Performance", "English translation loaded")
-	check(menu.hub_page.find_child("MENU_MY_RIDES", true, false) == null, "Old My Rides tile removed")
+	var performance_tile: Button = menu.hub_page.find_child("PERFORMANCE_TITLE", true, false)
+	var rides_tile: Button = menu.hub_page.find_child("MENU_MY_RIDES", true, false)
+	check(menu.hub_page.find_child("MENU_PALMARE_S", true, false) == null, "Palmarès tile removed")
+	check(performance_tile != null and performance_tile.get_index() == 1, "My Performance occupies the Palmarès slot")
+	check(rides_tile != null and rides_tile.get_index() == 2, "My Rides keeps its original slot")
 	await capture("01-main-menu")
-	menu.hub_page.find_child("PERFORMANCE_TITLE", true, false).pressed.emit()
+	rides_tile.pressed.emit()
+	check(menu.training_history_page.visible, "My Rides opens the existing training history")
+	menu.show_hub()
+	performance_tile.pressed.emit()
 	await process_frame
 	check(menu.performance_hub.visible, "Performance hub opens from main tile")
 	await capture("02-my-performance")

@@ -419,8 +419,8 @@ func _build_hub(layout: VBoxContainer) -> void:
 	personal_row.add_theme_constant_override("separation", 16)
 	hub_page.add_child(personal_row)
 	_personal_hub_tile(personal_row, "MENU_MY_RIDER", "MENU_CUSTOMISE_YOUR_RIDER_COMING_SOON", "rider")
-	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "", "rides", show_performance)
-	_personal_hub_tile(personal_row, "MENU_PALMARE_S", "MENU_RECORDS_AND_ACHIEVEMENTS_COMING_SOON", "palmares")
+	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "", "palmares", show_performance)
+	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "MENU_ALL_SAVED_ACTIVITIES", "rides", show_training_history)
 	for tile_row in [first_row, second_row, personal_row]:
 		for tile in tile_row.get_children():
 			var artwork: Control = tile.get_child(0).get_child(1)
