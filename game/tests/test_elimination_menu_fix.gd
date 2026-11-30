@@ -18,7 +18,7 @@ func run_test()->void:
 	await process_frame;await process_frame
 	var menu=game.setup_panel
 	var order:Array[String]=[]
-	for entry in menu.MODES:order.append(entry.key)
+	for card in menu.gallery_grid.get_children(): order.append(str(card.name))
 	check(order==["scratch","pursuit","team_pursuit","points","elimination","madison","keirin","time_trial","tempo","flying_lap"],"The race gallery keeps all disciplines including elimination and flying lap")
 	for i in range(7):
 		var riders:=0
