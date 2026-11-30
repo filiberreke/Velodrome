@@ -57,13 +57,15 @@ static func activity_time(activity: Dictionary) -> int:
 	var local := str(activity.get("started_local","")).replace(" ","T")
 	return int(Time.get_unix_time_from_datetime_string(local)) if not local.is_empty() else 0
 
-func recent(limit: int = 30, kinds: Array = []) -> Array[Dictionary]:
+func recent(limit: int = 30, kinds: Array = [], include_samples: bool = true) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var archive = _archive()
 	if archive != null:
 		for entry in archive.store.all():
 			if entry.get("training_history", false) and (kinds.is_empty() or str(entry.kind) in kinds):
-				result.append(entry)
+				var summary: Dictionary = entry.duplicate()
+				summary["title"] = entry.get("training_title", entry.get("title", ""))
+				result.append(summary)
 	else:
 		var directory := DirAccess.open(folder)
 		if directory == null: return result
@@ -79,7 +81,7 @@ func recent(limit: int = 30, kinds: Array = []) -> Array[Dictionary]:
 		return first > second if first != second else str(a.get("id","")) > str(b.get("id",""))
 	)
 	if limit > 0 and result.size() > limit: result.resize(limit)
-	if archive != null:
+	if archive != null and include_samples:
 		for i in range(result.size()): result[i] = load_activity(result[i].id)
 	return result
 

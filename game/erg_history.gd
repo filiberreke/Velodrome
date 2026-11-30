@@ -59,6 +59,7 @@ func _ready() -> void:
 
 static func mean_power(activity: Dictionary) -> float:
 	if activity.has("mean_power_w"): return float(activity.mean_power_w)
+	if activity.has("avg_power_w"): return float(activity.avg_power_w)
 	var samples: Array = activity.get("samples",[])
 	var energy := 0.0
 	var duration := 0.0
@@ -89,7 +90,7 @@ func refresh() -> void:
 		entries.remove_child(child)
 		child.queue_free()
 	var workouts: Array[Dictionary] = []
-	for item in menu.training_store.recent(300):
+	for item in menu.training_store.recent(300, [], false):
 		if str(item.get("kind","")) in ["ftp_test","erg_workout"]:
 			workouts.append(item)
 	workouts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("started_unix",0)) > int(b.get("started_unix",0)))
@@ -127,6 +128,9 @@ func refresh() -> void:
 		row.add_child(flames)
 
 func _show_activity(activity: Dictionary) -> void:
+	if not activity.has("samples") and activity.has("id"):
+		var saved: Dictionary = menu.training_store.load_activity(activity.id)
+		if not saved.is_empty(): activity = saved
 	listing.hide()
 	detail.show()
 	var date_text: String = str(activity.get("started_local",""))

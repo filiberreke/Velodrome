@@ -76,7 +76,7 @@ func _result(activity: Dictionary) -> String:
 
 func refresh() -> void:
 	for child in rows.get_children(): rows.remove_child(child); child.queue_free()
-	var activities: Array[Dictionary] = menu.training_store.recent(0,PISTE_KINDS)
+	var activities: Array[Dictionary] = menu.training_store.recent(0, PISTE_KINDS, false)
 	summary.text = String(TranslationServer.translate("HISTORY_D_SAVED_TRACK_TRAINING_SESSION_S_NEWEST_FIRST")) % [activities.size(),"" if activities.size() == 1 else "en"]
 	if activities.is_empty():
 		var empty := Label.new()
@@ -115,6 +115,9 @@ func refresh() -> void:
 		button.pressed.connect(_open_activity.bind(activity))
 
 func _open_activity(activity: Dictionary) -> void:
+	if not activity.has("samples") and activity.has("id"):
+		var saved: Dictionary = menu.training_store.load_activity(activity.id)
+		if not saved.is_empty(): activity = saved
 	var kind := str(activity.get("kind","derny"))
 	var training
 	if kind == "derny":
