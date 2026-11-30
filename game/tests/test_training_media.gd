@@ -62,7 +62,7 @@ func run() -> void:
 	var original_subviewport: int = game.finish_photo_viewport.render_target_update_mode
 	var stop: Button = hud.stop_test
 	if native:
-		check(media.available and not media.toggle_button.disabled, "WRY is available in the training HUD")
+		check(media.available and not media.toggle_button.disabled, "CEF is available in the training HUD")
 		if failures > 0:
 			quit(1)
 			return
@@ -75,8 +75,8 @@ func run() -> void:
 			media.toggle_button.pressed.emit()
 			player = media.browser
 			player.ipc_message.connect(_browser_report, CONNECT_DEFERRED)
-			player.call("load_html",
-				"<script>window.ipc.postMessage('media-test-ready')</script>")
+			var test_document := "<script>window.sendIpcMessage('media-test-ready')</script>"
+			player.set("url", "data:text/html," + test_document.uri_encode())
 			if cycle == 0:
 				check(hud.profile_graph.is_visible_in_tree(), "The graph starts expanded")
 				expanded_browser_height = player.size.y
@@ -100,12 +100,12 @@ func run() -> void:
 		check(is_equal_approx(stop_rect.position.x, dial_rect.position.x) and stop_rect.position.y >= dial_rect.end.y,
 			"The stop button is below the dial in the left column")
 		if native:
-			check(browser_reports == cycle + 1, "The native WebView rendered a local test document")
+			check(browser_reports == cycle + 1, "The CEF browser rendered a local test document")
 			check(not media.toolbar.get_global_rect().intersects(game.bridge_devices.open_button.get_global_rect()),
 				"The media toolbar leaves the trainer connection button accessible")
 			check(not hud.profile_graph.is_visible_in_tree() and player == media.browser
 				and player.size.y > expanded_browser_height and media.browser_area.size.y > expanded_area_height,
-				"Collapsing the graph enlarges the same native WebView")
+				"Collapsing the graph enlarges the same CEF control")
 			check(media.graph_toggle_button.is_visible_in_tree() and not media.graph_toggle_button.get_global_rect().intersects(media.browser_area.get_global_rect()),
 				"The expand button remains accessible below the player")
 			var player_rect: Rect2 = media.browser_area.get_global_rect()

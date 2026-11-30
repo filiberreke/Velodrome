@@ -715,8 +715,7 @@ func _ready() -> void:
 	setup_panel.show_hub()
 	bridge_devices = preload("res://bridge_devices.gd").new()
 	add_child(bridge_devices)
-	# Native child windows sit above Godot dialogs. Return to the track when
-	# opening a dialog so the user can see and operate it.
+	# Leave media mode when opening a settings or exit dialog.
 	for dialog in [exit_menu.backdrop, preferences.panel_root, bridge_devices.panel_root]:
 		dialog.visibility_changed.connect(_close_training_media_for_dialog.bind(dialog))
 

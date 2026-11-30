@@ -41,3 +41,5 @@ dist/
 
 # Optional Godot WRY binaries installed for the media-mode proof of concept
 /game/addons/godot_wry/
+# Optional Chromium Embedded Framework binaries for the CEF proof of concept
+/game/addons/godot_cef/

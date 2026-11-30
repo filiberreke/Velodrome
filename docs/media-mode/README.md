@@ -1,5 +1,7 @@
 # Mediamodus met Godot WRY
 
+Deze resultaten horen bij `feature/media-mode-poc`. Zie [de Chromium-proef](cef.md) voor de variant met Godot CEF.
+
 De PoC draait op Godot **4.7.2** en vertrekt van [`v0.4` op `67327e4`](https://github.com/filiberreke/Velodrome/commit/67327e48ef741609a0b8d4672fdbb93d11d1172c). De proefbranch is `feature/media-mode-poc`.
 
 **Acceptatiecriterium staat open.** De cloudproxy weigerde de HTTPS-tunnel naar YouTube met HTTP 403. PeerTube speelde tijdens een gesimuleerde ERG-training en de trainingsregistratie leverde een FIT-bestand op.
