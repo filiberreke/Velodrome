@@ -397,6 +397,12 @@ func show_activity_history(section: String) -> void:
 	var title: String = {"race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS", "rides":"MENU_MY_RIDES", "power_records":"POWER_RECORDS_TITLE"}[section]
 	_show_section(20, title, performance_page)
 
+func show_saved_ride(id: String) -> void:
+	var entry: Dictionary = get_node("/root/ActivityUploads").store.load_activity(id)
+	if entry.is_empty(): return
+	show_activity_history("rides")
+	performance_page.show_detail(entry, null, true)
+
 func show_performance_archive() -> void:
 	tournament_page.open_archive_list()
 	_show_section(7, "PERFORMANCE_OMNIUM_ARCHIVE", tournament_page)

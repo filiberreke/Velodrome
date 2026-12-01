@@ -11,6 +11,7 @@ var confirmation_at := 0.0
 var desired_target := -1
 var previous_free := false
 var last_session_clock := 0.0
+var summary: PanelContainer
 var active_environment := false
 func _ready() -> void:
 	test = Run.new()
@@ -30,8 +31,16 @@ func _ready() -> void:
 	edit_button = _button("WORKOUT_EDIT",func(): edit_requested.emit(workout_id))
 	stop_button = _button("WORKOUT_STOP_RELEASE_ERG",func(): finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY"))))
 	back_button = _button("WORKOUT_EDITOR_ERG_TRAINING",leave)
+	summary = preload("res://erg_workout_summary.gd").new()
+	add_child(summary)
+	summary.workouts_requested.connect(leave)
+	summary.details_requested.connect(func(id: String):
+		if menu != null: menu.show_saved_ride(id))
 	_refresh()
 func load_workout(workout: Dictionary) -> void:
+	summary.clear()
+	selected_activity = {}
+	result.text = ""
 	item = workout
 	workout_id = str(item.id)
 	test.load_workout(item)
@@ -61,6 +70,7 @@ func begin() -> void:
 	activity_samples.clear()
 	activity_distance = 0.0
 	selected_activity = {}
+	summary.clear()
 	last_session_clock = session_now(now)
 	test.start(last_session_clock)
 	desired_target = -1
@@ -91,7 +101,7 @@ func _process(dt: float) -> void:
 		confirmation_at = now
 		if fresh(now) and test.phase in ["ERG","FREE"]: test.advance(advancing)
 	elif test.running():
-		if not trainer.error.is_empty(): finish("Trainerfout: " + tr(trainer.error))
+		if not trainer.error.is_empty(): finish(tr("WORKOUT_TRAINER_ERROR") % tr(trainer.error))
 		elif not free and trainer.last_response >= 0 and now-control_response_at(trainer) > 3: finish(String(TranslationServer.translate("FTP_TRAINER_BRIDGE_NO_LONGER_RESPONDING")))
 		elif free:
 			if release_complete(): test.phase = "FREE"; test.advance(advancing)
@@ -103,11 +113,13 @@ func _process(dt: float) -> void:
 			if confirmed: confirmation_at = now; test.phase = "ERG"
 			if test.phase == "ERG" and owned_erg: test.advance(advancing)
 			if now-confirmation_at > 8: finish(String(TranslationServer.translate("FTP_ERG_TARGET_NOT_CONFIRMED_BY_TRAINER")))
-		if not test.running(): finish(test.reason)
+	if active_environment and not test.running(): finish(test.reason)
 	_refresh()
 func finish(message: String) -> void:
+	if not active_environment: return
 	test.stop(message)
-	if selected_activity.is_empty() and activity_samples.size() >= 2:
+	var saved := false
+	if activity_samples.size() >= 2:
 		var energy := 0.0
 		var covered := 0.0
 		for i in range(1,activity_samples.size()):
@@ -128,32 +140,36 @@ func finish(message: String) -> void:
 		activity.merge(activity_venue)
 		activity["analysis_references"] = activity_analysis_references
 		selected_activity = activity
-		upload_status = String(TranslationServer.translate("FTP_TRAINING_SAVED_LOCALLY")) if archive.save(activity) else archive.error
+		saved = archive.save(activity)
 
 	_release(now_s())
-	if active_environment:
-		active_environment = false
-		environment_requested.emit(false)
+	active_environment = false
+	environment_requested.emit(false)
+	summary.present(test.reason, selected_activity, saved)
 	_refresh()
+	summary.focus_result.call_deferred()
 func leave() -> void:
 	finish(String(TranslationServer.translate("MAIN_LEAVE_TRAINING")))
 	back_requested.emit()
 func _refresh() -> void:
 	if start_button == null: return
 	var running: bool = test.running()
-	start_button.visible = not running
+	var preparing: bool = not running and test.phase != "RESULT"
+	start_button.visible = preparing
 	stop_button.visible = running
-	edit_button.visible = not running
-	ftp_input.editable = not running
-	ftp_input.visible = not running
-	detail.visible = not running
+	edit_button.visible = preparing
+	ftp_input.editable = preparing
+	ftp_input.visible = preparing
+	detail.visible = preparing
+	result.visible = test.phase != "RESULT"
 	back_button.disabled = running
 	if running:
-		result.text = String(TranslationServer.translate("WORKOUT_D_02D_D_02D_S_0F_W_MEASURED_S")) % [int(test.elapsed)/60,int(test.elapsed)%60,int(test.duration())/60,int(test.duration())%60,String(TranslationServer.translate("WORKOUT_FREE_RIDING")) if test.phase == "FREE" else "Doel %d W" % test.target(now_s()),measured,test.instruction()]
-		result.text += "\nCadans · " + cadence_text()
+		var target := tr("WORKOUT_FREE_RIDING") if test.phase == "FREE" else tr("WORKOUT_TARGET_WATTS") % test.target(now_s())
+		result.text = tr("WORKOUT_D_02D_D_02D_S_0F_W_MEASURED_S") % [int(test.elapsed)/60,int(test.elapsed)%60,int(test.duration())/60,int(test.duration())%60,target,measured,test.instruction()]
+		result.text += "\n%s · %s" % [tr("PERFORMANCE_CADENCE"), cadence_text()]
 		var status := signal_state.status(now_s())
 		if not status.is_empty(): result.text += "\n"+status
-	elif test.phase == "RESULT": result.text = test.reason + (String(TranslationServer.translate("WORKOUT_TRAINER_RELEASED")) if release_complete() else String(TranslationServer.translate("WORKOUT_TRAINER_BEING_RELEASED"))) + ("\n" + upload_status if not upload_status.is_empty() else "")
+	elif test.phase == "RESULT": summary.update_release(release_complete())
 
 func _record_ramp_sample(_at: float, power: float) -> void:
 	if not test.running(): return
