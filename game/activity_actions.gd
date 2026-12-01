@@ -32,11 +32,13 @@ func _refresh() -> void:
 	var entry: Dictionary = uploads.store.load_activity(activity_id)
 	var available := not entry.is_empty() and FileAccess.file_exists(uploads.store.path(activity_id, "fit"))
 	export.visible = available
-	upload.visible = available and entry.get("status") not in ["uploaded", "unavailable"]
+	upload.visible = uploads.can_upload(entry)
 	upload.disabled = (entry.get("status") in ["submitting", "processing"] and not entry.get("needs_auth", false)) or uploads.manual.has(activity_id)
 	view.visible = entry.get("status") == "uploaded" and not str(entry.get("activity_id", "")).is_empty()
 	if entry.get("needs_auth", false):
 		status.text = tr("ACTIVITY_RECONNECT"); return
+	if entry.get("status") == "unavailable" and upload.visible:
+		status.text = tr("ACTIVITY_PENDING"); return
 	status.text = tr("ACTIVITY_" + str(entry.get("status", "pending")).to_upper()) if available or view.visible else tr("ACTIVITY_UNAVAILABLE") if entry.get("status") == "unavailable" else tr("ACTIVITY_NO_DATA")
 
 func _export() -> void:

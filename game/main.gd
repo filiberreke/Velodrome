@@ -4731,6 +4731,7 @@ func _upload_training(activity: Dictionary) -> void:
 		var uploads := get_node("/root/ActivityUploads")
 		var id: String = uploads.capture_training(activity)
 		if not id.is_empty(): uploads.request_upload(id)
+		else: uploads.status_changed.emit(tr("ACTIVITY_SAVE_FAILED"))
 		return
 	var page = setup_panel.ftp_page if activity.get("kind","") == "ftp_test" else setup_panel.derny_page if activity.get("kind","derny") == "derny" else setup_panel.exercise_page
 	if strava_client.working:
