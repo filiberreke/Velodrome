@@ -33,7 +33,6 @@ var ride_tools: HFlowContainer
 var ride_summary_panel: VBoxContainer
 var ride_summary_label: Label
 var ride_summary_values: HFlowContainer
-var ride_distribution: HFlowContainer
 var ride_search: LineEdit
 var ride_sort: OptionButton
 var ride_period: OptionButton
@@ -121,9 +120,6 @@ func _build_ride_tools() -> void:
 	ride_summary_label = menu.label("", 14, Style.MUTED)
 	ride_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ride_summary_panel.add_child(ride_summary_label)
-	ride_distribution = HFlowContainer.new()
-	ride_distribution.add_theme_constant_override("h_separation", 12)
-	ride_summary_panel.add_child(ride_distribution)
 	ride_tools = HFlowContainer.new()
 	ride_tools.add_theme_constant_override("h_separation", 12)
 	listing.add_child(ride_tools)
@@ -264,12 +260,10 @@ func _stamp(entry: Dictionary) -> float:
 
 func _update_ride_summary() -> void:
 	if section != "rides": return
-	_clear(ride_distribution)
 	_clear(ride_summary_values)
 	var period := maxi(0, ride_period.selected)
 	var now := Time.get_unix_time_from_system()
 	var start: float = now - [7, 30, 365][period] * 86400.0
-	var counts := [0, 0, 0, 0, 0, 0]
 	var count := 0
 	var tss_count := 0
 	var tss := 0.0
@@ -285,7 +279,6 @@ func _update_ride_summary() -> void:
 			ride_summary_label.text = tr("RIDES_CALCULATING")
 			return
 		var stats: Dictionary = ride_stats[str(entry.id)]
-		counts[int(stats.get("intensity", 0))] += 1
 		if Analysis.number(stats.get("tss")):
 			tss_count += 1
 			tss += float(stats.tss)
@@ -309,17 +302,6 @@ func _update_ride_summary() -> void:
 		reading.add_theme_font_override("font", Style.numbers())
 		column.add_child(reading)
 	ride_summary_label.text = tr("RIDES_TSS_COVERAGE") % [tss_count, count]
-	var heading: Label = menu.label("RIDES_INTENSITY", 14, Style.MUTED)
-	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ride_distribution.add_child(heading)
-	for level in range(1, 6):
-		var cell := HBoxContainer.new()
-		cell.add_child(Intensity.meter(level, true))
-		var count_label: Label = menu.label(str(counts[level]), 14, Style.INK)
-		count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		cell.add_child(count_label)
-		ride_distribution.add_child(cell)
-	if counts[0] > 0: ride_distribution.add_child(menu.label(tr("RIDES_UNSCORED_COUNT") % counts[0], 14, Style.MUTED))
 
 func _populate(key: String, values: Dictionary, retain: bool) -> void:
 	var option: OptionButton = filters[key]
