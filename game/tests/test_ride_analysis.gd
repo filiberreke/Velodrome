@@ -143,7 +143,7 @@ func run() -> void:
 	if cards != null and cards.get_child_count() == 6:
 		var card: PanelContainer = cards.get_child(1)
 		check(card.get_child(0).get_child(0).get_child(2).text == "PR: 240 W", "Each card labels the previous best in watts")
-		check(card.get_theme_stylebox("panel").bg_color == Style.SURFACE.lerp(Style.POWER_ZONE_COLORS[0], 0.23),
+		check(card.get_theme_stylebox("panel").bg_color == Style.SURFACE.lerp(Style.POWER_ZONE_COLORS[0], 0.43),
 			"The full card is tinted using the ride-to-PR comparison")
 		var unrated_card: PanelContainer = cards.get_child(3)
 		check(unrated_card.get_child(0).get_child(0).get_child(2).text == "PR: —"

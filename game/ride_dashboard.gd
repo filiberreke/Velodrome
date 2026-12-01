@@ -222,6 +222,7 @@ func _power(body: VBoxContainer) -> void:
 	windows.add_theme_constant_override("v_separation", 8)
 	curve_section.add_child(windows)
 	var notes: Array[Label] = []
+	var card_label_color := Style.INK.lerp(Style.MUTED, 0.3)
 	for seconds in Metrics.POWER_WINDOWS:
 		var key := str(seconds)
 		var duration := tr("RIDES_SECONDS") % seconds if seconds < 60 else tr("RIDES_MINUTES") % (seconds / 60.0)
@@ -234,9 +235,11 @@ func _power(body: VBoxContainer) -> void:
 		var metric := _metric(duration, reading)
 		metric.custom_minimum_size.x = 0
 		card.add_child(metric)
-		var note := _label(tr("RIDES_BEST_POWER_PR") % "—", 14, Style.MUTED)
+		var readings: VBoxContainer = metric.get_child(0)
+		readings.get_child(0).add_theme_color_override("font_color", card_label_color)
+		var note := _label(tr("RIDES_BEST_POWER_PR") % "—", 14, card_label_color)
 		note.autowrap_mode = TextServer.AUTOWRAP_OFF
-		metric.get_child(0).add_child(note)
+		readings.add_child(note)
 		notes.append(note)
 	if not curve.is_empty():
 		_compare_power(curve, windows, notes, side)
@@ -270,7 +273,7 @@ func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Lab
 		notes[i].text = tr("RIDES_BEST_POWER_PR") % format_value(previous, key, "PERFORMANCE_WATTS")
 		var percent := Analysis.power_comparison_percent(curve.get(key), previous.get(key))
 		if percent >= 0.0:
-			var tint := Style.SURFACE.lerp(Style.power_comparison_color(percent), 0.23)
+			var tint := Style.SURFACE.lerp(Style.power_comparison_color(percent), 0.43)
 			windows.get_child(i).add_theme_stylebox_override("panel", _power_card_skin(tint))
 	_show_power_rose(side, curve, previous)
 
