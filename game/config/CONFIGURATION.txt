@@ -62,6 +62,9 @@ je actieve persoonlijke CFG en plaats dan bewust het gecontroleerde
 resultaat op die locatie. Bash kan bij een fout een leeg uitvoerbestand
 achterlaten. Omnium- en racestanden worden nooit door de converter gelezen
 of geschreven. Oude omnium-CFG's dienen alleen nog als conversiebron.
+Voer de conversie uit als je een oudere persoonlijke catalogus combineert
+met je oude omniumroosters. Zolang die catalogus actief is, kan omnium
+alleen de deelnemers die daar al in staan aanbieden.
 
 Identiteit en fysiologie
 -----------------------

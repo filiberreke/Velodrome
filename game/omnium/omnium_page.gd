@@ -3,6 +3,11 @@ const Style := preload("res://menu_theme.gd")
 const Formats := preload("res://omnium/omnium_formats.gd")
 const Countries := preload("res://rennersboxen/race_countries.gd")
 const DEFAULT_RIDER_COUNT := 16
+const CATEGORY_LABELS := {
+	"men": "OMNIUM_CATEGORY_MEN",
+	"women": "OMNIUM_CATEGORY_WOMEN",
+	"mixed": "OMNIUM_CATEGORY_MIXED",
+}
 var menu
 var manager = preload("res://omnium/omnium_manager.gd").new()
 var draft = preload("res://omnium/omnium_selection.gd").new()
@@ -77,10 +82,12 @@ func refresh() -> void:
 		return
 	if not choosing_startlist: render_setup(); return
 	body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_CREATE_START_LIST_CHOOSE_YOUR_RIDER_SOURCE", 26))
-	if not draft.catalog.load_catalog(): body.add_child(menu.label(draft.catalog.error, 20))
-	for category in ["men", "women", "mixed"]:
-		button(String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_RANDOM_LIST")) + {"men":"mannen", "women":"vrouwen", "mixed":"gemengd"}[category], generate.bind(category))
-	button("OMNIUM_OMNIUM_PAGE_BUILD_YOUR_OWN", manual)
+	if draft.catalog.load_catalog():
+		for category in CATEGORY_LABELS:
+			button(tr("OMNIUM_OMNIUM_PAGE_RANDOM_LIST") + tr(CATEGORY_LABELS[category]), generate.bind(category))
+		button("OMNIUM_OMNIUM_PAGE_BUILD_YOUR_OWN", manual)
+	else:
+		body.add_child(menu.label(draft.catalog.error, 20))
 	for tournament in manager.state.archive:
 		button(String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_COPY_RIDERS")) + String(tournament.id), copy_previous.bind(tournament))
 
@@ -90,7 +97,7 @@ func generate(category: String) -> void:
 	var count: int = mini(DEFAULT_RIDER_COUNT, draft.catalog.available_count(human, category))
 	if count < 8:
 		refresh()
-		body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_AT_LEAST_8_RIDERS_REQUIRED_PLAYER_7_OPPONENTS", 18))
+		body.add_child(menu.label("OMNIUM_NOT_ENOUGH_ELIGIBLE_COUNTRIES", 18))
 		return
 	var rng := RandomNumberGenerator.new(); rng.randomize()
 	draft.riders = draft.catalog.generate(human, count, category, rng)

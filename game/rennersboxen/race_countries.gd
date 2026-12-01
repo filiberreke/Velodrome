@@ -19,20 +19,20 @@ static func from_kit(config: Dictionary) -> String:
 	return valid_country(String(config.get("country_kit","")))
 
 static func configured_country(game: Node, index: int) -> String:
+	var identities: Array = game.get("rider_identities")
 	var omnium = game.get("omnium_race")
-	if omnium != null and omnium.enabled():
-		var identities: Array = game.get("rider_identities")
-		if index < identities.size(): return valid_country(String(identities[index].get("country", "")))
+	if index < identities.size() and (index > 0 or (omnium != null and omnium.enabled())):
+		var identity := valid_country(String(identities[index].get("country", "")))
+		if not identity.is_empty(): return identity
 	var kits: Array = game.get("rider_kits")
-	if int(game.get("race_mode")) in [4,5] and index < kits.size():
+	if index > 0 and index < kits.size():
 		var selected := from_kit(kits[index])
 		if not selected.is_empty(): return selected
-	var section := "player" if index==0 else "rider_%02d" % index
 	var kit: Dictionary = {}
-	if bool(game.get("rider_config_ready")):
+	if index == 0 and bool(game.get("rider_config_ready")):
 		var config: ConfigFile = game.get("rider_config")
-		for key in ["country","country_kit","skinsuit_png"]:
-			kit[key] = config.get_value(section,key,"")
+		for key in ["country", "country_kit", "skinsuit_png"]:
+			kit[key] = config.get_value("player", key, "")
 	if index==0:
 		var appearance: RefCounted = game.get("player_appearance")
 		# The selected player outfit takes priority over personal config defaults.
