@@ -10,7 +10,7 @@ const PAGE_SIZE := 10
 
 var menu
 var uploads
-var section := "training"
+var section := ""
 var listing: VBoxContainer
 var detail: VBoxContainer
 var table: GridContainer
@@ -179,8 +179,7 @@ func _source_entries() -> Array:
 		record_candidates = model.candidates(menu.tournament_page.manager.state.archive)
 		return model.best(record_candidates).map(func(record): return record.entry)
 	if section == "rides": return uploads.store.all()
-	return uploads.store.all().filter(func(entry):
-		return (entry.get("kind") == "race") == (section == "race"))
+	return uploads.store.all().filter(func(entry): return entry.get("kind") == "race")
 
 func _load_filters(retain_filters: bool) -> void:
 	entries = _source_entries()
@@ -423,9 +422,8 @@ func _cell(text: String, header: bool, weight: float = 1.0, right_aligned: bool 
 func _activity_row(entry: Dictionary) -> void:
 	_cell(_date(entry), false)
 	var kind := Catalog.kind(entry)
-	var title := _training_title(entry) if section == "training" else ""
-	if section == "race" and not str(entry.get("omnium_id", "")).is_empty(): title = tr("MENU_OMNIUM")
-	if not title.is_empty() and title != kind: kind += "\n" + title
+	var omnium := tr("MENU_OMNIUM")
+	if kind != omnium and not str(entry.get("omnium_id", "")).is_empty(): kind += "\n" + omnium
 	_cell(kind, false)
 	_cell(Catalog.venue(str(entry.get("venue_id", ""))), false)
 	var result := _summary(entry)

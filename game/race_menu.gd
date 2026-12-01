@@ -360,7 +360,6 @@ func _build_performance(layout: VBoxContainer) -> void:
 	performance_hub.add_child(tiles)
 	tiles.size_flags_stretch_ratio = 1.0
 	performance_hub.add_spacer(false)
-	_personal_hub_tile(tiles, "PERFORMANCE_TRAINING", "", "rides", show_activity_history.bind("training"))
 	_personal_hub_tile(tiles, "PERFORMANCE_RACES", "", "rider", show_performance_races)
 	_personal_hub_tile(tiles, "MENU_RECORDS", "", "palmares", show_records)
 	var races := HBoxContainer.new()
@@ -395,7 +394,7 @@ func show_performance_races() -> void:
 
 func show_activity_history(section: String) -> void:
 	performance_page.open(section)
-	var title: String = {"training":"PERFORMANCE_TRAINING", "race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS", "rides":"MENU_MY_RIDES"}[section]
+	var title: String = {"race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS", "rides":"MENU_MY_RIDES"}[section]
 	_show_section(20, title, performance_page)
 
 func show_performance_archive() -> void:
@@ -445,12 +444,6 @@ func _build_hub(layout: VBoxContainer) -> void:
 				var title: Label = tile.get_child(0).get_child(0).get_child(0)
 				title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				title.add_theme_font_size_override("font_size", 30)
-	var gent_design := Button.new()
-	gent_design.name = "GentVenuePreview"
-	gent_design.text = "GENT_OPEN_PREVIEW"
-	gent_design.custom_minimum_size.y = 40
-	gent_design.pressed.connect(func(): get_tree().change_scene_to_file("res://venues/gent/gent_preview.tscn"))
-	hub_page.add_child(gent_design)
 	races_back = _hub_button(choice_page, "RACE_MENU_MAIN_MENU", show_hub)
 	races_back.reparent(page_header)
 	page_header.move_child(races_back, 0)
