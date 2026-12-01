@@ -6,6 +6,7 @@ const Profile := preload("res://player_profile.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
 const Intensity := preload("res://workout_intensity.gd")
 const PowerRose := preload("res://ride_power_rose.gd")
+const LapGraph := preload("res://ride_lap_graph.gd")
 const Style := preload("res://ride_analysis_theme.gd")
 var failures := 0
 
@@ -193,19 +194,51 @@ func run() -> void:
 	var legacy_rose := legacy_page.find_child("RidePowerRoseSection", true, false)
 	check(legacy_rose != null and legacy_rose.find_child("RidePowerRose", true, false) == null
 		and legacy_rose.get_child(1).text == "RIDES_POWER_ROSE_NO_REFERENCE", "An empty radar explains which data is needed")
+	legacy_page.entry["result"] = {"splits": [12, 25, 38, 50]}
+	legacy_page.tab_buttons[3].pressed.emit()
+	var legacy_lap_graph := legacy_page.find_child("RideLapGraph", true, false) as LapGraph
+	check(legacy_lap_graph != null and not legacy_lap_graph.visible and legacy_page.find_child("RideLapList", true, false).get_child_count() == 15,
+		"Historic lap times remain selectable without assuming a sensor timestamp")
 	legacy_page.free()
 	await process_frame
 	page.tab_buttons[3].pressed.emit()
-	check(page.tabs[3].visible and page.find_children("*", "GridContainer", true, false).size() == 1, "Laps shows recorded timing table")
-	var lap_grid: GridContainer = page.find_children("*", "GridContainer", true, false)[0]
-	lap_grid.get_child(5).pressed.emit()
-	check(page.active_tab == 1 and graph.selected == Vector2(0, 25) and graph.view == graph.selected, "Lap button selects and zooms its sample range")
+	var lap_grid := page.find_child("RideLapList", true, false) as GridContainer
+	var lap_graph := page.find_child("RideLapGraph", true, false) as LapGraph
+	check(page.tabs[3].visible and lap_grid != null and lap_graph != null and lap_graph.visible, "Laps shows the timing table and its own chart")
+	if lap_grid != null and lap_graph != null:
+		check(lap_graph.lap == Vector2(0, 25) and lap_graph.view == Vector2(0, 35), "The first lap uses the available context only")
+		lap_grid.get_child(10).pressed.emit()
+		check(page.active_tab == 3 and lap_graph.lap == Vector2(25, 50) and lap_graph.view == Vector2(15, 60),
+			"Lap selection stays on the tab and shows exactly ten seconds on both sides")
+		var legend := page.find_child("RideLapLegend", true, false)
+		check(legend.get_child_count() == 4 and legend.get_child(1).disabled and not legend.get_child(0).disabled,
+			"Legend lists all four series and disables an unavailable sensor")
+		legend.get_child(0).button_pressed = false
+		check(not lap_graph.enabled[0] and lap_graph.enabled[2], "Legend disables only the chosen series")
+		lap_grid.get_child(5).pressed.emit()
+		check(not lap_graph.enabled[0] and lap_graph.lap == Vector2(0, 25), "Series preferences persist when switching laps")
+		legend.get_child(0).button_pressed = true
+		check(lap_graph.enabled[0], "Legend re-enables the series")
+	var partial := LapGraph.new()
+	partial.setup([{"time_s":5, "power_w":100}, {"time_s":6, "power_w":200}, {"time_s":8, "power_w":400},
+		{"time_s":11, "power_w":350}, {"time_s":12, "power_w":250}])
+	check(partial.set_lap(6.5, 11.5) and partial.view == Vector2(5, 12), "Context ends at the recorded samples")
+	var lap_trace: Dictionary = partial.traces[0]
+	check(lap_trace.segments[0][-1] == Vector2(6.5, 250) and lap_trace.segments[1][0] == Vector2(6.5, 250)
+		and lap_trace.segments[1][-1] == Vector2(11.5, 300) and lap_trace.segments[2][0] == Vector2(11.5, 300),
+		"Trace colors transition at the exact fractional lap boundaries")
+	check(lap_trace.segments[1] == PackedVector2Array([Vector2(6.5, 250), Vector2(8, 400), Vector2(11, 350), Vector2(11.5, 300)]),
+		"Gaps between samples do not produce invented connections")
+	check(not partial.set_lap(25, 30), "An interval entirely outside the sensor timeline has no preview")
+	partial.free()
 	TranslationServer.set_locale("nl")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analyse", "Dutch translations imported")
+	check(TranslationServer.translate("RIDES_LAP_END") == "Einde", "Dutch label at the lap finish")
 	check(TranslationServer.translate("RIDES_POWER_ROSE") == "Vermogensroos", "Dutch power radar title")
 	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logaritmisch" and curve != null and curve._time_caption(3600) == "1 u", "Dutch curve scale and time unit")
 	TranslationServer.set_locale("en")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analysis", "English translations imported")
+	check(TranslationServer.translate("RIDES_LAP_END") == "Finish", "English label at the lap finish")
 	check(TranslationServer.translate("RIDES_POWER_ROSE") == "Power radar", "English power radar title")
 	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logarithmic" and curve != null and curve._time_caption(3600) == "1 h", "English curve scale and time unit")
 	page.free()
