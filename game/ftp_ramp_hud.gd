@@ -14,6 +14,8 @@ var ftp_value: Label
 var best_value: Label
 var graph_panel: PanelContainer
 var profile_graph: Control
+var workout_panel: PanelContainer
+var workout_graph: Control
 var stop_test: Button
 var current_step := -999
 var step_labels: Dictionary = {}
@@ -22,6 +24,7 @@ var twenty_detail: Label
 func reset_for_session() -> void:
 	current_step = -999
 	step_labels.clear()
+	workout_panel.hide()
 	if step_rows != null:
 		for child in step_rows.get_children():
 			step_rows.remove_child(child)
@@ -103,6 +106,12 @@ func _build_profile() -> void:
 	profile_graph = preload("res://ftp_ramp_profile_graph.gd").new()
 	profile_graph.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(profile_graph)
+	var analytics := preload("res://ride_analysis_theme.gd")
+	workout_panel = panel(self, Control.PRESET_BOTTOM_WIDE, 32, -246, -32, -24)
+	workout_panel.add_theme_stylebox_override("panel", analytics.Menu.panel(analytics.SURFACE, analytics.LINE, 14, 14))
+	workout_graph = preload("res://erg_workout_graph.gd").new()
+	workout_panel.add_child(workout_graph)
+	workout_panel.hide()
 
 func _build_stop() -> void:
 	stop_test = Button.new()
@@ -137,6 +146,8 @@ func _make_step_row(key: int) -> Dictionary:
 func update_ftp(page) -> void:
 	ftp_page = page
 	if not page.test.running() and not page.twenty_warmup: return
+	workout_panel.hide()
+	graph_panel.show()
 	ftp_panel.show()
 	stop_test.text = "FTP_RAMP_HUD_STOP_TEST"
 	var twenty: bool = page.twenty_mode
@@ -220,7 +231,11 @@ func update_workout(page) -> void:
 	gear_label.text = str(page.gear) if fresh and page.gear > 0 else "—"
 	var target: int = page.test.target(page.now_s())
 	power_meter.set_power(page.measured if fresh else 0.0,float(target),target > 0,"")
-	profile_graph.update_workout(page.ramp_samples,page.test.elapsed,page.test.blocks,float(page.test.ftp_w),page.test.duration())
+	if not workout_panel.visible:
+		workout_graph.prepare(page.test.blocks, page.test.ftp_w, page.test.duration())
+		workout_panel.show()
+	graph_panel.hide()
+	workout_graph.update_live(page.ramp_samples, page.test.elapsed)
 	var part: Dictionary = page.test.current()
 	if part.is_empty(): return
 	var remaining: float = float(part.block.duration)-float(part.seconds)

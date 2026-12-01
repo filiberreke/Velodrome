@@ -41,7 +41,7 @@ func run_test() -> void:
 		if not page.test.running() and page.release_complete(): break
 	print("WORKOUT_FINAL ",page.test.phase," ",page.test.reason," ",page.trainer.state)
 	check(saw_erg and saw_free and saw_resume,"Actual UDP trainer confirms ERG, releases for FreeRide, then reacquires ramp control")
-	check(page.test.phase == "RESULT" and page.test.reason == "Workout voltooid" and page.release_complete(),"Workout completes and actual bridge confirms release")
+	check(page.test.phase == "RESULT" and page.test.reason == TranslationServer.translate("WORKOUT_COMPLETE") and page.release_complete(),"Workout completes and actual bridge confirms release")
 	check(not game.training_environment.active and menu.menu_margin.visible,"Result returns from piste to workout page")
 	page.load_workout({"id":"pause","name":"ERG pause recovery","blocks":[{"kind":"SteadyState","duration":120,"power_low":.7,"power_high":.7,"events":[]}]})
 	menu._show_section(14,"Workout",page); page.begin()

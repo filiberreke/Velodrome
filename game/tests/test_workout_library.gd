@@ -4,7 +4,7 @@ const Library := preload("res://workout_library.gd")
 const Run := preload("res://workout_run.gd")
 class FakeTrainer extends "res://trainer_control.gd":
 	var confirm := true
-	func tick(enabled: bool,_grade: float,_aero: float,now: float,target: int = 0) -> void:
+	func tick(enabled: bool, _grade: float, _aero: float, now: float, target: int = 0, _push_grade: float = 0.0, _push_seconds: float = 0.0) -> void:
 		last_response = now
 		owned = enabled
 		state = {"mode":"ERG" if enabled else "RELEASED","desired_mode":"ERG","confirmed_target_w":target if confirm else -1,"revision":2,"applied_revision":2,"release_confirmed":not enabled,"udp_owned":enabled}
@@ -113,7 +113,7 @@ func run_test() -> void:
 		if i == 0: check(page.test.target(0) == 188,"Ramp targets interpolate as a fraction of chosen FTP")
 		if i == 2: check(page.test.phase == "FREE" and not page.trainer.owned,"FreeRide releases trainer")
 		if i == 4: check(page.test.phase == "ERG" and page.trainer.owned,"ERG resumes after FreeRide confirmation")
-	check(page.test.phase == "RESULT" and page.test.reason == "Workout voltooid" and not page.trainer.owned,"Finishing workout releases trainer")
+	check(page.test.phase == "RESULT" and page.test.reason == TranslationServer.translate("WORKOUT_COMPLETE") and not page.trainer.owned,"Finishing workout releases trainer")
 	page.load_workout({"id":"test","name":"No proof","blocks":[blocks[2]]})
 	page.trainer.confirm = false
 	page.last_sample = page.clock
@@ -124,7 +124,7 @@ func run_test() -> void:
 		page.last_sample = page.clock
 		page.signal_state.receive(true,page.clock)
 		page._process(1)
-	check(page.test.elapsed == 0 and page.test.phase == "RESULT" and page.test.reason.contains("niet bevestigd"),"Unconfirmed hardware target cannot advance training and times out")
+	check(page.test.elapsed == 0 and page.test.phase == "RESULT" and page.test.reason == TranslationServer.translate("FTP_ERG_TARGET_NOT_CONFIRMED_BY_TRAINER"),"Unconfirmed hardware target cannot advance training and times out")
 	page.free()
 	menu.edit_workout(first)
 	check(editor.delete_workout_button.visible,"Existing custom workout offers deletion while editing")
