@@ -11,6 +11,7 @@ const GRID := Color("e4ecf4")
 const SELECTED := Color("e8f2fe")
 const POWER := Color("0065c9")
 const POWER_ZONE_COLORS := preload("res://workout_intensity.gd").BAR_COLORS + [Color("aa263f"), Color("751a34")]
+const POWER_COMPARISON_BANDS := [60, 75, 85, 95, 100, 105]
 const HEART := Color("b82e58")
 const SPEED := Color("007966")
 const CADENCE := Color("7352ac")
@@ -19,6 +20,12 @@ static var _sans: SystemFont
 static var _strong: SystemFont
 static var _numbers: SystemFont
 static var _theme: Theme
+
+static func power_comparison_color(percent: float) -> Color:
+	if percent < 0.0: return MUTED
+	for i in range(POWER_COMPARISON_BANDS.size()):
+		if percent < POWER_COMPARISON_BANDS[i]: return POWER_ZONE_COLORS[i]
+	return POWER_ZONE_COLORS[-1]
 
 static func sans() -> Font:
 	if _sans == null:

@@ -30,6 +30,10 @@ static func references(entry: Dictionary) -> Dictionary:
 static func measured_power(entry: Dictionary) -> bool:
 	return entry.get("power_source") == "physical" and not entry.get("demo", false)
 
+static func power_comparison_percent(watts: Variant, previous_best: Variant) -> float:
+	if not number(watts) or not number(previous_best) or float(previous_best) <= 0.0: return -1.0
+	return float(watts) / float(previous_best) * 100.0
+
 static func calculate(entry: Dictionary, samples: Array) -> Dictionary:
 	var out := Metrics.summary(samples)
 	var refs := references(entry)

@@ -5,7 +5,6 @@ const Store := preload("res://activity_store.gd")
 const Profile := preload("res://player_profile.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
 const Intensity := preload("res://workout_intensity.gd")
-const PowerCurve := preload("res://ride_power_curve.gd")
 const PowerRose := preload("res://ride_power_rose.gd")
 const Style := preload("res://ride_analysis_theme.gd")
 var failures := 0
@@ -86,6 +85,7 @@ func run() -> void:
 	DirAccess.remove_absolute(archive.path(legacy_capture.id, "samples"))
 	var from_fit := archive.analysis_for(legacy_capture)
 	check(from_fit.get("np", 0) == 200 and not from_fit.has("tss") and not from_fit.has("intensity"), "Legacy FIT preserves NP without assuming current FTP")
+	check(archive.best_power_for(legacy_capture).get("3") == 200, "Legacy FIT can supply measured durations outside the original six windows")
 	var profile := Profile.new()
 	profile.path = archive.folder.path_join("profile.cfg")
 	check(profile.analysis_references().is_empty(), "Default physics settings do not become historical references")
@@ -126,29 +126,33 @@ func run() -> void:
 	await process_frame
 	page.data.power_zones = [0.0, 12.0, 0.0, 17.0, 3.0, 7.0, 11.0]
 	page.tab_buttons[2].pressed.emit()
-	check(page.find_child("RideBestPower", true, false).get_child_count() == 6, "Power tab shows all standard windows")
+	var cards := page.find_child("RideBestPower", true, false)
+	check(cards != null and cards.get_child_count() == 6, "Power tab shows all standard windows")
 	var curve := page.find_child("RidePowerCurve", true, false)
 	check(curve != null, "The power tab displays its duration curve")
-	if curve != null:
-		for frame in range(10):
-			if not curve.previous_best.is_empty(): break
-			await process_frame
-		check(is_equal_approx(curve.comparison(3), 62.5), "A duration outside the six saved windows can use prior measured FIT data")
-		check(is_equal_approx(curve.comparison(30), 125.0 / 240 * 100), "Use the highest eligible earlier value at the exact same duration")
-		check(curve.comparison(3600) == -1.0, "Do not reuse shorter durations, the current ride or future rides as references")
+	for frame in range(10):
+		if page.find_child("RidePowerRoseSection", true, false) != null: break
+		await process_frame
 	var rose := page.find_child("RidePowerRose", true, false) as PowerRose
 	check(rose != null and rose.percentages.size() == 6 and is_equal_approx(rose.percentages[1], 125.0 / 240 * 100),
-		"The power radar reuses the curve percentage for the matching spoke")
+		"The power radar scales its spoke against the highest eligible earlier best at the same duration")
 	check(rose != null and rose.percentages[3] < 0 and rose.percentages[5] < 0,
-		"The power radar leaves durations without a comparison empty")
-	var record_curve := PowerCurve.new()
-	record_curve.values = {"5":150}
-	record_curve.previous_best = {"5":100}
+		"The power radar leaves comparisons without an eligible prior ride empty")
+	check(rose != null and rose._spoke_reading(30) == "125 W" and rose._spoke_reading(120) == "125 W",
+		"The spoke labels show measured watts, even on a spoke without an earlier best")
+	if cards != null and cards.get_child_count() == 6:
+		var card: PanelContainer = cards.get_child(1)
+		check(card.get_child(0).get_child(0).get_child(2).text == "PR: 240 W", "Each card labels the previous best in watts")
+		check(card.get_theme_stylebox("panel").bg_color == Style.SURFACE.lerp(Style.POWER_ZONE_COLORS[0], 0.23),
+			"The full card is tinted using the ride-to-PR comparison")
+		var unrated_card: PanelContainer = cards.get_child(3)
+		check(unrated_card.get_child(0).get_child(0).get_child(2).text == "PR: —"
+			and unrated_card.get_theme_stylebox("panel").bg_color == Style.SURFACE, "A card with no earlier best stays neutral")
 	var record_rose := PowerRose.new()
-	check(record_rose.set_comparison(record_curve) and record_rose.percentages[0] == 150.0 and record_rose._scale_limit() >= 150.0,
+	check(record_rose.set_comparison({"5":150}, {"5":100}) and record_rose.percentages[0] == 150.0 and record_rose._scale_limit() >= 150.0,
 		"A personal best extends beyond the 100 percent reference ring without clipping")
+	check(record_rose._spoke_reading(5) == "150 W" and record_rose._spoke_reading(30) == "—", "The radar only labels available watts")
 	record_rose.free()
-	record_curve.free()
 	var curve_scale := page.find_child("RidePowerCurveScale", true, false) as OptionButton
 	check(curve_scale != null and curve_scale.selected == 0, "The time scale selector defaults to logarithmic")
 	if curve != null and curve_scale != null:
@@ -177,23 +181,15 @@ func run() -> void:
 			check(row.get_child(1).text == "Z%d · %s" % [i + 1, thresholds[i]], "Power zone %d shows its FTP range" % (i + 1))
 			check(bar.value == durations[i] and bar.max_value == 50, "Power zone %d preserves time from stored FTP bands" % (i + 1))
 		check(zones.get_child(1).get_child(3).text == "00:00.00", "An empty measured zone shows zero seconds")
-		var crossings := PowerCurve._comparison_edges(110, 50)
-		check(crossings.size() == 8 and is_equal_approx(crossings[1], 5.0 / 60) and is_equal_approx(crossings[6], 50.0 / 60),
-			"One descending curve segment is split at every personal-best threshold")
-		for i in range(crossings.size() - 1):
-			var midpoint := lerpf(110, 50, (crossings[i] + crossings[i + 1]) * 0.5)
-			check(PowerCurve.comparison_color(midpoint) == colors[colors.size() - i - 1], "Curve fill reuses the seven colours")
-		check(PowerCurve._comparison_edges(-1, 150) == PackedFloat32Array([0.0, 1.0]) and PowerCurve.comparison_color(-1) == Style.MUTED,
-			"Missing comparisons stay grey instead of interpolating from zero")
-		check(PowerCurve.comparison_color(100) == colors[5], "Matching an earlier best starts the dark-red band")
+		var band_samples := [55, 60, 75, 85, 95, 100, 105]
+		for i in range(band_samples.size()):
+			check(Style.power_comparison_color(band_samples[i]) == colors[i], "Cards and radar share the same seven comparison colors")
 	var legacy_page := Dashboard.new()
 	root.add_child(legacy_page)
 	legacy_page.setup(legacy_capture, archive, "Time trial", "2026-01-01", "", 2)
 	var legacy_zones := legacy_page.find_child("RidePowerZones", true, false)
 	check(legacy_zones != null and legacy_zones.get_child_count() == 8 and legacy_zones.get_child(7).get_child(3).text == "—",
 		"An unknown FTP shows seven ranges with unavailable measurements")
-	var legacy_curve := legacy_page.find_child("RidePowerCurve", true, false)
-	check(legacy_curve != null and legacy_curve.comparison(30) == -1.0, "A first measured ride has no earlier reference")
 	var legacy_rose := legacy_page.find_child("RidePowerRoseSection", true, false)
 	check(legacy_rose != null and legacy_rose.find_child("RidePowerRose", true, false) == null
 		and legacy_rose.get_child(1).text == "RIDES_POWER_ROSE_NO_REFERENCE", "An empty radar explains which data is needed")

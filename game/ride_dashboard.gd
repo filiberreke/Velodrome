@@ -195,12 +195,10 @@ func _power(body: VBoxContainer) -> void:
 	curve_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	curve_header.add_child(curve_title)
 	var curve: Dictionary = store.analysis_for(entry, samples, true).get("curve", {})
-	var plot: PowerCurve
-	var comparison_status: Label
 	if curve.is_empty():
 		curve_section.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
 	else:
-		plot = PowerCurve.new()
+		var plot := PowerCurve.new()
 		plot.name = "RidePowerCurve"
 		plot.values = curve
 		var scale := _option(curve_header, "RIDES_CURVE_SCALE", ["RIDES_CURVE_LOG", "RIDES_CURVE_LINEAR"],
@@ -208,8 +206,6 @@ func _power(body: VBoxContainer) -> void:
 		scale.name = "RidePowerCurveScale"
 		curve_section.add_child(plot)
 		curve_section.add_child(_label("RIDES_POWER_CURVE_HINT", 16, Style.MUTED))
-		comparison_status = _label("RIDES_CURVE_COMPARING", 16, Style.MUTED)
-		curve_section.add_child(comparison_status)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = 435
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -222,23 +218,32 @@ func _power(body: VBoxContainer) -> void:
 	curve_section.add_child(_label("RIDES_BEST_POWER", 22, Style.INK))
 	var windows := HFlowContainer.new()
 	windows.name = "RideBestPower"
+	windows.add_theme_constant_override("h_separation", 8)
+	windows.add_theme_constant_override("v_separation", 8)
 	curve_section.add_child(windows)
 	var notes: Array[Label] = []
 	for seconds in Metrics.POWER_WINDOWS:
 		var key := str(seconds)
 		var duration := tr("RIDES_SECONDS") % seconds if seconds < 60 else tr("RIDES_MINUTES") % (seconds / 60.0)
 		var reading := format_value(curve, key, "PERFORMANCE_WATTS")
+		var card := PanelContainer.new()
+		card.custom_minimum_size.x = 146
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _power_card_skin(Style.SURFACE))
+		windows.add_child(card)
 		var metric := _metric(duration, reading)
-		metric.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		windows.add_child(metric)
-		var note := _label("", 14, Style.MUTED)
-		note.hide()
+		metric.custom_minimum_size.x = 0
+		card.add_child(metric)
+		var note := _label(tr("RIDES_BEST_POWER_PR") % "—", 14, Style.MUTED)
+		note.autowrap_mode = TextServer.AUTOWRAP_OFF
 		metric.get_child(0).add_child(note)
 		notes.append(note)
-	if plot != null:
-		_compare_power(plot, comparison_status, notes, side)
+	if not curve.is_empty():
+		_compare_power(curve, windows, notes, side)
 
-func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label], side: VBoxContainer) -> void:
+func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Label], side: VBoxContainer) -> void:
+	var status := _label("RIDES_BEST_POWER_LOADING", 16, Style.MUTED)
+	side.add_child(status)
 	var previous := {}
 	if Analysis.measured_power(entry):
 		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
@@ -248,7 +253,8 @@ func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label], side: 
 			if before >= stamp: break
 			if before <= 0 or not Analysis.measured_power(ride) or not ride.get("final", true): continue
 			var other: Dictionary = store.best_power_for(ride)
-			for key in plot.values:
+			for seconds in Metrics.POWER_WINDOWS:
+				var key := str(seconds)
 				var watts: Variant = other.get(key)
 				if Analysis.number(watts) and float(watts) > 0.0:
 					previous[key] = maxf(previous.get(key, 0.0), float(watts))
@@ -257,43 +263,21 @@ func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label], side: 
 				await get_tree().process_frame
 				if not is_inside_tree() or is_queued_for_deletion(): return
 				frame_started = Time.get_ticks_usec()
-	plot.set_previous_best(previous)
-	_show_power_rose(side, plot)
-	if previous.is_empty():
-		status.text = "RIDES_CURVE_NO_REFERENCE"
-		return
-	status.text = "RIDES_CURVE_REFERENCE"
-	var legend := HFlowContainer.new()
-	legend.add_theme_constant_override("h_separation", 14)
-	status.get_parent().add_child(legend)
-	status.get_parent().move_child(legend, status.get_index() + 1)
-	var bands := PowerCurve.COMPARISON_BANDS
-	var labels: Array[String] = []
-	for i in range(bands.size() + 1):
-		var low: int = bands[i - 1] if i > 0 else 0
-		var high: int = bands[i] if i < bands.size() else 0
-		labels.append(_range_label(low, high))
-	var colors := Style.POWER_ZONE_COLORS.duplicate()
-	if previous.size() < plot.values.size():
-		labels.append("RIDES_CURVE_MISSING_REFERENCE")
-		colors.append(Style.MUTED)
-	for i in range(labels.size()):
-		var pair := HBoxContainer.new()
-		legend.add_child(pair)
-		pair.add_child(_power_swatch(colors[i]))
-		var caption := _label(labels[i], 15, Style.MUTED)
-		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
-		pair.add_child(caption)
+	status.hide()
+	status.queue_free()
 	for i in range(Metrics.POWER_WINDOWS.size()):
-		var percent := plot.comparison(Metrics.POWER_WINDOWS[i])
-		if percent < 0: continue
-		var value := tr("RIDES_CURVE_PERCENT") % percent
-		if entry.get("final", true) and percent > 100.0:
-			value += " · " + tr("RIDES_PERSONAL_RECORD")
-		notes[i].text = value
-		notes[i].show()
+		var key := str(Metrics.POWER_WINDOWS[i])
+		notes[i].text = tr("RIDES_BEST_POWER_PR") % format_value(previous, key, "PERFORMANCE_WATTS")
+		var percent := Analysis.power_comparison_percent(curve.get(key), previous.get(key))
+		if percent >= 0.0:
+			var tint := Style.SURFACE.lerp(Style.power_comparison_color(percent), 0.23)
+			windows.get_child(i).add_theme_stylebox_override("panel", _power_card_skin(tint))
+	_show_power_rose(side, curve, previous)
 
-func _show_power_rose(side: VBoxContainer, plot: PowerCurve) -> void:
+func _power_card_skin(fill: Color) -> StyleBoxFlat:
+	return MenuStyle.panel(fill, Color.TRANSPARENT, 8, 8)
+
+func _show_power_rose(side: VBoxContainer, curve: Dictionary, previous: Dictionary) -> void:
 	var section := VBoxContainer.new()
 	section.name = "RidePowerRoseSection"
 	side.add_child(section)
@@ -303,7 +287,7 @@ func _show_power_rose(side: VBoxContainer, plot: PowerCurve) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var rose := PowerRose.new()
-	if rose.set_comparison(plot):
+	if rose.set_comparison(curve, previous):
 		var reference := _label("RIDES_POWER_ROSE_REFERENCE", 16, Style.MUTED)
 		reference.autowrap_mode = TextServer.AUTOWRAP_OFF
 		reference.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

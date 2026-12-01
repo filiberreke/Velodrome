@@ -246,8 +246,9 @@ func run() -> void:
 	await capture("10-ride-analysis")
 	page.dashboard.tab_buttons[2].pressed.emit()
 	var windows: HFlowContainer = page.detail.find_child("RideBestPower", true, false)
-	check(page.detail_measurements and windows.get_child_count() == 6 and windows.get_child(0).get_child(0).get_child(1).text == "400 W",
-		"Ride details show all six power windows")
+	check(page.detail_measurements and windows != null and windows.get_child_count() == 6
+		and windows.get_child(0).find_children("*", "Label", true, false).any(func(label): return label.text == "400 W"),
+		"Ride details show all six power windows and the five-second wattage")
 	await capture("11-ride-power")
 	page.dashboard.tab_buttons[3].pressed.emit()
 	await capture("12-ride-laps")

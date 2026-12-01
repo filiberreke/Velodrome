@@ -1,21 +1,24 @@
 extends Control
 
 const Metrics := preload("res://activity_metrics.gd")
-const PowerCurve := preload("res://ride_power_curve.gd")
+const Analysis := preload("res://ride_analysis.gd")
 const Style := preload("res://ride_analysis_theme.gd")
 const MenuStyle := preload("res://menu_theme.gd")
 const REFERENCE := 100.0
 var percentages: Array[float] = []
+var watts_by_duration := {}
 
 func _ready() -> void:
 	custom_minimum_size.y = 255
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 
-func set_comparison(curve: PowerCurve) -> bool:
+func set_comparison(watts: Dictionary, previous_best: Dictionary) -> bool:
+	watts_by_duration = watts
 	percentages.clear()
 	for seconds in Metrics.POWER_WINDOWS:
-		percentages.append(curve.comparison(seconds))
+		var key := str(seconds)
+		percentages.append(Analysis.power_comparison_percent(watts.get(key), previous_best.get(key)))
 	queue_redraw()
 	return percentages.max() >= 0.0
 
@@ -53,13 +56,16 @@ func _draw() -> void:
 	for i in range(points.size()):
 		if percentages[i] >= 0.0:
 			draw_circle(points[i], 5.0, Style.SURFACE, true, -1.0, true)
-			draw_circle(points[i], 3.8, PowerCurve.comparison_color(percentages[i]), true, -1.0, true)
-		_draw_spoke_label(center, radius, axes[i], Metrics.POWER_WINDOWS[i], percentages[i])
+			draw_circle(points[i], 3.8, Style.power_comparison_color(percentages[i]), true, -1.0, true)
+		_draw_spoke_label(center, radius, axes[i], Metrics.POWER_WINDOWS[i])
 
-func _draw_spoke_label(center: Vector2, radius: float, axis: Vector2, seconds: int, percent: float) -> void:
+func _draw_spoke_label(center: Vector2, radius: float, axis: Vector2, seconds: int) -> void:
 	var anchor := center + axis * (radius + 26.0)
 	anchor.x += axis.x * 30.0
 	var duration := tr("RIDES_SECONDS") % seconds if seconds < 60 else tr("RIDES_MINUTES") % (seconds / 60.0)
-	var reading := "%.1f%%" % percent if percent >= 0.0 else "—"
 	draw_string(Style.strong(), anchor + Vector2(-40, -3), duration, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Style.INK)
-	draw_string(Style.numbers(), anchor + Vector2(-40, 15), reading, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Style.MUTED)
+	draw_string(Style.numbers(), anchor + Vector2(-40, 15), _spoke_reading(seconds), HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Style.MUTED)
+
+func _spoke_reading(seconds: int) -> String:
+	var watts: Variant = watts_by_duration.get(str(seconds))
+	return tr("PERFORMANCE_WATTS") % float(watts) if Analysis.number(watts) else "—"
