@@ -1,10 +1,14 @@
 extends VBoxContainer
 
-const Style := preload("res://menu_theme.gd")
+const Style := preload("res://ride_analysis_theme.gd")
+const MenuStyle := preload("res://menu_theme.gd")
 const Catalog := preload("res://performance_catalog.gd")
 const Analysis := preload("res://ride_analysis.gd")
+const Metrics := preload("res://activity_metrics.gd")
+const PowerCurve := preload("res://ride_power_curve.gd")
+const PowerRose := preload("res://ride_power_rose.gd")
 const Graph := preload("res://ride_graph.gd")
-const Flames := preload("res://workout_intensity.gd")
+const Intensity := preload("res://workout_intensity.gd")
 const TIME := "HISTORY_DURATION"
 const TABS := ["RIDES_OVERVIEW", "RIDES_ANALYSIS", "PERFORMANCE_POWER", "RIDES_LAPS"]
 const SENSOR_FORMATS := ["PERFORMANCE_WATTS", "PERFORMANCE_BPM", "PERFORMANCE_KMH", "PERFORMANCE_RPM"]
@@ -31,18 +35,7 @@ static func format_value(data: Dictionary, key: String, format: String, scale: f
 	return String(TranslationServer.translate(format)) % (float(reading) * scale)
 
 static func intensity_label(level: int) -> String:
-	return String(TranslationServer.translate(Flames.LABELS[level])) if level in range(1, 6) else "—"
-
-static func intensity_icon(level: int) -> TextureRect:
-	var rect := TextureRect.new()
-	rect.texture = Flames.filter_icon(level)
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.custom_minimum_size = Vector2(70, 23)
-	rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rect.tooltip_text = intensity_label(level)
-	return rect
+	return String(TranslationServer.translate(Intensity.LABELS[level])) if level in range(1, 6) else "—"
 
 func setup(activity: Dictionary, activities, title: String, date: String, result: String, initial_tab: int = 0) -> void:
 	entry = activity
@@ -51,31 +44,36 @@ func setup(activity: Dictionary, activities, title: String, date: String, result
 	data = store.analysis_for(entry, samples).duplicate()
 	data.merge(entry)
 	result_text = result
-	add_theme_constant_override("separation", 10)
-	var subtitle := " · ".join([date, Catalog.venue(str(entry.get("venue_id", ""))), tr(Catalog.SOURCES[Catalog.source(entry)])])
+	add_theme_constant_override("separation", 13)
+	var context := [date, Catalog.venue(str(entry.get("venue_id", ""))), tr(Catalog.SOURCES[Catalog.source(entry)])]
+	var subtitle := " · ".join(context.filter(func(value): return value != "—" and not value.is_empty()))
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
+	top.add_theme_constant_override("separation", 24)
 	add_child(top)
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_child(identity)
-	identity.add_child(_label(title, 30, Style.BLUE))
+	identity.add_child(_label(title, 34, Style.INK))
 	identity.add_child(_label(subtitle, 17, Style.MUTED))
 	var intensity := int(data.get("intensity", 0))
-	top.add_child(_card("RIDES_INTENSITY", intensity_label(intensity), intensity, 120))
-	top.add_child(_card("RIDES_TSS", format_value(data, "tss", "RIDES_DECIMAL"), 0, 100))
+	var meter: TextureRect = Intensity.meter(intensity, true) if intensity > 0 else null
+	top.add_child(_metric("RIDES_INTENSITY", "—", intensity_label(intensity) if meter != null else "", meter))
+	top.add_child(_metric("RIDES_TSS", format_value(data, "tss", "RIDES_DECIMAL")))
 	var navigation := HFlowContainer.new()
+	navigation.add_theme_constant_override("h_separation", 16)
 	add_child(navigation)
 	var group := ButtonGroup.new()
 	for i in range(TABS.size()):
 		var button := _button(navigation, TABS[i], _open_tab.bind(i))
+		Style.tab_button(button)
 		button.toggle_mode = true
 		button.button_group = group
 		tab_buttons.append(button)
 		var tab := VBoxContainer.new()
 		tab.add_theme_constant_override("separation", 12)
 		tabs.append(tab)
+	add_child(Style.divider())
 	for tab in tabs:
 		add_child(tab)
 		tab.hide()
@@ -101,10 +99,22 @@ func _overview(body: VBoxContainer) -> void:
 		var series: Array = Graph.SERIES[i]
 		var average := format_value(data, "avg_" + series[0], SENSOR_FORMATS[i])
 		var maximum := format_value(data, "max_" + series[0], SENSOR_FORMATS[i])
-		metrics.append([series[1], "%s\n%s" % [tr("PERFORMANCE_AVERAGE") % average, tr("PERFORMANCE_MAXIMUM") % maximum]])
-	_cards(body, metrics)
+		metrics.append([tr("PERFORMANCE_AVERAGE") % tr(series[1]).to_lower(), average, tr("PERFORMANCE_MAXIMUM") % maximum])
+	_metric_band(body, metrics)
+	if not samples.is_empty() and (data.has("max_power_w") or data.has("max_heart_rate_bpm")):
+		body.add_child(_label("RIDES_TRENDS", 22))
+		var trends := Graph.new()
+		trends.name = "RideTrends"
+		body.add_child(trends)
+		trends.setup(samples)
+		trends.focus_mode = Control.FOCUS_NONE
+		trends.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		trends.set_series(0, data.has("max_power_w"))
+		trends.set_series(1, data.has("max_heart_rate_bpm"))
+		trends.set_series(2, false)
+		trends.set_series(3, false)
 	if not result_text.is_empty():
-		body.add_child(_label("PERFORMANCE_RESULT", 22, Style.BLUE))
+		body.add_child(_label("PERFORMANCE_RESULT", 22, Style.INK))
 		body.add_child(_label(result_text, 17))
 
 func _analysis(body: VBoxContainer) -> void:
@@ -114,13 +124,17 @@ func _analysis(body: VBoxContainer) -> void:
 		graph.name = "RideGraph"
 		graph.setup(samples)
 		var controls := HFlowContainer.new()
+		controls.add_theme_constant_override("h_separation", 12)
 		body.add_child(controls)
 		var toggles := HFlowContainer.new()
+		toggles.add_theme_constant_override("h_separation", 22)
 		body.add_child(toggles)
 		for index in range(Graph.SERIES.size()):
 			var series: Array = Graph.SERIES[index]
 			var toggle := CheckButton.new()
 			toggle.text = series[1]
+			toggle.add_theme_color_override("font_color", series[3])
+			toggle.add_theme_color_override("font_pressed_color", series[3])
 			toggle.disabled = not data.has("max_" + series[0])
 			toggle.button_pressed = not toggle.disabled
 			graph.set_series(index, not toggle.disabled)
@@ -145,7 +159,7 @@ func _analysis(body: VBoxContainer) -> void:
 	var metrics := []
 	for metric in POWER_METRICS:
 		metrics.append([metric[0], format_value(data, metric[1], metric[2])])
-	_cards(body, metrics)
+	_metric_band(body, metrics)
 	var refs := Analysis.references(entry)
 	body.add_child(_label(tr("RIDES_REFERENCES") % [
 		format_value(refs, "ftp_w", "PERFORMANCE_WATTS"), format_value(refs, "hr_max_bpm", "PERFORMANCE_BPM"),
@@ -165,64 +179,175 @@ func _show_selection(readout: Label, start: float, end: float) -> void:
 	readout.text = " · ".join(values)
 
 func _power(body: VBoxContainer) -> void:
-	body.add_child(_label("RIDES_POWER_CURVE", 22, Style.BLUE))
+	var charts := HFlowContainer.new()
+	charts.add_theme_constant_override("h_separation", 24)
+	charts.add_theme_constant_override("v_separation", 16)
+	body.add_child(charts)
+	var curve_section := VBoxContainer.new()
+	curve_section.custom_minimum_size.x = 630
+	curve_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	curve_section.size_flags_stretch_ratio = 1.5
+	charts.add_child(curve_section)
+	var curve_header := HBoxContainer.new()
+	curve_section.add_child(curve_header)
+	var curve_title := _label("RIDES_POWER_CURVE", 22, Style.INK)
+	curve_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	curve_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	curve_header.add_child(curve_title)
 	var curve: Dictionary = store.analysis_for(entry, samples, true).get("curve", {})
 	if curve.is_empty():
-		body.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
+		curve_section.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
 	else:
-		var plot := preload("res://ride_power_curve.gd").new()
+		var plot := PowerCurve.new()
+		plot.name = "RidePowerCurve"
 		plot.values = curve
-		body.add_child(plot)
-	var previous := {}
-	if Analysis.measured_power(entry):
-		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
-		for ride in store.all():
-			var before := float(ride.get("started_unix", ride.get("ended_unix", 0)))
-			if before <= 0 or before >= stamp or not Analysis.measured_power(ride) or not ride.get("final", true): continue
-			var other: Dictionary = ride.get("best_power_w", {})
-			if not ride.has("best_power_w"):
-				other = store.analysis_for(ride, null, true).get("curve", {})
-			for window in preload("res://activity_metrics.gd").POWER_WINDOWS:
-				var key := str(window)
-				if other.has(key): previous[key] = maxf(previous.get(key, 0), other[key])
-	body.add_child(_label("RIDES_BEST_POWER", 22, Style.BLUE))
+		var scale := _option(curve_header, "RIDES_CURVE_SCALE", ["RIDES_CURVE_LOG", "RIDES_CURVE_LINEAR"],
+			func(index): plot.set_logarithmic(index == 0))
+		scale.name = "RidePowerCurveScale"
+		curve_section.add_child(plot)
+		curve_section.add_child(_label("RIDES_POWER_CURVE_HINT", 16, Style.MUTED))
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = 435
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 12)
+	charts.add_child(side)
+	var zones_section := VBoxContainer.new()
+	zones_section.name = "RidePowerZones"
+	side.add_child(zones_section)
+	_zones(zones_section, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS, Style.POWER_ZONE_COLORS)
+	curve_section.add_child(_label("RIDES_BEST_POWER", 22, Style.INK))
 	var windows := HFlowContainer.new()
 	windows.name = "RideBestPower"
-	body.add_child(windows)
-	for seconds in preload("res://activity_metrics.gd").POWER_WINDOWS:
+	windows.add_theme_constant_override("h_separation", 8)
+	windows.add_theme_constant_override("v_separation", 8)
+	curve_section.add_child(windows)
+	var notes: Array[Label] = []
+	var card_label_color := Style.INK.lerp(Style.MUTED, 0.3)
+	for seconds in Metrics.POWER_WINDOWS:
 		var key := str(seconds)
 		var duration := tr("RIDES_SECONDS") % seconds if seconds < 60 else tr("RIDES_MINUTES") % (seconds / 60.0)
 		var reading := format_value(curve, key, "PERFORMANCE_WATTS")
-		if entry.get("final", true) and curve.get(key, 0) > previous.get(key, INF):
-			reading += "\n" + tr("RIDES_PERSONAL_RECORD")
-		windows.add_child(_card(duration, reading))
-	_zones(body, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS)
+		var card := PanelContainer.new()
+		card.custom_minimum_size.x = 146
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _power_card_skin(Style.SURFACE))
+		windows.add_child(card)
+		var metric := _metric(duration, reading)
+		metric.custom_minimum_size.x = 0
+		card.add_child(metric)
+		var readings: VBoxContainer = metric.get_child(0)
+		readings.get_child(0).add_theme_color_override("font_color", card_label_color)
+		var note := _label(tr("RIDES_BEST_POWER_PR") % "—", 14, card_label_color)
+		note.autowrap_mode = TextServer.AUTOWRAP_OFF
+		readings.add_child(note)
+		notes.append(note)
+	if not curve.is_empty():
+		_compare_power(curve, windows, notes, side)
 
-func _zones(body: VBoxContainer, title: String, values: Array, bands: Array) -> void:
-	body.add_child(_label(title, 22, Style.BLUE))
-	if values.is_empty():
+func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Label], side: VBoxContainer) -> void:
+	var status := _label("RIDES_BEST_POWER_LOADING", 16, Style.MUTED)
+	side.add_child(status)
+	var previous := {}
+	if Analysis.measured_power(entry):
+		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
+		var frame_started := Time.get_ticks_usec()
+		for ride in store.all():
+			var before := float(ride.get("started_unix", ride.get("ended_unix", 0)))
+			if before >= stamp: break
+			if before <= 0 or not Analysis.measured_power(ride) or not ride.get("final", true): continue
+			var other: Dictionary = store.best_power_for(ride)
+			for seconds in Metrics.POWER_WINDOWS:
+				var key := str(seconds)
+				var watts: Variant = other.get(key)
+				if Analysis.number(watts) and float(watts) > 0.0:
+					previous[key] = maxf(previous.get(key, 0.0), float(watts))
+			# An uncached history can require reading FIT or sample files one ride at a time.
+			if Time.get_ticks_usec() - frame_started >= 8000:
+				await get_tree().process_frame
+				if not is_inside_tree() or is_queued_for_deletion(): return
+				frame_started = Time.get_ticks_usec()
+	status.hide()
+	status.queue_free()
+	for i in range(Metrics.POWER_WINDOWS.size()):
+		var key := str(Metrics.POWER_WINDOWS[i])
+		notes[i].text = tr("RIDES_BEST_POWER_PR") % format_value(previous, key, "PERFORMANCE_WATTS")
+		var percent := Analysis.power_comparison_percent(curve.get(key), previous.get(key))
+		if percent >= 0.0:
+			var tint := Style.SURFACE.lerp(Style.power_comparison_color(percent), 0.43)
+			windows.get_child(i).add_theme_stylebox_override("panel", _power_card_skin(tint))
+	_show_power_rose(side, curve, previous)
+
+func _power_card_skin(fill: Color) -> StyleBoxFlat:
+	return MenuStyle.panel(fill, Color.TRANSPARENT, 8, 8)
+
+func _show_power_rose(side: VBoxContainer, curve: Dictionary, previous: Dictionary) -> void:
+	var section := VBoxContainer.new()
+	section.name = "RidePowerRoseSection"
+	side.add_child(section)
+	var header := HBoxContainer.new()
+	section.add_child(header)
+	var title := _label("RIDES_POWER_ROSE", 22, Style.INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var rose := PowerRose.new()
+	if rose.set_comparison(curve, previous):
+		var reference := _label("RIDES_POWER_ROSE_REFERENCE", 16, Style.MUTED)
+		reference.autowrap_mode = TextServer.AUTOWRAP_OFF
+		reference.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		header.add_child(reference)
+		rose.name = "RidePowerRose"
+		section.add_child(rose)
+	else:
+		rose.free()
+		section.add_child(_label("RIDES_POWER_ROSE_NO_REFERENCE", 16, Style.MUTED))
+
+static func _range_label(low: int, high: int) -> String:
+	if low == 0: return "<%d%%" % high
+	if high == 0: return "≥%d%%" % low
+	return "%d–<%d%%" % [low, high]
+
+func _power_swatch(color: Color) -> ColorRect:
+	var swatch := ColorRect.new()
+	swatch.color = color
+	swatch.custom_minimum_size = Vector2(8, 8)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return swatch
+
+func _zones(body: VBoxContainer, title: String, values: Array, bands: Array, palette: Array = []) -> void:
+	body.add_child(_label(title, 22, Style.INK))
+	var has_data := not values.is_empty()
+	if not has_data and palette.is_empty():
 		body.add_child(_label("—", 18))
 		return
 	var total := 0.0
 	for seconds in values: total += float(seconds)
-	for i in range(values.size()):
+	for i in range(bands.size() + 1):
+		var color: Color = Style.HEART if palette.is_empty() else palette[i]
 		var row := HBoxContainer.new()
 		body.add_child(row)
-		var low := 0.0 if i == 0 else float(bands[i - 1])
-		var threshold := "≥%d%%" % roundi(low * 100) if i == bands.size() else "%d–%d%%" % [roundi(low * 100), roundi(float(bands[i]) * 100)]
-		var name := _label("Z%d · %s" % [i + 1, threshold], 16)
-		name.custom_minimum_size.x = 130
+		if not palette.is_empty():
+			row.add_child(_power_swatch(color))
+		var low := 0 if i == 0 else roundi(float(bands[i - 1]) * 100)
+		var high := 0 if i == bands.size() else roundi(float(bands[i]) * 100)
+		var name := _label("Z%d · %s" % [i + 1, _range_label(low, high)], 16)
+		name.custom_minimum_size.x = 155
+		name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(name)
 		var bar := ProgressBar.new()
 		bar.max_value = maxf(total, 1)
-		bar.value = values[i]
+		var seconds: float = float(values[i]) if has_data else 0.0
+		bar.value = seconds
 		bar.show_percentage = false
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.custom_minimum_size.y = 14
+		bar.custom_minimum_size.y = 8
+		bar.add_theme_stylebox_override("background", MenuStyle.panel(Style.GRID, Color.TRANSPARENT, 0, 4))
+		bar.add_theme_stylebox_override("fill", MenuStyle.panel(color, Color.TRANSPARENT, 0, 4))
 		row.add_child(bar)
-		var elapsed := _label(Catalog.record_value("finish_seconds", values[i]), 16)
+		var elapsed := _label(Catalog.record_value("finish_seconds", seconds) if has_data else "—", 16)
+		elapsed.add_theme_font_override("font", Style.numbers())
 		elapsed.autowrap_mode = TextServer.AUTOWRAP_OFF
 		elapsed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		elapsed.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -234,7 +359,7 @@ func _laps(body: VBoxContainer) -> void:
 	var result: Dictionary = entry.get("result", {})
 	var split_times: Array = result.get("splits", [])
 	if not split_times.is_empty():
-		body.add_child(_label("RIDES_SPLITS", 22, Style.BLUE))
+		body.add_child(_label("RIDES_SPLITS", 22, Style.INK))
 		var splits := PackedStringArray()
 		for i in range(split_times.size()):
 			if Analysis.number(split_times[i]): splits.append("%d · %s" % [i + 1, Catalog.record_value("finish_seconds", split_times[i])])
@@ -247,7 +372,7 @@ func _laps(body: VBoxContainer) -> void:
 	if Analysis.number(result.get("eliminated_at_s")):
 		race_events.append(tr("RIDES_ELIMINATED_AT") % Catalog.record_value("finish_seconds", float(result.eliminated_at_s)))
 	if not race_events.is_empty():
-		body.add_child(_label("RIDES_RACE_EVENTS", 22, Style.BLUE))
+		body.add_child(_label("RIDES_RACE_EVENTS", 22, Style.INK))
 		body.add_child(_label("\n".join(race_events), 17))
 	var fastest := -1.0
 	var total := 0.0
@@ -260,20 +385,25 @@ func _laps(body: VBoxContainer) -> void:
 		["RIDES_FASTEST_LAP", Catalog.record_value("finish_seconds", fastest) if fastest > 0 else "—"],
 		["RIDES_AVERAGE_LAP", Catalog.record_value("finish_seconds", total / laps.size()) if not laps.is_empty() else "—"],
 	]
-	_cards(body, summary)
+	_metric_band(body, summary)
 	if laps.is_empty():
 		body.add_child(_label("RIDES_NO_LAPS", 18, Style.MUTED))
 		return
 	var table := GridContainer.new()
 	table.columns = 5
+	table.add_theme_constant_override("h_separation", 22)
+	table.add_theme_constant_override("v_separation", 7)
 	body.add_child(table)
 	for key in ["RIDES_LAP", TIME, "PERFORMANCE_SPEED", "PERFORMANCE_POWER", "PERFORMANCE_HEART_RATE"]:
-		table.add_child(_label(key, 16, Style.BLUE))
+		table.add_child(_label(tr(key).to_upper(), 14, Style.MUTED))
 	for i in range(laps.size()):
 		var lap: Dictionary = laps[i]
 		var number := str(i + 1)
 		if lap.has("start_s") and samples.size() >= 2:
-			_button(table, number, _inspect_lap.bind(lap)).tooltip_text = "RIDES_ANALYSE_LAP"
+			var button := _button(table, number + "  →", _inspect_lap.bind(lap))
+			Style.quiet_button(button)
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.tooltip_text = "RIDES_ANALYSE_LAP"
 		else:
 			var cell := _label(number, 16)
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -282,6 +412,7 @@ func _laps(body: VBoxContainer) -> void:
 			format_value(lap, "game_speed_kmh", "PERFORMANCE_KMH"),
 			format_value(lap, "power_w", "PERFORMANCE_WATTS"), format_value(lap, "heart_rate_bpm", "PERFORMANCE_BPM")]:
 			var label := _label(reading, 16)
+			label.add_theme_font_override("font", Style.numbers())
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			table.add_child(label)
 
@@ -291,35 +422,40 @@ func _inspect_lap(lap: Dictionary) -> void:
 		analysis_graph.select_time_range(lap.start_s, lap.end_s)
 		analysis_graph.grab_focus()
 
-func _cards(body: Node, metrics: Array) -> void:
+func _metric_band(body: Node, metrics: Array) -> void:
 	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 10)
-	row.add_theme_constant_override("v_separation", 10)
+	row.add_theme_constant_override("h_separation", 24)
+	row.add_theme_constant_override("v_separation", 12)
 	body.add_child(row)
 	for metric in metrics:
-		var card := _card(metric[0], metric[1], 0, 205)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(card)
+		var column := _metric(metric[0], metric[1], metric[2] if metric.size() > 2 else "")
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(column)
 
-func _card(caption: String, reading: String, level: int = 0, width: float = 145) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = width
-	panel.add_theme_stylebox_override("panel", Style.panel(Style.PAPER, Style.LINE, 10, 10))
+func _metric(caption: String, reading: String, note: String = "", graphic: Control = null) -> MarginContainer:
+	var cell := MarginContainer.new()
+	cell.custom_minimum_size.x = 158
+	cell.add_theme_constant_override("margin_top", 6)
+	cell.add_theme_constant_override("margin_bottom", 8)
 	var box := VBoxContainer.new()
-	panel.add_child(box)
-	box.add_child(_label(caption, 16, Style.MUTED))
-	if level > 0:
-		var icon := intensity_icon(level)
-		icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		box.add_child(icon)
-	box.add_child(_label(reading, 20))
-	return panel
+	box.add_theme_constant_override("separation", 4)
+	cell.add_child(box)
+	box.add_child(_label(tr(caption).to_upper(), 13, Style.MUTED))
+	if graphic != null:
+		box.add_child(graphic)
+	else:
+		var value := _label(reading, 28)
+		value.add_theme_font_override("font", Style.numbers())
+		box.add_child(value)
+	if not note.is_empty(): box.add_child(_label(note, 14, Style.MUTED))
+	return cell
 
 func _label(caption: String, font_size: int, color: Color = Style.INK) -> Label:
 	var label := Label.new()
 	label.text = caption
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
+	if font_size >= 22: label.add_theme_font_override("font", Style.strong())
 	label.add_theme_color_override("font_color", color)
 	return label
 

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Catalog := preload("res://performance_catalog.gd")
 const Metrics := preload("res://activity_metrics.gd")
+const Intensity := preload("res://workout_intensity.gd")
 const Store := preload("res://activity_store.gd")
 const Records := preload("res://activity_records.gd")
 const Game := preload("res://main.gd")
@@ -212,13 +213,17 @@ func run() -> void:
 		and page.entries.any(func(entry): return entry.get("kind") == "race"), "My Rides includes ERG, track and race activities")
 	check(page.table.get_child(12).text == "12.00 km" and page.table.get_child(14).text == "400 W"
 		and page.table.get_child(15).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
-	check(page.table.get_child(16) is TextureRect and page.table.get_child(17).text != "—", "Measured ride shows ERG flames and TSS")
-	check(page.table.get_child(23).text == "225 W" and page.table.get_child(24).text == "270 W"
-		and page.table.get_child(25).text == "158 bpm" and page.table.get_child(27).text == "—", "Legacy FIT supplies row statistics without inventing TSS")
-	check("1/2 rides" in page.ride_summary_label.text, "Seven-day rollup counts rides with actual TSS")
 	var level := int(uploads.store.analysis_for(measured).intensity)
+	check(page.table.get_child(16).texture == Intensity.meter_texture(level) and page.table.get_child(17).text != "—", "Measured ride shows the shared meter and TSS")
+	check(page.filters.intensity.get_item_icon(level) == Intensity.meter_texture(level), "Ride filter uses the same meter as the ride row")
+	check(not page.table.get_child(12).has_theme_stylebox_override("normal"), "Numeric values have no cell boxes")
+	check(page.table.get_child(12).horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT, "Numeric columns align to the right")
+	check(page.table.get_child(23).text == "225 W" and page.table.get_child(24).text == "270 W"
+		and page.table.get_child(25).text == "158 bpm" and page.table.get_child(26).text == "—"
+		and page.table.get_child(27).text == "—", "Legacy FIT supplies row statistics without inventing intensity or TSS")
+	check("1/2 rides" in page.ride_summary_label.text, "Seven-day rollup counts rides with actual TSS")
 	select_value(page.filters.intensity, level)
-	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "steady_ride", "Filter by number of flames")
+	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "steady_ride", "Filter by intensity score")
 	page.filters.intensity.select(0)
 	page.filters.intensity.item_selected.emit(0)
 	page.ride_search.text = "Flying Lap"
@@ -234,13 +239,16 @@ func run() -> void:
 	await capture("08-my-rides")
 	page.table.get_child(19).pressed.emit()
 	check(page.dashboard.active_tab == 0, "Ride row opens Overview")
+	var overview_meter := page.dashboard.find_child("IntensityMeter", true, false) as TextureRect
+	check(overview_meter != null and overview_meter.texture == Intensity.meter_texture(level), "Ride overview uses the same meter as the ride row")
 	await capture("09-ride-overview")
 	page.dashboard.tab_buttons[1].pressed.emit()
 	await capture("10-ride-analysis")
 	page.dashboard.tab_buttons[2].pressed.emit()
 	var windows: HFlowContainer = page.detail.find_child("RideBestPower", true, false)
-	check(page.detail_measurements and windows.get_child_count() == 6 and windows.get_child(0).get_child(0).get_child(1).text == "400 W",
-		"Ride details show all six power windows")
+	check(page.detail_measurements and windows != null and windows.get_child_count() == 6
+		and windows.get_child(0).find_children("*", "Label", true, false).any(func(label): return label.text == "400 W"),
+		"Ride details show all six power windows and the five-second wattage")
 	await capture("11-ride-power")
 	page.dashboard.tab_buttons[3].pressed.emit()
 	await capture("12-ride-laps")

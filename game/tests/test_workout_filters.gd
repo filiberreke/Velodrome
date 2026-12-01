@@ -1,6 +1,7 @@
 extends SceneTree
 const Library := preload("res://workout_library.gd")
 const Menu := preload("res://race_menu.gd")
+const Intensity := preload("res://workout_intensity.gd")
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
@@ -16,7 +17,17 @@ func run_test() -> void:
 	check(is_equal_approx(Library.average_target([{"kind":"Warmup", "duration":600, "power_low":.4, "power_high":.8}]), .6), "Ramps use their mean target")
 	check(Library.average_target([{"kind":"FreeRide", "duration":600}]) < 0, "Free riding has no invented FTP intensity")
 	for sample in [[-.1, 0], [.54, 1], [.55, 2], [.7, 3], [.85, 4], [1.0, 5]]:
-		check(Library.intensity_level(sample[0]) == sample[1], "Flame levels handle each intensity boundary")
+		check(Library.intensity_level(sample[0]) == sample[1], "Intensity levels handle each FTP boundary")
+	for level in range(6):
+		var texture := Intensity.meter_texture(level)
+		var image := texture.get_image()
+		check(texture == Intensity.meter_texture(level), "The same meter texture is reused at level %d" % level)
+		for bar in range(5):
+			var x := 4 + bar * 9
+			var top: int = Intensity.ICON_SIZE.y - 1 - Intensity.BAR_HEIGHTS[bar]
+			var color: Color = Intensity.BAR_COLORS[bar] if bar < level else Intensity.INACTIVE
+			check(image.get_pixel(x, top).to_html() == color.to_html()
+				and image.get_pixel(x, top - 1).a == 0.0, "Level %d has the right height and fill for bar %d" % [level, bar])
 	var menu := Menu.new()
 	root.add_child(menu)
 	menu.workout_library.folder = "user://menu_cleanup_filter_test"
@@ -29,13 +40,19 @@ func run_test() -> void:
 	menu.workout_library.save_workout("free", "free", [{"kind":"FreeRide", "duration":1200}])
 	menu.refresh_workout_tiles()
 	menu.show_training()
-	check(menu.fixed_workout_grid.get_child_count() == 3 and menu.fixed_workout_grid.get_child(1).disabled, "Three fixed top tiles include the unavailable 20-minute test")
+	check(menu.fixed_workout_grid.get_child_count() == 4 and not menu.fixed_workout_grid.get_child(1).disabled, "Both FTP tests, the editor and history keep their slots")
+	for level in range(1, 6):
+		check(menu.custom_intensity_filter.get_item_icon(level) == Intensity.meter_texture(level), "ERG filter uses the shared meter")
+	for tile in menu.saved_workout_tiles:
+		var meter := tile.find_child("IntensityMeter", true, false) as TextureRect
+		var level := Library.intensity_level(tile.get_meta("intensity"))
+		check(meter != null and meter.texture == Intensity.meter_texture(level), "ERG workout tile shows its planned intensity")
 	menu.custom_duration_filter.select(2)
 	menu.apply_workout_filters()
 	check(visible_tiles(menu) == 2, "Thirty and sixty minutes are both included in the middle duration band")
 	menu.custom_intensity_filter.select(3)
 	menu.apply_workout_filters()
-	check(visible_tiles(menu) == 1, "Duration and flame-level filters intersect")
+	check(visible_tiles(menu) == 1, "Duration and intensity filters intersect")
 	menu.custom_duration_filter.select(3)
 	menu.apply_workout_filters()
 	check(visible_tiles(menu) == 0 and menu.custom_workout_empty.visible, "No matches provides a visible explanation")

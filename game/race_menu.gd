@@ -374,6 +374,18 @@ func _build_performance(layout: VBoxContainer) -> void:
 	performance_page.menu = self
 	layout.add_child(performance_page)
 	place_back(performance_page.back_button, performance_page)
+	var analytics := preload("res://ride_analysis_theme.gd")
+	var sheet := layout.get_parent() as PanelContainer
+	var original_sheet := sheet.get_theme_stylebox("panel")
+	var analytics_sheet := MenuStyle.panel(analytics.CANVAS, analytics.LINE, 26, 16)
+	analytics.quiet_button(performance_page.back_button)
+	performance_page.visibility_changed.connect(func():
+		var active := performance_page.visible
+		sheet.add_theme_stylebox_override("panel", analytics_sheet if active else original_sheet)
+		page_title.add_theme_font_override("font", analytics.strong() if active else MenuStyle.heading())
+		page_title.add_theme_color_override("font_color", analytics.INK if active else INK)
+		breadcrumb.visible = not active
+		footer_label.add_theme_color_override("font_color", analytics.MUTED if active else MUTED))
 
 func show_performance() -> void:
 	_show_section(18, "PERFORMANCE_TITLE", performance_hub)
@@ -492,7 +504,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 	custom_intensity_filter.add_item("MENU_ALL_INTENSITIES")
 	var intensity_art := preload("res://workout_intensity.gd")
 	for level in range(1, 6):
-		custom_intensity_filter.add_icon_item(intensity_art.filter_icon(level), intensity_art.LABELS[level])
+		custom_intensity_filter.add_icon_item(intensity_art.meter_texture(level), intensity_art.LABELS[level])
 	custom_intensity_filter.add_item("MENU_FREE_RIDING_ONLY")
 	custom_intensity_filter.tooltip_text = "MENU_AVERAGE_PLANNED_TARGET_POWER_AS_A_PERCENTAGE_OF_FTP_WEIGHTED_BY_DURATI"
 	custom_filters.add_child(custom_intensity_filter)
