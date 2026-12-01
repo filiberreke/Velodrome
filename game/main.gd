@@ -4807,6 +4807,7 @@ func _archived_race_result(complete: bool) -> Dictionary:
 	return result
 
 func _archive_completed_ride() -> void:
+	if not trainer_seen: return
 	if not ride_completed or ride_activity_id.is_empty() or ride_start_unix <= 0: return
 	var uploads := get_node("/root/ActivityUploads")
 	var complete := _all_riders_finished()
@@ -4819,7 +4820,7 @@ func _archive_completed_ride() -> void:
 		"ended_unix":Time.get_unix_time_from_system(), "duration_s":neutral_start.elapsed + flying_start.elapsed + maxf(0, finish_times[0]),
 		"distance_m":_training_distance(), "event_distance_m":roundi(_race_length()),
 		"title":_strava_activity_title(), "description":_strava_activity_description(),
-		"power_source":_ride_power_source(), "export_only":ride_power_mask > 0, "fit_eligible":trainer_seen and not trainer_virtual and ride_power_mask in [0, 1],
+		"power_source":_ride_power_source(), "trainer_virtual":ride_power_mask & 2 != 0 or trainer_virtual, "export_only":ride_power_mask > 0, "fit_eligible":trainer_seen and not trainer_virtual and ride_power_mask in [0, 1],
 		"location":VenueCatalog.location(venue.id), "result":_archived_race_result(complete),
 		"result_final":complete, "participants":rider_count, "player_name":player_display_name}
 	metadata.merge(VenueCatalog.metadata(venue.id))

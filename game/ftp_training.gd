@@ -87,7 +87,8 @@ func _complete_activity() -> void:
 	selected_activity.merge(activity_venue)
 	selected_activity["analysis_references"] = activity_analysis_references
 	selected_activity["power_source"] = activity_power_source()
-	selected_activity["demo"] = activity_power_mask & 3 == 2
+	selected_activity["demo"] = false
+	selected_activity["trainer_virtual"] = activity_power_mask & 2 != 0
 	var store := preload("res://training_store.gd").new()
 	upload_status = String(TranslationServer.translate("FTP_TRAINING_SAVED_LOCALLY")) if store.save(selected_activity) else store.error
 

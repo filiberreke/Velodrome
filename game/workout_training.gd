@@ -117,7 +117,7 @@ func finish(message: String) -> void:
 			covered += dt
 		var average: float = energy / covered if covered > 0.0 else 0.0
 		var activity := {
-			"version":1, "id":"erg_%d" % activity_started_unix + "_%08x" % randi(), "kind":"erg_workout", "demo":activity_power_mask & 3 == 2, "power_source":activity_power_source(),
+			"version":1, "id":"erg_%d" % activity_started_unix + "_%08x" % randi(), "kind":"erg_workout", "demo":false, "trainer_virtual":activity_power_mask & 2 != 0, "power_source":activity_power_source(),
 			"title":str(item.get("name","ERG-workout")), "reason":test.reason,
 			"started_unix":activity_started_unix, "started_local":activity_started_local,
 			"duration_s":float(activity_samples[-1].time_s), "distance_m":activity_distance,

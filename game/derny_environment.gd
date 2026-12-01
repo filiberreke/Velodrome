@@ -83,7 +83,7 @@ func enter() -> void:
 	tempo_requests.clear()
 	call_elapsed = 0
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
-	activity = {"version":1, "id":stamp + "-%08x" % randi(), "kind":"derny", "title":String(TranslationServer.translate("TRAINING_HISTORY_DERNY_TRAINING")), "started_unix":int(Time.get_unix_time_from_system()), "started_local":Time.get_datetime_string_from_system(false,true), "demo":demo or game.trainer_virtual}
+	activity = {"version":1, "id":stamp + "-%08x" % randi(), "kind":"derny", "title":String(TranslationServer.translate("TRAINING_HISTORY_DERNY_TRAINING")), "started_unix":int(Time.get_unix_time_from_system()), "started_local":Time.get_datetime_string_from_system(false,true), "demo":demo,"trainer_virtual":game.trainer_virtual}
 	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
 	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	session.LAP = game.LAP
@@ -253,13 +253,16 @@ func _capture_sample() -> void:
 	hud.graph.set_samples(samples)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
-	activity["power_source"] = "manual" if demo or activity.get("demo", false) else "physical"
+	activity["power_source"] = "manual" if demo or activity.get("trainer_virtual", false) else "physical"
 	if not demo:
 		for sample in samples:
-			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("demo", false)):
+			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("trainer_virtual", false)):
 				activity.power_source = "mixed"
 				break
 	activity.merge({"samples":samples,"duration_s":total_elapsed,"distance_m":total_distance,"assisted_seconds":assisted_seconds,"completed_kmh":session.completed_kmh,"reason":session.reason,"final":final},true)
+	if demo:
+		save_status = String(TranslationServer.translate("TRAINING_PC_TEST_RIDE_SIMULATED_ACTIVITY"))
+		return
 	var saved: bool = store.save(activity)
 	save_status = String(TranslationServer.translate("PISTE_EXERCISE_PAGE_TRAINING_SAVED_IN_THE_GAME")) if saved else "Opslaan mislukt: " + store.error
 	if saved:
