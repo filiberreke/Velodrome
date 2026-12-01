@@ -185,7 +185,12 @@ func _power(body: VBoxContainer) -> void:
 	curve_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	curve_section.size_flags_stretch_ratio = 1.5
 	charts.add_child(curve_section)
-	curve_section.add_child(_label("RIDES_POWER_CURVE", 22, Style.INK))
+	var curve_header := HBoxContainer.new()
+	curve_section.add_child(curve_header)
+	var curve_title := _label("RIDES_POWER_CURVE", 22, Style.INK)
+	curve_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	curve_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	curve_header.add_child(curve_title)
 	var curve: Dictionary = store.analysis_for(entry, samples, true).get("curve", {})
 	if curve.is_empty():
 		curve_section.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
@@ -196,7 +201,11 @@ func _power(body: VBoxContainer) -> void:
 		var saved_ftp: Variant = Analysis.references(entry).get("ftp_w")
 		if Analysis.measured_power(entry) and Analysis.number(saved_ftp):
 			plot.ftp_w = float(saved_ftp)
+		var scale := _option(curve_header, "RIDES_CURVE_SCALE", ["RIDES_CURVE_LINEAR", "RIDES_CURVE_LOG"],
+			func(index): plot.set_logarithmic(index == 1))
+		scale.name = "RidePowerCurveScale"
 		curve_section.add_child(plot)
+		curve_section.add_child(_label("RIDES_POWER_CURVE_HINT", 16, Style.MUTED))
 	var zones_section := VBoxContainer.new()
 	zones_section.name = "RidePowerZones"
 	zones_section.custom_minimum_size.x = 435

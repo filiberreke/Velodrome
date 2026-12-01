@@ -104,6 +104,21 @@ func run() -> void:
 	check(page.find_child("RideBestPower", true, false).get_child_count() == 6, "Power tab shows all standard windows")
 	var curve := page.find_child("RidePowerCurve", true, false)
 	check(curve != null and curve.ftp_w == 250, "Curve uses the ride's FTP despite a newer profile FTP")
+	var curve_scale := page.find_child("RidePowerCurveScale", true, false) as OptionButton
+	check(curve_scale != null and curve_scale.selected == 0, "The time scale selector defaults to linear")
+	if curve != null and curve_scale != null:
+		check(not curve.logarithmic and is_equal_approx(curve._time_fraction(30, 3600), 30.0 / 3600.0),
+			"Linear spacing gives a 30-second effort one hundred twentieth of the one-hour axis")
+		check(curve._axis_end(120) == 3600 and curve._axis_end(7200) == 7200,
+			"Short rides use a one-hour axis and longer curves keep their full extent")
+		check(curve._time_ticks(3600) == [0, 600, 1200, 1800, 2400, 3000, 3600], "Linear ticks cover the full hour at regular intervals")
+		curve_scale.select(1)
+		curve_scale.item_selected.emit(1)
+		check(curve.logarithmic and curve._time_fraction(30, 3600) > 0.4 and curve._time_ticks(3600)[0] == 1,
+			"Logarithmic mode spreads sprint durations without a zero tick")
+		curve_scale.select(0)
+		curve_scale.item_selected.emit(0)
+		check(not curve.logarithmic, "The scale selector restores the linear view")
 	var zones := page.find_child("RidePowerZones", true, false)
 	check(zones != null and zones.get_child_count() == 8, "Power tab shows a heading and seven zones, including empty zones")
 	if zones != null and zones.get_child_count() == 8:
@@ -144,8 +159,10 @@ func run() -> void:
 	check(page.active_tab == 1 and graph.selected == Vector2(0, 25) and graph.view == graph.selected, "Lap button selects and zooms its sample range")
 	TranslationServer.set_locale("nl")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analyse", "Dutch translations imported")
+	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logaritmisch" and curve != null and curve._time_caption(3600) == "1 u", "Dutch curve scale and time unit")
 	TranslationServer.set_locale("en")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analysis", "English translations imported")
+	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logarithmic" and curve != null and curve._time_caption(3600) == "1 h", "English curve scale and time unit")
 	page.free()
 	var folder := DirAccess.open(archive.folder)
 	for filename in folder.get_files(): folder.remove(filename)
