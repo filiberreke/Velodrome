@@ -178,7 +178,7 @@ func _show_step()->void:
 	proceed_button.text="RACE_MENU_START_RACE"if step==2 else "PURSUIT_CHOOSE_OPPONENT"
 	menu.page_title.text="PURSUIT_CHOOSE_YOUR_OPPONENT"if step==2 else "RACE_MENU_CONFIGURE_YOUR_RACE"
 	menu.page_title.add_theme_font_size_override("font_size",36)
-	menu.breadcrumb.text="PURSUIT_01_DISTANCE_02_OPPONENT"
+	menu.set_breadcrumb("PURSUIT_01_DISTANCE_02_OPPONENT")
 	if step==2:summary_label.text="%s  ·  %d km%s"%[String(TranslationServer.translate("RACE_MENU_TEAM_PURSUIT"))if team else String(TranslationServer.translate("RACE_MENU_INDIVIDUAL_PURSUIT")),options.distance_m()/1000,String(TranslationServer.translate("PURSUIT_D_RIDERS_2"))%options.team_size()if team else""]
 	update_bridge();_bridge_default_focus.call_deferred()
 
