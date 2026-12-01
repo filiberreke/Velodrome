@@ -252,6 +252,7 @@ func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Lab
 			var before := float(ride.get("started_unix", ride.get("ended_unix", 0)))
 			if before >= stamp: break
 			if before <= 0 or not Analysis.measured_power(ride) or not ride.get("final", true): continue
+			if bool(ride.get("trainer_virtual", false)) != bool(entry.get("trainer_virtual", false)): continue
 			var other: Dictionary = store.best_power_for(ride)
 			for seconds in Metrics.POWER_WINDOWS:
 				var key := str(seconds)

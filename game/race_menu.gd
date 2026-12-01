@@ -394,7 +394,7 @@ func show_performance_races() -> void:
 
 func show_activity_history(section: String) -> void:
 	performance_page.open(section)
-	var title: String = {"race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS", "rides":"MENU_MY_RIDES"}[section]
+	var title: String = {"race":"PERFORMANCE_RACE_HISTORY", "records":"MENU_RECORDS", "rides":"MENU_MY_RIDES", "power_records":"POWER_RECORDS_TITLE"}[section]
 	_show_section(20, title, performance_page)
 
 func show_performance_archive() -> void:

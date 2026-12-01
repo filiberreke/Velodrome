@@ -24,6 +24,7 @@ func _ready() -> void:
 		if entry.get("status") == "submitting":
 			entry.status = "uncertain"
 			store.save(entry)
+	store.prepare_power_records()
 
 func set_auto_upload(enabled: bool) -> void:
 	settings.set_value("strava", "auto_upload", enabled)

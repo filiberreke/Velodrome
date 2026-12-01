@@ -297,6 +297,25 @@ func run() -> void:
 	menu.show_records()
 	check(page.section == "records" and page.visible, "Records opens under Performance")
 	await capture("07-records")
+	page.power_records_button.pressed.emit()
+	for frame in range(60):
+		if page.power_records.grid.get_child_count() > 0: break
+		await process_frame
+	check(page.section == "power_records" and page.power_records.period.item_count == 3
+		and page.power_records.grid.get_child_count() == 75
+		and page.power_records.grid.get_child(1 + 3 * 3).text == "400 W",
+		"Power records opens with three periods and all 24 durations, including the saved five-second best")
+	page.power_records.period.select(2)
+	page.power_records.period.item_selected.emit(2)
+	check(page.power_records.grid.visible, "The recent measured ride appears in the last month")
+	page.power_records.source.select(1)
+	page.power_records.source.item_selected.emit(1)
+	check(page.power_records.status.text == "POWER_RECORDS_EMPTY", "Switching to the virtual trainer source shows its own results")
+	page.power_records.source.select(0)
+	page.power_records.source.item_selected.emit(0)
+	await capture("13-power-records")
+	menu.bridge_action("B")
+	check(page.section == "records" and page.listing.visible, "Back returns from Power records to the race records")
 	await process_frame
 	TranslationServer.set_locale("nl")
 	check(TranslationServer.translate("PERFORMANCE_TITLE") == "Mijn prestaties", "Dutch translation loaded")

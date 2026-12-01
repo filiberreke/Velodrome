@@ -5,6 +5,7 @@ const Catalog := preload("res://performance_catalog.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const Records := preload("res://activity_records.gd")
+const PowerRecordsPage := preload("res://ride_power_records_page.gd")
 const Intensity := preload("res://workout_intensity.gd")
 const PAGE_SIZE := 10
 
@@ -12,6 +13,8 @@ var menu
 var uploads
 var section := ""
 var listing: VBoxContainer
+var power_records: PowerRecordsPage
+var power_records_button: Button
 var detail: VBoxContainer
 var table: GridContainer
 var scroll: ScrollContainer
@@ -52,6 +55,8 @@ func _ready() -> void:
 	listing.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	listing.add_theme_constant_override("separation", 13)
 	add_child(listing)
+	power_records_button = _button(listing, "POWER_RECORDS_TITLE", menu.show_activity_history.bind("power_records"))
+	Style.quiet_button(power_records_button)
 	_build_ride_tools()
 	var filter_row := HFlowContainer.new()
 	filter_row.add_theme_constant_override("h_separation", 12)
@@ -95,6 +100,9 @@ func _ready() -> void:
 	detail = VBoxContainer.new()
 	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(detail)
+	power_records = PowerRecordsPage.new()
+	add_child(power_records)
+	power_records.hide()
 	back_button = _button(self, "PERFORMANCE_TITLE", go_back)
 	back_button.custom_minimum_size.y = 48
 	uploads.changed.connect(_activity_changed)
@@ -160,19 +168,24 @@ func open(value: String) -> void:
 	detail_id = ""
 	detail_origin = null
 	detail.hide()
-	listing.show()
 	var retain_filters := section == value
 	section = value
+	power_records.visible = section == "power_records"
+	listing.visible = not power_records.visible
+	power_records_button.visible = section == "records"
+	back_button.text = _back_caption()
+	if power_records.visible:
+		power_records.open(uploads.store)
+		return
 	ride_tools.visible = section == "rides"
 	ride_summary_panel.visible = section == "rides"
 	if section == "rides": _localize_ride_tools()
-	back_button.text = _back_caption()
 	page_index = 0
 	_load_filters(retain_filters)
 	_render()
 
 func _back_caption() -> String:
-	return {"rides":"RACE_MENU_MAIN_MENU", "race":"PERFORMANCE_RACES"}.get(section, "PERFORMANCE_TITLE")
+	return {"rides":"RACE_MENU_MAIN_MENU", "race":"PERFORMANCE_RACES", "power_records":"MENU_RECORDS"}.get(section, "PERFORMANCE_TITLE")
 
 func _source_entries() -> Array:
 	if section == "records":
@@ -651,6 +664,7 @@ func go_back() -> void:
 		_restore_focus.call_deferred(_ride_row_focus(id))
 	elif section == "race": menu.show_performance_races()
 	elif section == "rides": menu.show_hub()
+	elif section == "power_records": menu.show_records()
 	else: menu.show_performance()
 
 func _restore_focus(target: Control) -> void:
@@ -658,13 +672,19 @@ func _restore_focus(target: Control) -> void:
 
 func _activity_changed(id: String) -> void:
 	ride_stats.erase(id)
-	if not is_visible_in_tree() or not listing.visible: return
+	if not is_visible_in_tree(): return
+	if power_records.visible:
+		power_records.refresh.call_deferred()
+		return
+	if not listing.visible: return
 	_load_filters(true)
 	_render()
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_TRANSLATION_CHANGED or not is_node_ready() or not is_visible_in_tree(): return
-	if detail.visible and not detail_entry.is_empty():
+	if power_records.visible:
+		power_records.relocalize()
+	elif detail.visible and not detail_entry.is_empty():
 		show_detail(detail_entry, detail_origin, detail_measurements, dashboard.active_tab if detail_measurements and is_instance_valid(dashboard) else 0)
 	elif listing.visible:
 		if section == "rides": _localize_ride_tools()
