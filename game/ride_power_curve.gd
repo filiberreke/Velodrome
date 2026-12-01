@@ -5,9 +5,10 @@ const MenuStyle := preload("res://menu_theme.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const HOUR_SECONDS := 3600
 const LOG_TICKS := [1, 5, 30, 120, 600, 3600, 7200]
+const COMPARISON_BANDS := [60, 75, 85, 95, 100, 105]
 var values := {}
-var ftp_w := 0.0
-var logarithmic := false
+var previous_best := {}
+var logarithmic := true
 
 func _ready() -> void:
 	custom_minimum_size.y = 233
@@ -17,6 +18,15 @@ func _ready() -> void:
 func set_logarithmic(enabled: bool) -> void:
 	logarithmic = enabled
 	queue_redraw()
+
+func set_previous_best(best: Dictionary) -> void:
+	previous_best = best
+	queue_redraw()
+
+func comparison(seconds: int) -> float:
+	var key := str(seconds)
+	var best := float(previous_best.get(key, 0.0))
+	return float(values[key]) / best * 100.0 if best > 0.0 and values.has(key) else -1.0
 
 func _draw() -> void:
 	draw_style_box(MenuStyle.panel(Style.SURFACE, Style.LINE, 0, 10), Rect2(Vector2.ZERO, size))
@@ -30,18 +40,19 @@ func _draw() -> void:
 	for seconds in Analysis.WINDOWS:
 		if values.has(str(seconds)): last = seconds
 	var axis_end := _axis_end(last)
-	var previous_watts := 0.0
+	var previous_percent := -1.0
 	for seconds in Analysis.WINDOWS:
 		var key := str(seconds)
 		if not values.has(key): continue
 		var watts := float(values[key])
+		var percent := comparison(seconds)
 		var point := Vector2(plot.position.x + plot.size.x * _time_fraction(seconds, axis_end),
 			plot.end.y - plot.size.y * watts / max_watts)
 		if not points.is_empty():
-			_draw_fill(points[-1], point, previous_watts, watts, plot.end.y)
+			_draw_fill(points[-1], point, previous_percent, percent, plot.end.y)
 		points.append(point)
-		colors.append(_zone_color(watts))
-		previous_watts = watts
+		colors.append(_comparison_color(percent))
+		previous_percent = percent
 	for i in range(5):
 		var y := plot.position.y + plot.size.y * (1.0 - i / 4.0)
 		draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), Style.LINE if i == 0 else Style.GRID)
@@ -78,8 +89,9 @@ func _time_caption(seconds: int) -> String:
 		return tr("RIDES_MINUTES") % (seconds / 60.0)
 	return tr("RIDES_SECONDS") % seconds
 
-func _draw_fill(first: Vector2, last: Vector2, start_watts: float, end_watts: float, baseline: float) -> void:
-	var edges := _zone_edges(start_watts, end_watts)
+func _draw_fill(first: Vector2, last: Vector2, start_percent: float, end_percent: float, baseline: float) -> void:
+	var edges := _comparison_edges(start_percent, end_percent)
+	var comparable := start_percent >= 0.0 and end_percent >= 0.0
 	for i in range(1, edges.size()):
 		var left := first.lerp(last, edges[i - 1])
 		var right := first.lerp(last, edges[i])
@@ -87,20 +99,20 @@ func _draw_fill(first: Vector2, last: Vector2, start_watts: float, end_watts: fl
 		var polygon := PackedVector2Array([left, right])
 		if right.y < baseline: polygon.append(Vector2(right.x, baseline))
 		if left.y < baseline: polygon.append(Vector2(left.x, baseline))
-		var watts := lerpf(start_watts, end_watts, (edges[i - 1] + edges[i]) * 0.5)
-		draw_colored_polygon(polygon, Color(_zone_color(watts), 0.46))
+		var percent := lerpf(start_percent, end_percent, (edges[i - 1] + edges[i]) * 0.5) if comparable else -1.0
+		draw_colored_polygon(polygon, Color(_comparison_color(percent), 0.46))
 
-func _zone_edges(start_watts: float, end_watts: float) -> PackedFloat32Array:
+static func _comparison_edges(start_percent: float, end_percent: float) -> PackedFloat32Array:
 	var edges := PackedFloat32Array([0.0, 1.0])
-	if ftp_w > 0.0 and start_watts != end_watts:
-		for threshold in Analysis.POWER_BANDS:
-			var crossing := inverse_lerp(start_watts, end_watts, threshold * ftp_w)
+	if start_percent >= 0.0 and end_percent >= 0.0 and start_percent != end_percent:
+		for threshold in COMPARISON_BANDS:
+			var crossing := inverse_lerp(start_percent, end_percent, threshold)
 			if crossing > 0.0 and crossing < 1.0: edges.append(crossing)
 		edges.sort()
 	return edges
 
-func _zone_color(watts: float) -> Color:
-	if ftp_w <= 0.0: return Style.MUTED
-	for i in range(Analysis.POWER_BANDS.size()):
-		if watts / ftp_w < Analysis.POWER_BANDS[i]: return Style.POWER_ZONE_COLORS[i]
+static func _comparison_color(percent: float) -> Color:
+	if percent < 0.0: return Style.MUTED
+	for i in range(COMPARISON_BANDS.size()):
+		if percent < COMPARISON_BANDS[i]: return Style.POWER_ZONE_COLORS[i]
 	return Style.POWER_ZONE_COLORS[-1]

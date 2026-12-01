@@ -5,6 +5,8 @@ const Store := preload("res://activity_store.gd")
 const Profile := preload("res://player_profile.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
 const Intensity := preload("res://workout_intensity.gd")
+const PowerCurve := preload("res://ride_power_curve.gd")
+const Style := preload("res://ride_analysis_theme.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -68,8 +70,18 @@ func run() -> void:
 	var archive := Store.new()
 	archive.folder = "user://ride_analysis_test_%d" % Time.get_ticks_usec()
 	var original := archive.capture(entry, steady)
+	var persisted := archive.load_activity(original.id)
+	check(Analysis.WINDOWS.size() == 24 and persisted.best_power_w_version == Analysis.VERSION
+		and persisted.best_power_w["150"] == 250 and persisted.best_power_w["240"] == 250
+		and persisted.best_power_w["3600"] == 250 and not persisted.best_power_w.has("5400"),
+		"Completed rides store the full power grid up to the longest measured duration")
+	check(archive.best_power_for(persisted)["240"] == 250 and not FileAccess.file_exists(archive.path(original.id, "analysis")),
+		"A stored best can be read without opening the historical analysis")
 	var legacy := {"id":"legacy", "kind":"race", "started_unix":entry.started_unix - 100, "power_source":"physical"}
 	var legacy_capture := archive.capture(legacy, readings(60, 200, -1))
+	legacy_capture.erase("best_power_w_version")
+	legacy_capture.best_power_w = {"5":200, "30":200, "60":200}
+	check(archive.save(legacy_capture), "Save a legacy six-window record for compatibility testing")
 	DirAccess.remove_absolute(archive.path(legacy_capture.id, "samples"))
 	var from_fit := archive.analysis_for(legacy_capture)
 	check(from_fit.get("np", 0) == 200 and not from_fit.has("tss") and not from_fit.has("intensity"), "Legacy FIT preserves NP without assuming current FTP")
@@ -81,6 +93,18 @@ func run() -> void:
 	check(float(archive.analysis_for(original).tss) == 100 and FileAccess.file_exists(archive.path(original.id, "analysis")), "Versioned analysis is persisted")
 	check(not archive.analysis_for(original).has("curve") and archive.analysis_for(original, steady, true).curve["3600"] == 250.0, "Duration curve is cached on demand")
 	check(archive.save_samples(original.id, readings(3600, 125, -1)) and float(archive.analysis_for(original).get("np", NAN)) == 125, "Replacing raw samples invalidates the cache")
+	check(archive.best_power_for(archive.load_activity(original.id))["240"] == 125, "Replacing raw samples invalidates the stored comparison curve")
+	var prior := {"id":"stored_best", "version":1, "started_unix":entry.started_unix - 50, "power_source":"physical", "best_power_w":{"30":240}}
+	check(archive.save(prior), "Legacy metadata can preserve a best even without samples")
+	for changes in [
+		{"id":"manual_best", "power_source":"manual"}, {"id":"mixed_best", "power_source":"mixed"},
+		{"id":"demo_best", "demo":true}, {"id":"unfinished_best", "final":false},
+		{"id":"future_best", "started_unix":entry.started_unix + 50},
+	]:
+		var ineligible := prior.duplicate()
+		ineligible["best_power_w"] = {"30":1000, "3600":700}
+		ineligible.merge(changes, true)
+		check(archive.save(ineligible), "Save ineligible reference fixture")
 	var page := Dashboard.new()
 	root.add_child(page)
 	page.setup(original, archive, "Time trial", "2026-01-01", "")
@@ -103,22 +127,29 @@ func run() -> void:
 	page.tab_buttons[2].pressed.emit()
 	check(page.find_child("RideBestPower", true, false).get_child_count() == 6, "Power tab shows all standard windows")
 	var curve := page.find_child("RidePowerCurve", true, false)
-	check(curve != null and curve.ftp_w == 250, "Curve uses the ride's FTP despite a newer profile FTP")
+	check(curve != null, "The power tab displays its duration curve")
+	if curve != null:
+		for frame in range(10):
+			if not curve.previous_best.is_empty(): break
+			await process_frame
+		check(is_equal_approx(curve.comparison(3), 62.5), "A duration outside the six saved windows can use prior measured FIT data")
+		check(is_equal_approx(curve.comparison(30), 125.0 / 240 * 100), "Use the highest eligible earlier value at the exact same duration")
+		check(curve.comparison(3600) == -1.0, "Do not reuse shorter durations, the current ride or future rides as references")
 	var curve_scale := page.find_child("RidePowerCurveScale", true, false) as OptionButton
-	check(curve_scale != null and curve_scale.selected == 0, "The time scale selector defaults to linear")
+	check(curve_scale != null and curve_scale.selected == 0, "The time scale selector defaults to logarithmic")
 	if curve != null and curve_scale != null:
+		check(curve.logarithmic and curve._time_fraction(30, 3600) > 0.4 and curve._time_ticks(3600)[0] == 1,
+			"Logarithmic mode spreads sprint durations without a zero tick")
+		curve_scale.select(1)
+		curve_scale.item_selected.emit(1)
 		check(not curve.logarithmic and is_equal_approx(curve._time_fraction(30, 3600), 30.0 / 3600.0),
 			"Linear spacing gives a 30-second effort one hundred twentieth of the one-hour axis")
 		check(curve._axis_end(120) == 3600 and curve._axis_end(7200) == 7200,
 			"Short rides use a one-hour axis and longer curves keep their full extent")
 		check(curve._time_ticks(3600) == [0, 600, 1200, 1800, 2400, 3000, 3600], "Linear ticks cover the full hour at regular intervals")
-		curve_scale.select(1)
-		curve_scale.item_selected.emit(1)
-		check(curve.logarithmic and curve._time_fraction(30, 3600) > 0.4 and curve._time_ticks(3600)[0] == 1,
-			"Logarithmic mode spreads sprint durations without a zero tick")
 		curve_scale.select(0)
 		curve_scale.item_selected.emit(0)
-		check(not curve.logarithmic, "The scale selector restores the linear view")
+		check(curve.logarithmic, "The scale selector restores the logarithmic view")
 	var zones := page.find_child("RidePowerZones", true, false)
 	check(zones != null and zones.get_child_count() == 8, "Power tab shows a heading and seven zones, including empty zones")
 	if zones != null and zones.get_child_count() == 8:
@@ -132,15 +163,15 @@ func run() -> void:
 			check(row.get_child(1).text == "Z%d · %s" % [i + 1, thresholds[i]], "Power zone %d shows its FTP range" % (i + 1))
 			check(bar.value == durations[i] and bar.max_value == 50, "Power zone %d preserves time from stored FTP bands" % (i + 1))
 		check(zones.get_child(1).get_child(3).text == "00:00.00", "An empty measured zone shows zero seconds")
-		if curve != null:
-			var crossings: PackedFloat32Array = curve._zone_edges(400, 0)
-			check(crossings.size() == 8 and is_equal_approx(crossings[1], 0.0625) and is_equal_approx(crossings[6], 0.65625),
-				"One descending curve segment is split at every FTP crossing")
-			for i in range(crossings.size() - 1):
-				var midpoint := lerpf(400, 0, (crossings[i] + crossings[i + 1]) * 0.5)
-				check(curve._zone_color(midpoint) == colors[colors.size() - i - 1], "Curve fill matches the zone swatch")
-			check(curve._zone_edges(375, 375) == PackedFloat32Array([0.0, 1.0]) and curve._zone_color(375) == colors[-1],
-				"A flat line on a boundary stays in the higher zone")
+		var crossings := PowerCurve._comparison_edges(110, 50)
+		check(crossings.size() == 8 and is_equal_approx(crossings[1], 5.0 / 60) and is_equal_approx(crossings[6], 50.0 / 60),
+			"One descending curve segment is split at every personal-best threshold")
+		for i in range(crossings.size() - 1):
+			var midpoint := lerpf(110, 50, (crossings[i] + crossings[i + 1]) * 0.5)
+			check(PowerCurve._comparison_color(midpoint) == colors[colors.size() - i - 1], "Curve fill reuses the seven colours")
+		check(PowerCurve._comparison_edges(-1, 150) == PackedFloat32Array([0.0, 1.0]) and PowerCurve._comparison_color(-1) == Style.MUTED,
+			"Missing comparisons stay grey instead of interpolating from zero")
+		check(PowerCurve._comparison_color(100) == colors[5], "Matching an earlier best starts the dark-red band")
 	var legacy_page := Dashboard.new()
 	root.add_child(legacy_page)
 	legacy_page.setup(legacy_capture, archive, "Time trial", "2026-01-01", "", 2)
@@ -148,8 +179,7 @@ func run() -> void:
 	check(legacy_zones != null and legacy_zones.get_child_count() == 8 and legacy_zones.get_child(7).get_child(3).text == "—",
 		"An unknown FTP shows seven ranges with unavailable measurements")
 	var legacy_curve := legacy_page.find_child("RidePowerCurve", true, false)
-	check(legacy_curve != null and legacy_curve.ftp_w == 0.0 and legacy_curve._zone_color(200) == preload("res://ride_analysis_theme.gd").MUTED,
-		"An unknown FTP leaves the plotted power neutral")
+	check(legacy_curve != null and legacy_curve.comparison(30) == -1.0, "A first measured ride has no earlier reference")
 	legacy_page.free()
 	await process_frame
 	page.tab_buttons[3].pressed.emit()

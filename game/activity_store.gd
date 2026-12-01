@@ -61,7 +61,8 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 		if not save_samples(id, samples) and metadata.get("training_history", false): return {}
 		activity["has_metrics_summary"] = true
 		if activity.get("final", true):
-			activity["best_power_w"] = Metrics.best_average_power(samples)
+			activity["best_power_w"] = Metrics.best_average_power(samples, Analysis.WINDOWS)
+			activity["best_power_w_version"] = Analysis.VERSION
 	if not activity.has("ended_unix") and int(activity.get("started_unix", 0)) > 0 and activity.has("duration_s"):
 		activity.ended_unix = int(activity.started_unix) + float(activity.duration_s)
 	var fit_eligible: bool = metadata.get("fit_eligible", true)
@@ -87,6 +88,11 @@ func _write_payload(filename: String, payload: PackedByteArray) -> bool:
 func save_samples(id: String, samples: Array) -> bool:
 	var filename := path(id, "samples")
 	if filename.is_empty(): return false
+	var activity := load_activity(id)
+	if activity.has("best_power_w_version"):
+		# Invalidate the stored curve before replacing its source, including for interrupted writes.
+		activity.erase("best_power_w_version")
+		if not save(activity): return false
 	var written := _write_payload(filename, JSON.stringify(samples).to_utf8_buffer())
 	if written and FileAccess.file_exists(path(id, "analysis")): DirAccess.remove_absolute(path(id, "analysis"))
 	return written
@@ -96,6 +102,11 @@ func samples_for(id: String) -> Array:
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path(id, "samples")))
 		if data is Array: return data
 	return Metrics.fit_samples(path(id, "fit"))
+
+func best_power_for(entry: Dictionary) -> Dictionary:
+	if entry.get("best_power_w_version") == Analysis.VERSION:
+		return entry.get("best_power_w", {})
+	return analysis_for(entry, null, true).get("curve", {})
 
 func analysis_for(entry: Dictionary, samples: Variant = null, with_curve: bool = false) -> Dictionary:
 	var id := str(entry.get("id", ""))

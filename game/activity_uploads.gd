@@ -68,8 +68,9 @@ func capture_training(activity: Dictionary, virtual: bool = false, final: bool =
 	var venues := preload("res://venues/venue_catalog.gd")
 	if not historical and not str(activity.get("venue_id", "")).is_empty(): metadata["location"] = venues.location(str(activity.get("venue_id", "")))
 	metadata.merge(preload("res://training_activity_metadata.gd").build(activity), true)
-	if keep_training and not existing.is_empty() and (historical or existing.status != "unavailable"):
-		if not samples.is_empty() and not store.save_samples(id, samples): return ""
+	if keep_training and not samples.is_empty() and not existing.is_empty() and (historical or existing.status != "unavailable"):
+		if not store.save_samples(id, samples): return ""
+		existing.erase("best_power_w_version")
 	if not existing.is_empty():
 		existing.merge(metadata)
 		if existing.status == "unavailable" and not historical:

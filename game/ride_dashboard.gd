@@ -4,6 +4,8 @@ const Style := preload("res://ride_analysis_theme.gd")
 const MenuStyle := preload("res://menu_theme.gd")
 const Catalog := preload("res://performance_catalog.gd")
 const Analysis := preload("res://ride_analysis.gd")
+const Metrics := preload("res://activity_metrics.gd")
+const PowerCurve := preload("res://ride_power_curve.gd")
 const Graph := preload("res://ride_graph.gd")
 const Intensity := preload("res://workout_intensity.gd")
 const TIME := "HISTORY_DURATION"
@@ -192,50 +194,111 @@ func _power(body: VBoxContainer) -> void:
 	curve_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	curve_header.add_child(curve_title)
 	var curve: Dictionary = store.analysis_for(entry, samples, true).get("curve", {})
+	var plot: PowerCurve
+	var comparison_status: Label
 	if curve.is_empty():
 		curve_section.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
 	else:
-		var plot := preload("res://ride_power_curve.gd").new()
+		plot = PowerCurve.new()
 		plot.name = "RidePowerCurve"
 		plot.values = curve
-		var saved_ftp: Variant = Analysis.references(entry).get("ftp_w")
-		if Analysis.measured_power(entry) and Analysis.number(saved_ftp):
-			plot.ftp_w = float(saved_ftp)
-		var scale := _option(curve_header, "RIDES_CURVE_SCALE", ["RIDES_CURVE_LINEAR", "RIDES_CURVE_LOG"],
-			func(index): plot.set_logarithmic(index == 1))
+		var scale := _option(curve_header, "RIDES_CURVE_SCALE", ["RIDES_CURVE_LOG", "RIDES_CURVE_LINEAR"],
+			func(index): plot.set_logarithmic(index == 0))
 		scale.name = "RidePowerCurveScale"
 		curve_section.add_child(plot)
 		curve_section.add_child(_label("RIDES_POWER_CURVE_HINT", 16, Style.MUTED))
+		comparison_status = _label("RIDES_CURVE_COMPARING", 16, Style.MUTED)
+		curve_section.add_child(comparison_status)
 	var zones_section := VBoxContainer.new()
 	zones_section.name = "RidePowerZones"
 	zones_section.custom_minimum_size.x = 435
 	zones_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	charts.add_child(zones_section)
 	_zones(zones_section, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS, Style.POWER_ZONE_COLORS)
-	var previous := {}
-	if Analysis.measured_power(entry):
-		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
-		for ride in store.all():
-			var before := float(ride.get("started_unix", ride.get("ended_unix", 0)))
-			if before <= 0 or before >= stamp or not Analysis.measured_power(ride) or not ride.get("final", true): continue
-			var other: Dictionary = ride.get("best_power_w", {})
-			if not ride.has("best_power_w"):
-				other = store.analysis_for(ride, null, true).get("curve", {})
-			for window in preload("res://activity_metrics.gd").POWER_WINDOWS:
-				var key := str(window)
-				if other.has(key): previous[key] = maxf(previous.get(key, 0), other[key])
 	body.add_child(_label("RIDES_BEST_POWER", 22, Style.INK))
 	var windows := HFlowContainer.new()
 	windows.name = "RideBestPower"
 	body.add_child(windows)
-	for seconds in preload("res://activity_metrics.gd").POWER_WINDOWS:
+	var notes: Array[Label] = []
+	for seconds in Metrics.POWER_WINDOWS:
 		var key := str(seconds)
 		var duration := tr("RIDES_SECONDS") % seconds if seconds < 60 else tr("RIDES_MINUTES") % (seconds / 60.0)
 		var reading := format_value(curve, key, "PERFORMANCE_WATTS")
-		var note := "RIDES_PERSONAL_RECORD" if entry.get("final", true) and curve.get(key, 0) > previous.get(key, INF) else ""
-		var metric := _metric(duration, reading, note)
+		var metric := _metric(duration, reading)
 		metric.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		windows.add_child(metric)
+		var note := _label("", 14, Style.MUTED)
+		note.hide()
+		metric.get_child(0).add_child(note)
+		notes.append(note)
+	if plot != null:
+		_compare_power(plot, comparison_status, notes)
+
+func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label]) -> void:
+	var previous := {}
+	if Analysis.measured_power(entry):
+		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
+		var frame_started := Time.get_ticks_usec()
+		for ride in store.all():
+			var before := float(ride.get("started_unix", ride.get("ended_unix", 0)))
+			if before >= stamp: break
+			if before <= 0 or not Analysis.measured_power(ride) or not ride.get("final", true): continue
+			var other: Dictionary = store.best_power_for(ride)
+			for key in plot.values:
+				var watts: Variant = other.get(key)
+				if Analysis.number(watts) and float(watts) > 0.0:
+					previous[key] = maxf(previous.get(key, 0.0), float(watts))
+			# An uncached history can require reading FIT or sample files one ride at a time.
+			if Time.get_ticks_usec() - frame_started >= 8000:
+				await get_tree().process_frame
+				if not is_inside_tree() or is_queued_for_deletion(): return
+				frame_started = Time.get_ticks_usec()
+	if previous.is_empty():
+		status.text = "RIDES_CURVE_NO_REFERENCE"
+		return
+	plot.set_previous_best(previous)
+	status.text = "RIDES_CURVE_REFERENCE"
+	var legend := HFlowContainer.new()
+	legend.add_theme_constant_override("h_separation", 14)
+	status.get_parent().add_child(legend)
+	var bands := PowerCurve.COMPARISON_BANDS
+	var labels: Array[String] = []
+	for i in range(bands.size() + 1):
+		var low: int = bands[i - 1] if i > 0 else 0
+		var high: int = bands[i] if i < bands.size() else 0
+		labels.append(_range_label(low, high))
+	var colors := Style.POWER_ZONE_COLORS.duplicate()
+	if previous.size() < plot.values.size():
+		labels.append("RIDES_CURVE_MISSING_REFERENCE")
+		colors.append(Style.MUTED)
+	for i in range(labels.size()):
+		var pair := HBoxContainer.new()
+		legend.add_child(pair)
+		pair.add_child(_power_swatch(colors[i]))
+		var caption := _label(labels[i], 15, Style.MUTED)
+		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+		pair.add_child(caption)
+	for i in range(Metrics.POWER_WINDOWS.size()):
+		var percent := plot.comparison(Metrics.POWER_WINDOWS[i])
+		if percent < 0: continue
+		var value := tr("RIDES_CURVE_PERCENT") % percent
+		if entry.get("final", true) and percent > 100.0:
+			value += " · " + tr("RIDES_PERSONAL_RECORD")
+		notes[i].text = value
+		notes[i].show()
+
+static func _range_label(low: int, high: int) -> String:
+	if low == 0: return "<%d%%" % high
+	if high == 0: return "≥%d%%" % low
+	return "%d–<%d%%" % [low, high]
+
+func _power_swatch(color: Color) -> ColorRect:
+	var swatch := ColorRect.new()
+	swatch.color = color
+	swatch.custom_minimum_size = Vector2(8, 8)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return swatch
 
 func _zones(body: VBoxContainer, title: String, values: Array, bands: Array, palette: Array = []) -> void:
 	body.add_child(_label(title, 22, Style.INK))
@@ -250,21 +313,10 @@ func _zones(body: VBoxContainer, title: String, values: Array, bands: Array, pal
 		var row := HBoxContainer.new()
 		body.add_child(row)
 		if not palette.is_empty():
-			var swatch := ColorRect.new()
-			swatch.color = color
-			swatch.custom_minimum_size = Vector2(8, 8)
-			swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row.add_child(swatch)
+			row.add_child(_power_swatch(color))
 		var low := 0 if i == 0 else roundi(float(bands[i - 1]) * 100)
-		var threshold: String
-		if i == 0:
-			threshold = "<%d%%" % roundi(float(bands[0]) * 100)
-		elif i == bands.size():
-			threshold = "≥%d%%" % low
-		else:
-			threshold = "%d–<%d%%" % [low, roundi(float(bands[i]) * 100)]
-		var name := _label("Z%d · %s" % [i + 1, threshold], 16)
+		var high := 0 if i == bands.size() else roundi(float(bands[i]) * 100)
+		var name := _label("Z%d · %s" % [i + 1, _range_label(low, high)], 16)
 		name.custom_minimum_size.x = 155
 		name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
