@@ -2504,6 +2504,7 @@ func _follow_rider_camera(follow_distance: float, offset: float, dt: float, star
 	var target: Vector3
 	var target_fov: float = 72.0
 	var pov_sway: float = 0.0
+	var pov_up := Vector3.UP
 	if look_back_held:
 		# Rearward view from just ahead of the rider: follow the curved track,
 		# so other riders behind remain visible even through the banking.
@@ -2514,12 +2515,14 @@ func _follow_rider_camera(follow_distance: float, offset: float, dt: float, star
 	elif camera_mode == 2:
 		# Very subtle POV sway synchronized to the standing sprint crank phase.
 		# Keep it visual-only; this never changes bike position or race physics.
-		var own_visual: Node = flying_lap_leadout.leadout.get_child(0) if flying_lap_leadout_leads_camera() else bikes[0].get_child(0)
+		var own_bike: Node3D = flying_lap_leadout.leadout if flying_lap_leadout_leads_camera() else bikes[0]
+		var own_visual: Node = own_bike.get_child(0)
 		pov_sway = float(own_visual.call("get_pov_sway"))
-		var side: Vector3 = Vector3(t.z, 0.0, -t.x).normalized()
+		pov_up = own_bike.global_basis.y.normalized()
+		var side: Vector3 = own_bike.global_basis.x.normalized()
 		var sway_shift: Vector3 = side * (0.042 * pov_sway)
-		desired = follow_position + Vector3(0.0, 1.63 + 0.012 * absf(pov_sway), 0.0) + t * 0.35 + sway_shift
-		target = desired + t * 18.0 + Vector3(0.0, -0.13, 0.0)
+		desired = follow_position + pov_up * (1.63 + 0.012 * absf(pov_sway)) + t * 0.35 + sway_shift
+		target = desired + t * 18.0 - pov_up * 0.13
 		target_fov = 78.0
 	elif camera_mode == 3:
 		# Infield side camera to inspect rider posture and bike shape.
@@ -2548,14 +2551,15 @@ func _follow_rider_camera(follow_distance: float, offset: float, dt: float, star
 	camera.global_position = camera.global_position.lerp(desired, clampf(dt * (11.0 if look_back_held else (9.0 if camera_mode == 2 else 5.0)), 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, target_fov, clampf(dt * 3.0, 0.0, 1.0))
 	camera.look_at(target)
-	# The camera is not parented to the animated rider: stable head POV.
-	# POV follows the full rider lean so the bank does not tilt outward relative
-	# to the rider. Chase views intentionally remain subtle.
+	# Follow the bicycle frame, independently of animated head/bone motion.
 	var follow_ratio: float = 0.08 if look_back_held else (1.0 if camera_mode == 2 else (0.0 if camera_mode == 3 else (0.22 if camera_mode == 0 else 0.12)))
-	# Camera looks along local -Z while the bicycle faces local +Z.
-	# Their roll signs therefore differ; negate to follow the visible rider lean.
 	var pov_rock_roll: float = deg_to_rad(1.8) * pov_sway if camera_mode == 2 and not look_back_held else 0.0
-	camera_roll = lerp_angle(camera_roll, -visual_rolls[0] * follow_ratio + pov_rock_roll, clampf(dt * (12.0 if _curve_factor(follow_distance) == 0.0 else 8.0), 0.0, 1.0))
+	var desired_roll: float = -visual_rolls[0] * follow_ratio + pov_rock_roll
+	if camera_mode == 2 and not look_back_held:
+		# Project the actual frame-up into the camera plane; this accounts for
+		# opposite local forward axes and also works when following a leadout.
+		desired_roll = atan2(-pov_up.dot(camera.global_basis.x), pov_up.dot(camera.global_basis.y)) + pov_rock_roll
+	camera_roll = lerp_angle(camera_roll, desired_roll, clampf(dt * (12.0 if _curve_factor(follow_distance) == 0.0 else 8.0), 0.0, 1.0))
 	camera.rotate_object_local(Vector3(0.0, 0.0, 1.0), camera_roll)
 
 func _update_boost_dog(dt: float) -> void:
