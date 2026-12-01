@@ -1,5 +1,6 @@
 extends RefCounted
 ## Player-only choices. Independent from display settings and personal race configs.
+const Visual := preload("res://rider_visual.gd")
 const SAVE_PATH := "user://config/player_appearance.cfg"
 const KEYS := ["country_kit", "skinsuit_png", "helmet_png", "visor"]
 const COUNTRY_NAMES := {
@@ -43,12 +44,13 @@ func _init(path: String = SAVE_PATH) -> void:
 	]
 	# Use resource paths directly so exported builds do not depend on raw JSON inclusion.
 	for id in COUNTRY_NAMES:
-		var folder := "res://assets/riders/national_kits/%s/" % id
-		if ResourceLoader.exists(folder + "skinsuit.png"):
-			suit_options.append({"id": id, "label": COUNTRY_NAMES[id], "path": folder + "skinsuit.png"})
+		var suit_path := Visual.national_kit_path(id, "skinsuit")
+		if ResourceLoader.exists(suit_path, "Texture2D"):
+			suit_options.append({"id": id, "label": COUNTRY_NAMES[id], "path": suit_path})
 		# Plain white shells are represented by a single clear option.
-		if ResourceLoader.exists(folder + "helmet.png"):
-			helmet_options.append({"id": id, "label": COUNTRY_NAMES[id], "path": folder + "helmet.png"})
+		var helmet_path := Visual.national_kit_path(id, "helmet")
+		if ResourceLoader.exists(helmet_path, "Texture2D"):
+			helmet_options.append({"id": id, "label": COUNTRY_NAMES[id], "path": helmet_path})
 
 func _find(options: Array[Dictionary], id: String) -> Dictionary:
 	for option in options:
@@ -91,19 +93,19 @@ func resolve(base: Dictionary, suit: String = "", helmet: String = "", visor: St
 	var result := base.duplicate(true)
 	var selected_suit := _find(suit_options, suit)
 	if selected_suit.id != "configured":
-		result["country_kit"] = ""
+		result["country_kit"] = "" if selected_suit.id == "default" else selected_suit.id
 		result["skinsuit_png"] = selected_suit.path
 	var selected_helmet := _find(helmet_options, helmet)
-	if selected_helmet.id != "configured": result["helmet_png"] = selected_helmet.path
+	if selected_helmet.id != "configured":
+		result["helmet_png"] = selected_helmet.path
+		result["helmet_default"] = selected_helmet.id == "default"
 	if visor in ["donker", "doorzichtig"]: result["visor"] = visor
 	return result
 
 static func prepare_rider(rider: Node, config: Dictionary) -> void:
-	for key in KEYS: rider.set_meta(key, String(config.get(key, "")))
+	var appearance: Dictionary = rider.get_meta("jersey_config", {}).duplicate()
+	appearance.merge(config, true)
+	rider.set_meta("jersey_config", appearance)
 
 static func apply_to_rider(rider: Node, config: Dictionary) -> void:
-	var png := String(config.get("skinsuit_png", ""))
-	if not png.is_empty(): rider.call("set_skinsuit_png", png)
-	else: rider.call("set_country_kit", String(config.get("country_kit", "")))
-	rider.call("set_helmet_png", String(config.get("helmet_png", "")))
-	rider.call("set_visor", String(config.get("visor", "")))
+	rider.call("apply_outfit", config)

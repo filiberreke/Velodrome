@@ -108,7 +108,15 @@ Ploegenachtervolging behoudt zijn bestaande treinmodel en nationale teams.
 
 Lichaam en outfit
 -----------------
-De bestaande outfitvelden blijven bruikbaar. Zes optionele vormvelden:
+country bepaalt de nationaliteit. country_kit kiest een outfit uit
+assets/riders/national_kits en mag een ander land zijn. Een geldige
+skinsuit_png krijgt voorrang op het nationale pak. Een geldige helmet_png
+krijgt voorrang op de helm uit country_kit. Ontbreekt het gekozen bestand,
+dan gebruikt het spel de volgende beschikbare optie of het standaardmateriaal.
+Een eigen skinsuit leidt op zichzelf niet tot een nationale helm.
+Vizierkeuze staat los van de outfit.
+
+Zes optionele vormvelden:
   shoulder_width  -> ShoulderWidth
   torso_mass      -> TorsoMass
   hip_width       -> HipWidth

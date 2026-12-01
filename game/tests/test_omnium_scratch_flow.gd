@@ -26,6 +26,8 @@ func run() -> void:
 		var available: Array = catalog.candidates(riders).filter(func(entry: Dictionary) -> bool: return int(entry.slot) >= 100 and not entry.jersey.has("helmet_png"))
 		assert(not available.is_empty())
 		riders.append(available[0])
+	riders[1].erase("outfit_version")
+	riders[1].jersey.erase("country_kit")
 	var helmet := "res://assets/riders/national_kits/belgium/helmet.png"
 	assert(game.player_appearance.resolve({}, "", "belgium").helmet_png == helmet)
 	assert(page.manager.create(riders, "women", 95, int(Time.get_unix_time_from_system())))

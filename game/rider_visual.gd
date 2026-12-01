@@ -97,15 +97,10 @@ func _ready() -> void:
 	if body_mesh != null:
 		for surface in range(body_mesh.mesh.get_surface_count()):
 			_default_materials.append(body_mesh.get_surface_override_material(surface))
-	var config: Dictionary = get_meta("jersey_config", {})
-	var png_path := String(get_meta("skinsuit_png", config.get("skinsuit_png", skinsuit_png))).strip_edges()
-	if not png_path.is_empty():
-		set_skinsuit_png(png_path)
-	else:
-		set_country_kit(String(get_meta("country_kit", config.get("country_kit", country_kit))))
-
-	set_helmet_png(String(get_meta("helmet_png", config.get("helmet_png", helmet_png))))
-	set_visor(String(get_meta("visor", config.get("visor", visor))))
+	var config := appearance.duplicate()
+	for key in ["country_kit", "skinsuit_png", "helmet_png", "visor"]:
+		config[key] = get_meta(key, config.get(key, get(key)))
+	apply_outfit(config)
 	if female:
 		set_hair_style(String(get_meta("hair_style", config.get("hair_style", hair_style))))
 		set_hair_color(String(get_meta("hair_color", config.get("hair_color", hair_color))))
@@ -176,11 +171,31 @@ func _apply_palette_to_mesh(mesh_node: MeshInstance3D, palette: Dictionary) -> v
 		colored.albedo_color = palette[category]
 		mesh_node.set_surface_override_material(surface_index, colored)
 
+static func national_kit_path(kit: String, piece: String) -> String:
+	var id := kit.strip_edges().to_lower()
+	return KIT_DIR.path_join(id).path_join(piece + ".png") if id.is_valid_identifier() else ""
+
+## Applies the same outfit precedence on spawn and during live appearance changes.
+func apply_outfit(config: Dictionary) -> void:
+	var kit := str(config.get("country_kit", "")).strip_edges()
+	var suit := str(config.get("skinsuit_png", "")).strip_edges()
+	if suit.is_empty() or not set_skinsuit_png(suit):
+		if not set_country_kit(kit):
+			set_country_kit("")
+	var helmet := str(config.get("helmet_png", "")).strip_edges()
+	if bool(config.get("helmet_default", false)):
+		set_helmet_png("")
+	elif helmet.is_empty() or not set_helmet_png(helmet):
+		var automatic := national_kit_path(kit if not kit.is_empty() else str(config.get("legacy_helmet_kit", "")), "helmet")
+		set_helmet_png(automatic if not automatic.is_empty() and ResourceLoader.exists(automatic, "Texture2D") else "")
+	set_visor(str(config.get("visor", "")))
+
 ## Empty restores this rider's original palette and decals. Unknown IDs do nothing.
 ## Call before ready or at runtime; the same atlas fits both exported rigs.
 func set_country_kit(country: String) -> bool:
 	var key := country.strip_edges().to_lower()
-	if not key.is_empty() and (not key.is_valid_identifier() or not ResourceLoader.exists(KIT_DIR + key + "/skinsuit.png")):
+	var path := national_kit_path(key, "skinsuit")
+	if not key.is_empty() and (path.is_empty() or not ResourceLoader.exists(path, "Texture2D")):
 		push_warning("Velodrome rider: onbekende outfit: " + country)
 		return false
 	if body_mesh == null:
@@ -191,7 +206,7 @@ func set_country_kit(country: String) -> bool:
 	# Load and validate before changing any instance overrides.
 	var texture: Texture2D = null
 	if not key.is_empty():
-		texture = load(KIT_DIR + key + "/skinsuit.png") as Texture2D
+		texture = load(path) as Texture2D
 		if texture == null:
 			return false
 	_apply_skinsuit_texture(texture)
@@ -213,7 +228,7 @@ func set_skinsuit_png(png_path: String) -> bool:
 	if body_mesh == null:
 		skinsuit_png = file
 		return true
-	var texture: Texture2D = _load_png(file)
+	var texture: Texture2D = load_outfit_png(file)
 	_apply_skinsuit_texture(texture)
 	country_kit = ""
 	skinsuit_png = file if texture != null else ""
@@ -263,7 +278,7 @@ func _apply_skinsuit_texture(texture: Texture2D) -> void:
 	for slot in DECAL_SLOTS:
 		set_decal(slot, null)
 
-func _load_png(png_path: String) -> Texture2D:
+static func load_outfit_png(png_path: String) -> Texture2D:
 	var file := png_path.strip_edges().replace("\\", "/")
 	if file.is_empty() or file.get_extension().to_lower() != "png":
 		return null
@@ -284,7 +299,7 @@ func set_helmet_png(png_path: String) -> bool:
 	if body_mesh == null:
 		helmet_png = file
 		return true
-	var texture := _load_png(file)
+	var texture := load_outfit_png(file)
 	for surface in range(body_mesh.mesh.get_surface_count()):
 		var src := body_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
 		if src == null or src.resource_name not in ["helmet", "helmet2"]:

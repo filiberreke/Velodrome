@@ -265,11 +265,8 @@ func _configure_peloton() -> void:
 		if omnium_race.enabled(): rider_forms[i] = 1.0
 		var kit: Dictionary = configured.get("jersey", {})
 		kit = kit.duplicate()
-		if omnium_race.enabled() and i > 0 and not kit.has("helmet_png"):
-			var country := RaceCountries.valid_country(String(configured.get("country", ""))).to_lower()
-			var helmet_path := "res://assets/riders/national_kits/%s/helmet.png" % country
-			if not country.is_empty() and ResourceLoader.exists(helmet_path, "Texture2D"):
-				kit["helmet_png"] = helmet_path
+		if omnium_race.enabled() and i > 0 and not configured.has("outfit_version") and not kit.has("helmet_png"):
+			kit["legacy_helmet_kit"] = RaceCountries.valid_country(str(configured.get("country", "")))
 		kit["number"] = clampi(int(kit.get("number", i + 1)), 1, 99)
 		rider_kits.append(kit)
 	var count: int = rider_count
@@ -4725,9 +4722,6 @@ func available_startlist_riders() -> Array[Dictionary]:
 		var entry := _configured_rider(slot,1+((slot-1)%3))
 		if String(entry.id) not in seen:
 			result.append(entry);seen.append(String(entry.id))
-	for entry in result:
-		if not entry.jersey.has("country_kit") and String(entry.jersey.get("skinsuit_png", "")).strip_edges().is_empty():
-			entry.jersey["country_kit"] = entry.country
 	return result
 
 func _upload_training(activity: Dictionary) -> void:

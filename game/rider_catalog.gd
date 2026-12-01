@@ -136,6 +136,6 @@ static func entry(cfg: ConfigFile, index: int, default_profile: int) -> Dictiona
 	for key in ["record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"]:
 		var value = cfg.get_value(section, key, 0.0)
 		if (value is float or value is int) and is_finite(float(value)) and float(value) > 0: records[key] = float(value)
-	return {"id":id, "slot":index, "name":name if not name.is_empty() else String(TranslationServer.translate(TYPES[kind])).capitalize(), "profile":kind, "category":category, "country":country, "jersey":outfit, "morphs":shapes,
+	return {"id":id, "slot":index, "outfit_version":1, "name":name if not name.is_empty() else String(TranslationServer.translate(TYPES[kind])).capitalize(), "profile":kind, "category":category, "country":country, "jersey":outfit, "morphs":shapes,
 		"cp_factor":cp, "max_power_factor":peak, "w_prime_factor":reserve, "cp_w":CP[kind]*cp, "max_power_w":maxf(CP[kind]*cp+1.0, PMAX[kind]*peak), "w_prime_j":WPRIME[kind]*reserve,
 		"portrait_path":String(cfg.get_value(section, "portrait_path", "")), "portrait_url":String(cfg.get_value(section, "portrait_url", "")), "records":records}
