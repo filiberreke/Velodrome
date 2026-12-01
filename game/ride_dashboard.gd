@@ -5,7 +5,7 @@ const MenuStyle := preload("res://menu_theme.gd")
 const Catalog := preload("res://performance_catalog.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const Graph := preload("res://ride_graph.gd")
-const Flames := preload("res://workout_intensity.gd")
+const Intensity := preload("res://workout_intensity.gd")
 const TIME := "HISTORY_DURATION"
 const TABS := ["RIDES_OVERVIEW", "RIDES_ANALYSIS", "PERFORMANCE_POWER", "RIDES_LAPS"]
 const SENSOR_FORMATS := ["PERFORMANCE_WATTS", "PERFORMANCE_BPM", "PERFORMANCE_KMH", "PERFORMANCE_RPM"]
@@ -32,7 +32,7 @@ static func format_value(data: Dictionary, key: String, format: String, scale: f
 	return String(TranslationServer.translate(format)) % (float(reading) * scale)
 
 static func intensity_label(level: int) -> String:
-	return String(TranslationServer.translate(Flames.LABELS[level])) if level in range(1, 6) else "—"
+	return String(TranslationServer.translate(Intensity.LABELS[level])) if level in range(1, 6) else "—"
 
 func setup(activity: Dictionary, activities, title: String, date: String, result: String, initial_tab: int = 0) -> void:
 	entry = activity
@@ -54,7 +54,8 @@ func setup(activity: Dictionary, activities, title: String, date: String, result
 	identity.add_child(_label(title, 34, Style.INK))
 	identity.add_child(_label(subtitle, 17, Style.MUTED))
 	var intensity := int(data.get("intensity", 0))
-	top.add_child(_metric("RIDES_INTENSITY", tr("RIDES_INTENSITY_SCORE") % intensity if intensity > 0 else "—", intensity_label(intensity)))
+	var meter: TextureRect = Intensity.meter(intensity, true) if intensity > 0 else null
+	top.add_child(_metric("RIDES_INTENSITY", "—", intensity_label(intensity) if meter != null else "", meter))
 	top.add_child(_metric("RIDES_TSS", format_value(data, "tss", "RIDES_DECIMAL")))
 	var navigation := HFlowContainer.new()
 	navigation.add_theme_constant_override("h_separation", 16)
@@ -321,7 +322,7 @@ func _metric_band(body: Node, metrics: Array) -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(column)
 
-func _metric(caption: String, reading: String, note: String = "") -> MarginContainer:
+func _metric(caption: String, reading: String, note: String = "", graphic: Control = null) -> MarginContainer:
 	var cell := MarginContainer.new()
 	cell.custom_minimum_size.x = 158
 	cell.add_theme_constant_override("margin_top", 6)
@@ -330,9 +331,12 @@ func _metric(caption: String, reading: String, note: String = "") -> MarginConta
 	box.add_theme_constant_override("separation", 4)
 	cell.add_child(box)
 	box.add_child(_label(tr(caption).to_upper(), 13, Style.MUTED))
-	var value := _label(reading, 28)
-	value.add_theme_font_override("font", Style.numbers())
-	box.add_child(value)
+	if graphic != null:
+		box.add_child(graphic)
+	else:
+		var value := _label(reading, 28)
+		value.add_theme_font_override("font", Style.numbers())
+		box.add_child(value)
 	if not note.is_empty(): box.add_child(_label(note, 14, Style.MUTED))
 	return cell
 

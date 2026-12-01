@@ -5,6 +5,7 @@ const Catalog := preload("res://performance_catalog.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const Records := preload("res://activity_records.gd")
+const Intensity := preload("res://workout_intensity.gd")
 const PAGE_SIZE := 10
 
 var menu
@@ -223,7 +224,7 @@ func _intensity_filter(retain: bool) -> void:
 	option.clear()
 	option.add_item(tr("PERFORMANCE_ALL"))
 	for level in range(1, 6):
-		option.add_item("%s · %s" % [tr("RIDES_INTENSITY_SCORE") % level, Dashboard.intensity_label(level)])
+		option.add_icon_item(Intensity.meter_texture(level), Dashboard.intensity_label(level))
 		option.set_item_metadata(level, level)
 	option.add_item(tr("PERFORMANCE_UNKNOWN"))
 	option.set_item_metadata(6, 0)
@@ -308,10 +309,15 @@ func _update_ride_summary() -> void:
 		reading.add_theme_font_override("font", Style.numbers())
 		column.add_child(reading)
 	ride_summary_label.text = tr("RIDES_TSS_COVERAGE") % [tss_count, count]
-	ride_distribution.add_child(menu.label("RIDES_INTENSITY", 14, Style.MUTED))
+	var heading: Label = menu.label("RIDES_INTENSITY", 14, Style.MUTED)
+	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ride_distribution.add_child(heading)
 	for level in range(1, 6):
-		var cell: Label = menu.label("%s: %d" % [tr("RIDES_INTENSITY_SCORE") % level, counts[level]], 14, Style.INK)
-		cell.tooltip_text = Dashboard.intensity_label(level)
+		var cell := HBoxContainer.new()
+		cell.add_child(Intensity.meter(level, true))
+		var count_label: Label = menu.label(str(counts[level]), 14, Style.INK)
+		count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cell.add_child(count_label)
 		ride_distribution.add_child(cell)
 	if counts[0] > 0: ride_distribution.add_child(menu.label(tr("RIDES_UNSCORED_COUNT") % counts[0], 14, Style.MUTED))
 
@@ -458,8 +464,8 @@ func _ride_row(entry: Dictionary) -> void:
 	_cell(_measurement(summary, "max_power_w", "PERFORMANCE_WATTS"), false, 1.0, true)
 	_cell(_measurement(summary, "avg_heart_rate_bpm", "PERFORMANCE_BPM"), false, 1.0, true)
 	var level := int(summary.get("intensity", 0))
-	_cell(tr("RIDES_INTENSITY_SCORE") % level if level > 0 else "—", false)
-	table.get_child(-1).tooltip_text = Dashboard.intensity_label(level)
+	if level > 0: table.add_child(Intensity.meter(level, true))
+	else: _cell("—", false)
 	_cell(_measurement(summary, "tss", "RIDES_DECIMAL"), false, 1.0, true)
 	_cell(tr(Catalog.SOURCES[Catalog.source(entry)]), false, 1.0, false, 176)
 	_activity_details_button(entry)

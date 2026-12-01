@@ -504,7 +504,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 	custom_intensity_filter.add_item("MENU_ALL_INTENSITIES")
 	var intensity_art := preload("res://workout_intensity.gd")
 	for level in range(1, 6):
-		custom_intensity_filter.add_icon_item(intensity_art.filter_icon(level), intensity_art.LABELS[level])
+		custom_intensity_filter.add_icon_item(intensity_art.meter_texture(level), intensity_art.LABELS[level])
 	custom_intensity_filter.add_item("MENU_FREE_RIDING_ONLY")
 	custom_intensity_filter.tooltip_text = "MENU_AVERAGE_PLANNED_TARGET_POWER_AS_A_PERCENTAGE_OF_FTP_WEIGHTED_BY_DURATI"
 	custom_filters.add_child(custom_intensity_filter)

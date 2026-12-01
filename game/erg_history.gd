@@ -123,9 +123,9 @@ func refresh() -> void:
 		button.text = "%s     %s     %d:%02d     %.0f W" % [date_text,str(activity.get("title","ERG-training")),seconds/60,seconds%60,watts]
 		button.pressed.connect(_show_activity.bind(activity))
 		row.add_child(button)
-		var flames := Intensity.new()
-		flames.configure(ratio)
-		row.add_child(flames)
+		var intensity_meter := Intensity.new()
+		intensity_meter.configure(ratio)
+		row.add_child(intensity_meter)
 
 func _show_activity(activity: Dictionary) -> void:
 	if not activity.has("samples") and activity.has("id"):

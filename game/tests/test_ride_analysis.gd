@@ -37,7 +37,7 @@ func run() -> void:
 	check(data.power_zones[3] == 3600 and data.hr_zones[3] == 3600, "Zone boundaries")
 	check(data.get("intensity") == 4, "70/30 intensity blend on the ERG scale")
 	var sprint := Analysis.calculate(entry, readings(15, 430, 100))
-	check(sprint.get("intensity") == 5 and not sprint.has("tss"), "Short sprint earns flames without extrapolated TSS")
+	check(sprint.get("intensity") == 5 and not sprint.has("tss"), "Short sprint shows maximum intensity without extrapolated TSS")
 	var disconnected := Analysis.calculate(entry, readings(120, -1, 180))
 	check(disconnected.get("intensity", 0) > 0 and not disconnected.has("tss") and not disconnected.has("np"), "Heart rate fallback without guessed power")
 	var power_only := Analysis.calculate(entry, readings(120, 250, -1))
