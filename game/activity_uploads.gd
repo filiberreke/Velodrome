@@ -42,8 +42,8 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 	return str(entry.id)
 
 func capture_training(activity: Dictionary, virtual: bool = false, final: bool = true, keep_training: bool = false, historical: bool = false) -> String:
-	var simulated := bool(activity.get("demo", false)) or virtual
-	if simulated and not keep_training: return ""
+	if activity.get("demo", false) and not historical: return ""
+	var simulated := bool(activity.get("demo", false)) or bool(activity.get("trainer_virtual", false)) or virtual
 	var id := str(activity.get("id", ""))
 	if store.path(id).is_empty(): return ""
 	var existing := store.load_activity(id)
@@ -56,6 +56,7 @@ func capture_training(activity: Dictionary, virtual: bool = false, final: bool =
 	metadata["kind"] = str(activity.get("kind", "derny"))
 	metadata["training_title"] = str(activity.get("title", ""))
 	metadata["training_history"] = true
+	metadata["trainer_virtual"] = bool(activity.get("trainer_virtual", false)) or virtual
 	metadata["final"] = final
 	metadata["power_source"] = str(activity.get("power_source", "manual" if simulated else "unknown"))
 	if not historical:

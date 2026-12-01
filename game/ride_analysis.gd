@@ -2,7 +2,7 @@ extends RefCounted
 
 const Metrics := preload("res://activity_metrics.gd")
 const Library := preload("res://workout_library.gd")
-const VERSION := 3
+const VERSION := 4
 const WINDOWS := [1, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300, 480, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200]
 const POWER_BANDS := [0.55, 0.75, 0.90, 1.05, 1.20, 1.50]
 const HR_BANDS := [0.60, 0.70, 0.80, 0.90]
@@ -28,7 +28,8 @@ static func references(entry: Dictionary) -> Dictionary:
 	return saved
 
 static func measured_power(entry: Dictionary) -> bool:
-	return entry.get("power_source") == "physical" and not entry.get("demo", false)
+	if entry.get("demo", false): return false
+	return entry.get("power_source") == "physical" or (entry.get("power_source") == "manual" and entry.get("trainer_virtual", false))
 
 static func power_comparison_percent(watts: Variant, previous_best: Variant) -> float:
 	if not number(watts) or not number(previous_best) or float(previous_best) <= 0.0: return -1.0

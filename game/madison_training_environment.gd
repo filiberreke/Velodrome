@@ -72,7 +72,7 @@ func enter() -> void:
 	total_elapsed = 0; total_distance = 0; player_speed = speeds[0]; road_grade = 0; grade_filter.reset(); reduction = 0
 	samples = []; last_sample = -1; last_save = 0; saved_final = false; assisted_seconds = 0; too_close = false
 	var stamp := Time.get_datetime_string_from_system().replace(":","-")
-	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":"madison","title":"Aflossingstraining","started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo or game.trainer_virtual,"advanced":madison.advanced}
+	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":"madison","title":"Aflossingstraining","started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo,"trainer_virtual":game.trainer_virtual,"advanced":madison.advanced}
 	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
 	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	if not demo:
@@ -264,13 +264,16 @@ func _present(dt: float) -> void:
 	hud.update_training(self)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
-	activity["power_source"] = "manual" if demo or activity.get("demo", false) else "physical"
+	activity["power_source"] = "manual" if demo or activity.get("trainer_virtual", false) else "physical"
 	if not demo:
 		for sample in samples:
-			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("demo", false)):
+			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("trainer_virtual", false)):
 				activity.power_source = "mixed"
 				break
 	activity.merge({"samples":samples,"duration_s":total_elapsed,"distance_m":total_distance,"reason":session.reason,"final":final,"attempts":page.progress.attempts,"successes":page.progress.successes,"target":page.progress.target,"completed":page.progress.complete(),"exchanges":exchange_results.duplicate(true),"peak_power_w":session.peak_w,"mean_power_w":session.energy_j/maxf(.001,session.elapsed)},true)
+	if demo:
+		save_status = String(TranslationServer.translate("TRAINING_PC_TEST_RIDE_SIMULATED_ACTIVITY"))
+		return
 	var ok: bool = store.save(activity)
 	save_status = String(TranslationServer.translate("TRAINING_ACTIVITY_SAVED")) if ok else "Opslaan mislukt: "+store.error
 	if ok:
