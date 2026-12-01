@@ -51,7 +51,7 @@ func _draw() -> void:
 		if not points.is_empty():
 			_draw_fill(points[-1], point, previous_percent, percent, plot.end.y)
 		points.append(point)
-		colors.append(_comparison_color(percent))
+		colors.append(comparison_color(percent))
 		previous_percent = percent
 	for i in range(5):
 		var y := plot.position.y + plot.size.y * (1.0 - i / 4.0)
@@ -100,7 +100,7 @@ func _draw_fill(first: Vector2, last: Vector2, start_percent: float, end_percent
 		if right.y < baseline: polygon.append(Vector2(right.x, baseline))
 		if left.y < baseline: polygon.append(Vector2(left.x, baseline))
 		var percent := lerpf(start_percent, end_percent, (edges[i - 1] + edges[i]) * 0.5) if comparable else -1.0
-		draw_colored_polygon(polygon, Color(_comparison_color(percent), 0.46))
+		draw_colored_polygon(polygon, Color(comparison_color(percent), 0.46))
 
 static func _comparison_edges(start_percent: float, end_percent: float) -> PackedFloat32Array:
 	var edges := PackedFloat32Array([0.0, 1.0])
@@ -111,7 +111,7 @@ static func _comparison_edges(start_percent: float, end_percent: float) -> Packe
 		edges.sort()
 	return edges
 
-static func _comparison_color(percent: float) -> Color:
+static func comparison_color(percent: float) -> Color:
 	if percent < 0.0: return Style.MUTED
 	for i in range(COMPARISON_BANDS.size()):
 		if percent < COMPARISON_BANDS[i]: return Style.POWER_ZONE_COLORS[i]

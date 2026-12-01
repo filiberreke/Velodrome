@@ -6,6 +6,7 @@ const Profile := preload("res://player_profile.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
 const Intensity := preload("res://workout_intensity.gd")
 const PowerCurve := preload("res://ride_power_curve.gd")
+const PowerRose := preload("res://ride_power_rose.gd")
 const Style := preload("res://ride_analysis_theme.gd")
 var failures := 0
 
@@ -135,6 +136,19 @@ func run() -> void:
 		check(is_equal_approx(curve.comparison(3), 62.5), "A duration outside the six saved windows can use prior measured FIT data")
 		check(is_equal_approx(curve.comparison(30), 125.0 / 240 * 100), "Use the highest eligible earlier value at the exact same duration")
 		check(curve.comparison(3600) == -1.0, "Do not reuse shorter durations, the current ride or future rides as references")
+	var rose := page.find_child("RidePowerRose", true, false) as PowerRose
+	check(rose != null and rose.percentages.size() == 6 and is_equal_approx(rose.percentages[1], 125.0 / 240 * 100),
+		"The power radar reuses the curve percentage for the matching spoke")
+	check(rose != null and rose.percentages[3] < 0 and rose.percentages[5] < 0,
+		"The power radar leaves durations without a comparison empty")
+	var record_curve := PowerCurve.new()
+	record_curve.values = {"5":150}
+	record_curve.previous_best = {"5":100}
+	var record_rose := PowerRose.new()
+	check(record_rose.set_comparison(record_curve) and record_rose.percentages[0] == 150.0 and record_rose._scale_limit() >= 150.0,
+		"A personal best extends beyond the 100 percent reference ring without clipping")
+	record_rose.free()
+	record_curve.free()
 	var curve_scale := page.find_child("RidePowerCurveScale", true, false) as OptionButton
 	check(curve_scale != null and curve_scale.selected == 0, "The time scale selector defaults to logarithmic")
 	if curve != null and curve_scale != null:
@@ -168,10 +182,10 @@ func run() -> void:
 			"One descending curve segment is split at every personal-best threshold")
 		for i in range(crossings.size() - 1):
 			var midpoint := lerpf(110, 50, (crossings[i] + crossings[i + 1]) * 0.5)
-			check(PowerCurve._comparison_color(midpoint) == colors[colors.size() - i - 1], "Curve fill reuses the seven colours")
-		check(PowerCurve._comparison_edges(-1, 150) == PackedFloat32Array([0.0, 1.0]) and PowerCurve._comparison_color(-1) == Style.MUTED,
+			check(PowerCurve.comparison_color(midpoint) == colors[colors.size() - i - 1], "Curve fill reuses the seven colours")
+		check(PowerCurve._comparison_edges(-1, 150) == PackedFloat32Array([0.0, 1.0]) and PowerCurve.comparison_color(-1) == Style.MUTED,
 			"Missing comparisons stay grey instead of interpolating from zero")
-		check(PowerCurve._comparison_color(100) == colors[5], "Matching an earlier best starts the dark-red band")
+		check(PowerCurve.comparison_color(100) == colors[5], "Matching an earlier best starts the dark-red band")
 	var legacy_page := Dashboard.new()
 	root.add_child(legacy_page)
 	legacy_page.setup(legacy_capture, archive, "Time trial", "2026-01-01", "", 2)
@@ -180,6 +194,9 @@ func run() -> void:
 		"An unknown FTP shows seven ranges with unavailable measurements")
 	var legacy_curve := legacy_page.find_child("RidePowerCurve", true, false)
 	check(legacy_curve != null and legacy_curve.comparison(30) == -1.0, "A first measured ride has no earlier reference")
+	var legacy_rose := legacy_page.find_child("RidePowerRoseSection", true, false)
+	check(legacy_rose != null and legacy_rose.find_child("RidePowerRose", true, false) == null
+		and legacy_rose.get_child(1).text == "RIDES_POWER_ROSE_NO_REFERENCE", "An empty radar explains which data is needed")
 	legacy_page.free()
 	await process_frame
 	page.tab_buttons[3].pressed.emit()
@@ -189,9 +206,11 @@ func run() -> void:
 	check(page.active_tab == 1 and graph.selected == Vector2(0, 25) and graph.view == graph.selected, "Lap button selects and zooms its sample range")
 	TranslationServer.set_locale("nl")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analyse", "Dutch translations imported")
+	check(TranslationServer.translate("RIDES_POWER_ROSE") == "Vermogensroos", "Dutch power radar title")
 	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logaritmisch" and curve != null and curve._time_caption(3600) == "1 u", "Dutch curve scale and time unit")
 	TranslationServer.set_locale("en")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analysis", "English translations imported")
+	check(TranslationServer.translate("RIDES_POWER_ROSE") == "Power radar", "English power radar title")
 	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logarithmic" and curve != null and curve._time_caption(3600) == "1 h", "English curve scale and time unit")
 	page.free()
 	var folder := DirAccess.open(archive.folder)

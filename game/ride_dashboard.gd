@@ -6,6 +6,7 @@ const Catalog := preload("res://performance_catalog.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const Metrics := preload("res://activity_metrics.gd")
 const PowerCurve := preload("res://ride_power_curve.gd")
+const PowerRose := preload("res://ride_power_rose.gd")
 const Graph := preload("res://ride_graph.gd")
 const Intensity := preload("res://workout_intensity.gd")
 const TIME := "HISTORY_DURATION"
@@ -209,16 +210,19 @@ func _power(body: VBoxContainer) -> void:
 		curve_section.add_child(_label("RIDES_POWER_CURVE_HINT", 16, Style.MUTED))
 		comparison_status = _label("RIDES_CURVE_COMPARING", 16, Style.MUTED)
 		curve_section.add_child(comparison_status)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = 435
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 12)
+	charts.add_child(side)
 	var zones_section := VBoxContainer.new()
 	zones_section.name = "RidePowerZones"
-	zones_section.custom_minimum_size.x = 435
-	zones_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	charts.add_child(zones_section)
+	side.add_child(zones_section)
 	_zones(zones_section, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS, Style.POWER_ZONE_COLORS)
-	body.add_child(_label("RIDES_BEST_POWER", 22, Style.INK))
+	curve_section.add_child(_label("RIDES_BEST_POWER", 22, Style.INK))
 	var windows := HFlowContainer.new()
 	windows.name = "RideBestPower"
-	body.add_child(windows)
+	curve_section.add_child(windows)
 	var notes: Array[Label] = []
 	for seconds in Metrics.POWER_WINDOWS:
 		var key := str(seconds)
@@ -232,9 +236,9 @@ func _power(body: VBoxContainer) -> void:
 		metric.get_child(0).add_child(note)
 		notes.append(note)
 	if plot != null:
-		_compare_power(plot, comparison_status, notes)
+		_compare_power(plot, comparison_status, notes, side)
 
-func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label]) -> void:
+func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label], side: VBoxContainer) -> void:
 	var previous := {}
 	if Analysis.measured_power(entry):
 		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
@@ -253,14 +257,16 @@ func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label]) -> voi
 				await get_tree().process_frame
 				if not is_inside_tree() or is_queued_for_deletion(): return
 				frame_started = Time.get_ticks_usec()
+	plot.set_previous_best(previous)
+	_show_power_rose(side, plot)
 	if previous.is_empty():
 		status.text = "RIDES_CURVE_NO_REFERENCE"
 		return
-	plot.set_previous_best(previous)
 	status.text = "RIDES_CURVE_REFERENCE"
 	var legend := HFlowContainer.new()
 	legend.add_theme_constant_override("h_separation", 14)
 	status.get_parent().add_child(legend)
+	status.get_parent().move_child(legend, status.get_index() + 1)
 	var bands := PowerCurve.COMPARISON_BANDS
 	var labels: Array[String] = []
 	for i in range(bands.size() + 1):
@@ -286,6 +292,27 @@ func _compare_power(plot: PowerCurve, status: Label, notes: Array[Label]) -> voi
 			value += " · " + tr("RIDES_PERSONAL_RECORD")
 		notes[i].text = value
 		notes[i].show()
+
+func _show_power_rose(side: VBoxContainer, plot: PowerCurve) -> void:
+	var section := VBoxContainer.new()
+	section.name = "RidePowerRoseSection"
+	side.add_child(section)
+	var header := HBoxContainer.new()
+	section.add_child(header)
+	var title := _label("RIDES_POWER_ROSE", 22, Style.INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var rose := PowerRose.new()
+	if rose.set_comparison(plot):
+		var reference := _label("RIDES_POWER_ROSE_REFERENCE", 16, Style.MUTED)
+		reference.autowrap_mode = TextServer.AUTOWRAP_OFF
+		reference.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		header.add_child(reference)
+		rose.name = "RidePowerRose"
+		section.add_child(rose)
+	else:
+		rose.free()
+		section.add_child(_label("RIDES_POWER_ROSE_NO_REFERENCE", 16, Style.MUTED))
 
 static func _range_label(low: int, high: int) -> String:
 	if low == 0: return "<%d%%" % high
