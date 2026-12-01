@@ -197,25 +197,56 @@ func run() -> void:
 	legacy_page.entry["result"] = {"splits": [12, 25, 38, 50]}
 	legacy_page.tab_buttons[3].pressed.emit()
 	var legacy_lap_graph := legacy_page.find_child("RideLapGraph", true, false) as LapGraph
-	check(legacy_lap_graph != null and not legacy_lap_graph.visible and legacy_page.find_child("RideLapList", true, false).get_child_count() == 15,
+	check(legacy_lap_graph != null and not legacy_lap_graph.visible and legacy_page.find_child("RideLapList", true, false).get_child_count() == 3,
 		"Historic lap times remain selectable without assuming a sensor timestamp")
 	legacy_page.free()
 	await process_frame
+	page.samples[32].power_w = 210
+	page.samples[33].power_w = 240
 	page.tab_buttons[3].pressed.emit()
-	var lap_grid := page.find_child("RideLapList", true, false) as GridContainer
+	await process_frame
+	await process_frame
+	var lap_list := page.find_child("RideLapList", true, false) as VBoxContainer
 	var lap_graph := page.find_child("RideLapGraph", true, false) as LapGraph
-	check(page.tabs[3].visible and lap_grid != null and lap_graph != null and lap_graph.visible, "Laps shows the timing table and its own chart")
-	if lap_grid != null and lap_graph != null:
+	check(page.tabs[3].visible and lap_list != null and lap_graph != null and lap_graph.visible, "Laps shows the timing table and its own chart")
+	if lap_list != null and lap_graph != null:
 		check(lap_graph.lap == Vector2(0, 25) and lap_graph.view == Vector2(0, 35), "The first lap uses the available context only")
-		lap_grid.get_child(10).pressed.emit()
+		var first_row := lap_list.get_child(1) as Button
+		var second_row := lap_list.get_child(2) as Button
+		check(first_row.button_pressed and not second_row.button_pressed, "The complete first row is initially selected")
+		var last_cell: Label = second_row.get_child(0).get_child(4)
+		var position := last_cell.get_global_rect().get_center()
+		for pressed in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.position = position
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = pressed
+			root.push_input(click, true)
+		check(second_row.button_pressed and not first_row.button_pressed and second_row.get_theme_stylebox("pressed").border_width_left > 0,
+			"Clicking the last data column selects and highlights the entire row")
 		check(page.active_tab == 3 and lap_graph.lap == Vector2(25, 50) and lap_graph.view == Vector2(15, 60),
 			"Lap selection stays on the tab and shows exactly ten seconds on both sides")
 		var legend := page.find_child("RideLapLegend", true, false)
 		check(legend.get_child_count() == 4 and legend.get_child(1).disabled and not legend.get_child(0).disabled,
 			"Legend lists all four series and disables an unavailable sensor")
+		check(legend.get_index() < lap_graph.get_index() and lap_list.get_parent().size.x < lap_graph.size.x,
+			"The legend precedes the plot and the narrower list leaves room for the graph")
+		var motion := InputEventMouseMotion.new()
+		var plot := lap_graph._plot()
+		motion.position = Vector2(lap_graph._x(32, plot), plot.get_center().y)
+		lap_graph._gui_input(motion)
+		check(lap_graph.cursor_reading(0) == 210 and legend.get_child(0).text.contains("210 W")
+			and legend.get_child(1).text.contains("—"), "Moving the mouse updates the legend with the selected sample")
+		var next := InputEventAction.new()
+		next.action = "ui_right"
+		next.pressed = true
+		lap_graph._gui_input(next)
+		check(lap_graph.cursor_reading(0) == 240 and legend.get_child(0).text.contains("240 W"),
+			"Keyboard and controller steps also update the legend")
 		legend.get_child(0).button_pressed = false
 		check(not lap_graph.enabled[0] and lap_graph.enabled[2], "Legend disables only the chosen series")
-		lap_grid.get_child(5).pressed.emit()
+		first_row.button_pressed = true
+		first_row.pressed.emit()
 		check(not lap_graph.enabled[0] and lap_graph.lap == Vector2(0, 25), "Series preferences persist when switching laps")
 		legend.get_child(0).button_pressed = true
 		check(lap_graph.enabled[0], "Legend re-enables the series")
@@ -229,6 +260,8 @@ func run() -> void:
 		"Trace colors transition at the exact fractional lap boundaries")
 	check(lap_trace.segments[1] == PackedVector2Array([Vector2(6.5, 250), Vector2(8, 400), Vector2(11, 350), Vector2(11.5, 300)]),
 		"Gaps between samples do not produce invented connections")
+	partial._move_cursor(9.5)
+	check(partial.cursor_reading(0) == null, "The legend stays empty in the middle of a recording gap")
 	check(not partial.set_lap(25, 30), "An interval entirely outside the sensor timeline has no preview")
 	partial.free()
 	TranslationServer.set_locale("nl")
