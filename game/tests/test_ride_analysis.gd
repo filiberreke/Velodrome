@@ -4,6 +4,7 @@ const Analysis := preload("res://ride_analysis.gd")
 const Store := preload("res://activity_store.gd")
 const Profile := preload("res://player_profile.gd")
 const Dashboard := preload("res://ride_dashboard.gd")
+const Intensity := preload("res://workout_intensity.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -98,8 +99,29 @@ func run() -> void:
 		graph._gui_input(navigate)
 		check(graph.cursor > graph.view.x, "Controller action moves the graph cursor")
 	await process_frame
+	page.data.power_zones = [0.0, 12.0, 0.0, 17.0, 3.0, 7.0, 11.0]
 	page.tab_buttons[2].pressed.emit()
 	check(page.find_child("RideBestPower", true, false).get_child_count() == 6, "Power tab shows all standard windows")
+	var zones := page.find_child("RidePowerZones", true, false)
+	check(zones != null and zones.get_child_count() == 8, "Power tab shows a heading and seven zones, including empty zones")
+	if zones != null and zones.get_child_count() == 8:
+		var thresholds := ["<55%", "55–<75%", "75–<90%", "90–<105%", "105–<120%", "120–<150%", "≥150%"]
+		var durations := [0, 12, 0, 17, 3, 7, 11]
+		var colors := Intensity.BAR_COLORS + [Color("aa263f"), Color("751a34")]
+		for i in range(thresholds.size()):
+			var row := zones.get_child(i + 1)
+			var bar: ProgressBar = row.get_child(2)
+			check(row.get_child(0).color == colors[i] and bar.get_theme_stylebox("fill").bg_color == colors[i], "Power zone %d matches the extended intensity palette" % (i + 1))
+			check(row.get_child(1).text == "Z%d · %s" % [i + 1, thresholds[i]], "Power zone %d shows its FTP range" % (i + 1))
+			check(bar.value == durations[i] and bar.max_value == 50, "Power zone %d preserves time from stored FTP bands" % (i + 1))
+		check(zones.get_child(1).get_child(3).text == "00:00.00", "An empty measured zone shows zero seconds")
+	var legacy_page := Dashboard.new()
+	root.add_child(legacy_page)
+	legacy_page.setup(legacy_capture, archive, "Time trial", "2026-01-01", "", 2)
+	var legacy_zones := legacy_page.find_child("RidePowerZones", true, false)
+	check(legacy_zones != null and legacy_zones.get_child_count() == 8 and legacy_zones.get_child(7).get_child(3).text == "—",
+		"An unknown FTP shows seven ranges with unavailable measurements")
+	legacy_page.free()
 	await process_frame
 	page.tab_buttons[3].pressed.emit()
 	check(page.tabs[3].visible and page.find_children("*", "GridContainer", true, false).size() == 1, "Laps shows recorded timing table")

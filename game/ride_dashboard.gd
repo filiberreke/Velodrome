@@ -176,14 +176,30 @@ func _show_selection(readout: Label, start: float, end: float) -> void:
 	readout.text = " · ".join(values)
 
 func _power(body: VBoxContainer) -> void:
-	body.add_child(_label("RIDES_POWER_CURVE", 22, Style.INK))
+	var charts := HFlowContainer.new()
+	charts.add_theme_constant_override("h_separation", 24)
+	charts.add_theme_constant_override("v_separation", 16)
+	body.add_child(charts)
+	var curve_section := VBoxContainer.new()
+	curve_section.custom_minimum_size.x = 630
+	curve_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	curve_section.size_flags_stretch_ratio = 1.5
+	charts.add_child(curve_section)
+	curve_section.add_child(_label("RIDES_POWER_CURVE", 22, Style.INK))
 	var curve: Dictionary = store.analysis_for(entry, samples, true).get("curve", {})
 	if curve.is_empty():
-		body.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
+		curve_section.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
 	else:
 		var plot := preload("res://ride_power_curve.gd").new()
 		plot.values = curve
-		body.add_child(plot)
+		curve_section.add_child(plot)
+	var zones_section := VBoxContainer.new()
+	zones_section.name = "RidePowerZones"
+	zones_section.custom_minimum_size.x = 435
+	zones_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	charts.add_child(zones_section)
+	var palette := Intensity.BAR_COLORS + [Color("aa263f"), Color("751a34")]
+	_zones(zones_section, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS, palette)
 	var previous := {}
 	if Analysis.measured_power(entry):
 		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
@@ -208,35 +224,51 @@ func _power(body: VBoxContainer) -> void:
 		var metric := _metric(duration, reading, note)
 		metric.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		windows.add_child(metric)
-	_zones(body, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS)
 
-func _zones(body: VBoxContainer, title: String, values: Array, bands: Array) -> void:
+func _zones(body: VBoxContainer, title: String, values: Array, bands: Array, palette: Array = []) -> void:
 	body.add_child(_label(title, 22, Style.INK))
-	if values.is_empty():
+	var has_data := not values.is_empty()
+	if not has_data and palette.is_empty():
 		body.add_child(_label("—", 18))
 		return
 	var total := 0.0
 	for seconds in values: total += float(seconds)
-	for i in range(values.size()):
+	for i in range(bands.size() + 1):
+		var color: Color = Style.HEART if palette.is_empty() else palette[i]
 		var row := HBoxContainer.new()
 		body.add_child(row)
-		var low := 0.0 if i == 0 else float(bands[i - 1])
-		var threshold := "≥%d%%" % roundi(low * 100) if i == bands.size() else "%d–%d%%" % [roundi(low * 100), roundi(float(bands[i]) * 100)]
+		if not palette.is_empty():
+			var swatch := ColorRect.new()
+			swatch.color = color
+			swatch.custom_minimum_size = Vector2(8, 8)
+			swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(swatch)
+		var low := 0 if i == 0 else roundi(float(bands[i - 1]) * 100)
+		var threshold: String
+		if i == 0:
+			threshold = "<%d%%" % roundi(float(bands[0]) * 100)
+		elif i == bands.size():
+			threshold = "≥%d%%" % low
+		else:
+			threshold = "%d–<%d%%" % [low, roundi(float(bands[i]) * 100)]
 		var name := _label("Z%d · %s" % [i + 1, threshold], 16)
-		name.custom_minimum_size.x = 130
+		name.custom_minimum_size.x = 155
+		name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(name)
 		var bar := ProgressBar.new()
 		bar.max_value = maxf(total, 1)
-		bar.value = values[i]
+		var seconds: float = float(values[i]) if has_data else 0.0
+		bar.value = seconds
 		bar.show_percentage = false
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bar.custom_minimum_size.y = 8
 		bar.add_theme_stylebox_override("background", MenuStyle.panel(Style.GRID, Color.TRANSPARENT, 0, 4))
-		bar.add_theme_stylebox_override("fill", MenuStyle.panel(Style.HEART if title == "RIDES_HEART_ZONES" else Style.POWER, Color.TRANSPARENT, 0, 4))
+		bar.add_theme_stylebox_override("fill", MenuStyle.panel(color, Color.TRANSPARENT, 0, 4))
 		row.add_child(bar)
-		var elapsed := _label(Catalog.record_value("finish_seconds", values[i]), 16)
+		var elapsed := _label(Catalog.record_value("finish_seconds", seconds) if has_data else "—", 16)
 		elapsed.add_theme_font_override("font", Style.numbers())
 		elapsed.autowrap_mode = TextServer.AUTOWRAP_OFF
 		elapsed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
