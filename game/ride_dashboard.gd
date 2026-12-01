@@ -191,15 +191,18 @@ func _power(body: VBoxContainer) -> void:
 		curve_section.add_child(_label("RIDES_NO_SAMPLES", 18, Style.MUTED))
 	else:
 		var plot := preload("res://ride_power_curve.gd").new()
+		plot.name = "RidePowerCurve"
 		plot.values = curve
+		var saved_ftp: Variant = Analysis.references(entry).get("ftp_w")
+		if Analysis.measured_power(entry) and Analysis.number(saved_ftp):
+			plot.ftp_w = float(saved_ftp)
 		curve_section.add_child(plot)
 	var zones_section := VBoxContainer.new()
 	zones_section.name = "RidePowerZones"
 	zones_section.custom_minimum_size.x = 435
 	zones_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	charts.add_child(zones_section)
-	var palette := Intensity.BAR_COLORS + [Color("aa263f"), Color("751a34")]
-	_zones(zones_section, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS, palette)
+	_zones(zones_section, "RIDES_POWER_ZONES", data.get("power_zones", []), Analysis.POWER_BANDS, Style.POWER_ZONE_COLORS)
 	var previous := {}
 	if Analysis.measured_power(entry):
 		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))

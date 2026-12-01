@@ -102,6 +102,8 @@ func run() -> void:
 	page.data.power_zones = [0.0, 12.0, 0.0, 17.0, 3.0, 7.0, 11.0]
 	page.tab_buttons[2].pressed.emit()
 	check(page.find_child("RideBestPower", true, false).get_child_count() == 6, "Power tab shows all standard windows")
+	var curve := page.find_child("RidePowerCurve", true, false)
+	check(curve != null and curve.ftp_w == 250, "Curve uses the ride's FTP despite a newer profile FTP")
 	var zones := page.find_child("RidePowerZones", true, false)
 	check(zones != null and zones.get_child_count() == 8, "Power tab shows a heading and seven zones, including empty zones")
 	if zones != null and zones.get_child_count() == 8:
@@ -115,12 +117,24 @@ func run() -> void:
 			check(row.get_child(1).text == "Z%d · %s" % [i + 1, thresholds[i]], "Power zone %d shows its FTP range" % (i + 1))
 			check(bar.value == durations[i] and bar.max_value == 50, "Power zone %d preserves time from stored FTP bands" % (i + 1))
 		check(zones.get_child(1).get_child(3).text == "00:00.00", "An empty measured zone shows zero seconds")
+		if curve != null:
+			var crossings: PackedFloat32Array = curve._zone_edges(400, 0)
+			check(crossings.size() == 8 and is_equal_approx(crossings[1], 0.0625) and is_equal_approx(crossings[6], 0.65625),
+				"One descending curve segment is split at every FTP crossing")
+			for i in range(crossings.size() - 1):
+				var midpoint := lerpf(400, 0, (crossings[i] + crossings[i + 1]) * 0.5)
+				check(curve._zone_color(midpoint) == colors[colors.size() - i - 1], "Curve fill matches the zone swatch")
+			check(curve._zone_edges(375, 375) == PackedFloat32Array([0.0, 1.0]) and curve._zone_color(375) == colors[-1],
+				"A flat line on a boundary stays in the higher zone")
 	var legacy_page := Dashboard.new()
 	root.add_child(legacy_page)
 	legacy_page.setup(legacy_capture, archive, "Time trial", "2026-01-01", "", 2)
 	var legacy_zones := legacy_page.find_child("RidePowerZones", true, false)
 	check(legacy_zones != null and legacy_zones.get_child_count() == 8 and legacy_zones.get_child(7).get_child(3).text == "—",
 		"An unknown FTP shows seven ranges with unavailable measurements")
+	var legacy_curve := legacy_page.find_child("RidePowerCurve", true, false)
+	check(legacy_curve != null and legacy_curve.ftp_w == 0.0 and legacy_curve._zone_color(200) == preload("res://ride_analysis_theme.gd").MUTED,
+		"An unknown FTP leaves the plotted power neutral")
 	legacy_page.free()
 	await process_frame
 	page.tab_buttons[3].pressed.emit()

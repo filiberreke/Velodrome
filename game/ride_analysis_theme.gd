@@ -10,6 +10,7 @@ const LINE := Color("d6e0ea")
 const GRID := Color("e4ecf4")
 const SELECTED := Color("e8f2fe")
 const POWER := Color("0065c9")
+const POWER_ZONE_COLORS := preload("res://workout_intensity.gd").BAR_COLORS + [Color("aa263f"), Color("751a34")]
 const HEART := Color("b82e58")
 const SPEED := Color("007966")
 const CADENCE := Color("7352ac")
