@@ -9,6 +9,12 @@ var index_dirty := true
 
 const Metrics := preload("res://activity_metrics.gd")
 const Analysis := preload("res://ride_analysis.gd")
+const PowerRecords := preload("res://ride_power_records.gd")
+const POWER_RECORD_RESET := "power_records"
+var power_records := PowerRecords.new()
+var power_records_folder := ""
+var pending_power_records := {}
+var power_record_reset := {}
 
 func path(id: String, extension: String = "json") -> String:
 	if id.is_empty() or id != id.validate_filename() or id.contains(".."): return ""
@@ -45,6 +51,8 @@ func save(activity: Dictionary) -> bool:
 	if indexed_folder == folder:
 		index[activity.id] = activity.duplicate(true)
 		index_dirty = true
+	if power_records_folder == folder:
+		_observe_power_record(activity, Time.get_unix_time_from_system())
 	return true
 
 func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true) -> Dictionary:
@@ -73,7 +81,12 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 		var payload := preload("res://fit_export.gd").build(samples, int(activity.started_unix), gps, activity.get("location", {}))
 		if not payload.is_empty() and _write_payload(path(id, "fit"), payload) and fit_eligible:
 			activity.status = "pending"
-	return activity if save(activity) else {}
+	if not save(activity): return {}
+	if not PowerRecords.source(activity).is_empty():
+		prepare_power_records()
+		var source := power_record_source(activity)
+		if not source.is_empty(): power_records.periods(source, Time.get_unix_time_from_system())
+	return activity
 
 func _write_payload(filename: String, payload: PackedByteArray) -> bool:
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder)) != OK: return false
@@ -107,6 +120,59 @@ func best_power_for(entry: Dictionary) -> Dictionary:
 	if entry.get("best_power_w_version") == Analysis.VERSION:
 		return entry.get("best_power_w", {})
 	return analysis_for(entry, null, true).get("curve", {})
+
+func prepare_power_records() -> void:
+	if power_records_folder == folder: return
+	power_records_folder = folder
+	power_records = PowerRecords.new()
+	pending_power_records.clear()
+	power_record_reset = record_exclusions().get(POWER_RECORD_RESET, {})
+	var now := Time.get_unix_time_from_system()
+	for activity in all(): _observe_power_record(activity, now)
+	for source in PowerRecords.SOURCES: power_records.periods(source, now)
+
+func _observe_power_record(activity: Dictionary, now: float) -> void:
+	var source := power_record_source(activity)
+	if not source.is_empty() and activity.get("best_power_w_version") != Analysis.VERSION:
+		pending_power_records[activity.id] = source
+	else:
+		pending_power_records.erase(activity.id)
+	if source.is_empty():
+		power_records.forget(activity.id)
+	else:
+		power_records.observe(activity, now)
+
+func power_record_source(activity: Dictionary) -> String:
+	if not power_record_reset.is_empty():
+		if power_record_reset.ids.has(activity.id): return ""
+		var started: Variant = activity.get("started_unix")
+		if not Analysis.number(started) or float(started) <= 0.0:
+			started = activity.get("ended_unix")
+		if not Analysis.number(started) or float(started) < power_record_reset.at: return ""
+	return PowerRecords.source(activity)
+
+func reset_power_records() -> bool:
+	var exclusions := record_exclusions()
+	var ids: Dictionary = exclusions.get(POWER_RECORD_RESET, {}).get("ids", {}).duplicate()
+	for activity in all(): ids[activity.id] = true
+	exclusions[POWER_RECORD_RESET] = {"at": floorf(Time.get_unix_time_from_system()), "ids": ids}
+	if not _write_payload(folder.path_join("record-resets.state"), JSON.stringify(exclusions).to_utf8_buffer()):
+		return false
+	power_records_folder = ""
+	prepare_power_records()
+	return true
+
+func backfill_power_record(id: String) -> void:
+	if not pending_power_records.has(id): return
+	var activity := load_activity(id)
+	if activity.is_empty():
+		pending_power_records.erase(id)
+		return
+	activity["best_power_w"] = best_power_for(activity)
+	activity["best_power_w_version"] = Analysis.VERSION
+	if not save(activity):
+		# The calculated measurements are still available for this session.
+		_observe_power_record(activity, Time.get_unix_time_from_system())
 
 func analysis_for(entry: Dictionary, samples: Variant = null, with_curve: bool = false) -> Dictionary:
 	var id := str(entry.get("id", ""))
