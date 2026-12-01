@@ -52,6 +52,8 @@ const MODES := [
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
 const ACCENT := MenuStyle.BLUE
+const CONFIGURATION_PAGE := 21
+const AVATAR_PAGE := 22
 const FLYING_LAP_INDEX := 9
 const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX]
 const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX]
@@ -87,6 +89,11 @@ var difficulty_preferences_path := "user://config/race_difficulty.cfg"
 
 var race_settings: VBoxContainer
 var hub_page: VBoxContainer
+var avatar_game: Node
+var configuration_page: VBoxContainer
+var avatar_editor: VBoxContainer
+var configuration_tile: Button
+var my_rider_tile: Button
 var training_page: VBoxContainer
 var piste_page: VBoxContainer
 var piste_tiles := {}
@@ -268,6 +275,7 @@ func _ready() -> void:
 	footer_label = label("MENU_ARROW_KEYS_SELECT_A_CONFIRM_B_BACK_Z_F10_SETTINGS", 17, MUTED)
 	layout.add_child(footer_label)
 	_build_hub(layout)
+	_build_configuration(layout)
 	_build_performance(layout)
 	show_hub()
 
@@ -334,8 +342,8 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	button.pressed.connect(action)
 	return button
 
-func _personal_hub_tile(parent: Container, caption: String, description: String, art_kind: String, action: Callable = Callable()) -> void:
-	var tile := _hub_tile(parent, caption, description, [], action if action.is_valid() else _personal_coming_soon.bind(caption))
+func _personal_hub_tile(parent: Container, caption: String, description: String, art_kind: String, action: Callable) -> Button:
+	var tile := _hub_tile(parent, caption, description, [], action)
 	var images: HBoxContainer = tile.get_child(0).get_child(1)
 	for child in images.get_children():
 		images.remove_child(child)
@@ -344,8 +352,20 @@ func _personal_hub_tile(parent: Container, caption: String, description: String,
 	art.kind = art_kind
 	art.custom_minimum_size = Vector2(180, 130)
 	images.add_child(art)
-	if not action.is_valid():
-		LocalizedText.bind(tile, &"tooltip_text", func(): return String(tr(caption)) + tr("MENU_COMING_SOON_2"))
+	return tile
+
+func _build_configuration(layout: VBoxContainer) -> void:
+	if avatar_game == null: return
+	configuration_page = VBoxContainer.new()
+	configuration_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(configuration_page)
+	_hub_button(configuration_page, "RACE_MENU_MAIN_MENU", _back_from_configuration)
+	my_rider_tile = _personal_hub_tile(configuration_page, "MENU_MY_RIDER", "AVATAR_CONFIGURATION_HINT", "rider", show_avatar_editor)
+	configuration_page.add_spacer(false)
+	avatar_editor = preload("res://avatar_editor.gd").new()
+	avatar_editor.game = avatar_game
+	avatar_editor.closed.connect(show_configuration)
+	layout.add_child(avatar_editor)
 
 func _build_performance(layout: VBoxContainer) -> void:
 	performance_hub = VBoxContainer.new()
@@ -408,9 +428,6 @@ func show_performance_archive() -> void:
 	_show_section(7, "PERFORMANCE_OMNIUM_ARCHIVE", tournament_page)
 	tournament_back.grab_focus.call_deferred()
 
-func _personal_coming_soon(_caption: String) -> void:
-	pass
-
 func _build_hub(layout: VBoxContainer) -> void:
 	hub_page = VBoxContainer.new()
 	hub_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -435,7 +452,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 	personal_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	personal_row.add_theme_constant_override("separation", 16)
 	hub_page.add_child(personal_row)
-	_personal_hub_tile(personal_row, "MENU_MY_RIDER", "MENU_CUSTOMISE_YOUR_RIDER_COMING_SOON", "rider")
+	configuration_tile = _personal_hub_tile(personal_row, "MENU_CONFIGURATION", "AVATAR_CONFIGURATION_HINT", "rider", show_configuration)
 	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "PERFORMANCE_TILE_HINT", "performance_awards", show_performance)
 	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "RIDES_TILE_HINT", "ride_analysis", show_activity_history.bind("rides"))
 	for tile_row in [first_row, second_row, personal_row]:
@@ -684,7 +701,9 @@ func _hide_hub_pages() -> void:
 			workout_play_page.reparent(menu_layout)
 	menu_margin.show()
 	menu_tint.show()
-	for node in [hub_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]: node.hide()
+	if avatar_editor != null: avatar_editor.stop_preview()
+	for node in [hub_page, configuration_page, avatar_editor, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
 	breadcrumb.text = caption
@@ -708,6 +727,7 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	if candidates.is_empty(): candidates = preload("res://ride_navigation.gd").controls(page_header)
 	var focus: Control = candidates[0] if not candidates.is_empty() else null
 	if node == hub_page: focus = hub_button
+	if node == configuration_page: focus = my_rider_tile
 	if node == training_page: focus = ftp_tile
 	if node == piste_page: focus = piste_tiles["free_ride"]
 	if node == derny_page: focus = derny_page.derny_motor_button if derny_page.selected_activity.is_empty() else derny_page.start_button
@@ -726,6 +746,18 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 
 func show_hub() -> void:
 	_show_section(0, "MENU_WELCOME_TO_VELODROME", hub_page)
+
+func show_configuration() -> void:
+	if configuration_page == null: return
+	_show_section(CONFIGURATION_PAGE, "MENU_CONFIGURATION", configuration_page)
+
+func _back_from_configuration() -> void:
+	show_hub()
+	configuration_tile.grab_focus.call_deferred()
+
+func show_avatar_editor() -> void:
+	_show_section(AVATAR_PAGE, "MENU_MY_RIDER", avatar_editor)
+	avatar_editor.begin()
 
 func show_training() -> void:
 	refresh_workout_tiles()
@@ -1174,7 +1206,7 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE]:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
@@ -1234,6 +1266,8 @@ func bridge_action(button: String) -> void:
 		elif page == 18: show_hub()
 		elif page == 19: show_performance()
 		elif page == 20: performance_page.go_back()
+		elif page == CONFIGURATION_PAGE: _back_from_configuration()
+		elif page == AVATAR_PAGE: avatar_editor.cancel()
 		elif page == 17:
 			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
 			else: show_training()

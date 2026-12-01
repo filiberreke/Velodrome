@@ -254,7 +254,7 @@ func _sync_kit() -> void:
 		partner_meshes.assign(bikes[1].find_children("*", "GeometryInstance3D", true, false))
 	else:
 		for bike in bikes:
-			game.PlayerAppearance.apply_to_rider(bike.get_child(0), outfit)
+			game.PlayerAppearance.apply_to_rider(bike.get_child(0), outfit, true)
 func _present(dt: float) -> void:
 	_sync_kit()
 	game.bikes[0].hide()

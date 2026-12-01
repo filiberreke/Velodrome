@@ -201,7 +201,7 @@ func resolve(base: Dictionary, suit: String = "", helmet: String = "", visor: St
 	if selected_helmet.id != "configured":
 		result["helmet_png"] = selected_helmet.path
 		result["helmet_default"] = selected_helmet.id == "default"
-	if visor in ["donker", "doorzichtig"]: result["visor"] = visor
+	if visor in ["donker", "doorzichtig", "default"]: result["visor"] = "" if visor == "default" else visor
 	return result
 
 static func prepare_rider(rider: Node, config: Dictionary) -> void:
@@ -211,10 +211,10 @@ static func prepare_rider(rider: Node, config: Dictionary) -> void:
 	var shapes := body_shapes(config)
 	if not shapes.is_empty(): rider.set_meta("body_shapes", shapes)
 
-static func apply_to_rider(rider: Node, config: Dictionary) -> void:
+static func apply_to_rider(rider: Node, config: Dictionary, apply_shapes: bool = false) -> void:
 	rider.call("apply_outfit", config)
-	var shapes := body_shapes(config)
-	if not shapes.is_empty(): rider.call("apply_body_shapes", shapes)
+	if apply_shapes:
+		rider.call("apply_body_shapes", body_shapes(config))
 	if rider.get("female"):
 		if config.has("hair_style"): rider.call("set_hair_style", str(config.hair_style))
 		if config.has("hair_color"): rider.call("set_hair_color", str(config.hair_color))

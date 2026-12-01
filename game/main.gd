@@ -410,7 +410,7 @@ func player_avatar_entry() -> Dictionary:
 		"category": outfit.get("category", "men"), "country": country, "jersey": outfit,
 		"morphs": PlayerAppearance.body_shapes(outfit)}
 
-func apply_player_appearance() -> void:
+func apply_player_appearance(apply_shapes: bool = false) -> void:
 	var outfit := get_player_appearance_base()
 	player_display_name = str(outfit.get("name", player_display_name))
 	# Tournament stages use the player identity stored with the roster.
@@ -426,11 +426,11 @@ func apply_player_appearance() -> void:
 	if not rider_identities.is_empty(): rider_identities[0]["name"] = player_display_name
 	for i in range(team_size if race_mode == 5 else 1):
 		if i >= bikes.size(): break
-		PlayerAppearance.apply_to_rider(bikes[i].get_child(0), outfit)
+		PlayerAppearance.apply_to_rider(bikes[i].get_child(0), outfit, apply_shapes)
 		rider_kits[i].merge(outfit, true)
 		rider_identities[i]["jersey"] = rider_kits[i].duplicate()
 		rider_identities[i]["country"] = RaceCountries.from_kit(outfit)
-		rider_identities[i]["morphs"] = PlayerAppearance.body_shapes(outfit)
+		if apply_shapes: rider_identities[i]["morphs"] = PlayerAppearance.body_shapes(outfit)
 	pursuit_start.refresh_kits(self)
 	infield_riders_changed.emit()
 
@@ -2862,6 +2862,7 @@ func _build_hud() -> void:
 	# Separate mode gallery and race configuration, above a quiet arena.
 	var menu = preload("res://race_menu.gd").new()
 	menu.keyboard_mapping = keyboard_mapping
+	menu.avatar_game = self
 	menu.library = pursuit_library
 	menu.records_store = performance_records
 	menu.flying_lap_records = flying_lap_records

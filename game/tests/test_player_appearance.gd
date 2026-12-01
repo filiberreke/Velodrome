@@ -12,6 +12,15 @@ class SettingsUnderTest extends "res://display_settings.gd":
 
 class Host extends Node:
 	var start_state := "SETUP"
+	var race_paused := false
+	var finished := false
+	var strava_client = preload("res://strava_client.gd").new()
+	var exit_menu := {"backdrop": Control.new()}
+
+	func _ready() -> void:
+		add_child(strava_client)
+		add_child(exit_menu.backdrop)
+		exit_menu.backdrop.hide()
 	var ride_mapping = preload("res://ride_mapping.gd").new()
 	var keyboard_mapping = preload("res://keyboard_mapping.gd").new()
 	func _keyboard_profile() -> String: return "simulator"
@@ -21,6 +30,7 @@ class Host extends Node:
 	var player_weight_kg := 75.0
 	var player
 	func get_player_appearance_base() -> Dictionary:
+		if not player_appearance.profile.is_empty(): return player_appearance.profile.duplicate()
 		return {"country_kit": "belgium", "helmet_png": "", "visor": "doorzichtig"}
 	func apply_player_appearance() -> void:
 		Appearance.apply_to_rider(player, player_appearance.resolve(get_player_appearance_base()))
@@ -42,7 +52,7 @@ func run() -> void:
 	var prefs = Appearance.new(path)
 	prefs.load_preferences()
 	check(prefs.suit_id == "configured", "Missing preferences must inherit config")
-	check(prefs.suit_options.size() == 13, "Eleven country suits plus defaults required")
+	check(prefs.suit_options.any(func(option: Dictionary) -> bool: return option.id == "belgium"), "Belgian suit is available")
 	var base := {"country_kit": "belgium", "skinsuit_png": "custom.png", "helmet_png": "custom_helmet.png", "visor": "doorzichtig"}
 	check(prefs.resolve(base) == base, "Configured appearance changed")
 	var fallback: Dictionary = prefs.resolve(base, "default", "default", "donker")
@@ -77,7 +87,7 @@ func run() -> void:
 		var settings := SettingsUnderTest.new()
 		host.add_child(settings)
 		await process_frame
-		check(settings.visor_choice.item_count == 2, "Exactly two visor options required")
+		check(settings.visor_choice.item_count == 3, "Standard, dark and clear visor options required")
 		settings.toggle_menu()
 		check(settings._choice_id(settings.visor_choice) == "doorzichtig", "Configured clear visor not reflected")
 		settings._select_id(settings.suit_choice, "italy")

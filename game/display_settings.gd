@@ -472,8 +472,8 @@ func _build_appearance_controls(box: VBoxContainer, player_tab: HBoxContainer) -
 	visor_label.text = "SETTINGS_VISOR"
 	box.add_child(visor_label)
 	visor_choice = OptionButton.new()
-	for id in ["donker", "doorzichtig"]:
-		visor_choice.add_item("APPEARANCE_DARK_VISOR" if id == "donker" else "APPEARANCE_CLEAR_VISOR")
+	for id in ["default", "donker", "doorzichtig"]:
+		visor_choice.add_item({"default":"AVATAR_STANDARD_VISOR", "donker":"APPEARANCE_DARK_VISOR", "doorzichtig":"APPEARANCE_CLEAR_VISOR"}[id])
 		visor_choice.set_item_metadata(visor_choice.item_count - 1, id)
 	visor_choice.item_selected.connect(_on_appearance_draft)
 	box.add_child(visor_choice)
@@ -528,7 +528,7 @@ func _sync_appearance_controls() -> void:
 	if selected_visor == "configured":
 		var base: Dictionary = get_parent().call("get_player_appearance_base")
 		selected_visor = str(base.get("visor", "donker")).strip_edges().to_lower()
-	_select_id(visor_choice, selected_visor)
+	_select_id(visor_choice, "default" if selected_visor.is_empty() else selected_visor)
 	appearance_status.text = ""
 	_update_appearance_preview()
 
