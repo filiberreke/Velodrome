@@ -82,10 +82,9 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 		if not payload.is_empty() and _write_payload(path(id, "fit"), payload) and fit_eligible:
 			activity.status = "pending"
 	if not save(activity): return {}
-	if not PowerRecords.source(activity).is_empty():
+	if PowerRecords.eligible(activity):
 		prepare_power_records()
-		var source := power_record_source(activity)
-		if not source.is_empty(): power_records.periods(source, Time.get_unix_time_from_system())
+		if power_record_eligible(activity): power_records.periods(Time.get_unix_time_from_system())
 	return activity
 
 func _write_payload(filename: String, payload: PackedByteArray) -> bool:
@@ -129,27 +128,27 @@ func prepare_power_records() -> void:
 	power_record_reset = record_exclusions().get(POWER_RECORD_RESET, {})
 	var now := Time.get_unix_time_from_system()
 	for activity in all(): _observe_power_record(activity, now)
-	for source in PowerRecords.SOURCES: power_records.periods(source, now)
+	power_records.periods(now)
 
 func _observe_power_record(activity: Dictionary, now: float) -> void:
-	var source := power_record_source(activity)
-	if not source.is_empty() and activity.get("best_power_w_version") != Analysis.VERSION:
-		pending_power_records[activity.id] = source
+	var eligible := power_record_eligible(activity)
+	if eligible and activity.get("best_power_w_version") != Analysis.VERSION:
+		pending_power_records[activity.id] = true
 	else:
 		pending_power_records.erase(activity.id)
-	if source.is_empty():
-		power_records.forget(activity.id)
-	else:
+	if eligible:
 		power_records.observe(activity, now)
+	else:
+		power_records.forget(activity.id)
 
-func power_record_source(activity: Dictionary) -> String:
+func power_record_eligible(activity: Dictionary) -> bool:
 	if not power_record_reset.is_empty():
-		if power_record_reset.ids.has(activity.id): return ""
+		if power_record_reset.ids.has(activity.id): return false
 		var started: Variant = activity.get("started_unix")
 		if not Analysis.number(started) or float(started) <= 0.0:
 			started = activity.get("ended_unix")
-		if not Analysis.number(started) or float(started) < power_record_reset.at: return ""
-	return PowerRecords.source(activity)
+		if not Analysis.number(started) or float(started) < power_record_reset.at: return false
+	return PowerRecords.eligible(activity)
 
 func reset_power_records() -> bool:
 	var exclusions := record_exclusions()

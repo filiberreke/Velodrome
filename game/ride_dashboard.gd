@@ -46,7 +46,8 @@ func setup(activity: Dictionary, activities, title: String, date: String, result
 	data.merge(entry)
 	result_text = result
 	add_theme_constant_override("separation", 13)
-	var context := [date, Catalog.venue(str(entry.get("venue_id", ""))), tr(Catalog.SOURCES[Catalog.source(entry)])]
+	var source := Catalog.source_label(Catalog.ride_source(entry))
+	var context := [date, Catalog.venue(str(entry.get("venue_id", ""))), tr(source)]
 	var subtitle := " · ".join(context.filter(func(value): return value != "—" and not value.is_empty()))
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 24)
@@ -245,15 +246,17 @@ func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Lab
 	var status := _label("RIDES_BEST_POWER_LOADING", 16, Style.MUTED)
 	side.add_child(status)
 	var previous := {}
-	if Analysis.measured_power(entry):
+	var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
+	var eligible := false
+	if stamp > 0.0 and Analysis.measured_power(entry):
 		store.prepare_power_records()
-		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
+		eligible = store.power_record_eligible(entry)
+	if eligible:
 		var frame_started := Time.get_ticks_usec()
 		for ride in store.all():
 			var before := float(ride.get("started_unix", ride.get("ended_unix", 0)))
 			if before >= stamp: break
-			if before <= 0 or store.power_record_source(ride).is_empty(): continue
-			if bool(ride.get("trainer_virtual", false)) != bool(entry.get("trainer_virtual", false)): continue
+			if before <= 0 or not store.power_record_eligible(ride): continue
 			var other: Dictionary = store.best_power_for(ride)
 			for seconds in Metrics.POWER_WINDOWS:
 				var key := str(seconds)
@@ -269,8 +272,16 @@ func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Lab
 	status.queue_free()
 	for i in range(Metrics.POWER_WINDOWS.size()):
 		var key := str(Metrics.POWER_WINDOWS[i])
-		notes[i].text = tr("RIDES_BEST_POWER_PR") % format_value(previous, key, "PERFORMANCE_WATTS")
-		var percent := Analysis.power_comparison_percent(curve.get(key), previous.get(key))
+		var watts: Variant = curve.get(key)
+		var previous_text := format_value(previous, key, "PERFORMANCE_WATTS")
+		if eligible and Analysis.number(watts) and float(watts) > previous.get(key, 0.0):
+			notes[i].text = tr("RIDES_BEST_POWER_NEW_PR")
+			notes[i].add_theme_font_override("font", Style.strong())
+			if previous.has(key):
+				notes[i].text += "\n" + tr("RIDES_BEST_POWER_PREVIOUS_PR") % previous_text
+		else:
+			notes[i].text = tr("RIDES_BEST_POWER_PR") % previous_text
+		var percent := Analysis.power_comparison_percent(watts, previous.get(key))
 		if percent >= 0.0:
 			var tint := Style.SURFACE.lerp(Style.power_comparison_color(percent), 0.43)
 			windows.get_child(i).add_theme_stylebox_override("panel", _power_card_skin(tint))
