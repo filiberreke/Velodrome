@@ -297,23 +297,50 @@ func run() -> void:
 	menu.show_records()
 	check(page.section == "records" and page.visible, "Records opens under Performance")
 	await capture("07-records")
+	for historical_power in [["all_time_power", 400, 1.30], ["year_power", 100, 1.15]]:
+		var earlier := measured.duplicate(true)
+		earlier.id = historical_power[0]
+		earlier.started_unix = today - historical_power[1] * 86400
+		earlier.ended_unix = earlier.started_unix + 1200
+		for duration in earlier.best_power_w:
+			earlier.best_power_w[duration] *= historical_power[2]
+		check(uploads.store.save(earlier), "Save an example for the power records chart")
 	page.power_records_button.pressed.emit()
 	for frame in range(60):
 		if page.power_records.grid.get_child_count() > 0: break
 		await process_frame
 	check(page.section == "power_records" and page.power_records.period.item_count == 3
 		and page.power_records.grid.get_child_count() == 75
-		and page.power_records.grid.get_child(1 + 3 * 3).text == "400 W",
+		and page.power_records.grid.get_child(1 + 3 * 3).text == "520 W",
 		"Power records opens with three periods and all 24 durations, including the saved five-second best")
+	var power_curves: Array[Dictionary] = page.power_records.chart.comparison_curves
+	check(power_curves.size() == 3 and is_equal_approx(power_curves[0].values["5"], 520)
+		and is_equal_approx(power_curves[1].values["5"], 460) and power_curves[2].values["5"] == 400
+		and power_curves[0].color != power_curves[1].color and power_curves[1].color != power_curves[2].color
+		and power_curves[0].color != power_curves[2].color, "Three period curves show distinct records and colors")
 	page.power_records.period.select(2)
 	page.power_records.period.item_selected.emit(2)
-	check(page.power_records.grid.visible, "The recent measured ride appears in the last month")
+	check(page.power_records.grid.visible and page.power_records.grid.get_child(10).text == "400 W"
+		and page.power_records.chart.comparison_curves.size() == 3, "The period filters the table while all curves remain visible")
 	page.power_records.source.select(1)
 	page.power_records.source.item_selected.emit(1)
-	check(page.power_records.status.text == "POWER_RECORDS_EMPTY", "Switching to the virtual trainer source shows its own results")
+	check(page.power_records.status.text == "POWER_RECORDS_EMPTY" and not page.power_records.chart_box.visible,
+		"Switching to the virtual trainer source hides the measured results and curves")
 	page.power_records.source.select(0)
 	page.power_records.source.item_selected.emit(0)
 	await capture("13-power-records")
+	var reset: Button = page.power_records.find_child("RidePowerRecordReset", true, false)
+	reset.pressed.emit()
+	check(is_instance_valid(page.power_records.reset_dialog) and page.power_records.chart_box.visible,
+		"The power records reset waits for confirmation")
+	page.power_records.reset_dialog.canceled.emit()
+	await process_frame
+	check(page.power_records.grid.visible, "Cancel keeps the records")
+	reset.pressed.emit()
+	page.power_records.reset_dialog.confirmed.emit()
+	check(not page.power_records.grid.visible and not page.power_records.chart_box.visible
+		and not uploads.store.load_activity(measured.id).is_empty(), "A confirmed reset empties the records and preserves the rides")
+	await process_frame
 	menu.bridge_action("B")
 	check(page.section == "records" and page.listing.visible, "Back returns from Power records to the race records")
 	await process_frame

@@ -246,12 +246,13 @@ func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Lab
 	side.add_child(status)
 	var previous := {}
 	if Analysis.measured_power(entry):
+		store.prepare_power_records()
 		var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
 		var frame_started := Time.get_ticks_usec()
 		for ride in store.all():
 			var before := float(ride.get("started_unix", ride.get("ended_unix", 0)))
 			if before >= stamp: break
-			if before <= 0 or not Analysis.measured_power(ride) or not ride.get("final", true): continue
+			if before <= 0 or store.power_record_source(ride).is_empty(): continue
 			if bool(ride.get("trainer_virtual", false)) != bool(entry.get("trainer_virtual", false)): continue
 			var other: Dictionary = store.best_power_for(ride)
 			for seconds in Metrics.POWER_WINDOWS:

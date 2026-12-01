@@ -74,6 +74,39 @@ func run() -> void:
 	check(reopened.pending_power_records.is_empty() and reopened.power_records.periods("physical", started + 300)[1]["120"].watts == 320,
 		"Backfilled powers stay in the activity metadata and reconstruct the records after restarting")
 	check(FileAccess.file_exists(store.path("ride") + ".bak"), "Updating legacy metadata preserves the previous on-disk copy")
+	var shadow := entry.duplicate()
+	shadow.id = "virtual"
+	shadow.power_source = "manual"
+	shadow.trainer_virtual = true
+	check(reopened.save(shadow), "Save virtual trainer records in the same archive")
+	var future := entry.duplicate()
+	future.id = "incorrect_clock"
+	future.started_unix = Time.get_unix_time_from_system() + 600
+	future.ended_unix = future.started_unix + 120
+	check(reopened.save(future), "Save an activity recorded with an incorrect clock")
+	var reset_path := reopened.folder.path_join("record-resets.state")
+	check(reopened._write_payload(reset_path, JSON.stringify({"race_category":{"race_id":true}}).to_utf8_buffer()),
+		"Save a separate race records reset")
+	check(reopened.reset_power_records(), "Reset power records successfully")
+	check(reopened.record_exclusions().race_category.has("race_id"), "Power reset preserves the race reset")
+	var clean := Store.new()
+	clean.folder = store.folder
+	clean.prepare_power_records()
+	var after_reset := Time.get_unix_time_from_system() + 900
+	for kind in Book.SOURCES:
+		check(clean.power_records.periods(kind, after_reset).all(func(period): return period.is_empty()),
+			"Restarting and future dates cannot bring back previous records")
+	check(clean.samples_for("ride").size() == 121 and clean.load_activity("virtual").best_power_w["120"] == 320,
+		"Resetting the record projections preserves the activity and raw samples")
+	var imported := legacy.duplicate()
+	imported.id = "old_import"
+	check(clean.save(imported) and not clean.pending_power_records.has("old_import"), "Backfilled records from before the reset stay excluded")
+	var next_ride := entry.duplicate()
+	next_ride.id = "next_player"
+	next_ride.started_unix = clean.power_record_reset.at
+	next_ride.ended_unix = next_ride.started_unix + 120
+	check(clean.save(next_ride) and clean.power_records.periods("physical", after_reset)[2]["120"].id == "next_player",
+		"A new activity, including one starting in the reset second, starts a new record")
 	var directory := DirAccess.open(store.folder)
 	for filename in directory.get_files(): directory.remove(filename)
 	DirAccess.remove_absolute(store.folder)

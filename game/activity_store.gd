@@ -10,9 +10,11 @@ var index_dirty := true
 const Metrics := preload("res://activity_metrics.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const PowerRecords := preload("res://ride_power_records.gd")
+const POWER_RECORD_RESET := "power_records"
 var power_records := PowerRecords.new()
 var power_records_folder := ""
 var pending_power_records := {}
+var power_record_reset := {}
 
 func path(id: String, extension: String = "json") -> String:
 	if id.is_empty() or id != id.validate_filename() or id.contains(".."): return ""
@@ -82,7 +84,8 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 	if not save(activity): return {}
 	if not PowerRecords.source(activity).is_empty():
 		prepare_power_records()
-		power_records.periods(PowerRecords.source(activity), Time.get_unix_time_from_system())
+		var source := power_record_source(activity)
+		if not source.is_empty(): power_records.periods(source, Time.get_unix_time_from_system())
 	return activity
 
 func _write_payload(filename: String, payload: PackedByteArray) -> bool:
@@ -123,17 +126,41 @@ func prepare_power_records() -> void:
 	power_records_folder = folder
 	power_records = PowerRecords.new()
 	pending_power_records.clear()
+	power_record_reset = record_exclusions().get(POWER_RECORD_RESET, {})
 	var now := Time.get_unix_time_from_system()
 	for activity in all(): _observe_power_record(activity, now)
 	for source in PowerRecords.SOURCES: power_records.periods(source, now)
 
 func _observe_power_record(activity: Dictionary, now: float) -> void:
-	var source := PowerRecords.source(activity)
+	var source := power_record_source(activity)
 	if not source.is_empty() and activity.get("best_power_w_version") != Analysis.VERSION:
 		pending_power_records[activity.id] = source
 	else:
 		pending_power_records.erase(activity.id)
-	power_records.observe(activity, now)
+	if source.is_empty():
+		power_records.forget(activity.id)
+	else:
+		power_records.observe(activity, now)
+
+func power_record_source(activity: Dictionary) -> String:
+	if not power_record_reset.is_empty():
+		if power_record_reset.ids.has(activity.id): return ""
+		var started: Variant = activity.get("started_unix")
+		if not Analysis.number(started) or float(started) <= 0.0:
+			started = activity.get("ended_unix")
+		if not Analysis.number(started) or float(started) < power_record_reset.at: return ""
+	return PowerRecords.source(activity)
+
+func reset_power_records() -> bool:
+	var exclusions := record_exclusions()
+	var ids: Dictionary = exclusions.get(POWER_RECORD_RESET, {}).get("ids", {}).duplicate()
+	for activity in all(): ids[activity.id] = true
+	exclusions[POWER_RECORD_RESET] = {"at": floorf(Time.get_unix_time_from_system()), "ids": ids}
+	if not _write_payload(folder.path_join("record-resets.state"), JSON.stringify(exclusions).to_utf8_buffer()):
+		return false
+	power_records_folder = ""
+	prepare_power_records()
+	return true
 
 func backfill_power_record(id: String) -> void:
 	if not pending_power_records.has(id): return

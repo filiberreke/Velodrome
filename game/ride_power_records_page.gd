@@ -3,7 +3,10 @@ extends VBoxContainer
 const Analysis := preload("res://ride_analysis.gd")
 const Book := preload("res://ride_power_records.gd")
 const Style := preload("res://ride_analysis_theme.gd")
+const PowerCurve := preload("res://ride_power_curve.gd")
 const PERIOD_LABELS := ["POWER_RECORDS_ALL_TIME", "POWER_RECORDS_YEAR", "POWER_RECORDS_MONTH"]
+const PERIOD_COLORS := [Style.POWER, Style.SPEED, Style.HEART]
+const PERIOD_WIDTHS := [6.4, 4.1, 2.0]
 const SOURCE_LABELS := ["PERFORMANCE_PHYSICAL", "POWER_RECORDS_VIRTUAL"]
 
 var store
@@ -11,6 +14,10 @@ var period: OptionButton
 var source: OptionButton
 var grid: GridContainer
 var status: Label
+var chart: PowerCurve
+var chart_box: VBoxContainer
+var chart_legend: HFlowContainer
+var reset_dialog: ConfirmationDialog
 var generation := 0
 
 func _ready() -> void:
@@ -21,18 +28,63 @@ func _ready() -> void:
 	add_child(filters)
 	period = _filter(filters, "RidePowerRecordPeriod")
 	source = _filter(filters, "RidePowerRecordSource")
+	var reset := Button.new()
+	reset.name = "RidePowerRecordReset"
+	reset.text = "POWER_RECORDS_RESET"
+	reset.custom_minimum_size.y = 40
+	Style.quiet_button(reset)
+	reset.pressed.connect(_confirm_reset)
+	filters.add_child(reset)
+	var columns := HBoxContainer.new()
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("separation", 24)
+	add_child(columns)
+	var table_box := VBoxContainer.new()
+	table_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(table_box)
 	status = _label("", Style.MUTED)
-	add_child(status)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	table_box.add_child(status)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
+	table_box.add_child(scroll)
 	grid = GridContainer.new()
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 24)
 	grid.add_theme_constant_override("v_separation", 8)
 	scroll.add_child(grid)
+	_build_chart(columns)
+
+func _build_chart(columns: HBoxContainer) -> void:
+	var side := MarginContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(side)
+	chart_box = VBoxContainer.new()
+	chart_box.add_theme_constant_override("separation", 10)
+	side.add_child(chart_box)
+	var title := _label("RIDES_POWER_CURVE", Style.INK)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_override("font", Style.strong())
+	chart_box.add_child(title)
+	chart_legend = HFlowContainer.new()
+	chart_legend.add_theme_constant_override("h_separation", 18)
+	chart_box.add_child(chart_legend)
+	for i in range(PERIOD_LABELS.size()):
+		var item := HBoxContainer.new()
+		chart_legend.add_child(item)
+		var swatch := ColorRect.new()
+		swatch.color = PERIOD_COLORS[i]
+		swatch.custom_minimum_size = Vector2(22, maxf(2, PERIOD_WIDTHS[i]))
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		item.add_child(swatch)
+		item.add_child(_label(PERIOD_LABELS[i], Style.INK))
+	chart = PowerCurve.new()
+	chart.name = "RidePowerRecordsCurve"
+	chart_box.add_child(chart)
+	chart.custom_minimum_size.y = 388
+	chart_box.hide()
 
 func _filter(parent: Control, control_name: String) -> OptionButton:
 	var option := OptionButton.new()
@@ -64,6 +116,7 @@ func refresh() -> void:
 	var pending: Array = store.pending_power_records.keys().filter(func(id): return store.pending_power_records[id] == kind)
 	if not pending.is_empty():
 		grid.hide()
+		chart_box.hide()
 		status.text = "POWER_RECORDS_LOADING"
 		status.show()
 		await get_tree().process_frame
@@ -75,8 +128,46 @@ func refresh() -> void:
 				await get_tree().process_frame
 				frame_started = Time.get_ticks_usec()
 	if current != generation or not is_visible_in_tree() or is_queued_for_deletion(): return
-	var records: Dictionary = store.power_records.periods(kind, Time.get_unix_time_from_system())[period.selected]
-	_render(records)
+	var periods: Array = store.power_records.periods(kind, Time.get_unix_time_from_system())
+	_render(periods[period.selected])
+	_render_chart(periods)
+
+func _render_chart(periods: Array) -> void:
+	var curves: Array[Dictionary] = []
+	for i in range(periods.size()):
+		var values := {}
+		for duration in periods[i]:
+			values[duration] = periods[i][duration].watts
+		chart_legend.get_child(i).modulate.a = 0.45 if values.is_empty() else 1.0
+		if not values.is_empty():
+			curves.append({"values": values, "color": PERIOD_COLORS[i], "width": PERIOD_WIDTHS[i]})
+	chart.set_comparison_curves(curves)
+	chart_box.visible = not curves.is_empty()
+
+func _confirm_reset() -> void:
+	if store == null or is_instance_valid(reset_dialog): return
+	reset_dialog = ConfirmationDialog.new()
+	reset_dialog.title = tr("POWER_RECORDS_RESET")
+	reset_dialog.dialog_text = tr("POWER_RECORDS_CONFIRM_RESET")
+	reset_dialog.ok_button_text = tr("PERFORMANCE_RESET")
+	reset_dialog.cancel_button_text = tr("WORKOUT_EDITOR_CANCEL")
+	reset_dialog.canceled.connect(reset_dialog.queue_free)
+	reset_dialog.confirmed.connect(_reset_records)
+	add_child(reset_dialog)
+	reset_dialog.popup_centered(Vector2i(530, 210))
+	reset_dialog.get_cancel_button().grab_focus()
+
+func _reset_records() -> void:
+	reset_dialog.queue_free()
+	if store.reset_power_records():
+		refresh()
+	else:
+		var error := AcceptDialog.new()
+		error.dialog_text = tr("ACTIVITY_SAVE_FAILED")
+		error.confirmed.connect(error.queue_free)
+		error.canceled.connect(error.queue_free)
+		add_child(error)
+		error.popup_centered()
 
 func _render(records: Dictionary) -> void:
 	for child in grid.get_children():

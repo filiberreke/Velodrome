@@ -25,14 +25,17 @@ func observe(entry: Dictionary, now: float) -> void:
 		next = {"id": id, "source": kind, "at": float(stamp) if Analysis.number(stamp) else 0.0,
 			"local_date": str(entry.get("started_local", "")).left(10), "curve": curve.duplicate()}
 	if next == previous: return
-	if not previous.is_empty():
-		activities.erase(id)
-		projections.erase(previous.source)
+	forget(id)
 	if next.is_empty(): return
 	activities[id] = next
 	var projection: Dictionary = projections.get(kind, {})
 	if _current(projection, now):
 		_consider(projection, next, now)
+
+func forget(id: String) -> void:
+	if not activities.has(id): return
+	projections.erase(activities[id].source)
+	activities.erase(id)
 
 func periods(kind: String, now: float) -> Array:
 	var projection: Dictionary = projections.get(kind, {})
