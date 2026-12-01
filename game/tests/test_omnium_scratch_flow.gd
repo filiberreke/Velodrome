@@ -20,9 +20,12 @@ func run() -> void:
 	var catalog := Catalog.new(); assert(catalog.load_catalog())
 	var human: Dictionary = page.player()
 	human.country = "netherlands"
-	var belgian: Dictionary = catalog.candidates([human], "women").filter(func(entry: Dictionary) -> bool: return entry.country == "belgium")[0]
+	var belgian: Dictionary = catalog.candidates([human], "women").filter(func(entry: Dictionary) -> bool: return entry.country == "belgium" and int(entry.slot) >= 100 and not entry.jersey.has("helmet_png"))[0]
 	var riders: Array[Dictionary] = [human, belgian]
-	riders.append_array(catalog.candidates(riders).slice(0, 6))
+	while riders.size() < 8:
+		var available: Array = catalog.candidates(riders).filter(func(entry: Dictionary) -> bool: return int(entry.slot) >= 100 and not entry.jersey.has("helmet_png"))
+		assert(not available.is_empty())
+		riders.append(available[0])
 	var helmet := "res://assets/riders/national_kits/belgium/helmet.png"
 	assert(game.player_appearance.resolve({}, "", "belgium").helmet_png == helmet)
 	assert(page.manager.create(riders, "women", 95, int(Time.get_unix_time_from_system())))

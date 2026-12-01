@@ -77,7 +77,7 @@ func refresh() -> void:
 		return
 	if not choosing_startlist: render_setup(); return
 	body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_CREATE_START_LIST_CHOOSE_YOUR_RIDER_SOURCE", 26))
-	if not draft.catalog.load_catalog(): body.add_child(menu.label(draft.catalog.error, 20)); return
+	if not draft.catalog.load_catalog(): body.add_child(menu.label(draft.catalog.error, 20))
 	for category in ["men", "women", "mixed"]:
 		button(String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_RANDOM_LIST")) + {"men":"mannen", "women":"vrouwen", "mixed":"gemengd"}[category], generate.bind(category))
 	button("OMNIUM_OMNIUM_PAGE_BUILD_YOUR_OWN", manual)
@@ -86,8 +86,14 @@ func refresh() -> void:
 
 func generate(category: String) -> void:
 	if roster_locked(): return
+	var human := player()
+	var count: int = mini(DEFAULT_RIDER_COUNT, draft.catalog.available_count(human, category))
+	if count < 8:
+		refresh()
+		body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_AT_LEAST_8_RIDERS_REQUIRED_PLAYER_7_OPPONENTS", 18))
+		return
 	var rng := RandomNumberGenerator.new(); rng.randomize()
-	draft.riders = draft.catalog.generate(player(), DEFAULT_RIDER_COUNT, category, rng)
+	draft.riders = draft.catalog.generate(human, count, category, rng)
 	editing = true; refresh()
 
 func manual() -> void:
