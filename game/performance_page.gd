@@ -210,8 +210,8 @@ func _load_filters(retain_filters: bool) -> void:
 		venues[venue] = Catalog.venue(venue) if not venue.is_empty() else tr("PERFORMANCE_UNKNOWN")
 		var difficulty := _difficulty(entry)
 		levels[difficulty] = _percent(difficulty) if difficulty != "" else tr("PERFORMANCE_UNKNOWN")
-		var source := Catalog.source(entry)
-		sources[source] = tr(Catalog.SOURCES[source])
+		var source := _filter_source(entry)
+		sources[source] = tr(Catalog.source_label(source))
 	_populate("type", types, retain_filters)
 	_populate("venue", venues, retain_filters)
 	_populate("difficulty", levels, retain_filters)
@@ -333,9 +333,12 @@ func _type(entry: Dictionary) -> String:
 	if entry.get("kind") == "race": return str(int(entry.get("race_mode", -1)))
 	return "omnium_warmup" if not str(entry.get("omnium_id", "")).is_empty() else entry.get("kind", "derny")
 
+func _filter_source(entry: Dictionary) -> String:
+	return Catalog.ride_source(entry) if section == "rides" else Catalog.source(entry)
+
 func _includes(entry: Dictionary) -> bool:
 	var values := {"type":_type(entry), "venue":str(entry.get("venue_id", "")),
-		"difficulty":_difficulty(entry), "source":Catalog.source(entry),
+		"difficulty":_difficulty(entry), "source":_filter_source(entry),
 		"context":"standalone" if str(entry.get("omnium_id", "")).is_empty() else "omnium"}
 	for key in filters:
 		if not filters[key].get_parent().visible: continue
@@ -460,7 +463,7 @@ func _ride_row(entry: Dictionary) -> void:
 	if level > 0: table.add_child(Intensity.meter(level, true))
 	else: _cell("—", false)
 	_cell(_measurement(summary, "tss", "RIDES_DECIMAL"), false, 1.0, true)
-	_cell(tr(Catalog.SOURCES[Catalog.source(entry)]), false, 1.0, false, 176)
+	_cell(tr(Catalog.source_label(Catalog.ride_source(entry))), false, 1.0, false, 176)
 	_activity_details_button(entry)
 
 func _measurement(summary: Dictionary, key: String, format: String, scale: float = 1.0) -> String:

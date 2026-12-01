@@ -1,17 +1,14 @@
 extends VBoxContainer
 
 const Analysis := preload("res://ride_analysis.gd")
-const Book := preload("res://ride_power_records.gd")
 const Style := preload("res://ride_analysis_theme.gd")
 const PowerCurve := preload("res://ride_power_curve.gd")
 const PERIOD_LABELS := ["POWER_RECORDS_ALL_TIME", "POWER_RECORDS_YEAR", "POWER_RECORDS_MONTH"]
 const PERIOD_COLORS := [Style.POWER, Style.SPEED, Style.HEART]
 const PERIOD_WIDTHS := [6.4, 4.1, 2.0]
-const SOURCE_LABELS := ["PERFORMANCE_PHYSICAL", "POWER_RECORDS_VIRTUAL"]
 
 var store
 var period: OptionButton
-var source: OptionButton
 var grid: GridContainer
 var status: Label
 var chart: PowerCurve
@@ -27,7 +24,6 @@ func _ready() -> void:
 	filters.add_theme_constant_override("h_separation", 12)
 	add_child(filters)
 	period = _filter(filters, "RidePowerRecordPeriod")
-	source = _filter(filters, "RidePowerRecordSource")
 	var reset := Button.new()
 	reset.name = "RidePowerRecordReset"
 	reset.text = "POWER_RECORDS_RESET"
@@ -99,12 +95,10 @@ func open(activity_store) -> void:
 	relocalize()
 
 func relocalize() -> void:
-	for item in [[period, PERIOD_LABELS], [source, SOURCE_LABELS]]:
-		var option: OptionButton = item[0]
-		var selected := maxi(0, option.selected)
-		option.clear()
-		for key in item[1]: option.add_item(tr(key))
-		option.select(selected)
+	var selected := maxi(0, period.selected)
+	period.clear()
+	for key in PERIOD_LABELS: period.add_item(tr(key))
+	period.select(selected)
 	refresh.call_deferred()
 
 func refresh() -> void:
@@ -112,8 +106,7 @@ func refresh() -> void:
 	var current := generation
 	if not is_visible_in_tree() or store == null: return
 	store.prepare_power_records()
-	var kind: String = Book.SOURCES[source.selected]
-	var pending: Array = store.pending_power_records.keys().filter(func(id): return store.pending_power_records[id] == kind)
+	var pending: Array = store.pending_power_records.keys()
 	if not pending.is_empty():
 		grid.hide()
 		chart_box.hide()
@@ -128,7 +121,7 @@ func refresh() -> void:
 				await get_tree().process_frame
 				frame_started = Time.get_ticks_usec()
 	if current != generation or not is_visible_in_tree() or is_queued_for_deletion(): return
-	var periods: Array = store.power_records.periods(kind, Time.get_unix_time_from_system())
+	var periods: Array = store.power_records.periods(Time.get_unix_time_from_system())
 	_render(periods[period.selected])
 	_render_chart(periods)
 

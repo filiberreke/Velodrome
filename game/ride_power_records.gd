@@ -1,49 +1,42 @@
 extends RefCounted
 
 const Analysis := preload("res://ride_analysis.gd")
-const SOURCES := ["physical", "virtual"]
 const DAYS := [0, 365, 30]
 const DAY_SECONDS := 86400
 
 var activities := {}
-var projections := {}
+var projection := {}
 
-static func source(entry: Dictionary) -> String:
-	if not entry.get("final", true) or not Analysis.measured_power(entry): return ""
-	return "virtual" if entry.get("trainer_virtual", false) else "physical"
+static func eligible(entry: Dictionary) -> bool:
+	return entry.get("final", true) and Analysis.measured_power(entry)
 
 func observe(entry: Dictionary, now: float) -> void:
 	var id: String = entry.id
 	var curve: Dictionary = entry.get("best_power_w", {})
-	var kind := source(entry)
 	var previous: Dictionary = activities.get(id, {})
 	var next := {}
-	if not kind.is_empty() and not curve.is_empty():
+	if eligible(entry) and not curve.is_empty():
 		var stamp: Variant = entry.get("ended_unix")
 		if not Analysis.number(stamp) or float(stamp) == 0.0:
 			stamp = entry.get("started_unix")
-		next = {"id": id, "source": kind, "at": float(stamp) if Analysis.number(stamp) else 0.0,
+		next = {"id": id, "at": float(stamp) if Analysis.number(stamp) else 0.0,
 			"local_date": str(entry.get("started_local", "")).left(10), "curve": curve.duplicate()}
 	if next == previous: return
 	forget(id)
 	if next.is_empty(): return
 	activities[id] = next
-	var projection: Dictionary = projections.get(kind, {})
 	if _current(projection, now):
 		_consider(projection, next, now)
 
 func forget(id: String) -> void:
 	if not activities.has(id): return
-	projections.erase(activities[id].source)
+	projection.clear()
 	activities.erase(id)
 
-func periods(kind: String, now: float) -> Array:
-	var projection: Dictionary = projections.get(kind, {})
+func periods(now: float) -> Array:
 	if not _current(projection, now):
 		projection = {"as_of": now, "expires": INF, "periods": [{}, {}, {}]}
-		for activity in activities.values():
-			if activity.source == kind: _consider(projection, activity, now)
-		projections[kind] = projection
+		for activity in activities.values(): _consider(projection, activity, now)
 	return projection.periods
 
 static func _current(projection: Dictionary, now: float) -> bool:
