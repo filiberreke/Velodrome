@@ -4355,12 +4355,10 @@ func _start_strava_upload() -> void:
 		if not ride_activity_saved.is_empty():
 			var uploads := get_node("/root/ActivityUploads")
 			var entry: Dictionary = uploads.store.load_activity(ride_activity_saved)
-			if entry.get("status") == "unavailable":
-				_on_strava_status(tr("ACTIVITY_UNAVAILABLE"))
-				return
-			if entry.get("status") in ["pending", "retry", "failed"] and str(entry.get("upload_id", "")).is_empty():
+			if entry.get("status") in ["pending", "retry", "failed", "unavailable"] and str(entry.get("upload_id", "")).is_empty():
 				entry.title = strava_desired_title; entry.description = strava_desired_description
-				uploads.store.save(entry)
+				if not uploads.store.save(entry):
+					_on_strava_status(tr("ACTIVITY_SAVE_FAILED")); return
 			uploads.request_upload(ride_activity_saved)
 		return
 	# Strava needs FIT bytes, not a permanent copy in Windows Downloads.
@@ -4731,6 +4729,7 @@ func _upload_training(activity: Dictionary) -> void:
 		var uploads := get_node("/root/ActivityUploads")
 		var id: String = uploads.capture_training(activity)
 		if not id.is_empty(): uploads.request_upload(id)
+		else: uploads.status_changed.emit(tr("ACTIVITY_SAVE_FAILED"))
 		return
 	var page = setup_panel.ftp_page if activity.get("kind","") == "ftp_test" else setup_panel.derny_page if activity.get("kind","derny") == "derny" else setup_panel.exercise_page
 	if strava_client.working:

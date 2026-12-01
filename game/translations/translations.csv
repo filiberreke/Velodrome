@@ -1631,3 +1631,5 @@ Je activiteiten en exports blijven bewaard."
 "RIDES_TSS_COVERAGE","TSS available for %d/%d rides","TSS beschikbaar voor %d/%d ritten"
 "RIDES_INTENSITY_SCORE","%d/5","%d/5"
 "RIDES_TRENDS","Ride traces","Meetreeksen tijdens de rit"
+
+ACTIVITY_UPLOAD_QUEUED,Queued for Strava upload…,Klaar voor upload naar Strava…

@@ -489,6 +489,7 @@ func _percent(value: Variant) -> String:
 
 func _status(entry: Dictionary) -> String:
 	if entry.get("needs_auth", false): return tr("ACTIVITY_RECONNECT")
+	if entry.get("status") == "unavailable" and uploads.can_upload(entry): return tr("ACTIVITY_PENDING")
 	return tr("ACTIVITY_" + str(entry.get("status", "unavailable")).to_upper())
 
 func _training_title(entry: Dictionary) -> String:

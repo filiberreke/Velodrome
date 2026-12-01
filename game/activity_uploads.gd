@@ -156,16 +156,27 @@ func finish_race(id: String, result: Dictionary, description: String) -> bool:
 	entry.description = description
 	return _checkpoint(entry)
 
+func can_upload(entry: Dictionary) -> bool:
+	return not entry.is_empty() and not entry.get("demo", false) and entry.get("final", true) and entry.get("status") != "uploaded" and FileAccess.file_exists(store.path(str(entry.get("id", "")), "fit"))
+
 func request_upload(id: String) -> void:
 	var entry := store.load_activity(id)
-	if entry.is_empty() or entry.status in ["uploaded", "unavailable"] or manual.has(id): return
-	if not FileAccess.file_exists(store.path(id, "fit")): return
-	if busy and client.upload_path == store.path(id, "fit"): return
+	if entry.get("status") == "uploaded":
+		status_changed.emit(tr("ACTIVITY_UPLOADED")); return
+	if not can_upload(entry):
+		status_changed.emit(tr("ACTIVITY_NO_DATA") if entry.is_empty() or not FileAccess.file_exists(store.path(id, "fit")) else tr("ACTIVITY_UNAVAILABLE")); return
+	if manual.has(id):
+		status_changed.emit(tr("ACTIVITY_UPLOAD_QUEUED")); return
+	if busy and client.upload_path == store.path(id, "fit"):
+		status_changed.emit(tr("ACTIVITY_UPLOADING")); return
+	# A saved FIT can be uploaded explicitly even when excluded from auto-upload.
+	if entry.status == "unavailable": entry.status = "pending"
 	entry["manual_upload"] = true
 	if not store.save(entry):
 		status_changed.emit(tr("ACTIVITY_SAVE_FAILED")); return
 	manual.append(id)
 	changed.emit(id)
+	status_changed.emit(tr("ACTIVITY_UPLOAD_QUEUED"))
 	if not client.has_account() or entry.get("needs_auth", false): client.reconnect()
 	elapsed = 60.0
 
