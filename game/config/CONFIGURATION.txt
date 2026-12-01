@@ -160,6 +160,8 @@ bevestigen van de startlijst. Na de start gebruikt elke rit dezelfde
 snapshot. Bij een ouder actief omnium zonder speleroutfit wordt de
 huidige outfit bij de eerstvolgende geldige start eenmalig toegevoegd,
 met behoud van de naam, nationaliteit, tegenstanders en resultaten.
+Met Wedstrijd opnieuw rijden gebruikt ook een losse wedstrijd de avatar
+uit de oorspronkelijke wedstrijdopstelling.
 
 Records
 -------

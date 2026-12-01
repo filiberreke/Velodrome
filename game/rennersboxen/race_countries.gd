@@ -20,8 +20,7 @@ static func from_kit(config: Dictionary) -> String:
 
 static func configured_country(game: Node, index: int) -> String:
 	var identities: Array = game.get("rider_identities")
-	var omnium = game.get("omnium_race")
-	if index < identities.size() and (index > 0 or (omnium != null and omnium.enabled())):
+	if index < identities.size():
 		var identity := valid_country(String(identities[index].get("country", "")))
 		if not identity.is_empty(): return identity
 	var kits: Array = game.get("rider_kits")

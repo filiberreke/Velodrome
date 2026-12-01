@@ -3128,7 +3128,8 @@ func _grab_finish_photo() -> void:
 			stadium_screen.scoreboard.show_elimination_photo(finish_photo_rect.texture, 5.0)
 
 func _active_player_name() -> String:
-	if omnium_race.enabled() and not rider_names.is_empty(): return rider_names[0]
+	if (start_state != "SETUP" or _restarting_event or omnium_race.enabled()) and not rider_names.is_empty():
+		return rider_names[0]
 	return player_display_name
 
 func _rider_name(index: int) -> String:

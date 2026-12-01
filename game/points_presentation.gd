@@ -45,7 +45,7 @@ static func results(game) -> void:
 		row.tooltip_text = String(TranslationServer.translate("POINTS_SPRINT_DETAILS_RIDER")) + game._rider_name(id)
 		var cells := HBoxContainer.new(); cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(cells); cells.position = Vector2(12,12)
-		for field in [[str(rank+1),45],[game._rider_name(id) + (" · " + game.tr("RECORDS_YOU").to_upper() if id == 0 and game.player_display_name != "JIJ" else ""),270],[str(sprint_total),130],["%+d" % lap_points,160],[str(jury.points[id])+" pt    +",130]]:
+		for field in [[str(rank+1),45],[game._rider_name(id) + (" · " + game.tr("RECORDS_YOU").to_upper() if id == 0 and game._active_player_name() != "JIJ" else ""),270],[str(sprint_total),130],["%+d" % lap_points,160],[str(jury.points[id])+" pt    +",130]]:
 			var value := Label.new(); value.text = field[0]; value.custom_minimum_size.x = field[1]
 			value.add_theme_font_size_override("font_size",21);value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cells.add_child(value)
