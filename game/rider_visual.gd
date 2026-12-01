@@ -133,12 +133,7 @@ func _apply_rider_profile(index: int) -> void:
 	if body == null or body.mesh == null:
 		push_warning("Velodrome rider: Rider mesh niet gevonden; geen profiel")
 		return
-	# Morph the body mesh alone: keep the existing rig, pedals and hands aligned.
-	for shape_index in range(body.mesh.get_blend_shape_count()):
-		var shape_name: String = String(body.mesh.get_blend_shape_name(shape_index))
-		var profile_key: int = SHAPE_KEYS.find(shape_name)
-		if profile_key >= 0:
-			body.set_blend_shape_value(shape_index, clampf(float((get_meta("body_shapes", {}) as Dictionary).get(shape_name, _profile_shape(index, profile_key))), -1.0, 1.0))
+	_update_body_shapes(body, index, get_meta("body_shapes", {}))
 	# Independent material overrides on every instance. Neither mutate shared
 	# GLB materials nor tint skin, chain, tires, visor or other bike parts.
 	var palettes: Array[Dictionary] = [
@@ -149,6 +144,17 @@ func _apply_rider_profile(index: int) -> void:
 	]
 	_apply_palette_to_mesh(body, palettes[clampi(int(get_meta("appearance_profile",index)),0,3)])
 	print("Velodrome rider: profiel ", index, " morphs ", RIDER_SHAPES[index])
+
+func apply_body_shapes(shapes: Dictionary) -> void:
+	if body_mesh != null: _update_body_shapes(body_mesh, int(get_meta("rider_index", 0)), shapes)
+
+func _update_body_shapes(body: MeshInstance3D, index: int, shapes: Dictionary) -> void:
+	# Keep the rig, pedals and hands aligned while adjusting the body mesh.
+	for shape_index in range(body.mesh.get_blend_shape_count()):
+		var shape_name := String(body.mesh.get_blend_shape_name(shape_index))
+		var profile_key := SHAPE_KEYS.find(shape_name)
+		if profile_key >= 0:
+			body.set_blend_shape_value(shape_index, clampf(float(shapes.get(shape_name, _profile_shape(index, profile_key))), -1.0, 1.0))
 
 func _apply_palette_to_mesh(mesh_node: MeshInstance3D, palette: Dictionary) -> void:
 	if mesh_node.mesh == null:
@@ -491,9 +497,9 @@ func set_hair_style(style: String) -> bool:
 
 func set_hair_color(value: String) -> bool:
 	var key := value.strip_edges().to_lower()
-	if key.is_empty(): return true
 	var colour: Color
-	if HAIR_COLORS.has(key):
+	if key.is_empty(): colour = Color.WHITE
+	elif HAIR_COLORS.has(key):
 		colour = HAIR_COLORS[key]
 	elif key.is_valid_html_color():
 		colour = Color.html(key)
@@ -507,8 +513,10 @@ func set_hair_color(value: String) -> bool:
 		for surface in range(node.mesh.get_surface_count()):
 			var src := node.mesh.surface_get_material(surface) as StandardMaterial3D
 			if src != null and src.resource_name.to_lower().begins_with("hair"):
-				var tinted := src.duplicate() as StandardMaterial3D
-				tinted.albedo_color = colour
+				var tinted: StandardMaterial3D = null
+				if not key.is_empty():
+					tinted = src.duplicate() as StandardMaterial3D
+					tinted.albedo_color = colour
 				node.set_surface_override_material(surface, tinted)
 				found = true
 	if found: hair_color = key

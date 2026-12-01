@@ -129,20 +129,14 @@ func _load_rider_profile() -> void:
 	var cfg := ConfigFile.new()
 	if preload("res://config_paths.gd").load_user(cfg, "rider_profile.cfg") != OK:
 		return
-	get_parent().set("player_display_name", str(cfg.get_value("rider", "name", "JIJ")).strip_edges())
-	if str(get_parent().get("player_display_name")).is_empty():
-		get_parent().set("player_display_name", "JIJ")
 	get_parent().set("player_weight_kg", clampf(float(cfg.get_value("rider", "weight_kg", 75.0)), 35.0, 180.0))
 
 func _save_rider_profile() -> void:
-	var name_text := rider_name_input.text.strip_edges()
-	get_parent().set("player_display_name", name_text if not name_text.is_empty() else "JIJ")
 	get_parent().set("player_weight_kg", rider_weight_input.value)
 	var cfg := ConfigFile.new()
 	preload("res://config_paths.gd").load_user(cfg,"rider_profile.cfg")
 	if rider_ftp_input != null: cfg.set_value("rider","ftp_w",roundi(rider_ftp_input.value))
 	cfg.set_value("rider", "hr_max_bpm", roundi(rider_max_hr_input.value))
-	cfg.set_value("rider", "name", get_parent().get("player_display_name"))
 	cfg.set_value("rider", "weight_kg", get_parent().get("player_weight_kg"))
 	cfg.save(preload("res://config_paths.gd").user_path("rider_profile.cfg"))
 
@@ -238,7 +232,7 @@ func _build_menu() -> void:
 	box.add_child(name_label)
 	rider_name_input = LineEdit.new()
 	rider_name_input.text = str(get_parent().get("player_display_name"))
-	rider_name_input.max_length = 22
+	rider_name_input.max_length = 64
 	box.add_child(rider_name_input)
 	var weight_label := Label.new()
 	weight_label.text = "DISPLAY_SETTINGS_RIDER_WEIGHT_KG"
@@ -589,7 +583,7 @@ func _close_settings() -> void:
 		get_parent().bridge_devices.open_page()
 
 func _on_apply() -> void:
-	var error: Error = appearance.save_choices(_choice_id(suit_choice), _choice_id(helmet_choice), _choice_id(visor_choice))
+	var error: Error = appearance.save_choices(_choice_id(suit_choice), _choice_id(helmet_choice), _choice_id(visor_choice), rider_name_input.text)
 	if error != OK:
 		appearance_tabs.current_tab = 0
 		appearance_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"

@@ -35,7 +35,11 @@ static func user_path(name: String) -> String:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://config"))
 	return path
 
+static func resolve_user(name: String) -> String:
+	var path := "user://config/" + name
+	return path if FileAccess.file_exists(path) else "user://" + name
+
 static func load_user(cfg: ConfigFile, name: String) -> Error:
 	cfg.clear()
-	var path := user_path(name)
-	return cfg.load(path if FileAccess.file_exists(path) else "user://" + name)
+	user_path(name)
+	return cfg.load(resolve_user(name))

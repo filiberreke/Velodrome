@@ -28,26 +28,15 @@ static func configured_country(game: Node, index: int) -> String:
 	if index > 0 and index < kits.size():
 		var selected := from_kit(kits[index])
 		if not selected.is_empty(): return selected
-	var kit: Dictionary = {}
-	if index == 0 and bool(game.get("rider_config_ready")):
-		var config: ConfigFile = game.get("rider_config")
-		for key in ["country", "country_kit", "skinsuit_png"]:
-			kit[key] = config.get_value("player", key, "")
-	if index==0:
-		var appearance: RefCounted = game.get("player_appearance")
-		# The selected player outfit takes priority over personal config defaults.
-		var resolved: Dictionary = appearance.resolve(game.call("get_player_appearance_base"))
-		var selected := from_kit(resolved)
-		if not selected.is_empty():return selected
-	# For an AI, prefer explicit nationality, then the actually applied visual kit.
-	var explicit := valid_country(String(kit.get("country","")))
-	if not explicit.is_empty():return explicit
+	if index == 0:
+		var selected := from_kit(game.call("get_player_appearance_base"))
+		if not selected.is_empty(): return selected
 	var bikes: Array = game.get("bikes")
 	if index<bikes.size() and is_instance_valid(bikes[index]) and bikes[index].get_child_count()>0:
 		var visual: Node = bikes[index].get_child(0)
 		var actual := from_kit({"skinsuit_png":visual.get("skinsuit_png"),"country_kit":visual.get("country_kit")})
 		if not actual.is_empty():return actual
-	return from_kit(kit)
+	return ""
 
 static func roster(game: Node) -> Dictionary:
 	var player := configured_country(game,0)

@@ -1,7 +1,6 @@
 extends VBoxContainer
 const Style := preload("res://menu_theme.gd")
 const Formats := preload("res://omnium/omnium_formats.gd")
-const Countries := preload("res://rennersboxen/race_countries.gd")
 const DEFAULT_RIDER_COUNT := 16
 const CATEGORY_LABELS := {
 	"men": "OMNIUM_CATEGORY_MEN",
@@ -51,9 +50,7 @@ func button(text: String, action: Callable, parent: Node = null) -> Button:
 func player() -> Dictionary:
 	var game = menu.get_parent()
 	while game != null and not game.has_method("get_player_appearance_base"): game = game.get_parent()
-	var country := Countries.from_kit(game.player_appearance.resolve(game.get_player_appearance_base()))
-	if country.is_empty(): country = String(Countries.roster(game).player)
-	return {"id":"player", "name":game.player_display_name, "country":country, "profile":0, "is_player":true}
+	return game.player_avatar_entry()
 
 func refresh() -> void:
 	clear_body()

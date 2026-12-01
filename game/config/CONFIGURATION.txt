@@ -126,6 +126,31 @@ Zes optionele vormvelden:
 Waarden liggen tussen -1.0 en 1.0; ontbrekende velden behouden het huidige
 profiellichaam. Dit verandert alleen het uiterlijk, niet massa of luchtweerstand.
 
+Spelersprofiel
+--------------
+Het avatarprofiel staat in user://config/player_appearance.cfg onder
+[avatar]. De naam uit het oude rider_profile.cfg heeft bij de eerste
+migratie voorrang op [player]. Een oude keuze voor pak, helm of vizier
+in player_appearance.cfg heeft voorrang op het overeenkomstige outfitveld
+uit [player]. Naam, land en categorie uit [rider] worden meegenomen als
+daar een waarde staat. Bij ontbrekend land gebruikt het spel de oude
+outfit om het land af te leiden, met België als standaard. Na migratie
+is [avatar] de bron voor deze waarden. [player] en rider_profile.cfg
+blijven behouden. De oorspronkelijke appearance-CFG blijft beschikbaar
+als .pre-avatar.bak als het spel die bij de migratie uitbreidt.
+Bij verdere opslag blijft de vorige versie bewaard als .bak.
+
+Gewicht, FTP en maximale hartslag staan nog in rider_profile.cfg.
+Lichaamsvormen zijn cosmetisch. Individuele en ploegenachtervolging en
+tijdritten met de achtervolgingsfiets gebruiken het bestaande pursuit-model.
+Het vrouwelijke baanmodel, inclusief haar, wordt in andere races gebruikt.
+
+Een omnium bewaart naam, land, outfit en lichaamsvormen bij het
+bevestigen van de startlijst. Na de start gebruikt elke rit dezelfde
+snapshot. Bij een ouder actief omnium zonder speleroutfit wordt de
+huidige outfit bij de eerstvolgende geldige start eenmalig toegevoegd,
+met behoud van de naam, nationaliteit, tegenstanders en resultaten.
+
 Records
 -------
 Optionele opgegeven tijden in seconden:

@@ -47,10 +47,18 @@ func check_deadline(now: int) -> bool:
 	if deadline() > 0 and now > deadline(): return archive("expired", deadline())
 	return true
 
-func begin_attempt(now: int) -> Dictionary:
+func begin_attempt(now: int, avatar: Dictionary = {}) -> Dictionary:
 	if not check_deadline(now) or state.active.is_empty(): return {}
 	if state.active.riders.size() < 8 or state.active.riders.size() > 24: return {}
 	var next := state.duplicate(true)
+	if not avatar.is_empty():
+		for rider in next.active.riders:
+			if not rider.get("is_player", false) or rider.has("jersey"): continue
+			var outfit: Dictionary = avatar.jersey.duplicate(true)
+			outfit["country"] = rider.country
+			rider["jersey"] = outfit
+			rider["morphs"] = avatar.morphs.duplicate(true)
+			rider["category"] = avatar.category
 	if int(next.active.started) == 0: next.active.started = now
 	next.active.last_seen = now
 	var attempt := {"id":str(now) + "_" + str(Time.get_ticks_usec()), "discipline":Formats.DISCIPLINES[next.active.results.size()], "started":now}
