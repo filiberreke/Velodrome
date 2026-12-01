@@ -29,6 +29,10 @@ Start-Velodrome.cmd; het maakt alleen nog ontbrekende bestanden aan.
 Bewerk config/*.cfg, niet defaults/*.cfg.
 Rechtstreeks Velodrome.exe starten slaat het aanmaken van voorbeelden over.
 
+Open Configuratie → Mijn renner om je avatar te bewerken. Het profiel wordt
+bewaard in player_appearance.cfg in de gebruikersmap. In defaults/ staat
+player_appearance.example.cfg ter referentie.
+
 OAuth-tokens en opgeslagen instellingen blijven in de Godot-gebruikersmap:
 %APPDATA%/Godot/app_userdata/Velodrome 250 - Sprint Beta/config/
 De demo levert geen tokens, persoonlijke gegevens of bestaande records mee.

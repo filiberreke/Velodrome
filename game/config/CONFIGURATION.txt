@@ -128,6 +128,16 @@ profiellichaam. Dit verandert alleen het uiterlijk, niet massa of luchtweerstand
 
 Spelersprofiel
 --------------
+Open Configuratie → Mijn renner. Sleep over de preview of gebruik de
+draaibalk en de drie cameraknoppen om de renner en fiets te bekijken.
+Met pijlen of de Zwift Ride blader je door de velden. Links en rechts
+passen een geselecteerde optie of schuifbalk aan. Gebruik Opslaan om de
+wijzigingen toe te passen, Annuleren om ze weg te doen, of Standaard
+herstellen om een standaardprofiel klaar te zetten. Bevestig dat met
+Opslaan. Gebruik voor eigen outfits een geldig .png-bestand. Een pad
+kan absoluut zijn of beginnen met res:// of user://.
+
+Zie player_appearance.example.cfg voor de velden en standaardwaarden.
 Het avatarprofiel staat in user://config/player_appearance.cfg onder
 [avatar]. De naam uit het oude rider_profile.cfg heeft bij de eerste
 migratie voorrang op [player]. Een oude keuze voor pak, helm of vizier
