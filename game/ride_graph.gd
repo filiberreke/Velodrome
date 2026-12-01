@@ -106,13 +106,6 @@ func zoom_selection() -> void:
 		view = selected
 		_invalidate()
 
-func select_time_range(start: float, end: float) -> void:
-	set_axis(false)
-	if axis.size() < 2: return
-	var origin := Metrics._sample_seconds(samples[0])
-	_select(clampf(start - origin, 0, axis[-1]), clampf(end - origin, 0, axis[-1]))
-	zoom_selection()
-
 func _plot_width() -> float:
 	return maxf(1.0, size.x - LABEL_RAIL - SCALE_RAIL)
 
@@ -210,7 +203,7 @@ func _build() -> void:
 			if values[i] != null: maximum = maxf(maximum, float(values[i]))
 		var paths := []
 		var points := PackedVector2Array()
-		var ceiling := _axis_ceiling(maximum)
+		var ceiling := axis_ceiling(maximum)
 		var min_step := maxi(1, ceili(float(last - first) / maxf(1, size.x * 2.0)))
 		for i in range(first, last):
 			if values[i] == null or (i > first and Metrics._sample_seconds(samples[i]) - Metrics._sample_seconds(samples[i - 1]) > 2.0):
@@ -221,7 +214,7 @@ func _build() -> void:
 		if not points.is_empty(): paths.append(points)
 		traces[index] = {"paths":paths, "scale":ceiling, "values":values}
 
-static func _axis_ceiling(maximum: float) -> float:
+static func axis_ceiling(maximum: float) -> float:
 	if maximum <= 0.0: return 2.0
 	var half := maximum / 2.0
 	var magnitude := pow(10.0, floorf(log(half) / log(10.0)))

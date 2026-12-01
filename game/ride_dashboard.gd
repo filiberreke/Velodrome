@@ -8,6 +8,7 @@ const Metrics := preload("res://activity_metrics.gd")
 const PowerCurve := preload("res://ride_power_curve.gd")
 const PowerRose := preload("res://ride_power_rose.gd")
 const Graph := preload("res://ride_graph.gd")
+const LapGraph := preload("res://ride_lap_graph.gd")
 const Intensity := preload("res://workout_intensity.gd")
 const TIME := "HISTORY_DURATION"
 const TABS := ["RIDES_OVERVIEW", "RIDES_ANALYSIS", "PERFORMANCE_POWER", "RIDES_LAPS"]
@@ -27,7 +28,6 @@ var tabs: Array[VBoxContainer] = []
 var built := {}
 var active_tab := 0
 var result_text := ""
-var analysis_graph: Control
 
 static func format_value(data: Dictionary, key: String, format: String, scale: float = 1.0) -> String:
 	var reading: Variant = data.get(key)
@@ -120,7 +120,6 @@ func _overview(body: VBoxContainer) -> void:
 func _analysis(body: VBoxContainer) -> void:
 	if not samples.is_empty() and Graph.SERIES.any(func(series): return data.has("max_" + series[0])):
 		var graph := Graph.new()
-		analysis_graph = graph
 		graph.name = "RideGraph"
 		graph.setup(samples)
 		var controls := HFlowContainer.new()
@@ -131,10 +130,7 @@ func _analysis(body: VBoxContainer) -> void:
 		body.add_child(toggles)
 		for index in range(Graph.SERIES.size()):
 			var series: Array = Graph.SERIES[index]
-			var toggle := CheckButton.new()
-			toggle.text = series[1]
-			toggle.add_theme_color_override("font_color", series[3])
-			toggle.add_theme_color_override("font_pressed_color", series[3])
+			var toggle := _series_toggle(series)
 			toggle.disabled = not data.has("max_" + series[0])
 			toggle.button_pressed = not toggle.disabled
 			graph.set_series(index, not toggle.disabled)
@@ -389,25 +385,66 @@ func _laps(body: VBoxContainer) -> void:
 	if laps.is_empty():
 		body.add_child(_label("RIDES_NO_LAPS", 18, Style.MUTED))
 		return
+	_lap_inspector(body, laps)
+
+func _lap_inspector(body: VBoxContainer, laps: Array) -> void:
+	var layout := HFlowContainer.new()
+	layout.add_theme_constant_override("h_separation", 24)
+	layout.add_theme_constant_override("v_separation", 16)
+	body.add_child(layout)
+	var list := ScrollContainer.new()
+	list.custom_minimum_size = Vector2(560, 382)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.follow_focus = true
+	layout.add_child(list)
 	var table := GridContainer.new()
+	table.name = "RideLapList"
 	table.columns = 5
-	table.add_theme_constant_override("h_separation", 22)
-	table.add_theme_constant_override("v_separation", 7)
-	body.add_child(table)
+	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table.add_theme_constant_override("h_separation", 14)
+	table.add_theme_constant_override("v_separation", 6)
+	list.add_child(table)
+	var inspector := VBoxContainer.new()
+	inspector.custom_minimum_size.x = 520
+	inspector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inspector.size_flags_stretch_ratio = 1.65
+	layout.add_child(inspector)
+	var heading := _label("", 22)
+	heading.name = "RideLapTitle"
+	inspector.add_child(heading)
+	var graph := LapGraph.new()
+	graph.name = "RideLapGraph"
+	inspector.add_child(graph)
+	graph.setup(samples)
+	var empty := _label("RIDES_NO_LAP_MEASUREMENTS", 17, Style.MUTED)
+	inspector.add_child(empty)
+	var legend := HFlowContainer.new()
+	legend.name = "RideLapLegend"
+	legend.add_theme_constant_override("h_separation", 10)
+	inspector.add_child(legend)
+	for index in range(Graph.SERIES.size()):
+		var toggle := _series_toggle(Graph.SERIES[index])
+		toggle.button_pressed = true
+		toggle.toggled.connect(func(visible): graph.set_series(index, visible))
+		legend.add_child(toggle)
 	for key in ["RIDES_LAP", TIME, "PERFORMANCE_SPEED", "PERFORMANCE_POWER", "PERFORMANCE_HEART_RATE"]:
-		table.add_child(_label(tr(key).to_upper(), 14, Style.MUTED))
+		var caption := _label(tr(key).to_upper(), 14, Style.MUTED)
+		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+		table.add_child(caption)
+	var group := ButtonGroup.new()
 	for i in range(laps.size()):
 		var lap: Dictionary = laps[i]
-		var number := str(i + 1)
-		if lap.has("start_s") and samples.size() >= 2:
-			var button := _button(table, number + "  →", _inspect_lap.bind(lap))
-			Style.quiet_button(button)
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.tooltip_text = "RIDES_ANALYSE_LAP"
-		else:
-			var cell := _label(number, 16)
-			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			table.add_child(cell)
+		var show_lap := _inspect_lap.bind(i + 1, lap, graph, heading, empty, legend)
+		var button := _button(table, str(i + 1), show_lap)
+		Style.quiet_button(button)
+		button.toggle_mode = true
+		button.button_group = group
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.tooltip_text = "RIDES_ANALYSE_LAP"
+		if i == 0:
+			button.set_pressed_no_signal(true)
+			show_lap.call()
 		for reading in [Catalog.record_value("finish_seconds", lap.seconds),
 			format_value(lap, "game_speed_kmh", "PERFORMANCE_KMH"),
 			format_value(lap, "power_w", "PERFORMANCE_WATTS"), format_value(lap, "heart_rate_bpm", "PERFORMANCE_BPM")]:
@@ -416,11 +453,25 @@ func _laps(body: VBoxContainer) -> void:
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			table.add_child(label)
 
-func _inspect_lap(lap: Dictionary) -> void:
-	_open_tab(1)
-	if is_instance_valid(analysis_graph):
-		analysis_graph.select_time_range(lap.start_s, lap.end_s)
-		analysis_graph.grab_focus()
+func _inspect_lap(number: int, lap: Dictionary, graph: LapGraph, heading: Label, empty: Label, legend: HFlowContainer) -> void:
+	heading.text = tr("RIDES_LAP_TITLE") % [number, Catalog.record_value("finish_seconds", lap.seconds)]
+	var has_measurements := graph.set_lap(float(lap.get("start_s", 0)), float(lap.get("end_s", 0)))
+	graph.visible = has_measurements
+	empty.visible = not has_measurements
+	legend.visible = has_measurements
+	for index in range(Graph.SERIES.size()):
+		var toggle: CheckButton = legend.get_child(index)
+		var series: Array = Graph.SERIES[index]
+		var scale := graph.series_scale(index)
+		toggle.disabled = scale <= 0.0
+		toggle.text = tr("RIDES_LAP_SERIES_SCALE") % [tr(series[1]), String.num(scale, 2).trim_suffix(".0"), tr(series[2])] if scale > 0 else tr(series[1])
+
+func _series_toggle(series: Array) -> CheckButton:
+	var toggle := CheckButton.new()
+	toggle.text = series[1]
+	toggle.add_theme_color_override("font_color", series[3])
+	toggle.add_theme_color_override("font_pressed_color", series[3])
+	return toggle
 
 func _metric_band(body: Node, metrics: Array) -> void:
 	var row := HFlowContainer.new()
