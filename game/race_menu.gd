@@ -198,7 +198,8 @@ func _ready() -> void:
 	page_title.add_theme_font_override("font", MenuStyle.heading())
 	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(page_title)
-	breadcrumb = label("MENU_01_RACE_MODE_02_SETTINGS", 18, MUTED)
+	breadcrumb = label("", 18, MUTED)
+	breadcrumb.hide()
 	breadcrumb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.add_child(breadcrumb)
 	choice_page = VBoxContainer.new()
@@ -384,7 +385,6 @@ func _build_performance(layout: VBoxContainer) -> void:
 		sheet.add_theme_stylebox_override("panel", analytics_sheet if active else original_sheet)
 		page_title.add_theme_font_override("font", analytics.strong() if active else MenuStyle.heading())
 		page_title.add_theme_color_override("font_color", analytics.INK if active else INK)
-		breadcrumb.visible = not active
 		footer_label.add_theme_color_override("font_color", analytics.MUTED if active else MUTED))
 
 func show_performance() -> void:
@@ -687,6 +687,10 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	for node in [hub_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]: node.hide()
 
+func set_breadcrumb(caption: String) -> void:
+	breadcrumb.text = caption
+	breadcrumb.visible = not caption.is_empty()
+
 func _show_section(index: int, caption: String, node: Control) -> void:
 	if madison_page.scene != null and madison_page.scene.active: _madison_environment(false)
 	if derny_page.scene != null and derny_page.scene.active: _piste_environment(false)
@@ -698,7 +702,7 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	page = index
 	page_title.add_theme_font_size_override("font_size", 44)
 	page_title.text = caption
-	breadcrumb.text = "Velodrome v0.2"
+	set_breadcrumb("")
 	footer_label.show()
 	node.show()
 	var candidates: Array[Control] = preload("res://ride_navigation.gd").controls(node)
@@ -1084,7 +1088,7 @@ func show_choices() -> void:
 	page_title.text = "RACE_MENU_CHOOSE_YOUR_RACE"
 	choice_page.show()
 	settings_page.hide()
-	breadcrumb.text = "MENU_01_RACE_MODE_02_SETTINGS"
+	set_breadcrumb("MENU_01_RACE_MODE_02_SETTINGS")
 	if not cards.is_empty():
 		cards[selected].grab_focus.call_deferred()
 
@@ -1101,7 +1105,7 @@ func select_mode(index: int) -> void:
 	page_title.text = "RACE_MENU_CONFIGURE_YOUR_RACE"
 	choice_page.hide()
 	settings_page.show()
-	breadcrumb.text = "MENU_01_RACE_MODE_02_SETTINGS"
+	set_breadcrumb("MENU_01_RACE_MODE_02_SETTINGS")
 	selected_title.text = MODES[selected]["title"]
 	selected_description.text = MODES[selected]["detail"]
 	selected_art.texture = previews[selected].get_texture()
@@ -1275,7 +1279,7 @@ func show_startlist() -> void:
 	pursuit_flow.hide()
 	footer_label.hide()
 	page_title.text = "RACE_MENU_YOUR_START_LIST"
-	breadcrumb.text = "MENU_01_RACE_SETTINGS_02_START_LIST"
+	set_breadcrumb("MENU_01_RACE_SETTINGS_02_START_LIST")
 	startlist_page.begin()
 
 func _save_difficulty(key: String, value: Variant) -> void:

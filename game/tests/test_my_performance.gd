@@ -203,14 +203,18 @@ func run() -> void:
 	var rides_tile: Button = menu.hub_page.find_child("MENU_MY_RIDES", true, false)
 	check(menu.hub_page.find_child("MENU_PALMARE_S", true, false) == null, "Palmarès tile removed")
 	check(performance_tile != null and performance_tile.get_index() == 1, "My Performance occupies the Palmarès slot")
-	check(rides_tile != null and rides_tile.get_index() == 2, "My Rides keeps its original slot")
+	check(rides_tile != null and rides_tile.get_index() == 2 and rides_tile.tooltip_text.begins_with("My Activities"),
+		"My Activities keeps its original slot and uses its new name")
+	check(not menu.breadcrumb.visible, "The main menu has no version breadcrumb")
 	await capture("01-main-menu")
 	rides_tile.pressed.emit()
 	var page = menu.performance_page
-	check(page.visible and page.section == "rides" and page.table.columns == 10, "My Rides opens with measurement, intensity and TSS columns")
+	check(page.visible and page.section == "rides" and page.table.columns == 10, "My Activities opens with measurement, intensity and TSS columns")
+	check(TranslationServer.translate(menu.page_title.text) == "My Activities" and not menu.breadcrumb.visible,
+		"The activity overview shows its new title without a version breadcrumb")
 	check(page.entries.any(func(entry): return entry.get("kind") == "erg_workout")
 		and page.entries.any(func(entry): return entry.get("kind") == "free_ride")
-		and page.entries.any(func(entry): return entry.get("kind") == "race"), "My Rides includes ERG, track and race activities")
+		and page.entries.any(func(entry): return entry.get("kind") == "race"), "My Activities includes ERG, track and race activities")
 	check(page.table.get_child(12).text == "12.00 km" and page.table.get_child(14).text == "400 W"
 		and page.table.get_child(15).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
 	var level := int(uploads.store.analysis_for(measured).intensity)
@@ -239,6 +243,7 @@ func run() -> void:
 	await capture("08-my-rides")
 	page.table.get_child(19).pressed.emit()
 	check(page.dashboard.active_tab == 0, "Ride row opens Overview")
+	check(TranslationServer.translate(page.back_button.text) == "← My Activities", "The detail back button uses the new name")
 	var overview_meter := page.dashboard.find_child("IntensityMeter", true, false) as TextureRect
 	check(overview_meter != null and overview_meter.texture == Intensity.meter_texture(level), "Ride overview uses the same meter as the ride row")
 	await capture("09-ride-overview")
@@ -253,9 +258,9 @@ func run() -> void:
 	page.dashboard.tab_buttons[3].pressed.emit()
 	await capture("12-ride-laps")
 	menu.bridge_action("B")
-	check(page.listing.visible and page.section == "rides", "Details return to My Rides")
+	check(page.listing.visible and page.section == "rides", "Details return to My Activities")
 	menu.bridge_action("B")
-	check(menu.hub_page.visible, "My Rides returns to the main menu")
+	check(menu.hub_page.visible, "My Activities returns to the main menu")
 	performance_tile.pressed.emit()
 	await process_frame
 	check(menu.performance_hub.visible, "Performance hub opens from main tile")
@@ -297,14 +302,18 @@ func run() -> void:
 	check(menu.performance_races.visible, "Archive back returns to performance races")
 	menu.show_choices()
 	check(menu.gallery_grid.find_child("records", true, false) == null, "Race gallery has no Records tile")
+	check(menu.breadcrumb.visible and menu.breadcrumb.text == "MENU_01_RACE_MODE_02_SETTINGS", "The race flow still shows its navigation steps")
 	menu.show_tournaments()
 	check(not menu.tournament_page.archive_list and menu.tournament_page.body.get_child_count() == 1, "Tournament menu has only live omnium entry")
+	check(not menu.breadcrumb.visible, "The tournament menu clears the race breadcrumb")
 	menu.show_records()
 	check(page.section == "records" and page.visible, "Records opens under Performance")
 	await capture("07-records")
 	await process_frame
 	TranslationServer.set_locale("nl")
 	check(TranslationServer.translate("PERFORMANCE_TITLE") == "Mijn prestaties", "Dutch translation loaded")
+	check(TranslationServer.translate("MENU_MY_RIDES") == "Mijn activiteiten"
+		and TranslationServer.translate("RIDES_BACK_TO_LIST") == "← Mijn activiteiten", "Dutch activity and back labels use the new name")
 	screen.queue_free()
 	await process_frame
 
