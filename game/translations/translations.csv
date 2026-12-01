@@ -1655,3 +1655,5 @@ Je activiteiten en exports blijven bewaard."
 "RIDES_TRENDS","Ride traces","Meetreeksen tijdens de rit"
 
 ACTIVITY_UPLOAD_QUEUED,Queued for Strava upload…,Klaar voor upload naar Strava…
+"FLYING_LAP_HAND_SLING","Hand-sling","Handwissel"
+"FLYING_LAP_EXCHANGE_SCORE","Hand-sling %d/100","Handwissel %d/100"

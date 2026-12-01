@@ -62,6 +62,7 @@ var power_meter: Control
 var status_panel: PanelContainer
 var popup: Label
 var status_label: Label
+var madison_exchange: Control
 var row_normal: StyleBoxFlat
 var row_player: StyleBoxFlat
 var solo_panel: PanelContainer
@@ -150,6 +151,9 @@ func _ready() -> void:
 	_build_power_meter()
 	signals = preload("res://race_signals.gd").new()
 	add_child(signals)
+	madison_exchange = preload("res://madison_hud.gd").new()
+	add_child(madison_exchange)
+	madison_exchange.hide()
 	move_child(developer_panel, -1)
 
 func _build_power_meter() -> void:
@@ -704,6 +708,11 @@ static func nearby_ids(order: Array[int], player: int = 0) -> Array[int]:
 		result.append(others[index])
 	return result
 
+func update_madison_exchange(state: Dictionary) -> void:
+	madison_exchange.update_state(state)
+	if madison_exchange.visible:
+		status_panel.hide()
+
 func update_race(data: Dictionary) -> void:
 	_update_energy(data)
 	_update_pursuit_bar(data)
@@ -753,7 +762,7 @@ func update_race(data: Dictionary) -> void:
 	gap_label.text = data["leader_gap"]
 	gap_caption.text = String(TranslationServer.translate("RACE_HUD_TO_LAST")) if bool(data.get("elimination", false)) else (String(TranslationServer.translate("HUD_PELOTON")) if not str(data.get("peloton_gap", "")).is_empty() else String(TranslationServer.translate("HUD_LEAD_POSITION")))
 	status_label.text = data.get("notice", "")
-	status_panel.visible = not status_label.text.is_empty() and signals.countdown_label.text.is_empty()
+	status_panel.visible = not madison_exchange.visible and not status_label.text.is_empty() and signals.countdown_label.text.is_empty()
 	map.set_eliminated_riders(data.get("eliminated", []) if bool(data.get("elimination", false)) else [])
 	map.set_progress(data["distances"])
 	map.set_race_leader(data.get("race_positions", []) if bool(data.get("points_race", false)) else [])

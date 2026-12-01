@@ -30,6 +30,7 @@ func run() -> void:
 			test_race(venue_id, with_leadout, true)
 	test_race("gent", true, false)
 	test_race("gent", true, true, false)
+	test_race("gent", true, true, true, 850.0)
 	test_draft()
 	await test_menu()
 	await create_timer(0.1).timeout
@@ -37,7 +38,7 @@ func run() -> void:
 	print("Flying lap: %d failures" % failures)
 	quit(0 if failures == 0 else 1)
 
-func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, release_on_cue: bool = true) -> void:
+func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, release_on_cue: bool = true, watts: float = 450.0) -> void:
 	var race := Model.new()
 	root.add_child(race)
 	race.VenueRuntime.configure(race, race.VenueCatalog.resolved(venue_id))
@@ -49,7 +50,7 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 	race._prepare_flying_lap()
 	race.trainer_seen = with_leadout
 	race._begin_riding()
-	race.watts = 450.0
+	race.watts = watts
 	var run_up = race.flying_start
 	var leadout := race.flying_lap_leadout
 	var pressed := false
@@ -99,7 +100,7 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 	check(is_equal_approx(float(samples[-1].distance_m), 500.0 + race.LAP), "Activity records the full distance including the finish")
 	check(is_equal_approx(float(samples[-1].time_s), run_up.elapsed + race.finish_times[0]), "Activity includes the run-up and timed lap")
 	var best := race.flying_lap_records.best(venue_id, with_leadout)
-	check(best > 0.0 and best <= race.finish_times[0], "Completed lap updates its venue and start option record")
+	check(best > 0.0 and best <= race.finish_times[0] + 0.000001, "Completed lap updates its venue and start option record")
 	check(not race.flying_lap_records.record(venue_id, with_leadout, best + 1.0), "A slower attempt preserves the record")
 	race.free()
 
@@ -135,7 +136,7 @@ func test_draft() -> void:
 func record_telemetry(race: Model, next_sample: float) -> void:
 	if not race.trainer_seen or race._training_seconds() < next_sample:
 		return
-	race._process_bridge_packet({"type": "telemetry", "valid": true, "power_w": 450.0, "speed_kmh": 45.0, "sample_id": roundi(next_sample * 5.0)})
+	race._process_bridge_packet({"type": "telemetry", "valid": true, "power_w": race.watts, "speed_kmh": 45.0, "sample_id": roundi(next_sample * 5.0)})
 
 func test_menu() -> void:
 	var race := Screen.new()
@@ -155,6 +156,9 @@ func test_menu() -> void:
 	check(menu.flying_lap_record_label.text.contains("%.3f" % gent_leadout), "Lead-out has its own track record")
 	menu.select_venue("roubaix")
 	check(menu.flying_lap_record_label.text.contains("%.3f" % race.flying_lap_records.best("roubaix", true)), "Switching venues replaces the displayed record")
+	race.player_appearance.suit_id = "default"
+	race.player_appearance.helmet_id = "default"
+	race.player_appearance.visor_id = "doorzichtig"
 	menu.start_button.pressed.emit()
 	race.broadcast_intro.finish()
 	race._begin_riding()
@@ -164,6 +168,34 @@ func test_menu() -> void:
 	race.flying_start.step(race, DT)
 	check(race.flying_lap_leadout.lane_offsets[0] < race_lane and race.lane_offsets[0] == race.flying_lap_leadout.lane_offsets[0], "Steering the lead-out also moves the following rider")
 	var leadout := race.flying_lap_leadout
+	var player: Node = race.bikes[0].get_child(0)
+	var teammate: Node = leadout.leadout.get_child(0)
+	check(teammate.get_meta("appearance_profile") == player.get_meta("rider_index") and teammate.visor == player.visor, "The lead-out starts in the same default colours and visor")
+	race.player_appearance.suit_id = "portugal"
+	race.player_appearance.helmet_id = "white"
+	race.player_appearance.visor_id = "donker"
+	race.apply_player_appearance()
+	check(teammate.skinsuit_png == player.skinsuit_png and teammate.skinsuit_png.ends_with("portugal/skinsuit.png"), "A live suit change applies to the lead-out")
+	check(teammate.helmet_png == player.helmet_png and teammate.visor == "donker", "A live helmet and visor change applies to the lead-out")
+
+	# The lead-out is in a bend while the follower is still upright.
+	leadout.speeds[0] = 14.0
+	leadout.distances[0] = race.LAP * 0.25
+	var previous_camera_mode := race.camera_mode
+	race.camera_mode = 2
+	for frame in range(40):
+		race._update_visuals(DT)
+	var corner_roll := leadout.leadout.rotation.z
+	check(corner_roll < 0.0 and is_zero_approx(race.visual_rolls[0]), "The lead-out leans into the bend independently of the follower")
+	var view := -race.camera.global_basis.z
+	var frame_up := leadout.leadout.global_basis.y
+	var projected_up := (frame_up - view * frame_up.dot(view)).normalized()
+	check(race.camera.global_basis.y.dot(projected_up) > 0.999, "The first-person camera follows the lead-out's lean")
+	leadout.distances[0] = 0.0
+	race._update_visuals(DT)
+	check(absf(leadout.leadout.rotation.z) < absf(corner_roll), "The lead-out straightens on the straight")
+	race.camera_mode = previous_camera_mode
+
 	# Start the exchange approach from the outside edge to exercise automatic positioning.
 	race.player_lane = race.LANES.size() - 1
 	leadout.lane_offsets.fill(race.LANES[-1])
@@ -172,24 +204,41 @@ func test_menu() -> void:
 	var grabbed := false
 	var released := false
 	var rendered_exchange := false
+	var showed_grab_window := false
+	var showed_release_window := false
+	var smooth_approach := true
+	var held_spacing := true
 	for frame in range(1200):
 		if race.start_state != "RUN_UP": break
+		var exchange_hud = race.race_overlay.madison_exchange
 		if leadout.madison.can_grab and not grabbed:
+			showed_grab_window = exchange_hud.visible and exchange_hud.show_slider and exchange_hud.state.can_grab
 			race._ride_raw_button({"source_button": "A", "pressed": true}, false)
 			grabbed = true
 			check(is_equal_approx(leadout.lane_offsets[0], leadout.GIVER_LANE) and is_equal_approx(leadout.lane_offsets[1], leadout.RECEIVER_LANE), "Automatic positioning finds a valid exchange from the outside lane")
 			check(race._draft_drag_reduction(0) == 0.0, "Riders are out of the slipstream at the exchange")
 		if grabbed and not released and leadout.distances[0] >= leadout.bend_exit_m:
+			var release_window: Vector2 = exchange_hud.state.get("release_window", Vector2.ZERO)
+			showed_release_window = exchange_hud.visible and exchange_hud.show_slider and release_window.x < leadout.madison.sling_t and leadout.madison.sling_t < release_window.y
 			race._ride_raw_button({"source_button": "A", "pressed": false}, false)
 			released = true
 		if leadout.handoff_done:
 			race._steer_player(-1)
-		race.flying_start.step(race, DT)
-		race._update_visuals(DT)
+		var previous_receiver := leadout.distances[1]
+		race._physics_process(DT)
+		var travelled := leadout.distances[1] - previous_receiver
+		smooth_approach = smooth_approach and travelled >= 0.0 and travelled < 0.6
+		if leadout.madison.phase in [leadout.Exchange.Phase.GRAB, leadout.Exchange.Phase.SLING]:
+			held_spacing = held_spacing and absf(leadout.distances[1] - leadout.distances[0] - leadout.contact_gap_m) < 0.001
 		rendered_exchange = rendered_exchange or is_instance_valid(leadout.animation.rig_g)
 	check(grabbed and released and rendered_exchange and leadout.madison.efficiency > 0.0, "Ride A starts and releases the animated hand-sling")
+	check(showed_grab_window and showed_release_window, "The race displays the Madison grab and release timing windows")
+	check(smooth_approach and held_spacing, "The receiver moves forward continuously and holds their spacing during contact")
+	check(not race.race_overlay.madison_exchange.visible, "The timing bar hides at the start of the timed lap")
 	check(race.lane_offsets[0] < leadout.RECEIVER_LANE and not leadout.leadout.visible, "Steering after the exchange affects the race rider and the lead-out leaves")
 	check(race.start_state == "RACING" and race.race_overlay.signals.last_lap_announced, "The bell rings at the timed start")
 	race._restart_same_race()
 	check(race.flying_lap_leadout.controls_leadout() and not race.race_overlay.signals.last_lap_announced, "Restart restores the lead-out and resets the bell")
+	var restarted_teammate: Node = leadout.leadout.get_child(0)
+	check(restarted_teammate.skinsuit_png.ends_with("portugal/skinsuit.png") and restarted_teammate.helmet_png.ends_with("denmark/helmet.png") and restarted_teammate.visor == "donker", "The respawned lead-out wears the current outfit")
 	race.free()
