@@ -1,5 +1,7 @@
 extends Control
 
+signal cursor_changed
+
 const Graph := preload("res://ride_graph.gd")
 const Style := preload("res://ride_analysis_theme.gd")
 const MenuStyle := preload("res://menu_theme.gd")
@@ -13,10 +15,17 @@ var lap := Vector2.ZERO
 var view := Vector2.ZERO
 var enabled := [true, true, true, true]
 var traces: Array[Dictionary] = []
+var cursor := -1.0
+var cursor_sample := -1
+var dragging := false
 
 func _ready() -> void:
 	custom_minimum_size.y = 307
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_default_cursor_shape = Control.CURSOR_HSIZE
+	focus_mode = Control.FOCUS_ALL
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
 	resized.connect(queue_redraw)
 
 func setup(readings: Array) -> void:
@@ -30,6 +39,9 @@ func setup(readings: Array) -> void:
 
 func set_lap(start: float, end: float) -> bool:
 	traces.clear()
+	cursor = -1.0
+	cursor_sample = -1
+	dragging = false
 	lap = Vector2(start, end)
 	view = lap
 	queue_redraw()
@@ -40,7 +52,10 @@ func set_lap(start: float, end: float) -> bool:
 	var last := mini(times.size() - 1, times.bsearch(view.y))
 	for series in Graph.SERIES:
 		traces.append(_trace(series[0], first, last))
-	return traces.any(func(trace): return trace.scale > 0.0)
+	var has_measurements := traces.any(func(trace): return trace.scale > 0.0)
+	if has_measurements:
+		_move_cursor((start + end) * 0.5)
+	return has_measurements
 
 func series_scale(index: int) -> float:
 	return traces[index].scale if index < traces.size() else 0.0
@@ -48,6 +63,44 @@ func series_scale(index: int) -> float:
 func set_series(index: int, state: bool) -> void:
 	enabled[index] = state
 	queue_redraw()
+
+func cursor_reading(index: int) -> Variant:
+	if cursor_sample < 0: return null
+	return Analysis.value(samples[cursor_sample], Graph.SERIES[index][0])
+
+func _move_cursor(time: float) -> void:
+	cursor = clampf(time, view.x, view.y)
+	var nearest := mini(times.bsearch(cursor), times.size() - 1)
+	var left := nearest - 1
+	if left >= 0 and times[left] >= view.x and (times[nearest] > view.y or cursor - times[left] < times[nearest] - cursor):
+		nearest = left
+	if times[nearest] < view.x or times[nearest] > view.y or absf(times[nearest] - cursor) > Metrics.POWER_MAX_GAP_S / 2.0:
+		nearest = -1
+	if cursor_sample != nearest:
+		cursor_sample = nearest
+		cursor_changed.emit()
+	queue_redraw()
+
+func _gui_input(event: InputEvent) -> void:
+	if traces.is_empty() or view.y <= view.x: return
+	var plot := _plot()
+	if event is InputEventMouseMotion and (dragging or plot.has_point(event.position)):
+		_move_cursor(lerpf(view.x, view.y, (event.position.x - plot.position.x) / plot.size.x))
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and plot.has_point(event.position):
+			dragging = true
+			grab_focus()
+			_move_cursor(lerpf(view.x, view.y, (event.position.x - plot.position.x) / plot.size.x))
+			accept_event()
+		elif not event.pressed and dragging:
+			dragging = false
+			accept_event()
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		var forward := event.is_action_pressed("ui_right")
+		var step := 1 if forward else -1
+		var next := cursor_sample + step if cursor_sample >= 0 else times.bsearch(cursor) + (0 if forward else -1)
+		_move_cursor(times[next] if next >= 0 and next < times.size() else (view.y if forward else view.x))
+		accept_event()
 
 func _trace(field: String, first: int, last: int) -> Dictionary:
 	var points := PackedVector2Array()
@@ -88,10 +141,13 @@ func _x(time: float, plot: Rect2) -> float:
 func _pixel(point: Vector2, plot: Rect2, scale: float) -> Vector2:
 	return Vector2(_x(point.x, plot), plot.end.y - point.y / scale * plot.size.y)
 
+func _plot() -> Rect2:
+	return Rect2(26, 39, maxf(1, size.x - 52), maxf(1, size.y - 78))
+
 func _draw() -> void:
 	draw_style_box(MenuStyle.panel(Style.SURFACE, Style.LINE, 0, 10), Rect2(Vector2.ZERO, size))
 	if traces.is_empty() or view.y <= view.x: return
-	var plot := Rect2(26, 39, maxf(1, size.x - 52), maxf(1, size.y - 78))
+	var plot := _plot()
 	var start := _x(lap.x, plot)
 	var finish := _x(lap.y, plot)
 	draw_rect(Rect2(plot.position, Vector2(start - plot.position.x, plot.size.y)), Style.GRID)
@@ -108,8 +164,25 @@ func _draw() -> void:
 	for index in range(traces.size()):
 		if not enabled[index] or series_scale(index) <= 0.0: continue
 		_draw_trace(traces[index], Graph.SERIES[index][3], plot)
+	_draw_cursor(plot)
 	_draw_boundary(start, "RIDES_LAP_START", plot)
 	_draw_boundary(finish, "RIDES_LAP_END", plot)
+	if has_focus(): draw_style_box(MenuStyle.focus_ring(10), Rect2(Vector2.ZERO, size))
+
+func _draw_cursor(plot: Rect2) -> void:
+	if cursor < view.x or cursor > view.y: return
+	var time := times[cursor_sample] if cursor_sample >= 0 else cursor
+	var x := _x(time, plot)
+	draw_dashed_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), Style.ACCENT, 1.4, 4.0)
+	var inside := time >= lap.x and time <= lap.y
+	for index in range(Graph.SERIES.size()):
+		if not enabled[index] or series_scale(index) <= 0.0: continue
+		var reading: Variant = cursor_reading(index)
+		if reading == null: continue
+		var color: Color = Graph.SERIES[index][3] if inside else Style.MUTED
+		var point := _pixel(Vector2(time, reading), plot, series_scale(index))
+		draw_circle(point, 4.8, Style.SURFACE, true, -1.0, true)
+		draw_circle(point, 3.2, color, true, -1.0, true)
 
 func _draw_trace(trace: Dictionary, color: Color, plot: Rect2) -> void:
 	var context_color := Color(Style.MUTED, 0.66)
