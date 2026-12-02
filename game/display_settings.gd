@@ -5,6 +5,7 @@ const OPTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)
 const SETTINGS_PATH := "user://config/display_settings.cfg"
 const LANGUAGES := ["en", "nl"]
 var language_choice: OptionButton
+var save_status: Label
 var resolution := Vector2i(1920, 1080)
 var render_scale := 0.85
 var fullscreen := true
@@ -32,12 +33,6 @@ var resolution_choice: OptionButton
 var scale_slider: HSlider
 var scale_label: Label
 var fullscreen_check: CheckButton
-var rider_name_input: LineEdit
-var rider_weight_input: SpinBox
-var rider_ftp_input: SpinBox
-var rider_max_hr_input: SpinBox
-const Appearance = preload("res://player_appearance.gd")
-var appearance
 var keyboard_settings: Control
 var controller_test: Control
 var appearance_tabs: TabContainer
@@ -46,12 +41,6 @@ var return_to_devices := false
 var return_focus: Control
 var resume_race_on_close := false
 var restore_pause_menu := false
-var suit_choice: OptionButton
-var helmet_choice: OptionButton
-var visor_choice: OptionButton
-var appearance_preview
-var appearance_status: Label
-const RIDER_PATH := "user://config/rider_profile.cfg"
 
 static func restore_language() -> void:
 	var cfg := ConfigFile.new()
@@ -63,9 +52,7 @@ static func restore_language() -> void:
 
 func _ready() -> void:
 	layer = 110
-	appearance = get_parent().get("player_appearance")
 	_load_settings()
-	_load_rider_profile()
 	_apply_display()
 	_build_menu()
 	_build_fps_label()
@@ -124,21 +111,6 @@ func _save_settings() -> Error:
 	if err != OK:
 		push_warning(String(TranslationServer.translate("SETTINGS_DISPLAY_SETTINGS_NOT_SAVED_D")) % err)
 	return err
-
-func _load_rider_profile() -> void:
-	var cfg := ConfigFile.new()
-	if preload("res://config_paths.gd").load_user(cfg, "rider_profile.cfg") != OK:
-		return
-	get_parent().set("player_weight_kg", clampf(float(cfg.get_value("rider", "weight_kg", 75.0)), 35.0, 180.0))
-
-func _save_rider_profile() -> void:
-	get_parent().set("player_weight_kg", rider_weight_input.value)
-	var cfg := ConfigFile.new()
-	preload("res://config_paths.gd").load_user(cfg,"rider_profile.cfg")
-	if rider_ftp_input != null: cfg.set_value("rider","ftp_w",roundi(rider_ftp_input.value))
-	cfg.set_value("rider", "hr_max_bpm", roundi(rider_max_hr_input.value))
-	cfg.set_value("rider", "weight_kg", get_parent().get("player_weight_kg"))
-	cfg.save(preload("res://config_paths.gd").user_path("rider_profile.cfg"))
 
 func _build_menu() -> void:
 	var toolbar := Control.new()
@@ -202,71 +174,26 @@ func _build_menu() -> void:
 	outer.move_child(appearance_tabs, outer.get_child_count() - 1)
 	outer.add_child(ride_tabs)
 	outer.move_child(ride_tabs, appearance_tabs.get_index())
-	var player_tab := HBoxContainer.new()
-	player_tab.name = "Speler"
-	player_tab.add_theme_constant_override("separation", 28)
-	appearance_tabs.add_child(player_tab)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 420
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 10)
-	player_tab.add_child(box)
-	var player_heading := Label.new()
-	player_heading.text = "SETTINGS_RIDER_PLAYER_PROFILE"
-	player_heading.add_theme_color_override("font_color", MenuStyle.BLUE)
-	var profile_header := HBoxContainer.new()
-	profile_header.add_theme_constant_override("separation", 12)
-	box.add_child(profile_header)
-	player_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	profile_header.add_child(player_heading)
+	var general_tab := VBoxContainer.new()
+	general_tab.name = "General"
+	appearance_tabs.add_child(general_tab)
+	var language_row := HBoxContainer.new()
+	language_row.add_theme_constant_override("separation", 14)
+	general_tab.add_child(language_row)
 	var language_label := Label.new()
 	language_label.text = "SETTINGS_LANGUAGE"
-	profile_header.add_child(language_label)
+	language_row.add_child(language_label)
 	language_choice = OptionButton.new()
+	language_choice.accessibility_name = tr("SETTINGS_LANGUAGE")
 	language_choice.add_item("English")
 	language_choice.add_item("Nederlands")
 	language_choice.select(maxi(0, LANGUAGES.find(TranslationServer.get_locale())))
-	profile_header.add_child(language_choice)
-	var name_label := Label.new()
-	name_label.text = "DISPLAY_SETTINGS_PLAYER_NAME"
-	box.add_child(name_label)
-	rider_name_input = LineEdit.new()
-	rider_name_input.text = str(get_parent().get("player_display_name"))
-	rider_name_input.max_length = 64
-	box.add_child(rider_name_input)
-	var weight_label := Label.new()
-	weight_label.text = "DISPLAY_SETTINGS_RIDER_WEIGHT_KG"
-	weight_label.tooltip_text = "DISPLAY_SETTINGS_PROFILE_SETTING_DOES_NOT_CHANGE_RACE_PHYSICS"
-	box.add_child(weight_label)
-	rider_weight_input = SpinBox.new()
-	rider_weight_input.min_value = 35
-	rider_weight_input.max_value = 180
-	rider_weight_input.step = 0.5
-	rider_weight_input.value = float(get_parent().get("player_weight_kg"))
-	box.add_child(rider_weight_input)
-	var ftp_label := Label.new()
-	ftp_label.text = "FTP (W)"
-	box.add_child(ftp_label)
-	rider_ftp_input = SpinBox.new()
-	rider_ftp_input.min_value = 20
-	rider_ftp_input.max_value = 1000
-	rider_ftp_input.step = 1
-	rider_ftp_input.value = preload("res://player_profile.gd").new().ftp()
-	box.add_child(rider_ftp_input)
-	var hr_label := Label.new()
-	hr_label.text = "RIDES_HR_MAX_PROFILE"
-	box.add_child(hr_label)
-	rider_max_hr_input = SpinBox.new()
-	rider_max_hr_input.min_value = 0
-	rider_max_hr_input.max_value = 250
-	rider_max_hr_input.value = preload("res://player_profile.gd").new().analysis_references().get("hr_max_bpm", 0)
-	box.add_child(rider_max_hr_input)
-	_build_appearance_controls(box, player_tab)
+	language_row.add_child(language_choice)
 	var display_tab := HBoxContainer.new()
 	display_tab.name = "Beeld"
 	display_tab.add_theme_constant_override("separation", 40)
 	appearance_tabs.add_child(display_tab)
-	box = VBoxContainer.new()
+	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
 	display_tab.add_child(box)
@@ -434,6 +361,10 @@ func _build_menu() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	actions.add_theme_constant_override("separation", 12)
 	outer.add_child(actions)
+	save_status = Label.new()
+	save_status.add_theme_color_override("font_color", MenuStyle.WOOD)
+	save_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(save_status)
 	var apply_button := Button.new()
 	apply_button.text = "DISPLAY_SETTINGS_APPLY_AND_SAVE"
 	MenuStyle.primary(apply_button)
@@ -449,99 +380,14 @@ func _build_menu() -> void:
 	close_button.text = "DISPLAY_SETTINGS_BACK"
 	close_button.custom_minimum_size = Vector2(210, 48)
 	MenuStyle.primary(close_button)
-	appearance_tabs.set_tab_title(0, "SETTINGS_PLAYER_TAB")
+	appearance_tabs.set_tab_title(0, "SETTINGS_GENERAL")
 	appearance_tabs.set_tab_title(1, "SETTINGS_DISPLAY")
 	appearance_tabs.set_tab_title(3, "DEVICES_CONTROLS")
 	appearance_tabs.set_tab_title(4, "SETTINGS_KEYBOARD")
 	appearance_tabs.tab_changed.connect(_on_settings_tab_changed)
 
-func _build_appearance_controls(box: VBoxContainer, player_tab: HBoxContainer) -> void:
-	for entry in [["DISPLAY_SETTINGS_JERSEY_SKINSUIT", appearance.suit_options], ["SETTINGS_HELMET", appearance.helmet_options]]:
-		var label := Label.new()
-		label.text = entry[0]
-		box.add_child(label)
-		var choice := OptionButton.new()
-		for option in entry[1]:
-			choice.add_item(option.label)
-			choice.set_item_metadata(choice.item_count - 1, option.id)
-		box.add_child(choice)
-		choice.item_selected.connect(_on_appearance_draft)
-		if suit_choice == null: suit_choice = choice
-		else: helmet_choice = choice
-	var visor_label := Label.new()
-	visor_label.text = "SETTINGS_VISOR"
-	box.add_child(visor_label)
-	visor_choice = OptionButton.new()
-	for id in ["default", "donker", "doorzichtig"]:
-		visor_choice.add_item({"default":"AVATAR_STANDARD_VISOR", "donker":"APPEARANCE_DARK_VISOR", "doorzichtig":"APPEARANCE_CLEAR_VISOR"}[id])
-		visor_choice.set_item_metadata(visor_choice.item_count - 1, id)
-	visor_choice.item_selected.connect(_on_appearance_draft)
-	box.add_child(visor_choice)
-	var hint := Label.new()
-	hint.text = "SETTINGS_THE_SKINSUIT_INCLUDES_THE_SHORTS_YOUR_SELECTION_APPLIES_ONLY_TO_YOUR_R"
-	hint.add_theme_color_override("font_color", MenuStyle.MUTED)
-	box.add_child(hint)
-	appearance_status = Label.new()
-	appearance_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	appearance_status.add_theme_color_override("font_color", MenuStyle.WOOD)
-	box.add_child(appearance_status)
-	var preview_box := VBoxContainer.new()
-	player_tab.add_child(preview_box)
-	var heading := Label.new()
-	heading.text = "DISPLAY_SETTINGS_YOUR_RIDER"
-	preview_box.add_child(heading)
-	appearance_preview = preload("res://player_appearance_preview.gd").new()
-	appearance_preview.custom_minimum_size = Vector2(400, 480)
-	preview_box.add_child(appearance_preview)
-	var views := HBoxContainer.new()
-	preview_box.add_child(views)
-	var group := ButtonGroup.new()
-	for back in [false, true]:
-		var button := Button.new()
-		button.text = "SETTINGS_REAR" if back else "SETTINGS_FRONT"
-		button.toggle_mode = true
-		MenuStyle.toggle_focus(button)
-		button.button_group = group
-		button.button_pressed = not back
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(appearance_preview.set_back_view.bind(back))
-		views.add_child(button)
-
-func _choice_id(choice: OptionButton) -> String:
-	return str(choice.get_item_metadata(choice.selected)) if choice.selected >= 0 else "configured"
-
-func _select_id(choice: OptionButton, id: String) -> void:
-	for i in choice.item_count:
-		if str(choice.get_item_metadata(i)) == id:
-			choice.select(i)
-			return
-	choice.select(0)
-
-func _sync_appearance_controls() -> void:
-	rider_ftp_input.value = preload("res://player_profile.gd").new().ftp()
-	rider_max_hr_input.value = preload("res://player_profile.gd").new().analysis_references().get("hr_max_bpm", 0)
-	rider_name_input.text = str(get_parent().get("player_display_name"))
-	rider_weight_input.value = float(get_parent().get("player_weight_kg"))
-	_select_id(suit_choice, appearance.suit_id)
-	_select_id(helmet_choice, appearance.helmet_id)
-	var selected_visor: String = appearance.visor_id
-	if selected_visor == "configured":
-		var base: Dictionary = get_parent().call("get_player_appearance_base")
-		selected_visor = str(base.get("visor", "donker")).strip_edges().to_lower()
-	_select_id(visor_choice, "default" if selected_visor.is_empty() else selected_visor)
-	appearance_status.text = ""
-	_update_appearance_preview()
-
-func _update_appearance_preview() -> void:
-	var base: Dictionary = get_parent().call("get_player_appearance_base")
-	appearance_preview.show_configuration(appearance.resolve(base, _choice_id(suit_choice), _choice_id(helmet_choice), _choice_id(visor_choice)))
-
-func _on_appearance_draft(_index: int) -> void:
-	_update_appearance_preview()
-
-func _on_settings_tab_changed(index: int) -> void:
+func _on_settings_tab_changed(_index: int) -> void:
 	get_parent().call("_clear_look_back")
-	appearance_preview.set_active(panel_root.visible and index == 0)
 	if controller_test != null:
 		controller_test.call("set_testing", controller_test_active())
 
@@ -573,7 +419,6 @@ func _close_settings() -> void:
 	resume_race_on_close = false
 	restore_pause_menu = false
 	close_button.text = "DISPLAY_SETTINGS_BACK"
-	appearance_preview.set_active(false)
 	if controller_test != null:
 		controller_test.call("set_testing", false)
 	if is_instance_valid(return_focus) and return_focus.is_visible_in_tree(): return_focus.grab_focus()
@@ -583,11 +428,6 @@ func _close_settings() -> void:
 		get_parent().bridge_devices.open_page()
 
 func _on_apply() -> void:
-	var error: Error = appearance.save_choices(_choice_id(suit_choice), _choice_id(helmet_choice), _choice_id(visor_choice), rider_name_input.text)
-	if error != OK:
-		appearance_tabs.current_tab = 0
-		appearance_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"
-		return
 	resolution = OPTIONS[resolution_choice.selected]
 	render_scale = float(scale_slider.value)
 	fullscreen = fullscreen_check.button_pressed
@@ -600,12 +440,9 @@ func _on_apply() -> void:
 	preset_hint.visible = false
 	_apply_display()
 	if _save_settings() != OK:
-		appearance_tabs.current_tab = 0
-		appearance_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"
+		save_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"
 		return
 	TranslationServer.set_locale(LANGUAGES[language_choice.selected])
-	_save_rider_profile()
-	get_parent().call("apply_player_appearance")
 	_close_settings()
 
 ## Fills in the lightest settings; nothing is stored until Apply.
@@ -656,7 +493,7 @@ func toggle_menu() -> void:
 		resume_race_on_close = not game.race_paused and game.start_state not in ["SETUP", "INTRO"] and not game.finished
 		if resume_race_on_close: game.call("_pause_race", false)
 		language_choice.select(maxi(0, LANGUAGES.find(TranslationServer.get_locale())))
-		_sync_appearance_controls()
+		save_status.text = ""
 		intro_check.button_pressed = always_show_intro
 		race_lighting_check.button_pressed = race_lighting
 		fps_check.button_pressed = show_fps

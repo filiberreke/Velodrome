@@ -155,7 +155,11 @@ blijven behouden. De oorspronkelijke appearance-CFG blijft beschikbaar
 als .pre-avatar.bak als het spel die bij de migratie uitbreidt.
 Bij verdere opslag blijft de vorige versie bewaard als .bak.
 
-Gewicht, FTP en maximale hartslag staan nog in rider_profile.cfg.
+Onder Configuratie > Mijn renner > Trainingsprofiel kun je gewicht, FTP
+en maximale hartslag aanpassen. Die waarden staan in rider_profile.cfg.
+Wijzigingen worden toegepast bij Opslaan. De vorige versie van het
+trainingsprofiel wordt bewaard als rider_profile.cfg.bak. Met 0 laat je
+de maximale hartslag leeg. De taalkeuze staat onder Instellingen > Algemeen.
 Lichaamsvormen zijn cosmetisch. Individuele en ploegenachtervolging en
 tijdritten met de achtervolgingsfiets gebruiken het bestaande pursuit-model.
 Het vrouwelijke baanmodel, inclusief haar, wordt in andere races gebruikt.

@@ -1,6 +1,7 @@
 extends SceneTree
 const Appearance := preload("res://player_appearance.gd")
 const Catalog := preload("res://rider_catalog.gd")
+const Profile := preload("res://player_profile.gd")
 
 class Game extends "res://main.gd":
 	func _bind_bridge(_port: int = UDP_PORT) -> Error: return super._bind_bridge(0)
@@ -29,6 +30,13 @@ func bike_material(rider: Node, material_name: String) -> StandardMaterial3D:
 	return null
 
 func run() -> void:
+	var training_cfg := ConfigFile.new()
+	training_cfg.set_value("rider", "weight_kg", 63.5)
+	training_cfg.set_value("rider", "ftp_w", 240)
+	training_cfg.set_value("rider", "ftp_source", "ramp_test")
+	training_cfg.set_value("rider", "hr_max_bpm", 190)
+	training_cfg.set_value("other", "keep", true)
+	assert(training_cfg.save(preload("res://config_paths.gd").user_path(Profile.FILE_NAME)) == OK)
 	var game := Game.new()
 	root.add_child(game)
 	game.set_physics_process(false)
@@ -51,6 +59,8 @@ func run() -> void:
 	var editor = menu.avatar_editor
 	assert(menu.page == menu.AVATAR_PAGE and editor.preview.active)
 	assert(editor.fields.name.has_focus())
+	assert(game.player_weight_kg == 63.5 and editor.fields.weight_kg.value == 63.5)
+	assert(editor.fields.ftp_w.value == 240 and editor.fields.hr_max_bpm.value == 190)
 	game._ride_action("A")
 	assert(is_instance_valid(game.ride_navigation.keyboard))
 	game._ride_action("B")
@@ -120,6 +130,7 @@ func run() -> void:
 	assert(game.get_player_appearance_base() == before and FileAccess.get_file_as_bytes(Appearance.SAVE_PATH) == disk_before)
 	editor.restore_defaults()
 	assert(editor.draft == Appearance.defaults() and not editor.preview.rider.female)
+	assert(editor.fields.weight_kg.value == 75.0 and editor.fields.ftp_w.value == 200 and editor.fields.hr_max_bpm.value == 0)
 	assert(not editor.rows.bike_disc_color.visible)
 	assert(bike_material(editor.preview.rider, "frame") == bike_material(game.bikes[0].get_child(0), "frame"))
 	assert(game.get_player_appearance_base() == before)
@@ -130,8 +141,15 @@ func run() -> void:
 	await settle()
 	assert(menu.page == menu.CONFIGURATION_PAGE and not editor.preview.active)
 	assert(FileAccess.get_file_as_bytes(Appearance.SAVE_PATH) == disk_before)
+	assert(new_training_values() == {"weight_kg": 63.5, "ftp_w": 240, "hr_max_bpm": 190})
 
 	menu.show_avatar_editor()
+	editor.fields.hr_max_bpm.value = 42
+	editor.save()
+	assert(editor.status.text == "AVATAR_INVALID_MAX_HR" and menu.page == menu.AVATAR_PAGE)
+	editor.fields.hr_max_bpm.value = 0
+	# A test result recorded while the editor is open remains authoritative until FTP is edited.
+	assert(Profile.new().set_ftp(264, "ramp_test") == OK)
 	var image := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0.7, 0.3, 0.5, 0.65))
 	var custom := "user://avatar-test.png"
@@ -149,6 +167,11 @@ func run() -> void:
 	choose(editor, "bike_disc_color_mode", "#efbf27")
 	for field in Catalog.MORPHS: editor.fields[field].value = 0.4
 	assert(editor.preview.rider.skinsuit_png == custom and editor.preview.rider.helmet_png == custom)
+	await settle()
+	var weight: LineEdit = editor.fields.weight_kg.get_line_edit()
+	weight.grab_focus()
+	weight.edit()
+	weight.text = "67.5"
 	editor.save()
 	assert(menu.page == menu.CONFIGURATION_PAGE and not editor.preview.active)
 	for art in menu.configuration_art:
@@ -165,7 +188,22 @@ func run() -> void:
 	assert(bike_material(player, "frame2").albedo_color.is_equal_approx(Color("#a42c67")))
 	assert(bike_material(player, "accent").albedo_color.is_equal_approx(Color("#efbf27")))
 	assert(not bike_material(game.bikes[1].get_child(0), "frame").albedo_color.is_equal_approx(Color("#23824e")))
+	assert(game.player_weight_kg == 67.5)
+	assert(new_training_values() == {"weight_kg": 67.5, "ftp_w": 264, "hr_max_bpm": 0})
+	assert(training_cfg.load(Profile.SAVE_PATH) == OK and training_cfg.get_value("other", "keep"))
+	assert(training_cfg.get_value("rider", "ftp_source") == "ramp_test")
+	menu.show_avatar_editor()
+	editor.fields.ftp_w.value = 277
+	disk_before = FileAccess.get_file_as_bytes(Appearance.SAVE_PATH)
+	editor.save()
+	assert(FileAccess.get_file_as_bytes(Appearance.SAVE_PATH) == disk_before)
+	assert(Profile.new().ftp() == 277)
+	assert(training_cfg.load(Profile.SAVE_PATH) == OK and training_cfg.get_value("rider", "ftp_source") == "manual")
+	assert(training_cfg.load(Profile.SAVE_PATH + ".bak") == OK and training_cfg.get_value("rider", "ftp_w") == 264)
 	game.queue_free()
 	await settle()
 	print("PASS avatar editor: previews, mouse orbit, camera views, keyboard and Ride navigation, cancel, validation and persistence")
 	quit()
+
+func new_training_values() -> Dictionary:
+	return Profile.new().editor_values()

@@ -3,6 +3,7 @@ extends VBoxContainer
 signal closed
 
 const Appearance := preload("res://player_appearance.gd")
+const PlayerProfile := preload("res://player_profile.gd")
 const Catalog := preload("res://rider_catalog.gd")
 const Countries := preload("res://rennersboxen/race_countries.gd")
 const Preview := preload("res://player_appearance_preview.gd")
@@ -32,9 +33,16 @@ const MORPH_LABELS := {
 	"calf_mass": "AVATAR_CALF_MASS",
 	"arm_mass": "AVATAR_ARM_MASS",
 }
+const TRAINING_LABELS := {
+	"weight_kg": "DISPLAY_SETTINGS_RIDER_WEIGHT_KG",
+	"ftp_w": "AVATAR_FTP",
+	"hr_max_bpm": "RIDES_HR_MAX_PROFILE",
+}
 
 var game: Node
 var draft: Dictionary
+var training_profile := PlayerProfile.new()
+var saved_training: Dictionary
 var form: VBoxContainer
 var fields: Dictionary = {}
 var rows: Dictionary = {}
@@ -126,6 +134,22 @@ func _build_fields() -> void:
 		slider.accessibility_name = tr(MORPH_LABELS[key])
 		_add_field(key, MORPH_LABELS[key], slider)
 		slider.value_changed.connect(func(value: float): _change(key, value))
+	_build_training_fields()
+
+func _build_training_fields() -> void:
+	var heading := Label.new()
+	heading.text = "AVATAR_TRAINING_PROFILE"
+	heading.add_theme_font_size_override("font_size", 25)
+	form.add_child(heading)
+	for key in TRAINING_LABELS:
+		var limits: Vector3 = PlayerProfile.EDITOR_RANGES[key]
+		var input := SpinBox.new()
+		input.min_value = limits.x
+		input.max_value = limits.y
+		input.step = limits.z
+		input.get_line_edit().accessibility_name = tr(TRAINING_LABELS[key])
+		_add_field(key, TRAINING_LABELS[key], input)
+	rows.weight_kg.tooltip_text = "DISPLAY_SETTINGS_PROFILE_SETTING_DOES_NOT_CHANGE_RACE_PHYSICS"
 
 func _build_bike_fields() -> void:
 	var heading := Label.new()
@@ -205,6 +229,7 @@ func _add_field(key: String, caption: String, control: Control) -> void:
 func _line(key: String, caption: String, placeholder: String = "") -> LineEdit:
 	var field := LineEdit.new()
 	field.placeholder_text = placeholder
+	if key == "name": field.max_length = 64
 	_add_field(key, caption, field)
 	field.text_changed.connect(func(value: String): _change(key, value))
 	return field
@@ -228,12 +253,20 @@ func _button(parent: Container, caption: String, action: Callable) -> Button:
 
 func begin() -> void:
 	draft = game.get_player_appearance_base()
+	_populate_training(training_profile.editor_values())
+	saved_training = {}
+	for key in TRAINING_LABELS:
+		saved_training[key] = fields[key].value
 	_populate()
 	preview.set_active(true)
 	scroll.set_deferred("scroll_vertical", 0)
 
 func stop_preview() -> void:
 	preview.set_active(false)
+
+func _populate_training(values: Dictionary) -> void:
+	for key in TRAINING_LABELS:
+		fields[key].value = values[key]
 
 func _select(key: String, id: String) -> void:
 	var field: OptionButton = fields[key]
@@ -339,17 +372,39 @@ func _update_preview() -> void:
 
 func restore_defaults() -> void:
 	draft = Appearance.defaults()
+	_populate_training(PlayerProfile.DEFAULTS)
 	_populate()
 
 func save() -> void:
-	var issue := _validation()
-	if not issue.is_empty():
-		status.text = issue
+	var current_avatar: Dictionary = game.get_player_appearance_base()
+	if draft != current_avatar:
+		var issue := _validation()
+		if not issue.is_empty():
+			status.text = issue
+			return
+	var training_changes := {}
+	for key in TRAINING_LABELS:
+		var input: SpinBox = fields[key]
+		if input.get_line_edit().is_editing(): input.apply()
+		if input.value != saved_training[key]:
+			training_changes[key] = input.value
+	var max_hr := float(training_changes.get("hr_max_bpm", 0))
+	if max_hr > 0.0 and max_hr < 60.0:
+		status.text = "AVATAR_INVALID_MAX_HR"
+		fields.hr_max_bpm.get_line_edit().grab_focus()
 		return
-	if game.player_appearance.save_profile(draft) != OK:
-		status.text = "WORKOUT_EDITOR_FAILED_TO_SAVE"
+
+	if training_profile.save_editor_values(training_changes) != OK:
+		status.text = "AVATAR_TRAINING_SAVE_ERROR"
 		return
-	game.apply_player_appearance(true)
+	saved_training.merge(training_changes, true)
+	if training_changes.has("weight_kg"):
+		game.player_weight_kg = training_changes.weight_kg
+	if Appearance.normalize(draft) != current_avatar:
+		if game.player_appearance.save_profile(draft) != OK:
+			status.text = "AVATAR_SAVE_ERROR_AFTER_TRAINING" if not training_changes.is_empty() else "WORKOUT_EDITOR_FAILED_TO_SAVE"
+			return
+		game.apply_player_appearance(true)
 	closed.emit()
 
 func cancel() -> void:

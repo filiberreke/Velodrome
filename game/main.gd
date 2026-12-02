@@ -713,6 +713,7 @@ func _ready() -> void:
 	if avatar_error != OK:
 		push_warning("Velodrome: player_appearance.cfg (%s)" % error_string(avatar_error))
 	player_display_name = str(player_appearance.profile.get("name", "JIJ"))
+	player_weight_kg = preload("res://player_profile.gd").new().weight_kg()
 	Engine.max_fps = 90
 	# Riders, cameras and badges move in _physics_process at 60 Hz. Interpolate
 	# only those, so they move evenly at any frame rate; the arena and the UI

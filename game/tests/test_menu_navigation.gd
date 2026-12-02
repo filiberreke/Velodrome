@@ -86,11 +86,16 @@ func run_test() -> void:
 	await settle()
 	settings.appearance_tabs.current_tab = 0
 	await settle()
-	await expect_move(settings.rider_name_input, KEY_DOWN, settings.rider_weight_input.get_line_edit(), "Settings: name then weight")
-	await expect_move(settings.rider_weight_input.get_line_edit(), KEY_DOWN, settings.rider_ftp_input.get_line_edit(), "Settings: weight then FTP")
-	await expect_move(settings.rider_ftp_input.get_line_edit(), KEY_UP, settings.rider_weight_input.get_line_edit(), "Settings: up reverses the visual order")
+	await expect_move(settings.ride_tabs, KEY_DOWN, settings.language_choice, "General: down reaches the language choice")
 	await capture("46-instellingen-toetsenbordfocus")
 	settings._close_settings()
+	menu.show_avatar_editor()
+	await settle()
+	var fields: Dictionary = menu.avatar_editor.fields
+	await expect_move(fields.weight_kg.get_line_edit(), KEY_DOWN, fields.ftp_w.get_line_edit(), "My rider: weight then FTP")
+	await expect_move(fields.ftp_w.get_line_edit(), KEY_DOWN, fields.hr_max_bpm.get_line_edit(), "My rider: FTP then max HR")
+	await expect_move(fields.hr_max_bpm.get_line_edit(), KEY_UP, fields.ftp_w.get_line_edit(), "My rider: up reverses the visual order")
+	menu.avatar_editor.cancel()
 	# Every visible menu participates in one Tab cycle, including dynamically
 	# reparented controls, while disabled and hidden controls remain unreachable.
 	for method in ["show_hub", "show_choices", "show_training", "show_workout_editor", "show_derny", "show_madison_training", "show_tournaments", "show_training_history", "show_records"]:

@@ -36,20 +36,6 @@ func run_test() -> void:
 	var scale: float = settings.scale_slider.value
 	await press("LEFT")
 	check(settings.scale_slider.value < scale, "Ride adjusts display slider")
-	settings.appearance_tabs.current_tab = 0
-	settings.rider_weight_input.get_line_edit().grab_focus()
-	var weight: float = settings.rider_weight_input.value
-	await press("RIGHT")
-	check(settings.rider_weight_input.value == weight + 0.5, "Ride adjusts SpinBox")
-	await press("DOWN")
-	check(root.gui_get_focus_owner() != settings.rider_weight_input.get_line_edit(), "Controller can leave numeric field")
-	settings.rider_name_input.grab_focus()
-	await press("A")
-	check(is_instance_valid(g.ride_navigation.keyboard), "A opens text keyboard")
-	await press("A")
-	check(g.ride_navigation.draft.text.ends_with("A"), "Controller types a character")
-	await press("B")
-	check(not is_instance_valid(g.ride_navigation.keyboard) and settings.panel_root.visible, "B cancels keyboard inside settings")
 	settings.appearance_tabs.current_tab = settings.controller_test.get_index()
 	await process_frame
 	for button in ["A", "B", "Y", "UP", "DOWN", "LEFT", "RIGHT"]: await press(button)
@@ -58,6 +44,23 @@ func run_test() -> void:
 	check(not settings.controller_test_active() and settings.panel_root.visible, "Z leaves diagnostics without closing settings")
 	await press("B")
 	check(not settings.panel_root.visible, "B closes settings")
+	menu.show_avatar_editor()
+	await process_frame
+	var fields: Dictionary = menu.avatar_editor.fields
+	fields.weight_kg.get_line_edit().grab_focus()
+	var weight: float = fields.weight_kg.value
+	await press("RIGHT")
+	check(fields.weight_kg.value == weight + 0.5, "Ride adjusts the rider weight")
+	await press("DOWN")
+	check(root.gui_get_focus_owner() == fields.ftp_w.get_line_edit(), "Controller can leave the numeric field")
+	fields.name.grab_focus()
+	await press("A")
+	check(is_instance_valid(g.ride_navigation.keyboard), "A opens text keyboard")
+	await press("A")
+	check(g.ride_navigation.draft.text.ends_with("A"), "Controller types a character")
+	await press("B")
+	check(not is_instance_valid(g.ride_navigation.keyboard) and menu.page == menu.AVATAR_PAGE, "B cancels keyboard inside My rider")
+	menu.show_hub()
 	# The current app opens on the hub; enter the race gallery before choosing a card.
 	menu.hub_button.grab_focus()
 	await press("A")
