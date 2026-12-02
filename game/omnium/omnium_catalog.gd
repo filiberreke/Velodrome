@@ -9,10 +9,7 @@ func load_catalog() -> bool:
 	var config := ConfigFile.new()
 	error = Catalog.load_config(config)
 	if not error.is_empty(): return false
-	for section in config.get_sections():
-		var slot := Catalog.rider_slot(section)
-		if slot > 0:
-			entries.append(Catalog.entry(config, slot, 1 + ((slot - 1) % 3)))
+	entries.append_array(Catalog.entries(config))
 	return true
 
 func candidates(lineup: Array, category: String = "mixed", replacing: int = -1) -> Array[Dictionary]:

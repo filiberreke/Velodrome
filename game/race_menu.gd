@@ -54,6 +54,7 @@ const MUTED := MenuStyle.MUTED
 const ACCENT := MenuStyle.BLUE
 const CONFIGURATION_PAGE := 21
 const AVATAR_PAGE := 22
+const RIDER_DATABASE_PAGE := 23
 const FLYING_LAP_INDEX := 9
 const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX]
 const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX]
@@ -96,6 +97,8 @@ var configuration_tile: Button
 var configuration_art: Array[Control] = []
 var configuration_art_country := ""
 var my_rider_tile: Button
+var rider_database_tile: Button
+var rider_database_page: VBoxContainer
 var training_page: VBoxContainer
 var piste_page: VBoxContainer
 var piste_tiles := {}
@@ -378,12 +381,16 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	tiles.add_theme_constant_override("separation", 16)
 	configuration_page.add_child(tiles)
 	my_rider_tile = _personal_hub_tile(tiles, "MENU_MY_RIDER", "AVATAR_CONFIGURATION_HINT", "configuration_rider_box", show_avatar_editor)
-	_personal_hub_tile(tiles, "MENU_RIDER_DATABASE", "MENU_RIDER_DATABASE_COMING_SOON", "rides", Callable(), Vector2(280, 200))
+	rider_database_tile = _personal_hub_tile(tiles, "MENU_RIDER_DATABASE", "RIDER_DATABASE_HINT", "rides", show_rider_database, Vector2(280, 200))
 	configuration_page.add_spacer(false)
 	avatar_editor = preload("res://avatar_editor.gd").new()
 	avatar_editor.game = avatar_game
 	avatar_editor.closed.connect(show_configuration)
 	layout.add_child(avatar_editor)
+	rider_database_page = preload("res://rider_database_page.gd").new()
+	layout.add_child(rider_database_page)
+	var database_back := _hub_button(rider_database_page, "MENU_CONFIGURATION", _back_from_rider_database)
+	place_back(database_back, rider_database_page)
 
 func _build_performance(layout: VBoxContainer) -> void:
 	performance_hub = VBoxContainer.new()
@@ -720,7 +727,7 @@ func _hide_hub_pages() -> void:
 	menu_margin.show()
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
-	for node in [hub_page, configuration_page, avatar_editor, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, configuration_page, avatar_editor, rider_database_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -786,6 +793,14 @@ func _back_from_configuration() -> void:
 func show_avatar_editor() -> void:
 	_show_section(AVATAR_PAGE, "MENU_MY_RIDER", avatar_editor)
 	avatar_editor.begin()
+
+func show_rider_database() -> void:
+	rider_database_page.reload()
+	_show_section(RIDER_DATABASE_PAGE, "MENU_RIDER_DATABASE", rider_database_page)
+
+func _back_from_rider_database() -> void:
+	show_configuration()
+	rider_database_tile.grab_focus.call_deferred()
 
 func show_training() -> void:
 	refresh_workout_tiles()
@@ -1234,7 +1249,7 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE]:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
@@ -1296,6 +1311,7 @@ func bridge_action(button: String) -> void:
 		elif page == 20: performance_page.go_back()
 		elif page == CONFIGURATION_PAGE: _back_from_configuration()
 		elif page == AVATAR_PAGE: avatar_editor.cancel()
+		elif page == RIDER_DATABASE_PAGE: _back_from_rider_database()
 		elif page == 17:
 			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
 			else: show_training()

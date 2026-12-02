@@ -8,8 +8,8 @@ const PMAX := [0.0, 856.79, 1661.88, 1149.10]
 const TYPES := ["SETTINGS_PLAYER_TAB", "RACE_TIME_TRIALLIST", "RACE_SPRINTER", "RACE_ATTACKER"]
 const MORPHS := {"shoulder_width":"ShoulderWidth", "torso_mass":"TorsoMass", "hip_width":"HipWidth", "thigh_mass":"ThighMass", "calf_mass":"CalfMass", "arm_mass":"ArmMass"}
 
-static func load_config(cfg: ConfigFile) -> String:
-	var path := Paths.resolve_project(FILENAME, true)
+static func load_config(cfg: ConfigFile, path: String = "") -> String:
+	if path.is_empty(): path = Paths.resolve_project(FILENAME, true)
 	if path.is_empty():
 		cfg.clear()
 		return "Rennersconfiguratie ontbreekt: " + FILENAME
@@ -19,6 +19,14 @@ static func load_config(cfg: ConfigFile) -> String:
 	else:
 		cfg.clear()
 	return "" if error.is_empty() else "%s: %s" % [path, error]
+
+static func entries(config: ConfigFile) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for section in config.get_sections():
+		var slot := rider_slot(section)
+		if slot > 0:
+			result.append(entry(config, slot, 1 + ((slot - 1) % 3)))
+	return result
 
 static func read_config(path: String, cfg: ConfigFile) -> String:
 	cfg.clear()

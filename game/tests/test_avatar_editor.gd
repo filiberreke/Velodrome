@@ -51,9 +51,32 @@ func run() -> void:
 	game._ride_action("A")
 	await settle()
 	assert(menu.page == menu.CONFIGURATION_PAGE and menu.my_rider_tile.has_focus())
-	var database_tile := menu.configuration_page.find_child("MENU_RIDER_DATABASE", true, false) as Button
-	assert(database_tile != null and database_tile.is_visible_in_tree() and database_tile.disabled)
-	assert(database_tile.focus_mode == Control.FOCUS_NONE and database_tile.pressed.get_connections().is_empty())
+	var database_tile: Button = menu.rider_database_tile
+	assert(database_tile.is_visible_in_tree() and not database_tile.disabled)
+	game._ride_action("RIGHT")
+	assert(database_tile.has_focus())
+	game._ride_action("A")
+	await settle()
+	var database = menu.rider_database_page
+	var omnium_catalog := preload("res://omnium/omnium_catalog.gd").new()
+	assert(omnium_catalog.load_catalog() and menu.page == menu.RIDER_DATABASE_PAGE)
+	assert(database.search.has_focus() and database.riders == omnium_catalog.entries)
+	var first: Dictionary = database.riders[0]
+	database.table.grab_focus()
+	game._ride_action("DOWN")
+	await settle()
+	assert(database.details.text.contains(database.riders[1].id))
+	database.search.text = first.id
+	database.search.text_changed.emit(first.id)
+	assert(database.table.get_root().get_child_count() == 1 and database.details.text.contains(first.id))
+	database.category.select(2 if first.category == "men" else 1)
+	database.category.item_selected.emit(database.category.selected)
+	assert(database.table.get_root().get_child_count() == 0 and not database.details.visible)
+	game._ride_action("B")
+	await settle()
+	assert(menu.page == menu.CONFIGURATION_PAGE and database_tile.has_focus())
+	game._ride_action("LEFT")
+	assert(menu.my_rider_tile.has_focus())
 	game._ride_action("A")
 	await settle()
 	var editor = menu.avatar_editor

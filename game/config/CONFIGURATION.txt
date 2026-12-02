@@ -12,6 +12,11 @@ renners mogen hetzelfde land hebben, met maximaal één per land per
 startlijst. Willekeurige startlijsten gebruiken standaard 16 deelnemers, of minder
 bij onvoldoende landen (minimaal 8); handmatig zijn 8 tot 24 mogelijk.
 
+Via Service Course > Rennersdatabase bekijk je de actieve catalogus.
+De pagina toont welk CFG-bestand Velodrome heeft geladen. Je kunt zoeken
+op naam, land of renner-ID en filteren op categorie. Renners bewerken
+gebeurt voorlopig in het persoonlijke CFG-bestand.
+
 Strava: kopieer strava_config.example.cfg naar strava_config.cfg in deze map.
 Vul je eigen gegevens in; persoonlijke configs worden niet gecommit.
 
