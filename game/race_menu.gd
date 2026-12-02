@@ -341,10 +341,15 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		images.add_child(image)
-	button.pressed.connect(action)
+	if action.is_valid():
+		button.pressed.connect(action)
+	else:
+		button.disabled = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	return button
 
-func _personal_hub_tile(parent: Container, caption: String, description: String, art_kind: String, action: Callable) -> Button:
+func _personal_hub_tile(parent: Container, caption: String, description: String, art_kind: String, action: Callable, artwork_size := Vector2.ZERO) -> Button:
 	var tile := _hub_tile(parent, caption, description, [], action)
 	var images: HBoxContainer = tile.get_child(0).get_child(1)
 	for child in images.get_children():
@@ -352,11 +357,12 @@ func _personal_hub_tile(parent: Container, caption: String, description: String,
 		child.queue_free()
 	var art := preload("res://personal_tile_art.gd").new()
 	art.kind = art_kind
-	art.custom_minimum_size = Vector2(180, 130)
 	if art_kind == "configuration_rider_box":
-		art.custom_minimum_size = Vector2(280, 200)
-		images.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		artwork_size = Vector2(280, 200)
 		configuration_art.append(art)
+	art.custom_minimum_size = Vector2(180, 130) if artwork_size == Vector2.ZERO else artwork_size
+	if artwork_size != Vector2.ZERO:
+		images.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	images.add_child(art)
 	return tile
 
@@ -367,7 +373,12 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	layout.add_child(configuration_page)
 	var back := _hub_button(configuration_page, "RACE_MENU_MAIN_MENU", _back_from_configuration)
 	place_back(back, configuration_page)
-	my_rider_tile = _personal_hub_tile(configuration_page, "MENU_MY_RIDER", "AVATAR_CONFIGURATION_HINT", "configuration_rider_box", show_avatar_editor)
+	var tiles := HBoxContainer.new()
+	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tiles.add_theme_constant_override("separation", 16)
+	configuration_page.add_child(tiles)
+	my_rider_tile = _personal_hub_tile(tiles, "MENU_MY_RIDER", "AVATAR_CONFIGURATION_HINT", "configuration_rider_box", show_avatar_editor)
+	_personal_hub_tile(tiles, "MENU_RIDER_DATABASE", "MENU_RIDER_DATABASE_COMING_SOON", "rides", Callable(), Vector2(280, 200))
 	configuration_page.add_spacer(false)
 	avatar_editor = preload("res://avatar_editor.gd").new()
 	avatar_editor.game = avatar_game

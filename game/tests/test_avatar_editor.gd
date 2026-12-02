@@ -35,6 +35,9 @@ func run() -> void:
 	game._ride_action("A")
 	await settle()
 	assert(menu.page == menu.CONFIGURATION_PAGE and menu.my_rider_tile.has_focus())
+	var database_tile := menu.configuration_page.find_child("MENU_RIDER_DATABASE", true, false) as Button
+	assert(database_tile != null and database_tile.is_visible_in_tree() and database_tile.disabled)
+	assert(database_tile.focus_mode == Control.FOCUS_NONE and database_tile.pressed.get_connections().is_empty())
 	game._ride_action("A")
 	await settle()
 	var editor = menu.avatar_editor
