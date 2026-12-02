@@ -26,6 +26,9 @@ func run() -> void:
 	game.set_physics_process(false)
 	await settle()
 	var menu = game.setup_panel
+	assert(menu.configuration_art.size() == 2)
+	for art in menu.configuration_art:
+		assert(art.configuration_art.resource_path.ends_with("/belgium.webp"))
 	var before := game.get_player_appearance_base()
 	var disk_before := FileAccess.get_file_as_bytes(Appearance.SAVE_PATH)
 	menu.configuration_tile.grab_focus()
@@ -59,6 +62,8 @@ func run() -> void:
 	assert(editor.preview.rider.helmet_png.ends_with("belgium/helmet.png"))
 	choose(editor, "country", "japan")
 	assert(editor.preview.rider.country_kit == "belgium")
+	for art in menu.configuration_art:
+		assert(art.configuration_art.resource_path.ends_with("/belgium.webp"))
 
 	var shape: int = editor.preview.rider.body_mesh.find_blend_shape_by_name("ArmMass")
 	editor.fields.arm_mass.grab_focus()
@@ -108,11 +113,14 @@ func run() -> void:
 	choose(editor, "helmet", "custom")
 	text_field(editor, "helmet_png", custom)
 	text_field(editor, "name", "Saved avatar")
+	choose(editor, "country", "denmark")
 	choose(editor, "category", "women")
 	for field in Catalog.MORPHS: editor.fields[field].value = 0.4
 	assert(editor.preview.rider.skinsuit_png == custom and editor.preview.rider.helmet_png == custom)
 	editor.save()
 	assert(menu.page == menu.CONFIGURATION_PAGE and not editor.preview.active)
+	for art in menu.configuration_art:
+		assert(art.configuration_art.resource_path.ends_with("/denmark.webp"))
 	var restarted := Appearance.new()
 	assert(restarted.load_preferences() == OK and restarted.profile.name == "Saved avatar")
 	assert(restarted.profile.country_kit.is_empty() and restarted.profile.skinsuit_png == custom)

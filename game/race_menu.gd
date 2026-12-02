@@ -93,6 +93,8 @@ var avatar_game: Node
 var configuration_page: VBoxContainer
 var avatar_editor: VBoxContainer
 var configuration_tile: Button
+var configuration_art: Array[Control] = []
+var configuration_art_country := ""
 var my_rider_tile: Button
 var training_page: VBoxContainer
 var piste_page: VBoxContainer
@@ -351,6 +353,10 @@ func _personal_hub_tile(parent: Container, caption: String, description: String,
 	var art := preload("res://personal_tile_art.gd").new()
 	art.kind = art_kind
 	art.custom_minimum_size = Vector2(180, 130)
+	if art_kind == "configuration_rider_box":
+		art.custom_minimum_size = Vector2(280, 200)
+		images.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		configuration_art.append(art)
 	images.add_child(art)
 	return tile
 
@@ -359,8 +365,9 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	configuration_page = VBoxContainer.new()
 	configuration_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(configuration_page)
-	_hub_button(configuration_page, "RACE_MENU_MAIN_MENU", _back_from_configuration)
-	my_rider_tile = _personal_hub_tile(configuration_page, "MENU_MY_RIDER", "AVATAR_CONFIGURATION_HINT", "rider", show_avatar_editor)
+	var back := _hub_button(configuration_page, "RACE_MENU_MAIN_MENU", _back_from_configuration)
+	place_back(back, configuration_page)
+	my_rider_tile = _personal_hub_tile(configuration_page, "MENU_MY_RIDER", "AVATAR_CONFIGURATION_HINT", "configuration_rider_box", show_avatar_editor)
 	configuration_page.add_spacer(false)
 	avatar_editor = preload("res://avatar_editor.gd").new()
 	avatar_editor.game = avatar_game
@@ -452,7 +459,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 	personal_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	personal_row.add_theme_constant_override("separation", 16)
 	hub_page.add_child(personal_row)
-	configuration_tile = _personal_hub_tile(personal_row, "MENU_CONFIGURATION", "AVATAR_CONFIGURATION_HINT", "rider", show_configuration)
+	configuration_tile = _personal_hub_tile(personal_row, "MENU_CONFIGURATION", "AVATAR_CONFIGURATION_HINT", "configuration_rider_box", show_configuration)
 	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "PERFORMANCE_TILE_HINT", "performance_awards", show_performance)
 	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "RIDES_TILE_HINT", "ride_analysis", show_activity_history.bind("rides"))
 	for tile_row in [first_row, second_row, personal_row]:
@@ -744,11 +751,21 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 			var target := reference.get_ref() as Control
 			if target != null and target.is_visible_in_tree(): target.grab_focus()).call_deferred()
 
+func _refresh_configuration_art() -> void:
+	if avatar_game == null: return
+	var country: String = avatar_game.get_player_appearance_base().get("country", "belgium")
+	if country == configuration_art_country: return
+	configuration_art_country = country
+	for art in configuration_art:
+		art.set_configuration_country(country)
+
 func show_hub() -> void:
+	_refresh_configuration_art()
 	_show_section(0, "MENU_WELCOME_TO_VELODROME", hub_page)
 
 func show_configuration() -> void:
 	if configuration_page == null: return
+	_refresh_configuration_art()
 	_show_section(CONFIGURATION_PAGE, "MENU_CONFIGURATION", configuration_page)
 
 func _back_from_configuration() -> void:
