@@ -128,7 +128,7 @@ profiellichaam. Dit verandert alleen het uiterlijk, niet massa of luchtweerstand
 
 Spelersprofiel
 --------------
-Open Configuratie → Mijn renner. Sleep over de preview of gebruik de
+Open Service Course → Mijn renner. Sleep over de preview of gebruik de
 draaibalk en de drie cameraknoppen om de renner en fiets te bekijken.
 Met pijlen of de Zwift Ride blader je door de velden. Links en rechts
 passen een geselecteerde optie of schuifbalk aan. Gebruik Opslaan om de
@@ -155,7 +155,7 @@ blijven behouden. De oorspronkelijke appearance-CFG blijft beschikbaar
 als .pre-avatar.bak als het spel die bij de migratie uitbreidt.
 Bij verdere opslag blijft de vorige versie bewaard als .bak.
 
-Onder Configuratie > Mijn renner > Trainingsprofiel kun je gewicht, FTP
+Onder Service Course > Mijn renner > Trainingsprofiel kun je gewicht, FTP
 en maximale hartslag aanpassen. Die waarden staan in rider_profile.cfg.
 Wijzigingen worden toegepast bij Opslaan. De vorige versie van het
 trainingsprofiel wordt bewaard als rider_profile.cfg.bak. Met 0 laat je
