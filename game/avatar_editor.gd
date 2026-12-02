@@ -9,6 +9,21 @@ const Preview := preload("res://player_appearance_preview.gd")
 const Style := preload("res://menu_theme.gd")
 const Visual := preload("res://rider_visual.gd")
 const Flags := preload("res://national_flags.gd")
+const BIKE_COLOR_LABELS := {
+	"bike_frame_color": "AVATAR_BIKE_FRAME",
+	"bike_accent_color": "AVATAR_BIKE_ACCENTS",
+	"bike_disc_color": "AVATAR_BIKE_DISC",
+}
+const BIKE_COLOR_OPTIONS := {
+	"": "APPEARANCE_DEFAULT_COLOURS",
+	"#e33b26": "AVATAR_PAINT_RED",
+	"#1d65b0": "AVATAR_PAINT_BLUE",
+	"#23824e": "AVATAR_PAINT_GREEN",
+	"#efbf27": "AVATAR_PAINT_YELLOW",
+	"#20252b": "AVATAR_PAINT_BLACK",
+	"#f4f4f4": "APPEARANCE_WHITE",
+	"custom": "AVATAR_CUSTOM_COLOUR",
+}
 const MORPH_LABELS := {
 	"shoulder_width": "AVATAR_SHOULDER_WIDTH",
 	"torso_mass": "AVATAR_TORSO_MASS",
@@ -97,6 +112,7 @@ func _build_fields() -> void:
 	_choice("hair_style", "AVATAR_HAIR_STYLE",
 		{"low_bun": "AVATAR_LOW_BUN", "ponytail": "AVATAR_PONYTAIL", "short": "AVATAR_SHORT_HAIR"})
 	_line("hair_color", "AVATAR_HAIR_COLOR", "#713820")
+	_build_bike_fields()
 	var shapes := Label.new()
 	shapes.text = "AVATAR_BODY_SHAPES"
 	shapes.add_theme_font_size_override("font_size", 25)
@@ -110,6 +126,26 @@ func _build_fields() -> void:
 		slider.accessibility_name = tr(MORPH_LABELS[key])
 		_add_field(key, MORPH_LABELS[key], slider)
 		slider.value_changed.connect(func(value: float): _change(key, value))
+
+func _build_bike_fields() -> void:
+	var heading := Label.new()
+	heading.text = "AVATAR_BIKE"
+	heading.add_theme_font_size_override("font_size", 25)
+	form.add_child(heading)
+
+	var swatches := {}
+	for paint in BIKE_COLOR_OPTIONS:
+		if paint.begins_with("#"):
+			var image := Image.create_empty(24, 16, false, Image.FORMAT_RGBA8)
+			image.fill(Color.html(paint))
+			swatches[paint] = ImageTexture.create_from_image(image)
+	for key in BIKE_COLOR_LABELS:
+		var choice := _choice(key + "_mode", BIKE_COLOR_LABELS[key], BIKE_COLOR_OPTIONS, false)
+		for index in choice.item_count:
+			var paint: String = choice.get_item_metadata(index)
+			if swatches.has(paint): choice.set_item_icon(index, swatches[paint])
+		choice.item_selected.connect(func(_index: int): _change_bike_color(key))
+		_line(key, "AVATAR_BIKE_HEX", "#3459A8")
 
 func _build_preview(content: HBoxContainer) -> void:
 	var right := VBoxContainer.new()
@@ -216,6 +252,10 @@ func _populate() -> void:
 		fields[key].text = draft[key]
 	for key in ["country", "category", "visor", "hair_style"]:
 		_select(key, draft[key])
+	for key in BIKE_COLOR_LABELS:
+		fields[key].text = draft[key]
+		var paint: String = draft[key]
+		_select(key + "_mode", paint if BIKE_COLOR_OPTIONS.has(paint) else "custom")
 	var national_path := Visual.national_kit_path(draft.country_kit, "skinsuit")
 	var custom: bool = not draft.skinsuit_png.is_empty() and draft.skinsuit_png != national_path
 	_select("outfit", "custom" if custom else ("default" if draft.country_kit.is_empty() else "national"))
@@ -256,6 +296,14 @@ func _change_helmet(_index: int) -> void:
 		draft.helmet_png = selection
 	_update_preview()
 
+func _change_bike_color(key: String) -> void:
+	var selection := _selected(key + "_mode")
+	if selection == "custom":
+		if fields[key].text.is_empty():
+			fields[key].text = draft[key]
+		selection = fields[key].text
+	_change(key, selection)
+
 func _validation() -> String:
 	if str(draft.name).strip_edges().is_empty(): return "AVATAR_NAME_REQUIRED"
 	if _selected("outfit") == "custom" and Visual.load_outfit_png(draft.skinsuit_png) == null:
@@ -267,6 +315,9 @@ func _validation() -> String:
 	var color := str(draft.hair_color).strip_edges().to_lower()
 	if not color.is_empty() and not Visual.HAIR_COLORS.has(color) and not color.is_valid_html_color():
 		return "AVATAR_INVALID_HAIR_COLOR" if draft.category == "women" else "AVATAR_INVALID_HAIR_COLOR_HIDDEN"
+	for key in BIKE_COLOR_LABELS:
+		if _selected(key + "_mode") == "custom" and Visual.normalized_bike_color(draft[key]).is_empty():
+			return "AVATAR_INVALID_BIKE_COLOR"
 	return ""
 
 func _update_preview() -> void:
@@ -276,6 +327,8 @@ func _update_preview() -> void:
 	rows.helmet_png.visible = _selected("helmet") == "custom"
 	rows.hair_style.visible = female
 	rows.hair_color.visible = female
+	for key in BIKE_COLOR_LABELS:
+		rows[key].visible = _selected(key + "_mode") == "custom"
 	pursuit_notice.visible = female
 	status.text = _validation()
 	preview_name.text = tr("RECORDS_YOU") if draft.name == "JIJ" else draft.name

@@ -30,6 +30,14 @@ const DECAL_DIR := "res://assets/riders/decals/"
 @export var hair_color: String = ""
 var female: bool = false
 const KIT_DIR := "res://assets/riders/national_kits/"
+const BIKE_COLOR_SURFACES := {
+	"frame": "bike_frame_color",
+	"frame2": "bike_accent_color",
+	"accent": "bike_disc_color",
+}
+var bike_mesh: MeshInstance3D
+var _bike_default_materials: Dictionary = {}
+var _bike_colors: Dictionary = {}
 var _default_materials: Array[Material] = []
 # Index order: player, drafter, sprinter, attacker.
 const SHAPE_KEYS: Array[String] = ["ShoulderWidth", "TorsoMass", "HipWidth", "ThighMass", "CalfMass", "ArmMass"]
@@ -93,6 +101,7 @@ func _ready() -> void:
 	var rider_index: int = int(get_meta("rider_index", 0))
 	_apply_rider_profile(rider_index)
 	_apply_default_decals(int(get_meta("appearance_profile",rider_index)))
+	bike_mesh = rig_scene.find_child("Bike", true, false) as MeshInstance3D
 	body_mesh = rig_scene.find_child("Rider", true, false) as MeshInstance3D
 	if body_mesh != null:
 		for surface in range(body_mesh.mesh.get_surface_count()):
@@ -195,6 +204,32 @@ func apply_outfit(config: Dictionary) -> void:
 		var automatic := national_kit_path(kit if not kit.is_empty() else str(config.get("legacy_helmet_kit", "")), "helmet")
 		set_helmet_png(automatic if not automatic.is_empty() and ResourceLoader.exists(automatic, "Texture2D") else "")
 	set_visor(str(config.get("visor", "")))
+	_apply_bike_colors(config)
+
+static func normalized_bike_color(value: String) -> String:
+	var hex := value.strip_edges().trim_prefix("#").to_lower()
+	return "#" + hex if hex.length() == 6 and hex.is_valid_html_color() else ""
+
+func _apply_bike_colors(config: Dictionary) -> void:
+	if bike_mesh == null or bike_mesh.mesh == null: return
+	for surface in bike_mesh.mesh.get_surface_count():
+		var source := bike_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
+		if source == null: continue
+		var field: String = BIKE_COLOR_SURFACES.get(source.resource_name.get_slice(".", 0), "")
+		if field.is_empty(): continue
+		var paint := normalized_bike_color(str(config.get(field, "")))
+		if paint == _bike_colors.get(surface, ""): continue
+		if not _bike_default_materials.has(surface):
+			_bike_default_materials[surface] = bike_mesh.get_surface_override_material(surface)
+		var original: Material = _bike_default_materials[surface]
+		if paint.is_empty():
+			bike_mesh.set_surface_override_material(surface, original)
+		else:
+			var base: StandardMaterial3D = original if original is StandardMaterial3D else source
+			var colored := base.duplicate() as StandardMaterial3D
+			colored.albedo_color = Color.html(paint)
+			bike_mesh.set_surface_override_material(surface, colored)
+		_bike_colors[surface] = paint
 
 ## Empty restores this rider's original palette and decals. Unknown IDs do nothing.
 ## Call before ready or at runtime; the same atlas fits both exported rigs.

@@ -20,6 +20,14 @@ func choose(editor: Control, key: String, id: String) -> void:
 	editor._select(key, id)
 	editor.fields[key].item_selected.emit(editor.fields[key].selected)
 
+func bike_material(rider: Node, material_name: String) -> StandardMaterial3D:
+	var bike: MeshInstance3D = rider.bike_mesh
+	for surface in bike.mesh.get_surface_count():
+		var material := bike.mesh.surface_get_material(surface)
+		if material.resource_name == material_name:
+			return bike.get_active_material(surface) as StandardMaterial3D
+	return null
+
 func run() -> void:
 	var game := Game.new()
 	root.add_child(game)
@@ -90,6 +98,21 @@ func run() -> void:
 	editor.preview._gui_input(motion)
 	assert(editor.preview.orbit_angle != initial_angle)
 
+	var original_frame := bike_material(editor.preview.rider, "frame")
+	editor.fields.bike_frame_color_mode.grab_focus()
+	game._ride_action("RIGHT")
+	game._ride_action("RIGHT")
+	assert(editor.draft.bike_frame_color == "#1d65b0")
+	assert(bike_material(editor.preview.rider, "frame").albedo_color.is_equal_approx(Color("#1d65b0")))
+	choose(editor, "bike_frame_color_mode", "")
+	assert(bike_material(editor.preview.rider, "frame") == original_frame)
+	choose(editor, "bike_disc_color_mode", "custom")
+	text_field(editor, "bike_disc_color", "#55")
+	editor.save()
+	assert(editor.status.text == "AVATAR_INVALID_BIKE_COLOR" and menu.page == menu.AVATAR_PAGE)
+	text_field(editor, "bike_disc_color", "34B28A")
+	assert(bike_material(editor.preview.rider, "accent").albedo_color.is_equal_approx(Color("#34b28a")))
+
 	choose(editor, "outfit", "custom")
 	text_field(editor, "skinsuit_png", "user://missing-avatar-test.png")
 	editor.save()
@@ -97,6 +120,8 @@ func run() -> void:
 	assert(game.get_player_appearance_base() == before and FileAccess.get_file_as_bytes(Appearance.SAVE_PATH) == disk_before)
 	editor.restore_defaults()
 	assert(editor.draft == Appearance.defaults() and not editor.preview.rider.female)
+	assert(not editor.rows.bike_disc_color.visible)
+	assert(bike_material(editor.preview.rider, "frame") == bike_material(game.bikes[0].get_child(0), "frame"))
 	assert(game.get_player_appearance_base() == before)
 	var key := InputEventKey.new()
 	key.keycode = KEY_ESCAPE
@@ -118,6 +143,10 @@ func run() -> void:
 	text_field(editor, "name", "Saved avatar")
 	choose(editor, "country", "denmark")
 	choose(editor, "category", "women")
+	choose(editor, "bike_frame_color_mode", "#23824e")
+	choose(editor, "bike_accent_color_mode", "custom")
+	text_field(editor, "bike_accent_color", "#A42C67")
+	choose(editor, "bike_disc_color_mode", "#efbf27")
 	for field in Catalog.MORPHS: editor.fields[field].value = 0.4
 	assert(editor.preview.rider.skinsuit_png == custom and editor.preview.rider.helmet_png == custom)
 	editor.save()
@@ -128,6 +157,14 @@ func run() -> void:
 	assert(restarted.load_preferences() == OK and restarted.profile.name == "Saved avatar")
 	assert(restarted.profile.country_kit.is_empty() and restarted.profile.skinsuit_png == custom)
 	assert(restarted.profile.helmet_png == custom and game.bikes[0].get_child(0).female)
+	assert(restarted.profile.bike_frame_color == "#23824e")
+	assert(restarted.profile.bike_accent_color == "#a42c67")
+	assert(restarted.profile.bike_disc_color == "#efbf27")
+	var player: Node = game.bikes[0].get_child(0)
+	assert(bike_material(player, "frame").albedo_color.is_equal_approx(Color("#23824e")))
+	assert(bike_material(player, "frame2").albedo_color.is_equal_approx(Color("#a42c67")))
+	assert(bike_material(player, "accent").albedo_color.is_equal_approx(Color("#efbf27")))
+	assert(not bike_material(game.bikes[1].get_child(0), "frame").albedo_color.is_equal_approx(Color("#23824e")))
 	game.queue_free()
 	await settle()
 	print("PASS avatar editor: previews, mouse orbit, camera views, keyboard and Ride navigation, cancel, validation and persistence")

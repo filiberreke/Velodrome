@@ -137,6 +137,11 @@ herstellen om een standaardprofiel klaar te zetten. Bevestig dat met
 Opslaan. Gebruik voor eigen outfits een geldig .png-bestand. Een pad
 kan absoluut zijn of beginnen met res:// of user://.
 
+Onder Fiets kun je het frame, de frameaccenten en de ring op het
+schijfwiel kleuren. Kies een kleur uit de lijst of voer een eigen
+hexkleur in, bijvoorbeeld #3459A8. De kleuren worden opgeslagen bij
+het avatarprofiel en meegenomen in de wedstrijdopstelling.
+
 Zie player_appearance.example.cfg voor de velden en standaardwaarden.
 Het avatarprofiel staat in user://config/player_appearance.cfg onder
 [avatar]. De naam uit het oude rider_profile.cfg heeft bij de eerste

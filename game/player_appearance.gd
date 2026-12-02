@@ -70,6 +70,8 @@ static func defaults() -> Dictionary:
 		"skinsuit_png": "", "helmet_png": "", "helmet_default": false, "visor": "",
 		"hair_style": "low_bun", "hair_color": "",
 	}
+	for key in Visual.BIKE_COLOR_SURFACES.values():
+		result[key] = ""
 	for key in Catalog.MORPHS:
 		result[key] = 0.0
 	return result
@@ -88,6 +90,8 @@ static func normalize(values: Dictionary) -> Dictionary:
 	if result.visor not in ["donker", "doorzichtig"]: result.visor = ""
 	result.hair_style = result.hair_style.to_lower()
 	if result.hair_style not in Visual.HAIR_STYLES: result.hair_style = "low_bun"
+	for key in Visual.BIKE_COLOR_SURFACES.values():
+		result[key] = Visual.normalized_bike_color(str(values.get(key, "")))
 	for key in Catalog.MORPHS:
 		var value: Variant = values.get(key, 0.0)
 		if (value is float or value is int) and is_finite(float(value)):

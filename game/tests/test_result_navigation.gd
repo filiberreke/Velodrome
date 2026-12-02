@@ -24,6 +24,7 @@ func run_test() -> void:
 		avatar.name = "Snapshot rider"
 		avatar.country = "japan"
 		avatar.country_kit = "belgium"
+		avatar.bike_frame_color = "#1d65b0"
 		check(g.player_appearance.save_profile(avatar) == OK, "Save an avatar to the race setup")
 		g.apply_player_appearance(true)
 		g.setup_panel.select_mode(scenario[0])
@@ -47,6 +48,7 @@ func run_test() -> void:
 			avatar.name = "New name after the start"
 			avatar.country = "france"
 			avatar.country_kit = "france"
+			avatar.bike_frame_color = "#23824e"
 			check(g.player_appearance.save_profile(avatar) == OK, "Save a different profile after taking the race snapshot")
 			g.apply_player_appearance(true)
 		for repeat in range(2):
@@ -63,6 +65,10 @@ func run_test() -> void:
 			check(g.rider_names == names and g.rider_forms == forms and g.rider_identities == identities, "Replay retains exact opponents and their form")
 			check(g._rider_name(0) == "Snapshot rider" and g.RaceCountries.configured_country(g, 0) == "japan", "Replay displays the snapshotted player identity")
 			check(g.bikes[0].get_child(0).helmet_png.ends_with("belgium/helmet.png"), "Replay uses the avatar outfit captured at the start")
+			var bike: MeshInstance3D = g.bikes[0].get_child(0).bike_mesh
+			for surface in bike.mesh.get_surface_count():
+				if bike.mesh.surface_get_material(surface).resource_name == "frame":
+					check(bike.get_active_material(surface).albedo_color.is_equal_approx(Color("#1d65b0")), "Replay uses the bike paint captured at the start")
 			check(g.clock == 0.0 and g.speeds.max() == 0.0 and g.finish_times.max() == -1.0 and g.flying_start.elapsed == 0.0 and g.neutral_start.elapsed == 0.0, "Replay clears previous race movement and clocks")
 			if mode in [4,5]: check(g.pursuit_replay == previous_replay, "Replay keeps the same saved opponent without rescaling")
 			if mode == 5: check(g.team_race.ours.position_factors == factors and g.team_race.progress == [0.0,0.0], "Team replay retains resistance factors and resets formation")
