@@ -1,6 +1,6 @@
 extends RefCounted
 ## Points jury: one leader clock, physical line passages and repeatable lap events.
-const LAP := 250.0
+var LAP := 250.0
 const INTERVAL := 1
 var points: Array[int] = []
 var credits: Array[int] = []
@@ -22,6 +22,7 @@ func reset(count: int, race_laps: int = 40) -> void:
 		values.resize(count)
 		values.fill(0)
 	sprints.clear(); events.clear(); main_ids.clear(); pending_gains.clear()
+	peloton.LAP = LAP
 	peloton.reset()
 	finish_clock = -1.0
 	last_sprint_clock = -1.0
@@ -54,7 +55,7 @@ func _judge_laps(distances: Array[float], seconds: float) -> void:
 	var bunch: Dictionary = peloton.sample(distances, credits, [])
 	if bunch.is_empty(): return
 	main_ids.assign(bunch.ids)
-	var positions: Array[float] = preload("res://peloton_state.gd").race_positions(distances, credits)
+	var positions: Array[float] = preload("res://peloton_state.gd").race_positions(distances, credits, LAP)
 	for i in range(distances.size()):
 		var change := 0
 		if positions[i] - float(bunch.tail) >= LAP - 0.00000001: change = 1
@@ -121,9 +122,9 @@ func _interpolate(previous: Array[float], current: Array[float], seconds: float,
 	return result
 
 func notice(leader_distance: float) -> String:
-	if complete(): return "Temporace afgelopen · jouw score: %d punten" % points[0]
+	if complete(): return String(TranslationServer.translate("TEMPO_RACE_FINISHED")) % points[0]
 	if finish_clock >= 0.0: return "Finish · uitslag wordt aangevuld · %d punten" % points[0]
 	var next: int = next_sprint_lap()
 	var remaining: float = maxf(0.0, next * LAP - leader_distance)
 	var title: String = "FINISH" if next == laps else "RONDEPUNT"
-	return "%d punten · %s over %.0f m (ronde %d)" % [points[0], title, remaining, next]
+	return String(TranslationServer.translate("POINTS_LAP_STATUS")) % [points[0], title, remaining, next]

@@ -131,6 +131,22 @@ func run() -> void:
 	await process_frame
 	check(configured.skinsuit_png.ends_with("/belgium/skinsuit.png"), "Config PNG selection ignored")
 	check(configured.helmet_png.ends_with("skinsuit.png") and configured.visor == "donker", "Helmet/visor config ignored")
+	var belgian_helmet := "res://assets/riders/national_kits/belgium/helmet.png"
+	var italian_suit := "res://assets/riders/national_kits/italy/skinsuit.png"
+	var french_helmet := "res://assets/riders/national_kits/france/helmet.png"
+	configured.apply_outfit({"country": "japan", "country_kit": "belgium"})
+	check(configured.country_kit == "belgium" and configured.helmet_png == belgian_helmet, "Kit determines both textures independently of nationality")
+	configured.apply_outfit({"country_kit": "belgium", "skinsuit_png": italian_suit, "helmet_png": french_helmet, "visor": "doorzichtig"})
+	check(configured.skinsuit_png == italian_suit and configured.helmet_png == french_helmet, "Both explicit overrides take priority")
+	check(configured.visor == "doorzichtig", "The visor is independent")
+	configured.apply_outfit({"country": "belgium", "skinsuit_png": italian_suit})
+	check(configured.skinsuit_png == italian_suit and configured.helmet_png.is_empty(), "A custom suit does not imply a national helmet")
+	configured.apply_outfit({"country_kit": "belgium", "skinsuit_png": "user://missing.png", "helmet_png": "res://missing.png"})
+	check(configured.country_kit == "belgium" and configured.helmet_png == belgian_helmet, "Invalid overrides fall back to the kit")
+	configured.apply_outfit({"country_kit": "../missing", "skinsuit_png": "user://missing.png"})
+	check(configured.country_kit.is_empty() and configured.skinsuit_png.is_empty() and configured.helmet_png.is_empty(), "Invalid outfit restores both defaults")
+	configured.apply_outfit({"country_kit": "belgium", "helmet_default": true})
+	check(configured.country_kit == "belgium" and configured.helmet_png.is_empty(), "Preserve the existing default helmet choice")
 	configured.set_country_kit("")
 	configured.set_helmet_png("")
 	configured.set_visor("")

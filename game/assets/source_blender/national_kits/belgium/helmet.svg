@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Curved edges compensate for longitude compression near the top of the spherical UV. -->
+    <path id="side" d="M163.84 106C126 106 96 121 84.5 140C65 169 52 212 44 246V1024H283.68V246C275.68 212 262.68 169 243.18 140C231.68 121 201.68 106 163.84 106Z"/>
+    <path id="outer-stripe" d="M163.84 49C132 49 102 51 72 65C53 74 44 86 38.2 100C29 124 22 151 19.3 180C17 201 15.8 223 14.3 246V1024H313.38V246C311.88 223 310.68 201 308.38 180C305.68 151 298.68 124 289.48 100C283.68 86 274.68 74 255.68 65C225.68 51 195.68 49 163.84 49Z"/>
+    <mask id="ribbon" maskUnits="userSpaceOnUse" x="0" y="0" width="655.36" height="1024">
+      <path fill="#ffffff" d="M0 0H655.36V238C520 238 424 180 327.68 180S135.36 238 0 238Z"/>
+      <use href="#side" fill="#000000"/>
+      <use href="#side" fill="#000000" transform="translate(327.68 0)"/>
+    </mask>
+    <!-- The spherical helmet atlas repeats past the rear seam. -->
+    <pattern id="shell" x="20.48" width="655.36" height="1024" patternUnits="userSpaceOnUse">
+      <rect width="655.36" height="1024" fill="#a9d9f4"/>
+      <g mask="url(#ribbon)">
+        <rect width="655.36" height="1024" fill="#ffd500"/>
+        <use href="#outer-stripe" fill="#e4232c"/>
+        <use href="#outer-stripe" fill="#181a1e" transform="translate(655.36 0) scale(-1 1)"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#shell)"/>
+</svg>

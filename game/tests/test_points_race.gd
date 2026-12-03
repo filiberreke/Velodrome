@@ -1,5 +1,6 @@
 extends SceneTree
 const Rules := preload("res://points_race_rules.gd")
+const TempoRules := preload("res://tempo_race_rules.gd")
 class TestRace extends "res://main.gd":
 	func _ready() -> void: set_physics_process(false)
 	func _spawn_peloton() -> void: pass
@@ -12,7 +13,26 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 func _initialize() -> void: call_deferred("run_tests")
+func check_repeat_lap_scoring(jury: RefCounted, lap: float, mode: String) -> void:
+	jury.LAP = lap
+	jury.reset(5)
+	var tail := 12.0 * lap + 30.0
+	var front := tail + 8.0
+	var positions: Array[float] = [tail, tail + 4.0, front, tail + lap + 1.0, front - lap - 1.0]
+	for count in [1, 2]:
+		jury._judge_laps(positions, float(count))
+		check(jury.credits == [0, 0, 0, count, -count], "%s counts lap gain and loss %d on a %.1f m track" % [mode, count, lap])
+		check(jury.gains[3] == count and jury.losses[4] == count, mode + " counts separate gains and losses")
+		check(jury.points[3] == 20 * count and jury.points[4] == -20 * count, mode + " scores every lap")
+		jury._judge_laps(positions, float(count))
+		check(jury.events.size() == 2 * count, mode + " does not count the same catch twice")
+		for i in range(3): positions[i] += lap
+		positions[3] += 2.0 * lap
+
 func run_tests() -> void:
+	for lap in [250.0, 1000.0 / 6.0]:
+		check_repeat_lap_scoring(Rules.new(), lap, "Points")
+		check_repeat_lap_scoring(TempoRules.new(), lap, "Tempo")
 	var jury = Rules.new()
 	jury.reset(4)
 	var ends: Array[float] = [-1.,-1.,-1.,-1.]

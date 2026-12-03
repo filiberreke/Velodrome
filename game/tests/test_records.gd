@@ -95,26 +95,24 @@ func run_test() -> void:
 	root.add_child(game); game.set_physics_process(false)
 	await process_frame; await process_frame
 	var menu = game.setup_panel
-	check(menu.cards.size() == 10 and menu.cards[9].name == "records", "Separate final Records tile")
-	check(menu.cards[2].find_child("Status", true, false).text == "SPEEL", "Team pursuit status updated on home page")
+	check(menu.cards.size() == 10 and menu.gallery_grid.find_child("records", true, false) == null, "Records are separate from the race gallery")
 	for card in menu.cards:
 		var rect: Rect2 = card.get_global_rect()
-		check(rect.end.x <= 1920.1 and rect.end.y <= 1080.1, "All ten tiles stay within screen")
-	menu.cards[9].pressed.emit(); await process_frame; await process_frame
-	check(menu.page == 3 and menu.records_page.visible and not menu.settings_page.visible, "Records tile opens separate page")
-	check(menu.records_page.shown.size() == 10 and menu.records_page.rows.get_child_count() == 10, "Top 10 entries rendered")
-	var page = menu.records_page
-	page.mode_choice.select(1); page.mode_choice.item_selected.emit(1)
-	page.distance_choice.select(1); page.distance_choice.item_selected.emit(1)
-	page.size_choice.select(1); page.size_choice.item_selected.emit(1)
-	check(page.size_box.visible and page.shown.size() == 10 and int(page.shown[0]["team_size"]) == 4, "UI filters select four-person 4 km records")
+		check(rect.end.x <= 1920.1 and rect.end.y <= 1080.1, "All race tiles stay within screen")
+	menu.show_performance()
+	menu.performance_hub.find_child("MENU_RECORDS", true, false).pressed.emit()
+	await process_frame
+	var page = menu.performance_page
+	check(page.visible and page.section == "records", "Records opens from My Performance")
+	var winners: Array = page.model.best(page.record_candidates)
+	check(winners.any(func(item): return int(item.entry.get("team_size", 0)) == 4 and int(item.entry.event_distance_m) == 4000), "Four-person 4 km performances remain available")
 	check(page.back_button.get_global_rect().end.y <= 1080.1, "Records navigation fits viewport")
 	page.back_button.pressed.emit()
-	check(menu.page == 1 and not page.visible, "Back returns to mode gallery")
-	menu.cards[9].pressed.emit()
+	check(menu.performance_hub.visible and not page.visible, "Back returns to My Performance")
+	menu.show_records()
 	var escape := InputEventKey.new(); escape.keycode = KEY_ESCAPE; escape.pressed = true
 	menu._unhandled_key_input(escape)
-	check(menu.page == 1, "Escape returns from Records")
+	check(menu.performance_hub.visible, "Escape returns from Records")
 	game.free()
 	_cleanup(folder)
 	print("PERSONAL_RECORDS_OK" if failures == 0 else "PERSONAL_RECORDS_FAILED: %d" % failures)

@@ -108,8 +108,8 @@ func open_screen(name: String) -> Control:
 		menu.workout_play_page.load_workout({"id":"input-safety","name":"Input safety","blocks":[{"kind":"SteadyState","duration":60.0,"power_low":0.6,"power_high":0.6}]})
 		menu._show_section(14, "Input safety", menu.workout_play_page)
 	elif name == "keyboard":
-		settings.toggle_menu()
-		game.ride_navigation.open_keyboard(settings.rider_name_input)
+		menu.show_avatar_editor()
+		game.ride_navigation.open_keyboard(menu.avatar_editor.fields.name)
 	else: menu.call(name)
 	await settle()
 	game.ride_navigation.refresh_focus()

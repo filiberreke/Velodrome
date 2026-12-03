@@ -128,6 +128,19 @@ static func create() -> Theme:
 	cached.set_stylebox("fill", "ProgressBar", panel(BLUE, Color.TRANSPARENT, 4, 6))
 	return cached
 
+static func catalogue_table(table: Tree) -> void:
+	table.add_theme_stylebox_override("focus", focus_ring())
+	table.add_theme_color_override("title_button_color", INK)
+	for state in ["hovered", "hovered_dimmed"]:
+		table.add_theme_stylebox_override(state, panel(PALE, Color.TRANSPARENT, 4, 4))
+		table.add_theme_color_override("font_" + state + "_color", INK)
+	for state in ["hovered_selected", "hovered_selected_focus"]:
+		table.add_theme_stylebox_override(state, panel(BLUE.lightened(0.10), Color.TRANSPARENT, 4, 4))
+	table.add_theme_color_override("font_hovered_selected_color", Color.WHITE)
+	var heading := panel(PALE, LINE, 8, 4)
+	for state in ["title_button_normal", "title_button_hover", "title_button_pressed"]:
+		table.add_theme_stylebox_override(state, heading)
+
 static func primary(button: Button) -> void:
 	button.add_theme_stylebox_override("focus", focus_ring(10))
 	for state in ["normal", "pressed", "hover"]:

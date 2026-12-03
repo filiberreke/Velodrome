@@ -8,6 +8,11 @@ const FEMALE_PROFILE_SCALE := {"ShoulderWidth": 0.7, "ArmMass": 0.7}
 const PURSUIT_SCENE: PackedScene = preload("res://assets/riders/velodrome_pursuit.glb")
 # Female pursuit rider: same skeleton, bike and clips as velodrome_pursuit.glb, plus three hair meshes.
 const PURSUIT_FEMALE_SCENE: PackedScene = preload("res://assets/riders/velodrome_pursuit_female.glb")
+const ShoulderPush := preload("res://contact/shoulder_push_layer.gd")
+
+## Visual cues for the authored contact and the return to the riding pose.
+signal shoulder_contact(side: String)
+signal shoulder_push_finished(role: String, side: String)
 const SKINSUIT_COVERAGE: Shader = preload("res://skinsuit_coverage.gdshader")
 const BASE_CADENCE: float = 60.0
 const BLEND_SECONDS: float = 0.25
@@ -27,6 +32,14 @@ const DECAL_DIR := "res://assets/riders/decals/"
 @export var hair_color: String = ""
 var female: bool = false
 const KIT_DIR := "res://assets/riders/national_kits/"
+const BIKE_COLOR_SURFACES := {
+	"frame": "bike_frame_color",
+	"frame2": "bike_accent_color",
+	"accent": "bike_disc_color",
+}
+var bike_mesh: MeshInstance3D
+var _bike_default_materials: Dictionary = {}
+var _bike_colors: Dictionary = {}
 var _default_materials: Array[Material] = []
 # Index order: player, drafter, sprinter, attacker.
 const SHAPE_KEYS: Array[String] = ["ShoulderWidth", "TorsoMass", "HipWidth", "ThighMass", "CalfMass", "ArmMass"]
@@ -49,6 +62,7 @@ var stopped: bool = false
 var victory_started: bool = false
 var victory_left: float = 0.0
 var exchange_overlay: Node
+var shoulder_push_layer: ShoulderPush
 var body_mesh: MeshInstance3D
 
 func _ready() -> void:
@@ -87,19 +101,15 @@ func _ready() -> void:
 	var rider_index: int = int(get_meta("rider_index", 0))
 	_apply_rider_profile(rider_index)
 	_apply_default_decals(int(get_meta("appearance_profile",rider_index)))
+	bike_mesh = rig_scene.find_child("Bike", true, false) as MeshInstance3D
 	body_mesh = rig_scene.find_child("Rider", true, false) as MeshInstance3D
 	if body_mesh != null:
 		for surface in range(body_mesh.mesh.get_surface_count()):
 			_default_materials.append(body_mesh.get_surface_override_material(surface))
-	var config: Dictionary = get_meta("jersey_config", {})
-	var png_path := String(get_meta("skinsuit_png", config.get("skinsuit_png", skinsuit_png))).strip_edges()
-	if not png_path.is_empty():
-		set_skinsuit_png(png_path)
-	else:
-		set_country_kit(String(get_meta("country_kit", config.get("country_kit", country_kit))))
-
-	set_helmet_png(String(get_meta("helmet_png", config.get("helmet_png", helmet_png))))
-	set_visor(String(get_meta("visor", config.get("visor", visor))))
+	var config := appearance.duplicate()
+	for key in ["country_kit", "skinsuit_png", "helmet_png", "visor"]:
+		config[key] = get_meta(key, config.get(key, get(key)))
+	apply_outfit(config)
 	if female:
 		set_hair_style(String(get_meta("hair_style", config.get("hair_style", hair_style))))
 		set_hair_color(String(get_meta("hair_color", config.get("hair_color", hair_color))))
@@ -132,13 +142,7 @@ func _apply_rider_profile(index: int) -> void:
 	if body == null or body.mesh == null:
 		push_warning("Velodrome rider: Rider mesh niet gevonden; geen profiel")
 		return
-	# Morph the body mesh alone: keep the existing rig, pedals and hands aligned.
-	for shape_index in range(body.mesh.get_blend_shape_count()):
-		var shape_name: String = String(body.mesh.get_blend_shape_name(shape_index))
-		var profile_key: int = SHAPE_KEYS.find(shape_name)
-		if profile_key >= 0:
-			body.set_blend_shape_value(shape_index, clampf(float((get_meta("body_shapes", {}) as Dictionary).get(shape_name, _profile_shape(index, profile_key))), -1.0, 1.0))
-	_sync_hair_shapes(body)
+	_update_body_shapes(body, index, get_meta("body_shapes", {}))
 	# Independent material overrides on every instance. Neither mutate shared
 	# GLB materials nor tint skin, chain, tires, visor or other bike parts.
 	var palettes: Array[Dictionary] = [
@@ -149,6 +153,18 @@ func _apply_rider_profile(index: int) -> void:
 	]
 	_apply_palette_to_mesh(body, palettes[clampi(int(get_meta("appearance_profile",index)),0,3)])
 	print("Velodrome rider: profiel ", index, " morphs ", RIDER_SHAPES[index])
+
+func apply_body_shapes(shapes: Dictionary) -> void:
+	if body_mesh != null: _update_body_shapes(body_mesh, int(get_meta("rider_index", 0)), shapes)
+
+func _update_body_shapes(body: MeshInstance3D, index: int, shapes: Dictionary) -> void:
+	# Keep the rig, pedals and hands aligned while adjusting the body mesh.
+	for shape_index in range(body.mesh.get_blend_shape_count()):
+		var shape_name := String(body.mesh.get_blend_shape_name(shape_index))
+		var profile_key := SHAPE_KEYS.find(shape_name)
+		if profile_key >= 0:
+			body.set_blend_shape_value(shape_index, clampf(float(shapes.get(shape_name, profile_shape(index, profile_key, female))), -1.0, 1.0))
+	_sync_hair_shapes(body)
 
 func _apply_palette_to_mesh(mesh_node: MeshInstance3D, palette: Dictionary) -> void:
 	if mesh_node.mesh == null:
@@ -171,11 +187,57 @@ func _apply_palette_to_mesh(mesh_node: MeshInstance3D, palette: Dictionary) -> v
 		colored.albedo_color = palette[category]
 		mesh_node.set_surface_override_material(surface_index, colored)
 
+static func national_kit_path(kit: String, piece: String) -> String:
+	var id := kit.strip_edges().to_lower()
+	return KIT_DIR.path_join(id).path_join(piece + ".png") if id.is_valid_identifier() else ""
+
+## Applies the same outfit precedence on spawn and during live appearance changes.
+func apply_outfit(config: Dictionary) -> void:
+	var kit := str(config.get("country_kit", "")).strip_edges()
+	var suit := str(config.get("skinsuit_png", "")).strip_edges()
+	if suit.is_empty() or not set_skinsuit_png(suit):
+		if not set_country_kit(kit):
+			set_country_kit("")
+	var helmet := str(config.get("helmet_png", "")).strip_edges()
+	if bool(config.get("helmet_default", false)):
+		set_helmet_png("")
+	elif helmet.is_empty() or not set_helmet_png(helmet):
+		var automatic := national_kit_path(kit if not kit.is_empty() else str(config.get("legacy_helmet_kit", "")), "helmet")
+		set_helmet_png(automatic if not automatic.is_empty() and ResourceLoader.exists(automatic, "Texture2D") else "")
+	set_visor(str(config.get("visor", "")))
+	_apply_bike_colors(config)
+
+static func normalized_bike_color(value: String) -> String:
+	var hex := value.strip_edges().trim_prefix("#").to_lower()
+	return "#" + hex if hex.length() == 6 and hex.is_valid_html_color() else ""
+
+func _apply_bike_colors(config: Dictionary) -> void:
+	if bike_mesh == null or bike_mesh.mesh == null: return
+	for surface in bike_mesh.mesh.get_surface_count():
+		var source := bike_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
+		if source == null: continue
+		var field: String = BIKE_COLOR_SURFACES.get(source.resource_name.get_slice(".", 0), "")
+		if field.is_empty(): continue
+		var paint := normalized_bike_color(str(config.get(field, "")))
+		if paint == _bike_colors.get(surface, ""): continue
+		if not _bike_default_materials.has(surface):
+			_bike_default_materials[surface] = bike_mesh.get_surface_override_material(surface)
+		var original: Material = _bike_default_materials[surface]
+		if paint.is_empty():
+			bike_mesh.set_surface_override_material(surface, original)
+		else:
+			var base: StandardMaterial3D = original if original is StandardMaterial3D else source
+			var colored := base.duplicate() as StandardMaterial3D
+			colored.albedo_color = Color.html(paint)
+			bike_mesh.set_surface_override_material(surface, colored)
+		_bike_colors[surface] = paint
+
 ## Empty restores this rider's original palette and decals. Unknown IDs do nothing.
 ## Call before ready or at runtime; the same atlas fits both exported rigs.
 func set_country_kit(country: String) -> bool:
 	var key := country.strip_edges().to_lower()
-	if not key.is_empty() and (not key.is_valid_identifier() or not ResourceLoader.exists(KIT_DIR + key + "/skinsuit.png")):
+	var path := national_kit_path(key, "skinsuit")
+	if not key.is_empty() and (path.is_empty() or not ResourceLoader.exists(path, "Texture2D")):
 		push_warning("Velodrome rider: onbekende outfit: " + country)
 		return false
 	if body_mesh == null:
@@ -186,7 +248,7 @@ func set_country_kit(country: String) -> bool:
 	# Load and validate before changing any instance overrides.
 	var texture: Texture2D = null
 	if not key.is_empty():
-		texture = load(KIT_DIR + key + "/skinsuit.png") as Texture2D
+		texture = load(path) as Texture2D
 		if texture == null:
 			return false
 	_apply_skinsuit_texture(texture)
@@ -208,7 +270,7 @@ func set_skinsuit_png(png_path: String) -> bool:
 	if body_mesh == null:
 		skinsuit_png = file
 		return true
-	var texture: Texture2D = _load_png(file)
+	var texture: Texture2D = load_outfit_png(file)
 	_apply_skinsuit_texture(texture)
 	country_kit = ""
 	skinsuit_png = file if texture != null else ""
@@ -258,7 +320,7 @@ func _apply_skinsuit_texture(texture: Texture2D) -> void:
 	for slot in DECAL_SLOTS:
 		set_decal(slot, null)
 
-func _load_png(png_path: String) -> Texture2D:
+static func load_outfit_png(png_path: String) -> Texture2D:
 	var file := png_path.strip_edges().replace("\\", "/")
 	if file.is_empty() or file.get_extension().to_lower() != "png":
 		return null
@@ -279,7 +341,7 @@ func set_helmet_png(png_path: String) -> bool:
 	if body_mesh == null:
 		helmet_png = file
 		return true
-	var texture := _load_png(file)
+	var texture := load_outfit_png(file)
 	for surface in range(body_mesh.mesh.get_surface_count()):
 		var src := body_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
 		if src == null or src.resource_name not in ["helmet", "helmet2"]:
@@ -363,6 +425,7 @@ func set_decal(slot: String, texture: Texture2D) -> void:
 ## Winner's salute: both arms up for VICTORY_SECONDS after crossing the line (keeps pedalling).
 func set_victory(active: bool) -> void:
 	if active and not victory_started:
+		cancel_shoulder_push()
 		victory_started = true
 		victory_left = VICTORY_SECONDS
 	elif not active:
@@ -432,6 +495,7 @@ func get_pov_sway() -> float:
 func finish_pose(_winner: bool) -> void:
 	if stopped:
 		return
+	cancel_shoulder_push()
 	stopped = true
 	standing_active = false
 	standing_amount = 0.0
@@ -441,7 +505,7 @@ func resume_riding() -> void:
 	stopped = false
 	_apply_phase()
 
-func _profile_shape(index: int, key: int) -> float:
+static func profile_shape(index: int, key: int, female: bool) -> float:
 	var value: float = RIDER_SHAPES[index][key]
 	if female and value > 0.0:
 		value *= float(FEMALE_PROFILE_SCALE.get(SHAPE_KEYS[key], 1.0))
@@ -469,9 +533,9 @@ func set_hair_style(style: String) -> bool:
 
 func set_hair_color(value: String) -> bool:
 	var key := value.strip_edges().to_lower()
-	if key.is_empty(): return true
 	var colour: Color
-	if HAIR_COLORS.has(key):
+	if key.is_empty(): colour = Color.WHITE
+	elif HAIR_COLORS.has(key):
 		colour = HAIR_COLORS[key]
 	elif key.is_valid_html_color():
 		colour = Color.html(key)
@@ -485,8 +549,10 @@ func set_hair_color(value: String) -> bool:
 		for surface in range(node.mesh.get_surface_count()):
 			var src := node.mesh.surface_get_material(surface) as StandardMaterial3D
 			if src != null and src.resource_name.to_lower().begins_with("hair"):
-				var tinted := src.duplicate() as StandardMaterial3D
-				tinted.albedo_color = colour
+				var tinted: StandardMaterial3D = null
+				if not key.is_empty():
+					tinted = src.duplicate() as StandardMaterial3D
+					tinted.albedo_color = colour
 				node.set_surface_override_material(surface, tinted)
 				found = true
 	if found: hair_color = key
@@ -509,3 +575,49 @@ func _sync_hair_shapes(body: MeshInstance3D) -> void:
 			var shape_index := body.find_blend_shape_by_name(hair.mesh.get_blend_shape_name(i))
 			if shape_index >= 0:
 				hair.set_blend_shape_value(i, body.get_blend_shape_value(shape_index))
+
+## Give a shoulder push to the rider on `side` ("L" = this rider's left, "R" = right). The furthest point is
+## held so the whole move lasts `duration` seconds (default 2.0, minimum 1.25); pushing out and returning keep
+## their authored speed. Only the upper body moves; the bike and the actual sideways movement stay in Godot.
+## Returns false when not possible (pursuit bike, victory salute, finished, Madison exchange in progress).
+func shoulder_push(side: String, duration: float = 2.0) -> bool:
+	return _start_shoulder_push("give", side, duration)
+
+## Play the companion reaction on the same timeline as the giver's clip.
+func receive_shoulder_push(from_side: String, duration: float = 2.0) -> bool:
+	return _start_shoulder_push("take", from_side, duration)
+
+func is_shoulder_push_active() -> bool:
+	return shoulder_push_layer != null and is_instance_valid(shoulder_push_layer) and not shoulder_push_layer.done
+
+func set_shoulder_push_paused(paused: bool) -> void:
+	if is_shoulder_push_active():
+		shoulder_push_layer.paused = paused
+
+func cancel_shoulder_push() -> void:
+	if is_shoulder_push_active():
+		shoulder_push_layer.done = true
+		shoulder_push_layer.queue_free()
+	shoulder_push_layer = null
+
+func _start_shoulder_push(role: String, side: String, duration: float) -> bool:
+	if rig_scene == null or bool(get_meta("pursuit_mode", false)) or stopped or victory_left > 0.0:
+		return false
+	if exchange_overlay != null and is_instance_valid(exchange_overlay):
+		return false
+	var skeleton := rig_scene.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skeleton == null:
+		return false
+	if role == "take" and is_shoulder_push_active() and shoulder_push_layer.role == "give":
+		return false
+	var layer := ShoulderPush.new()
+	layer.name = "ShoulderPush"
+	if not layer.setup(role, side, duration):
+		layer.free()
+		return false
+	cancel_shoulder_push()
+	layer.contact.connect(func(s: String) -> void: shoulder_contact.emit(s))
+	layer.finished.connect(func(r: String, s: String) -> void: shoulder_push_finished.emit(r, s))
+	skeleton.add_child(layer)
+	shoulder_push_layer = layer
+	return true

@@ -42,7 +42,7 @@ func target(_now: float) -> int:
 func advance(dt: float) -> void:
 	if not running(): return
 	elapsed = minf(duration(),elapsed+maxf(0,dt))
-	if elapsed >= duration(): stop("Workout voltooid")
+	if elapsed >= duration(): stop(TranslationServer.translate("WORKOUT_COMPLETE"))
 func instruction() -> String:
 	var part := current()
 	if part.is_empty(): return ""

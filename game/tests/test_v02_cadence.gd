@@ -40,7 +40,8 @@ func run() -> void:
 			page.receive({"type":"telemetry","valid":true,"power_w":180.,"speed_kmh":25.,"cadence_rpm":value,"power_sample_id":sample,"power_age_s":0.},100.)
 			page._refresh()
 			var expected := "89 rpm" if value == 88.6 else "0 rpm" if value == 0. else "— rpm"
-			check(page.result.text.contains("Cadans · " + expected),"FTP/workout displays valid, zero or missing cadence")
+			var caption: String = page.tr("PERFORMANCE_CADENCE") if page is Workout else "Cadans"
+			check(page.result.text.contains(caption + " · " + expected),"FTP/workout displays valid, zero or missing cadence")
 		page.clock = 112.; page._refresh()
 		check(page.cadence_text() == "— rpm","Stale training cadence is missing")
 		page.free()

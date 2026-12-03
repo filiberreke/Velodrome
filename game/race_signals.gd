@@ -4,6 +4,7 @@ const MenuStyle := preload("res://menu_theme.gd")
 const BELL_DURATION := 2.8
 var countdown_label: Label
 var bell: TextureRect
+var bell_audio: AudioStreamPlayer
 var bell_age := BELL_DURATION
 var last_lap_announced := false
 
@@ -31,6 +32,9 @@ func _ready() -> void:
 	bell.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	bell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bell)
+	bell_audio = AudioStreamPlayer.new()
+	bell_audio.stream = preload("res://assets/audio/last_lap_bell.wav")
+	add_child(bell_audio)
 	resized.connect(_layout_bell)
 	_layout_bell()
 	clear()
@@ -44,6 +48,7 @@ func _layout_bell() -> void:
 
 func clear() -> void:
 	last_lap_announced = false
+	if bell_audio != null: bell_audio.stop()
 	bell_age = BELL_DURATION
 	if countdown_label != null:
 		countdown_label.text = ""
@@ -60,16 +65,21 @@ func set_countdown(value: String) -> void:
 	countdown_label.add_theme_font_size_override("font_size", 190 if start_signal else 310)
 	countdown_label.add_theme_color_override("font_color", MenuStyle.GOLD if start_signal else MenuStyle.PAPER)
 
-func update_last_lap(active: bool, remaining_m: float, length_m: float, finished: bool) -> void:
+func update_last_lap(active: bool, remaining_m: float, length_m: float, finished: bool, lap_length: float = 250.0) -> void:
 	if finished or not active:
 		bell.hide()
 		bell_age = BELL_DURATION
 		return
-	if not last_lap_announced and length_m > 250.0 and remaining_m > 0.0 and remaining_m <= 250.0:
-		last_lap_announced = true
-		bell_age = 0.0
-		bell.modulate.a = 1.0
-		bell.show()
+	if not last_lap_announced and length_m > lap_length + 0.001 and remaining_m > 0.0 and remaining_m <= lap_length:
+		ring_last_lap()
+
+func ring_last_lap(audible: bool = false) -> void:
+	if last_lap_announced: return
+	last_lap_announced = true
+	bell_age = 0.0
+	bell.modulate.a = 1.0
+	bell.show()
+	if audible: bell_audio.play()
 
 func _process(delta: float) -> void:
 	if bell_age >= BELL_DURATION: return

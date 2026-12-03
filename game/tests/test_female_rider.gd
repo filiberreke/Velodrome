@@ -94,6 +94,10 @@ func run_test() -> void:
 	check(pursuit.get_visible_hair_style() == "ponytail", "Hair style works on the pursuit model")
 	check(pursuit.set_hair_color("rood") and pursuit.set_hair_style("low_bun"), "Hair colour and style switch on the pursuit model")
 	check(pursuit.rig_scene.find_child("Bike", true, false) != null, "Pursuit bike present")
+	# Service Course can change body shapes after the rider has spawned.
+	pursuit.apply_body_shapes({"ShoulderWidth": -0.5, "TorsoMass": 0.8})
+	var pursuit_body: MeshInstance3D = pursuit.rig_scene.find_child("Rider", true, false)
+	check(is_equal_approx(pursuit_body.get_blend_shape_value(pursuit_body.find_blend_shape_by_name("TorsoMass")), 0.8), "Live body shape update applies to the pursuit rider")
 	for rider in [pursuit, sprinter]:
 		var rb: MeshInstance3D = rider.rig_scene.find_child("Rider", true, false)
 		for style in Visual.HAIR_STYLES:

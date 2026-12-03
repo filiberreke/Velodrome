@@ -7,12 +7,12 @@ const PURSUIT_DURATION := 28.0
 const SIMPLE_DURATION := 2.5
 const OPPONENT_START := 8.0
 const OPPONENT_END := 10.0
-const WELCOME := "Welkom bij Velodrome!"
-const DISCIPLINES := {0: "scratch", 2: "afvalling", 1: "puntenkoers", 3: "keirin", 4: "achtervolging", 5: "ploegenachtervolging", 6: "ploegkoers", 8: "temporace"}
+const WELCOME := "INTRO_WELCOME"
+const DISCIPLINES := {0: "RACE_MENU_SCRATCH_RACE", 2: "RACE_MENU_ELIMINATION_RACE", 1: "RACE_MENU_POINTS_RACE", 3: "MENU_KEIRIN", 4: "RACE_MENU_INDIVIDUAL_PURSUIT", 5: "RACE_MENU_TEAM_PURSUIT", 6: "RACE_MENU_MADISON", 7: "RACE_MENU_TIME_TRIAL", 8: "RACE_MENU_TEMPO_RACE", 9: "FLYING_LAP_TITLE"}
 
 static func welcome_for_mode(mode: int) -> String:
-	if not DISCIPLINES.has(mode): return WELCOME
-	return "Welkom bij de volgende wedstrijd: de %s!" % DISCIPLINES[mode]
+	if not DISCIPLINES.has(mode): return String(TranslationServer.translate("INTRO_WELCOME"))
+	return TranslationServer.translate("INTRO_NEXT_RACE") % TranslationServer.translate(DISCIPLINES[mode])
 
 # Lifetime is one game process/session, deliberately not cleared by cancel/reset.
 var shown_this_session := false
@@ -64,7 +64,7 @@ func setup(owner_game: Node3D) -> void:
 	subtitle.add_theme_color_override("font_color", Color.WHITE)
 	caption_panel.add_child(subtitle)
 	var skip := Button.new()
-	skip.text = "Intro overslaan  ·  Enter / Spatie"
+	skip.text = "INTRO_SKIP"
 	screen.add_child(skip)
 	skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	skip.offset_left = -330
@@ -279,6 +279,8 @@ func focus_keys() -> Array:
 	return keys
 
 func sample(time: float) -> Dictionary:
+	if game.venue.outdoor: return _outdoor_sample(time)
+	if game.venue.id == "gent": return _gent_sample(time)
 	if game.arena.simple_infield:
 		return chase_pose()
 	var close := _close_pose()
@@ -328,3 +330,39 @@ func apply_camera() -> bool:
 	return true
 
 
+
+func _gent_sample(time: float) -> Dictionary:
+	if game.arena.simple_infield: return chase_pose()
+	if time <= WELCOME_END: return _close_pose()
+	if game.race_mode in [4, 5] and time >= OPPONENT_START and time <= OPPONENT_END: return opponent_pose()
+	var chase := chase_pose()
+	var reveal := smooth_phase(clampf((time - (duration - 4.0)) / 4.0, 0.0, 1.0))
+	# Keep the tour over the timber, below the flat ceiling and clear of cabins.
+	var phase := fposmod(.72 + (time - WELCOME_END) / (duration - WELCOME_END) * .70, 1.0)
+	var eye: Vector3 = game._at(phase * game.LAP, 3.0)
+	eye.y = 9.0
+	var target: Vector3 = game._at(phase * game.LAP + 22.0, 1.8) + Vector3.UP * .8
+	var opening := smooth_phase(clampf((time - WELCOME_END) / 2.0, 0.0, 1.0))
+	var close := _close_pose()
+	eye = close.position.lerp(eye, opening).lerp(chase.position, reveal)
+	target = close.target.lerp(target, opening).lerp(chase.target, reveal)
+	return {"position": eye, "target": target, "fov": lerpf(68.0, chase.fov, reveal)}
+
+func _outdoor_sample(time: float) -> Dictionary:
+	var chase := chase_pose()
+	if game.arena.simple_infield: return chase
+	if game.race_mode in [4, 5] and time >= OPPONENT_START and time <= OPPONENT_END: return opponent_pose()
+	var progress := clampf(time / duration, 0.0, 1.0)
+	var s := lerpf(-54.0, 37.0, smooth_phase(progress))
+	var eye: Vector3 = game._at(s, -23.0)
+	eye.y = lerpf(16.0, 8.0, progress)
+	var target: Vector3 = game._at(s + 21.0, 3.0) + Vector3.UP
+	var fov := 70.0
+	if is_instance_valid(suite):
+		var opening := smooth_phase((time - 4.0) / 4.0)
+		var close := _close_pose()
+		eye = Vector3(close.position).lerp(eye, opening)
+		target = Vector3(close.target).lerp(target, opening)
+		fov = lerpf(close.fov, fov, opening)
+	var reveal := smooth_phase(clampf((time - (duration - 4.0)) / 4.0, 0.0, 1.0))
+	return {"position": eye.lerp(chase.position, reveal), "target": target.lerp(chase.target, reveal), "fov": lerpf(fov, chase.fov, reveal)}

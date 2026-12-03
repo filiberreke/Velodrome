@@ -7,9 +7,12 @@ async function main() {
   const source = path.join(__dirname, 'national_kits');
   const destination = path.join(__dirname, '..', 'riders', 'national_kits');
   for (const country of await fs.readdir(source)) {
-    if (!(await fs.stat(path.join(source, country))).isDirectory()) continue;
+    const folder = path.join(source, country);
+    if (!(await fs.stat(folder)).isDirectory()) continue;
+    const files = await fs.readdir(folder);
     for (const asset of ['skinsuit', 'helmet']) {
-      await sharp(path.join(source, country, asset + '.svg'))
+      if (!files.includes(asset + '.svg')) continue;
+      await sharp(path.join(folder, asset + '.svg'))
         .png({ compressionLevel: 9 })
         .toFile(path.join(destination, country, asset + '.png'));
       console.log(`${country}/${asset}.png`);

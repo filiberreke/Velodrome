@@ -41,7 +41,7 @@ func _setup_session() -> void:
 	hud.leave_button.pressed.connect(page.leave)
 	for i in range(2):
 		var bike := Node3D.new(); bike.name = "Speler" if i == 0 else "Ploegmaat"; add_child(bike); bikes.append(bike)
-		var rider := preload("res://rider_visual.gd").new(); rider.set_meta("rider_index",i); rider.set_meta("appearance_profile",0); bike.add_child(rider)
+		_add_rider_visual(i, game.get_player_appearance_base())
 	exchange_zone = MeshInstance3D.new(); exchange_zone.name = "Wisselzone"; add_child(exchange_zone)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -55,6 +55,7 @@ func _setup_session() -> void:
 	madison.phase_changed.connect(_phase_changed); madison.released.connect(_released)
 func enter() -> void:
 	if active: leave()
+	_prepare_venue()
 	saved_camera = {"transform":game.camera.transform,"fov":game.camera.fov}
 	demo = not game.trainer_seen; demo_power = 300.0; control_started = game._now_s()
 	player_lane_target = 2; player_lane_offset = 2.38
@@ -62,6 +63,7 @@ func enter() -> void:
 	finish_times.fill(-1.0); baseline_speed = 12.0; finished = false
 	trainer_feedback.clear(game._now_s())
 	madison.reset(); madison.advanced = page.difficulty.selected == 1; input_sources.clear(); pending_trial = false
+	madison.lap_length_m = game.LAP
 	exchange_results.clear(); attempt_giver = 0; feedback = ""; feedback_until = 0; _zone_key = ""
 	partner_present = false; respawn_remaining = 0; fade_in_remaining = 0
 	next_spawn_player_distance = start_distance+game.LAP*0.5
@@ -70,7 +72,9 @@ func enter() -> void:
 	total_elapsed = 0; total_distance = 0; player_speed = speeds[0]; road_grade = 0; grade_filter.reset(); reduction = 0
 	samples = []; last_sample = -1; last_save = 0; saved_final = false; assisted_seconds = 0; too_close = false
 	var stamp := Time.get_datetime_string_from_system().replace(":","-")
-	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":"madison","title":"Aflossingstraining","started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo,"advanced":madison.advanced}
+	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":"madison","title":"Aflossingstraining","started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo,"trainer_virtual":game.trainer_virtual,"advanced":madison.advanced}
+	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
+	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	if not demo:
 		game.setup_panel.ftp_page.reset_session(game._now_s(),game.trainer_control)
 		game.trainer_control.arm()
@@ -80,7 +84,7 @@ func enter() -> void:
 	page.selected_activity = {}
 	_capture_sample(); _persist(false); hud.show(); _present(0)
 func leave() -> void:
-	_score_interrupted("Training verlaten tijdens de aflossing")
+	_score_interrupted(String(TranslationServer.translate("MADISON_LEFT_DURING_EXCHANGE")))
 	animation.clear(); input_sources.clear()
 	super.leave()
 	partner_present = false; bikes[1].hide(); exchange_zone.hide()
@@ -92,7 +96,7 @@ func grab_button(source: String, pressed: bool) -> void:
 	if pressed and not was_held and active and session.running() and partner_present and pending_trial and not madison.active:
 		var placement: Dictionary = madison.positioning(self)
 		var pace: Dictionary = madison.speed_guidance(self)
-		madison.miss_attempt(str(placement.reason) if not placement.valid else str(pace.reason) if not pace.valid else "Te vroeg gedrukt — vóór de groene zone")
+		madison.miss_attempt(str(placement.reason) if not placement.valid else str(pace.reason) if not pace.valid else String(TranslationServer.translate("MADISON_PRESSED_TOO_EARLY")))
 	else: madison.button(not input_sources.is_empty())
 func steer(direction: int) -> void:
 	if session.running(): player_lane_target = clampi(player_lane_target+direction,0,game.LANES.size()-1)
@@ -131,7 +135,7 @@ func _score(success: bool) -> void:
 	if not success and reason.is_empty():
 		var placement: Dictionary = madison.positioning(self)
 		var pace: Dictionary = madison.speed_guidance(self)
-		reason = str(placement.reason) if not placement.valid else str(pace.reason) if not pace.valid else "Greep gemist — niet op tijd op A gedrukt"
+		reason = str(placement.reason) if not placement.valid else str(pace.reason) if not pace.valid else String(TranslationServer.translate("MADISON_MISSED_GRAB"))
 	var score: int = clampi(roundi(madison.score_percent()),1,100) if success else 0
 	var role: String = "Uitgaand" if attempt_giver == 0 else "Inkomend"
 	exchange_results.append({"number":exchange_results.size()+1,"role":role,"player_role":"giver" if attempt_giver == 0 else "receiver","success":success,"reason":reason,"score":score,"momentum_percent":madison.efficiency*100.0 if success else 0.0})
@@ -161,7 +165,7 @@ func _update_exchange_zone() -> void:
 	mesh.surface_end(); exchange_zone.mesh = mesh
 func _ai_lane() -> float:
 	if (madison.active and madison.giver == 1 and madison.phase in [madison.Phase.RELEASE,madison.Phase.SEPARATE]) or (madison.cooldown > 0 and madison.active_rider == 0):
-		if lane_offsets[1] < lane_offsets[0] and absf(wrapf(distances[0]-distances[1],-125,125)) < 2.2: return lane_offsets[1]
+		if lane_offsets[1] < lane_offsets[0] and absf(wrapf(distances[0]-distances[1],-game.LAP*0.5,game.LAP*0.5)) < 2.2: return lane_offsets[1]
 		return 4.78
 	return clampf(lane_offsets[0]-1.2,1.18,2.38) if madison.active_rider == 1 else 3.58
 func _step(dt: float, power: float) -> void:
@@ -170,7 +174,7 @@ func _step(dt: float, power: float) -> void:
 		if madison.active and madison.phase == madison.Phase.APPROACH:
 			var placement: Dictionary = madison.positioning(self)
 			var pace: Dictionary = madison.speed_guidance(self)
-			madison.cancel(str(placement.reason) if not placement.valid else str(pace.reason) if not pace.valid else "Ploegmaat niet tijdig binnen handbereik")
+			madison.cancel(str(placement.reason) if not placement.valid else str(pace.reason) if not pace.valid else String(TranslationServer.translate("MADISON_TEAMMATE_OUT_OF_REACH")))
 		elif not madison.active:
 			_score(false)
 			_despawn_partner()
@@ -231,11 +235,26 @@ func _spawn_partner() -> void:
 	# Keep the recycled model invisible until _present has placed it at spawn.
 	for mesh in partner_meshes: mesh.transparency = 1.0
 	partner_spawned.emit()
+func _add_rider_visual(index: int, outfit: Dictionary) -> void:
+	var rider := preload("res://rider_visual.gd").new()
+	rider.set_meta("rider_index", index)
+	rider.set_meta("appearance_profile", 0)
+	game.PlayerAppearance.prepare_rider(rider, outfit)
+	bikes[index].add_child(rider)
+
 func _sync_kit() -> void:
-	var outfit: Dictionary = game.player_appearance.resolve(game.get_player_appearance_base())
+	var outfit: Dictionary = game.get_player_appearance_base()
 	if outfit == _outfit: return
 	_outfit = outfit.duplicate(true)
-	for bike in bikes: game.PlayerAppearance.apply_to_rider(bike.get_child(0),outfit)
+	if bikes[0].get_child(0).female != (outfit.get("category") == "women"):
+		animation.clear()
+		for i in bikes.size():
+			bikes[i].get_child(0).free()
+			_add_rider_visual(i, outfit)
+		partner_meshes.assign(bikes[1].find_children("*", "GeometryInstance3D", true, false))
+	else:
+		for bike in bikes:
+			game.PlayerAppearance.apply_to_rider(bike.get_child(0), outfit, true)
 func _present(dt: float) -> void:
 	_sync_kit()
 	game.bikes[0].hide()
@@ -260,12 +279,23 @@ func _present(dt: float) -> void:
 	hud.update_training(self)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
+	activity["power_source"] = "manual" if demo or activity.get("trainer_virtual", false) else "physical"
+	if not demo:
+		for sample in samples:
+			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("trainer_virtual", false)):
+				activity.power_source = "mixed"
+				break
 	activity.merge({"samples":samples,"duration_s":total_elapsed,"distance_m":total_distance,"reason":session.reason,"final":final,"attempts":page.progress.attempts,"successes":page.progress.successes,"target":page.progress.target,"completed":page.progress.complete(),"exchanges":exchange_results.duplicate(true),"peak_power_w":session.peak_w,"mean_power_w":session.energy_j/maxf(.001,session.elapsed)},true)
+	if demo:
+		save_status = String(TranslationServer.translate("TRAINING_PC_TEST_RIDE_SIMULATED_ACTIVITY"))
+		return
 	var ok: bool = store.save(activity)
-	save_status = "Training opgeslagen in het spel." if ok else "Opslaan mislukt: "+store.error
+	save_status = String(TranslationServer.translate("TRAINING_ACTIVITY_SAVED")) if ok else "Opslaan mislukt: "+store.error
 	if ok:
 		last_save = total_elapsed
-		if final: saved_final = true
+		if final:
+			saved_final = true
+
 func _score_interrupted(reason: String) -> void:
 	if pending_trial and madison.active and madison.phase in [madison.Phase.GRAB,madison.Phase.SLING]:
 		madison.failure_reason = reason

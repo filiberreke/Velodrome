@@ -6,6 +6,8 @@ signal records_requested(entry: Dictionary)
 const Catalog := preload("res://rider_catalog.gd")
 const Appearance := preload("res://player_appearance.gd")
 var entry: Dictionary = {}
+var venue_id := "velodrome"
+var record_caption: Label
 var interactive := true
 var compact := false
 var accent := Color("53d4d1")
@@ -41,7 +43,7 @@ class Emblem extends Control:
 				draw_line(c,c+Vector2(0,8),tint,2,true);draw_line(c+Vector2(-6,9),c+Vector2(6,9),tint,2,true)
 
 static func country_name(id: String) -> String:
-	return "België" if id == "belgium" else String(Appearance.COUNTRY_NAMES.get(id,id.capitalize()))
+	return String(TranslationServer.translate("RIDER_BELGIUM")) if id == "belgium" else String(TranslationServer.translate(Appearance.COUNTRY_NAMES.get(id, id.capitalize())))
 
 func text(value: String, font_size: int, color: Color = MenuStyle.INK) -> Label:
 	var node := Label.new()
@@ -49,6 +51,17 @@ func text(value: String, font_size: int, color: Color = MenuStyle.INK) -> Label:
 	node.add_theme_font_size_override("font_size",font_size)
 	node.add_theme_color_override("font_color",color)
 	return node
+
+func _add_strength_badge(row: HBoxContainer) -> void:
+	var stars := Catalog.strength_stars(entry)
+	if stars == 0: return
+	var badge := text(Catalog.stars_text(stars), 17, MenuStyle.WOOD.darkened(0.35))
+	badge.name = "StrengthStars"
+	badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.accessibility_name = tr("RIDER_STRENGTH_STARS") % stars
+	badge.tooltip_text = badge.accessibility_name + "\n" + tr("RIDER_STRENGTH_HINT")
+	row.add_child(badge)
 
 func _ready() -> void:
 	theme = MenuStyle.create()
@@ -84,7 +97,10 @@ func _ready() -> void:
 	flag.country = entry.country
 	flag.custom_minimum_size = Vector2(38,24)
 	country_row.add_child(flag)
-	country_row.add_child(text(country_name(entry.country),17,MenuStyle.MUTED))
+	var country := text(country_name(entry.country), 17, MenuStyle.MUTED)
+	country.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	country_row.add_child(country)
+	_add_strength_badge(country_row)
 	var line := HSeparator.new()
 	line.modulate = accent.darkened(.5)
 	column.add_child(line)
@@ -113,7 +129,7 @@ func _ready() -> void:
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(stats)
 	_meter(stats,"cp","CP",float(entry.cp_w),350,"W")
-	_meter(stats,"peak","Sprintvermogen",float(entry.max_power_w),1800,"W")
+	_meter(stats,"peak",String(TranslationServer.translate("RIDER_SPRINT_POWER")),float(entry.max_power_w),1800,"W")
 	_meter(stats,"reserve","W′-reserve",float(entry.w_prime_j),40000,"J")
 	var record_row := HBoxContainer.new()
 	column.add_child(record_row)
@@ -121,13 +137,14 @@ func _ready() -> void:
 	trophy.kind = "record";trophy.tint = accent;trophy.custom_minimum_size = Vector2(26,26)
 	record_row.add_child(trophy)
 	var record_s := best_1000m()
-	record_row.add_child(text("1 km  ·  %d s" % roundi(record_s) if record_s > 0 else "1 km  ·  Nog geen record",16,MenuStyle.MUTED))
+	record_caption = text("1 km  ·  %d s" % roundi(record_s) if record_s > 0 else String(TranslationServer.translate("RIDER_NO_1_KM_RECORD")),16,MenuStyle.MUTED)
+	record_row.add_child(record_caption)
 	if interactive:
 		var actions := HBoxContainer.new()
 		actions.add_theme_constant_override("separation",8)
 		column.add_child(actions)
 		var choose := Button.new()
-		choose.text = "Selecteer"
+		choose.text = "RIDER_SELECT"
 		choose.custom_minimum_size.y = 42
 		choose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var button_skin := StyleBoxFlat.new();button_skin.bg_color = accent;button_skin.set_corner_radius_all(8)
@@ -135,7 +152,7 @@ func _ready() -> void:
 		MenuStyle.primary(choose)
 		choose.pressed.connect(func():selected.emit(entry))
 		actions.add_child(choose)
-		var records := Button.new();records.text = "Profiel & records";records.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var records := Button.new();records.text = "RIDER_PROFILE_RECORDS";records.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		records.pressed.connect(func():records_requested.emit(entry))
 		actions.add_child(records)
 
@@ -159,7 +176,13 @@ func _build_compact() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
-	column.add_child(text(Catalog.TYPES[int(entry.profile)], 14, MenuStyle.BLUE))
+	var heading := HBoxContainer.new()
+	column.add_child(heading)
+	var speciality := text(Catalog.TYPES[int(entry.profile)], 14, MenuStyle.BLUE)
+	speciality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speciality.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.add_child(speciality)
+	_add_strength_badge(heading)
 	var name_label := text(String(entry.name), 20)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.clip_text = true
@@ -206,19 +229,20 @@ func _build_compact() -> void:
 		row.add_child(caption)
 		row.add_child(text("%d %s" % [roundi(float(item[1])), item[2]], 16))
 	var change := Button.new()
-	change.text = "Wissel renner"
+	change.text = "RIDER_CHANGE"
 	change.custom_minimum_size.y = 36
 	change.add_theme_font_size_override("font_size", 16)
 	change.pressed.connect(func() -> void: selected.emit(entry))
 	column.add_child(change)
 
 func best_1000m() -> float:
-	var best := float(entry.records.get("record_1000m_s",0.0))
+	var best := float(entry.records.get("record_1000m_s",0.0)) if venue_id == "velodrome" else 0.0
 	var saved := preload("res://rider_records.gd").new().personal(entry.id)
 	for key in saved:
 		var record: Dictionary = saved[key]
 		if int(record.get("mode",-1)) != 4 or int(record.get("distance_m",0)) != 1000 or roundi(record.get("ai_percent",0.0)) != 80: continue
 		var parameters: Dictionary = record.get("parameters",{})
+		if String(parameters.get("venue_id", "velodrome")) != venue_id: continue
 		if not is_equal_approx(float(parameters.get("cp_w",0.0)),float(entry.cp_w)): continue
 		if not is_equal_approx(float(parameters.get("max_power_w",0.0)),float(entry.max_power_w)): continue
 		if not is_equal_approx(float(parameters.get("w_prime_j",0.0)),float(entry.w_prime_j)): continue
@@ -235,3 +259,9 @@ func _request_photo(url: String, portrait: TextureRect, fallback: Control) -> vo
 			if error == OK: portrait.texture = ImageTexture.create_from_image(picture);fallback.hide()
 		request.queue_free())
 	if request.request(url) != OK: request.queue_free()
+
+func set_venue(id: String) -> void:
+	venue_id = id
+	if is_instance_valid(record_caption):
+		var seconds := best_1000m()
+		record_caption.text = "1 km  ·  %d s" % roundi(seconds) if seconds > 0 else String(TranslationServer.translate("RIDER_NO_1_KM_RECORD"))

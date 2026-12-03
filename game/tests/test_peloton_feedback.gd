@@ -12,6 +12,7 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures += 1; push_error(message)
 func _initialize() -> void: call_deferred("run_tests")
 func run_tests() -> void:
+	TranslationServer.set_locale("nl") # The text assertions below use Dutch.
 	var jury = Rules.new()
 	jury.reset(5)
 	var raw: Array[float] = [1002.,1004.,1006.,1008.,1252.]

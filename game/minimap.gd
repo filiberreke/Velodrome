@@ -2,10 +2,19 @@ extends Control
 # Deliberately small: race progress only; no lane markings.
 var progress: Array[float] = [0.0, 0.0, 0.0, 0.0]
 const COLORS := [Color("ffdc46"), Color("54d39b"), Color("52b5fa"), Color("ff7676")]
-const TRACK_LENGTH := 250.0
+var TRACK_LENGTH := 250.0
+var geometry: RefCounted
+var finish_reference := 0.0
+var track_bounds := Rect2()
 var rider_colours: Array[Color] = []
 var peloton: Dictionary = {}
 var leader_id := -1
+var eliminated_riders: Array = []
+
+func set_eliminated_riders(values: Array) -> void:
+    eliminated_riders = values.duplicate()
+    queue_redraw()
+
 
 func set_race_leader(positions: Array) -> void:
     leader_id = -1
@@ -28,9 +37,26 @@ func set_progress(values: Array[float]) -> void:
     progress = values.duplicate()
     queue_redraw()
 
+func configure_track(route: RefCounted, finish: float) -> void:
+    if geometry == route and finish_reference == finish: return
+    geometry = route
+    finish_reference = finish
+    TRACK_LENGTH = route.LAP
+    track_bounds = Rect2(_project_track(0.0), Vector2.ZERO)
+    for i in range(1, 128):
+        track_bounds = track_bounds.expand(_project_track(TRACK_LENGTH * i / 128.0))
+    queue_redraw()
+
+func _project_track(distance: float) -> Vector2:
+    var point: Vector2 = geometry.position(finish_reference - distance)
+    return Vector2(point.y, -point.x)
+
 func _point(distance: float) -> Vector2:
-    var t: float = fposmod(distance / TRACK_LENGTH, 1.0)
     var center := Vector2(size.x * 0.5, size.y * 0.53)
+    if geometry != null:
+        var scale_factor := minf(size.x * 0.76 / track_bounds.size.x, size.y * 0.60 / track_bounds.size.y)
+        return center + (_project_track(distance) - track_bounds.get_center()) * scale_factor
+    var t: float = fposmod(distance / TRACK_LENGTH, 1.0)
     var radius_x: float = size.x * 0.38
     var radius_y: float = size.y * 0.30
     # Oval stadium: two straights connected by semicircular turns.
@@ -81,7 +107,7 @@ func _draw() -> void:
     if not progress.is_empty():
         _draw_rider_dot(0)
 
-    if leader_id >= 0 and leader_id < progress.size():
+    if leader_id >= 0 and leader_id < progress.size() and not eliminated_riders.has(leader_id):
         var at := _point(progress[leader_id])
         var outward := (at - Vector2(size.x * .5, size.y * .53)).normalized()
         var label_at := at + outward * 20.0 + Vector2(-6, 7)
@@ -90,6 +116,7 @@ func _draw() -> void:
         draw_string(ThemeDB.fallback_font, label_at, "L", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 
 func _draw_rider_dot(i: int) -> void:
+        if eliminated_riders.has(i): return
         var pos: Vector2 = _point(progress[i])
         draw_circle(pos, 7.0 if i == 0 else 5.6, Color.WHITE if i == 0 else Color("0a1725"))
         var colour: Color = rider_colours[i] if i < rider_colours.size() else COLORS[i % COLORS.size()]
