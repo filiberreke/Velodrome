@@ -1,0 +1,105 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.activity.exportStatus",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Strava upload receipt and queue state for one ride and external athlete account.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "rideId",
+          "provider",
+          "athleteId",
+          "status",
+          "attempts",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "rideId": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "strava"
+            ]
+          },
+          "athleteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "Canonical positive decimal identifier without leading zeros. Kept as text to avoid integer rounding."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "submitting",
+              "processing",
+              "uncertain",
+              "retry",
+              "failed",
+              "uploaded",
+              "unavailable"
+            ]
+          },
+          "uploadId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "Canonical positive decimal identifier without leading zeros. Kept as text to avoid integer rounding."
+          },
+          "externalActivityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "Canonical positive decimal identifier without leading zeros. Kept as text to avoid integer rounding."
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "retryAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "manualUpload": {
+            "type": "boolean"
+          },
+          "needsAuth": {
+            "type": "boolean"
+          },
+          "errorCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "description": "Stable application code. Resolve through the local registry."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

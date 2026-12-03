@@ -1,0 +1,442 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.race.omnium",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "One omnium with its frozen roster, stage history and latest recovery checkpoint.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "format",
+          "strengthPermille",
+          "riders",
+          "stages",
+          "energy",
+          "lastSeenAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "stopped",
+              "expired"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "short",
+              "men",
+              "women"
+            ]
+          },
+          "strengthPermille": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 1200
+          },
+          "venue": {
+            "type": "ref",
+            "ref": "be.wielerpraat.velodrome.activity.ride#venue"
+          },
+          "riders": {
+            "type": "array",
+            "items": {
+              "type": "ref",
+              "ref": "#participant"
+            },
+            "minLength": 8,
+            "maxLength": 24
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "ref",
+              "ref": "#stageResult"
+            },
+            "minLength": 0,
+            "maxLength": 4
+          },
+          "energy": {
+            "type": "array",
+            "items": {
+              "type": "ref",
+              "ref": "#energy"
+            },
+            "minLength": 0,
+            "maxLength": 24
+          },
+          "attempt": {
+            "type": "ref",
+            "ref": "#attempt"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "lastFinishedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "participant": {
+      "type": "object",
+      "required": [
+        "id",
+        "isPlayer",
+        "displayName",
+        "country",
+        "appearance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Snapshot-local participant identity. Use this ID in standings, sprints and energy rows."
+        },
+        "catalogRiderId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        },
+        "legacyRiderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "isPlayer": {
+          "type": "boolean"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "maxGraphemes": 100
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "description": "Godot country code such as belgium. Independent of national kit."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "men",
+            "women"
+          ]
+        },
+        "appearance": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.actor.appearance#look"
+        },
+        "outfitVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "portrait": {
+          "type": "union",
+          "refs": [
+            "be.wielerpraat.velodrome.catalog.rider#builtInImage",
+            "be.wielerpraat.velodrome.catalog.rider#customImage"
+          ],
+          "closed": true
+        },
+        "records": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.catalog.rider#riderRecords"
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "performance": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.catalog.rider#performance"
+        },
+        "resolvedPower": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.catalog.rider#resolvedPower"
+        }
+      }
+    },
+    "stageResult": {
+      "type": "object",
+      "required": [
+        "discipline",
+        "standings"
+      ],
+      "properties": {
+        "discipline": {
+          "type": "string",
+          "enum": [
+            "scratch",
+            "tempo",
+            "elimination",
+            "points"
+          ]
+        },
+        "attemptId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        },
+        "rideId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "venue": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.activity.ride#venue"
+        },
+        "standings": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#standing"
+          },
+          "minLength": 8,
+          "maxLength": 24
+        },
+        "sprints": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#sprint"
+          },
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "laps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "eliminationOrder": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Snapshot-local participant identity. Use this ID in standings, sprints and energy rows."
+          },
+          "minLength": 0,
+          "maxLength": 23
+        },
+        "eliminationIntervalMm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000000000
+        },
+        "finalSprint": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#crossing"
+          },
+          "minLength": 0,
+          "maxLength": 24
+        }
+      }
+    },
+    "standing": {
+      "type": "object",
+      "required": [
+        "riderId"
+      ],
+      "properties": {
+        "riderId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Snapshot-local participant identity. Use this ID in standings, sprints and energy rows."
+        },
+        "finishMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800000
+        },
+        "lapCredit": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        },
+        "points": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        },
+        "gains": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "losses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      }
+    },
+    "sprint": {
+      "type": "object",
+      "required": [
+        "lap",
+        "elapsedMs",
+        "crossings"
+      ],
+      "properties": {
+        "lap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "elapsedMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "crossings": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#crossing"
+          },
+          "minLength": 1,
+          "maxLength": 24
+        }
+      }
+    },
+    "crossing": {
+      "type": "object",
+      "required": [
+        "riderId"
+      ],
+      "properties": {
+        "riderId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Snapshot-local participant identity. Use this ID in standings, sprints and energy rows."
+        },
+        "elapsedMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "points": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        }
+      }
+    },
+    "energy": {
+      "type": "object",
+      "required": [
+        "riderId",
+        "reservePermille",
+        "recordedAt"
+      ],
+      "properties": {
+        "riderId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Snapshot-local participant identity. Use this ID in standings, sprints and energy rows."
+        },
+        "reservePermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "wPrimeMillijoules": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000000
+        },
+        "capacityMillijoules": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000000
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "required": [
+        "id",
+        "discipline",
+        "startedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        },
+        "discipline": {
+          "type": "string",
+          "enum": [
+            "scratch",
+            "tempo",
+            "elimination",
+            "points"
+          ]
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.actor.physiology",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:self",
+      "description": "Personal rider metrics and provenance of the configured FTP.",
+      "record": {
+        "type": "object",
+        "required": [
+          "updatedAt"
+        ],
+        "properties": {
+          "weightGrams": {
+            "type": "integer",
+            "minimum": 35000,
+            "maximum": 180000
+          },
+          "ftpMilliwatts": {
+            "type": "integer",
+            "minimum": 20000,
+            "maximum": 1000000
+          },
+          "maxHeartRateBpm": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 250
+          },
+          "ftpSource": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "description": "Stable application code. Resolve through the local registry."
+          },
+          "ftpUpdatedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "references": {
+      "type": "object",
+      "properties": {
+        "weightGrams": {
+          "type": "integer",
+          "minimum": 35000,
+          "maximum": 180000
+        },
+        "ftpMilliwatts": {
+          "type": "integer",
+          "minimum": 20000,
+          "maximum": 1000000
+        },
+        "maxHeartRateBpm": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 250
+        }
+      }
+    }
+  }
+}

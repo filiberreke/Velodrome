@@ -1,0 +1,202 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.catalog.rider",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A personal AI rider catalog entry. Records with issued IDs survive renames and reordering.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "displayName",
+          "country",
+          "category",
+          "performance",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "maxGraphemes": 100
+          },
+          "country": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "description": "Godot country code such as belgium. Independent of national kit."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women"
+            ]
+          },
+          "appearance": {
+            "type": "ref",
+            "ref": "be.wielerpraat.velodrome.actor.appearance#look"
+          },
+          "portrait": {
+            "type": "union",
+            "refs": [
+              "#builtInImage",
+              "#customImage"
+            ],
+            "closed": true
+          },
+          "records": {
+            "type": "ref",
+            "ref": "#riderRecords"
+          },
+          "performance": {
+            "type": "ref",
+            "ref": "#performance"
+          },
+          "slot": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "sourceRiderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "required": [
+        "type",
+        "cpFactorPermille",
+        "maxPowerFactorPermille",
+        "wPrimeFactorPermille"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "timeTrialist",
+            "sprinter",
+            "attacker"
+          ]
+        },
+        "cpFactorPermille": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 3000
+        },
+        "maxPowerFactorPermille": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 3000
+        },
+        "wPrimeFactorPermille": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 3000
+        }
+      }
+    },
+    "riderRecords": {
+      "type": "object",
+      "properties": {
+        "best250mMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800000
+        },
+        "best1000mMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800000
+        },
+        "best4000mMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800000
+        },
+        "best5sMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "best15sMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "best60sMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        }
+      }
+    },
+    "resolvedPower": {
+      "type": "object",
+      "properties": {
+        "cpMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "maxPowerMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "wPrimeMillijoules": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000000
+        }
+      }
+    },
+    "builtInImage": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "description": "Stable application code. Resolve through the local registry."
+        }
+      }
+    },
+    "customImage": {
+      "type": "object",
+      "required": [
+        "assetId"
+      ],
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        }
+      }
+    }
+  }
+}

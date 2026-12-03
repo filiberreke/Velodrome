@@ -1,0 +1,43 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.actor.profile",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:self",
+      "description": "Personal rider identity shared across devices.",
+      "record": {
+        "type": "object",
+        "required": [
+          "displayName",
+          "updatedAt"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "maxGraphemes": 100
+          },
+          "country": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "description": "Godot country code such as belgium. Independent of national kit."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

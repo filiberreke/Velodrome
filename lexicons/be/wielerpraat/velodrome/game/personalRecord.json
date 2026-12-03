@@ -1,0 +1,56 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.game.personalRecord",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A legacy personal record that cannot be reconstructed from synchronized rides or omnium results.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "finishMs",
+          "origin"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "category": {
+            "type": "ref",
+            "ref": "be.wielerpraat.velodrome.race.result#category"
+          },
+          "finishMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 604800000
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "pursuit",
+              "timeTrial",
+              "flyingLap"
+            ]
+          },
+          "achievedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "playerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "maxGraphemes": 100
+          }
+        }
+      }
+    }
+  }
+}

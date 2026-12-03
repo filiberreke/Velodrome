@@ -1,0 +1,25 @@
+# ATProto Lexicons voor Velodrome
+
+Fase 2 definieert zestien private recordcollecties en één persoonlijk Space-type. De JSON-bestanden in [lexicons/](../../lexicons/be/wielerpraat/velodrome/) volgen ATProto Lexicon v1. Ze beschrijven het toekomstige uitwisselingsformaat naast de bestaande Godot-bestanden. Het spel blijft offline werken met zijn eigen lokale opslag.
+
+- [Dataschema’s en Godot-veldmapping](schema-mapping.md)
+- [Identiteit, migratie en conflicten](migration.md)
+- [Privacy, Spaces en fase 3](privacy.md)
+- [Sportinteroperabiliteit en latere publicatie](interoperability.md)
+- [Geldige voorbeelden](examples/valid.json), [ongeldige voorbeelden](examples/invalid.json) en [synthetische blobbytes](examples/blobs/)
+
+De veldmapping volgt `v0.4` op `b513ea4650c87018828c003e92a33ecf2bf27f9d` en gebruikt de drie issue-66-branches voor de opvolgende avatar- en catalogusformaten. De Lexicons staan onder `be.wielerpraat.velodrome`. Tijdelijke implementaties kunnen dezelfde definities opbouwen onder `be.wielerpraat.velodrome.temp` in een aparte personal Space. De tests bouwen beide varianten.
+
+## Tests uitvoeren
+
+Gebruik Node.js 24 of hoger. De lockfile legt de officiële `@atproto/lex-cli` en `@atproto/lex` vast.
+
+```sh
+cd tests/atproto
+npm ci --ignore-scripts
+npm test
+```
+
+De suite genereert TypeScript-schema’s vanuit de Lexicon-documenten en valideert records, record keys, gesloten unions, refs, datumformaten, inhoudsgrenzen en MIME-types met het officiële SDK. Velodrome-controles testen onder meer ID-afleiding, omniumstanden, Strava-ontvangstbewijzen en veldselectie. De blobvoorbeelden bevatten echte bytes met controleerbare raw CIDs. De FIT-fixture komt uit `game/fit_export.gd`, op basis van de synthetische samples bij het voorbeeld en zonder GPS. Blobtests controleren metadata en bytes lokaal. Authenticatie, daadwerkelijke PDS-opslag, toegangscontrole en netwerkgedrag vereisen integratietests in fase 3.
+
+`valid.json` bevat een `com.atproto.space.createSpace`-invoer in `space` en een lijst `{rkey, record}`-enveloppen. Stuur per write de recordwaarde mee en gebruik `record.$type` als collectie. Elke rij in `invalid.json` vermeldt welke validatielaag die rij afkeurt. Publieke repo’s en Spaces hanteren dezelfde vorm voor de recordwaarde. De Space en het endpoint bepalen de toegang. [ATProto Lexicon](https://atproto.com/specs/lexicon) · [Spaces Data](https://atproto.com/guides/spaces-data)

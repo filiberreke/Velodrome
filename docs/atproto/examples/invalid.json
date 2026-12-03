@@ -1,0 +1,788 @@
+[
+  {
+    "name": "wrong singleton key",
+    "layer": "key",
+    "rkey": "profile",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.actor.profile",
+      "displayName": "Demo rider",
+      "country": "belgium",
+      "category": "women",
+      "updatedAt": "2026-12-03T10:00:00Z"
+    }
+  },
+  {
+    "name": "invalid calendar date",
+    "layer": "lexicon",
+    "rkey": "self",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.actor.profile",
+      "displayName": "Demo rider",
+      "country": "belgium",
+      "category": "women",
+      "updatedAt": "2026-31-99"
+    }
+  },
+  {
+    "name": "fractional FTP",
+    "layer": "lexicon",
+    "rkey": "self",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.actor.physiology",
+      "weightGrams": 68450,
+      "ftpMilliwatts": 249000.5,
+      "maxHeartRateBpm": 189,
+      "ftpSource": "rampTest",
+      "ftpUpdatedAt": "2026-12-03T10:00:00Z",
+      "updatedAt": "2026-12-03T10:00:00Z"
+    }
+  },
+  {
+    "name": "out-of-range morph",
+    "layer": "lexicon",
+    "rkey": "self",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.actor.appearance",
+      "appearance": {
+        "countryKit": "belgium",
+        "skinsuit": {
+          "$type": "be.wielerpraat.velodrome.actor.appearance#customImage",
+          "assetId": "v-037834250ffbdbdfc94a789d4fe544a373e1c208a66d21ccc7d2f65d84bdb8f3"
+        },
+        "visor": "dark",
+        "hairStyle": "lowBun",
+        "hairColor": "#713820",
+        "bikeFrameColor": "#3459A8",
+        "morphs": {
+          "shoulderWidthPermille": -1001
+        }
+      },
+      "updatedAt": "2026-12-03T10:00:00Z"
+    }
+  },
+  {
+    "name": "untrusted path field",
+    "layer": "application",
+    "rkey": "self",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.actor.appearance",
+      "appearance": {
+        "countryKit": "belgium",
+        "skinsuit": {
+          "$type": "be.wielerpraat.velodrome.actor.appearance#customImage",
+          "assetId": "v-011a90243f1ada436acbb273dceed01e085194143329d8692a64b1ae8f06f0af"
+        },
+        "visor": "dark",
+        "hairStyle": "lowBun",
+        "hairColor": "#713820",
+        "bikeFrameColor": "#3459A8",
+        "morphs": {
+          "shoulderWidthPermille": -125
+        },
+        "skinsuitPath": "user://private.png"
+      },
+      "updatedAt": "2026-12-03T10:00:00Z"
+    }
+  },
+  {
+    "name": "invalid blob MIME",
+    "layer": "lexicon",
+    "rkey": "v-011a90243f1ada436acbb273dceed01e085194143329d8692a64b1ae8f06f0af",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.asset.image",
+      "id": "v-011a90243f1ada436acbb273dceed01e085194143329d8692a64b1ae8f06f0af",
+      "kind": "skinsuit",
+      "image": {
+        "$type": "blob",
+        "mimeType": "application/pdf",
+        "size": 767,
+        "ref": {
+          "$link": "bafkreichsok23fwbliwg5qoxoj47fvxcrmaje7v6zhicdq4ne5m5jng7pm"
+        }
+      },
+      "createdAt": "2026-12-03T10:00:00Z"
+    }
+  },
+  {
+    "name": "oversized blob",
+    "layer": "lexicon",
+    "rkey": "v-011a90243f1ada436acbb273dceed01e085194143329d8692a64b1ae8f06f0af",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.asset.image",
+      "id": "v-011a90243f1ada436acbb273dceed01e085194143329d8692a64b1ae8f06f0af",
+      "kind": "skinsuit",
+      "image": {
+        "$type": "blob",
+        "mimeType": "image/png",
+        "size": 8388609,
+        "ref": {
+          "$link": "bafkreichsok23fwbliwg5qoxoj47fvxcrmaje7v6zhicdq4ne5m5jng7pm"
+        }
+      },
+      "createdAt": "2026-12-03T10:00:00Z"
+    }
+  },
+  {
+    "name": "invalid file union",
+    "layer": "lexicon",
+    "rkey": "v-845528648a92eab56f183895c7dfed7371ddf50fa796e428777373bd354df770",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.activity.file",
+      "id": "v-845528648a92eab56f183895c7dfed7371ddf50fa796e428777373bd354df770",
+      "rideId": "v-32880dc85d180c2b8156ba531cb4d64eeea4ba4bad0a4804bf9f9519862b7faa",
+      "createdAt": "2026-12-03T10:00:01Z",
+      "file": {
+        "$type": "be.wielerpraat.velodrome.activity.file#tcx",
+        "blob": {
+          "$type": "blob",
+          "mimeType": "application/gpx+xml",
+          "size": 366,
+          "ref": {
+            "$link": "bafkreidij7ywm4ai4rj4dvgwowiykl5n5sllvwwgyjq2qxw5tjzgmdk3qi"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown samples version",
+    "layer": "lexicon",
+    "rkey": "v-845528648a92eab56f183895c7dfed7371ddf50fa796e428777373bd354df770",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.activity.file",
+      "id": "v-845528648a92eab56f183895c7dfed7371ddf50fa796e428777373bd354df770",
+      "rideId": "v-32880dc85d180c2b8156ba531cb4d64eeea4ba4bad0a4804bf9f9519862b7faa",
+      "createdAt": "2026-12-03T10:00:01Z",
+      "file": {
+        "$type": "be.wielerpraat.velodrome.activity.file#samples",
+        "blob": {
+          "$type": "blob",
+          "mimeType": "application/json",
+          "size": 307,
+          "ref": {
+            "$link": "bafkreihqxmnp6zfwmk7l32ete22iul3jbg57u2dvot7zmvpibou5slv56i"
+          }
+        },
+        "formatVersion": 2
+      }
+    }
+  },
+  {
+    "name": "uploaded without receipt",
+    "layer": "application",
+    "rkey": "v-bb76a9e1a04ac6b95dac3c8df8159e765ae6f0a510347c4b517a28e404ad7715",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.activity.exportStatus",
+      "id": "v-bb76a9e1a04ac6b95dac3c8df8159e765ae6f0a510347c4b517a28e404ad7715",
+      "rideId": "v-32880dc85d180c2b8156ba531cb4d64eeea4ba4bad0a4804bf9f9519862b7faa",
+      "provider": "strava",
+      "athleteId": "1234",
+      "status": "uploaded",
+      "attempts": 1,
+      "uploadId": "456",
+      "updatedAt": "2026-12-03T10:00:01Z"
+    }
+  },
+  {
+    "name": "per-record identity mismatch",
+    "layer": "application",
+    "rkey": "v-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.race.result",
+      "id": "v-f79de00bc0469bc15e32a3a45a67bbf7f2c5f381ecb77cc45939f12ba90261b4",
+      "rideId": "v-f79de00bc0469bc15e32a3a45a67bbf7f2c5f381ecb77cc45939f12ba90261b4",
+      "category": {
+        "discipline": "scratch",
+        "powerSource": "manual",
+        "omniumStage": true,
+        "venueId": "velodrome",
+        "geometryVersion": 1,
+        "participants": 8,
+        "difficultyPermille": 800,
+        "format": "short"
+      },
+      "final": true,
+      "endedAt": "2026-12-03T10:00:01Z",
+      "omniumId": "v-6c825390732d581aa37fd7663d7f94e0e7d22eb0ff65b8598841bb679f34fbb5",
+      "attemptId": "v-7c936ccdc420a9d9ffdd6f53c76d7ab1be2f05273f65050c3e866541fff52c8d",
+      "result": {
+        "rank": 1,
+        "finishMs": 421503,
+        "lapCredit": 0
+      },
+      "updatedAt": "2026-12-03T10:00:01Z"
+    }
+  },
+  {
+    "name": "duplicate omnium country",
+    "layer": "application",
+    "rkey": "v-6c825390732d581aa37fd7663d7f94e0e7d22eb0ff65b8598841bb679f34fbb5",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.race.omnium",
+      "id": "v-6c825390732d581aa37fd7663d7f94e0e7d22eb0ff65b8598841bb679f34fbb5",
+      "status": "active",
+      "format": "short",
+      "strengthPermille": 800,
+      "riders": [
+        {
+          "id": "v-9c1fc76975239e059a128f00f46b5649f4bfe503e06698929fbb03353389c08c",
+          "isPlayer": true,
+          "country": "belgium",
+          "displayName": "Demo rider",
+          "appearance": {
+            "countryKit": "belgium",
+            "skinsuit": {
+              "$type": "be.wielerpraat.velodrome.actor.appearance#customImage",
+              "assetId": "v-037834250ffbdbdfc94a789d4fe544a373e1c208a66d21ccc7d2f65d84bdb8f3"
+            },
+            "visor": "dark",
+            "hairStyle": "lowBun",
+            "hairColor": "#713820",
+            "bikeFrameColor": "#3459A8",
+            "morphs": {
+              "shoulderWidthPermille": -125
+            }
+          },
+          "category": "women"
+        },
+        {
+          "id": "v-3e150bb04627f9a794367a3985ece71368c1ef7f227ccb2b2ba8c9388adf768f",
+          "isPlayer": false,
+          "country": "belgium",
+          "displayName": "Lyra (historical)",
+          "appearance": {
+            "countryKit": "denmark"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          },
+          "catalogRiderId": "v-4abee25449d5e8179e122cdfed470b80750cd75634a1e5f43562ababe4c9ade3"
+        },
+        {
+          "id": "v-d5d84d27186779d62d07b893ab24b7aa3804803fef33d2a0c893b1958f2e0d9f",
+          "isPlayer": false,
+          "country": "france",
+          "displayName": "Opponent 2",
+          "appearance": {
+            "countryKit": "france"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-280aa1e2e854eeeed1f9f56583244e163c75d5c8d33579d5bf556e7453a3af0b",
+          "isPlayer": false,
+          "country": "italy",
+          "displayName": "Opponent 3",
+          "appearance": {
+            "countryKit": "italy"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-e0e73778580403acdfea18cb0b58c7d65e9dd11fd5ea700137fd879843ce2e5b",
+          "isPlayer": false,
+          "country": "germany",
+          "displayName": "Opponent 4",
+          "appearance": {
+            "countryKit": "germany"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-3174d90cf89c32a555bed1067058b0ee34452e0af3845bed1169253c531dbf44",
+          "isPlayer": false,
+          "country": "spain",
+          "displayName": "Opponent 5",
+          "appearance": {
+            "countryKit": "spain"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-eb4d25b6ab6f3a7c1ff0bb793268a75660342cc7f7b1f1b377d291a9ccc30aa9",
+          "isPlayer": false,
+          "country": "japan",
+          "displayName": "Opponent 6",
+          "appearance": {
+            "countryKit": "japan"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-0a1490b15fd40e6e69ca950bfe62783ce02f59e3320cac8711df2ed36e3ab6af",
+          "isPlayer": false,
+          "country": "portugal",
+          "displayName": "Opponent 7",
+          "appearance": {
+            "countryKit": "portugal"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        }
+      ],
+      "stages": [
+        {
+          "discipline": "scratch",
+          "attemptId": "v-7c936ccdc420a9d9ffdd6f53c76d7ab1be2f05273f65050c3e866541fff52c8d",
+          "rideId": "v-f79de00bc0469bc15e32a3a45a67bbf7f2c5f381ecb77cc45939f12ba90261b4",
+          "finishedAt": "2026-12-03T10:00:01Z",
+          "standings": [
+            {
+              "riderId": "v-9c1fc76975239e059a128f00f46b5649f4bfe503e06698929fbb03353389c08c",
+              "lapCredit": 0,
+              "finishMs": 421503
+            },
+            {
+              "riderId": "v-3e150bb04627f9a794367a3985ece71368c1ef7f227ccb2b2ba8c9388adf768f",
+              "lapCredit": 0,
+              "finishMs": 421521
+            },
+            {
+              "riderId": "v-d5d84d27186779d62d07b893ab24b7aa3804803fef33d2a0c893b1958f2e0d9f",
+              "lapCredit": 0,
+              "finishMs": 421539
+            },
+            {
+              "riderId": "v-280aa1e2e854eeeed1f9f56583244e163c75d5c8d33579d5bf556e7453a3af0b",
+              "lapCredit": 0,
+              "finishMs": 421557
+            },
+            {
+              "riderId": "v-e0e73778580403acdfea18cb0b58c7d65e9dd11fd5ea700137fd879843ce2e5b",
+              "lapCredit": 0,
+              "finishMs": 421575
+            },
+            {
+              "riderId": "v-3174d90cf89c32a555bed1067058b0ee34452e0af3845bed1169253c531dbf44",
+              "lapCredit": 0,
+              "finishMs": 421593
+            },
+            {
+              "riderId": "v-eb4d25b6ab6f3a7c1ff0bb793268a75660342cc7f7b1f1b377d291a9ccc30aa9",
+              "lapCredit": 0,
+              "finishMs": 421611
+            },
+            {
+              "riderId": "v-0a1490b15fd40e6e69ca950bfe62783ce02f59e3320cac8711df2ed36e3ab6af",
+              "lapCredit": 0,
+              "finishMs": 421629
+            }
+          ]
+        }
+      ],
+      "energy": [
+        {
+          "riderId": "v-3e150bb04627f9a794367a3985ece71368c1ef7f227ccb2b2ba8c9388adf768f",
+          "reservePermille": 520,
+          "recordedAt": "2026-12-03T10:00:01Z",
+          "wPrimeMillijoules": 12542400,
+          "capacityMillijoules": 24120400
+        }
+      ],
+      "lastSeenAt": "2026-12-03T10:00:01Z",
+      "startedAt": "2026-12-03T10:00:00Z",
+      "lastFinishedAt": "2026-12-03T10:00:01Z"
+    }
+  },
+  {
+    "name": "incomplete omnium",
+    "layer": "application",
+    "rkey": "v-6c825390732d581aa37fd7663d7f94e0e7d22eb0ff65b8598841bb679f34fbb5",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.race.omnium",
+      "id": "v-6c825390732d581aa37fd7663d7f94e0e7d22eb0ff65b8598841bb679f34fbb5",
+      "status": "completed",
+      "format": "short",
+      "strengthPermille": 800,
+      "riders": [
+        {
+          "id": "v-9c1fc76975239e059a128f00f46b5649f4bfe503e06698929fbb03353389c08c",
+          "isPlayer": true,
+          "country": "belgium",
+          "displayName": "Demo rider",
+          "appearance": {
+            "countryKit": "belgium",
+            "skinsuit": {
+              "$type": "be.wielerpraat.velodrome.actor.appearance#customImage",
+              "assetId": "v-037834250ffbdbdfc94a789d4fe544a373e1c208a66d21ccc7d2f65d84bdb8f3"
+            },
+            "visor": "dark",
+            "hairStyle": "lowBun",
+            "hairColor": "#713820",
+            "bikeFrameColor": "#3459A8",
+            "morphs": {
+              "shoulderWidthPermille": -125
+            }
+          },
+          "category": "women"
+        },
+        {
+          "id": "v-3e150bb04627f9a794367a3985ece71368c1ef7f227ccb2b2ba8c9388adf768f",
+          "isPlayer": false,
+          "country": "denmark",
+          "displayName": "Lyra (historical)",
+          "appearance": {
+            "countryKit": "denmark"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          },
+          "catalogRiderId": "v-4abee25449d5e8179e122cdfed470b80750cd75634a1e5f43562ababe4c9ade3"
+        },
+        {
+          "id": "v-d5d84d27186779d62d07b893ab24b7aa3804803fef33d2a0c893b1958f2e0d9f",
+          "isPlayer": false,
+          "country": "france",
+          "displayName": "Opponent 2",
+          "appearance": {
+            "countryKit": "france"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-280aa1e2e854eeeed1f9f56583244e163c75d5c8d33579d5bf556e7453a3af0b",
+          "isPlayer": false,
+          "country": "italy",
+          "displayName": "Opponent 3",
+          "appearance": {
+            "countryKit": "italy"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-e0e73778580403acdfea18cb0b58c7d65e9dd11fd5ea700137fd879843ce2e5b",
+          "isPlayer": false,
+          "country": "germany",
+          "displayName": "Opponent 4",
+          "appearance": {
+            "countryKit": "germany"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-3174d90cf89c32a555bed1067058b0ee34452e0af3845bed1169253c531dbf44",
+          "isPlayer": false,
+          "country": "spain",
+          "displayName": "Opponent 5",
+          "appearance": {
+            "countryKit": "spain"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-eb4d25b6ab6f3a7c1ff0bb793268a75660342cc7f7b1f1b377d291a9ccc30aa9",
+          "isPlayer": false,
+          "country": "japan",
+          "displayName": "Opponent 6",
+          "appearance": {
+            "countryKit": "japan"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        },
+        {
+          "id": "v-0a1490b15fd40e6e69ca950bfe62783ce02f59e3320cac8711df2ed36e3ab6af",
+          "isPlayer": false,
+          "country": "portugal",
+          "displayName": "Opponent 7",
+          "appearance": {
+            "countryKit": "portugal"
+          },
+          "category": "women",
+          "resolvedPower": {
+            "cpMilliwatts": 265000,
+            "maxPowerMilliwatts": 856790,
+            "wPrimeMillijoules": 24120400
+          },
+          "performance": {
+            "type": "timeTrialist",
+            "cpFactorPermille": 1000,
+            "maxPowerFactorPermille": 1000,
+            "wPrimeFactorPermille": 1000
+          }
+        }
+      ],
+      "stages": [
+        {
+          "discipline": "scratch",
+          "attemptId": "v-7c936ccdc420a9d9ffdd6f53c76d7ab1be2f05273f65050c3e866541fff52c8d",
+          "rideId": "v-f79de00bc0469bc15e32a3a45a67bbf7f2c5f381ecb77cc45939f12ba90261b4",
+          "finishedAt": "2026-12-03T10:00:01Z",
+          "standings": [
+            {
+              "riderId": "v-9c1fc76975239e059a128f00f46b5649f4bfe503e06698929fbb03353389c08c",
+              "lapCredit": 0,
+              "finishMs": 421503
+            },
+            {
+              "riderId": "v-3e150bb04627f9a794367a3985ece71368c1ef7f227ccb2b2ba8c9388adf768f",
+              "lapCredit": 0,
+              "finishMs": 421521
+            },
+            {
+              "riderId": "v-d5d84d27186779d62d07b893ab24b7aa3804803fef33d2a0c893b1958f2e0d9f",
+              "lapCredit": 0,
+              "finishMs": 421539
+            },
+            {
+              "riderId": "v-280aa1e2e854eeeed1f9f56583244e163c75d5c8d33579d5bf556e7453a3af0b",
+              "lapCredit": 0,
+              "finishMs": 421557
+            },
+            {
+              "riderId": "v-e0e73778580403acdfea18cb0b58c7d65e9dd11fd5ea700137fd879843ce2e5b",
+              "lapCredit": 0,
+              "finishMs": 421575
+            },
+            {
+              "riderId": "v-3174d90cf89c32a555bed1067058b0ee34452e0af3845bed1169253c531dbf44",
+              "lapCredit": 0,
+              "finishMs": 421593
+            },
+            {
+              "riderId": "v-eb4d25b6ab6f3a7c1ff0bb793268a75660342cc7f7b1f1b377d291a9ccc30aa9",
+              "lapCredit": 0,
+              "finishMs": 421611
+            },
+            {
+              "riderId": "v-0a1490b15fd40e6e69ca950bfe62783ce02f59e3320cac8711df2ed36e3ab6af",
+              "lapCredit": 0,
+              "finishMs": 421629
+            }
+          ]
+        }
+      ],
+      "energy": [
+        {
+          "riderId": "v-3e150bb04627f9a794367a3985ece71368c1ef7f227ccb2b2ba8c9388adf768f",
+          "reservePermille": 520,
+          "recordedAt": "2026-12-03T10:00:01Z",
+          "wPrimeMillijoules": 12542400,
+          "capacityMillijoules": 24120400
+        }
+      ],
+      "lastSeenAt": "2026-12-03T10:00:01Z",
+      "startedAt": "2026-12-03T10:00:00Z",
+      "lastFinishedAt": "2026-12-03T10:00:01Z"
+    }
+  },
+  {
+    "name": "empty workout",
+    "layer": "lexicon",
+    "rkey": "v-1b5e2d1501442914d9feb132beb5eb140f6c4ebbbd5c0c4e582b0a9b5e696139",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.training.workout",
+      "id": "v-1b5e2d1501442914d9feb132beb5eb140f6c4ebbbd5c0c4e582b0a9b5e696139",
+      "name": "Track intervals",
+      "updatedAt": "2026-12-03T10:00:00Z",
+      "blocks": []
+    }
+  },
+  {
+    "name": "message beyond block",
+    "layer": "application",
+    "rkey": "v-1b5e2d1501442914d9feb132beb5eb140f6c4ebbbd5c0c4e582b0a9b5e696139",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.training.workout",
+      "id": "v-1b5e2d1501442914d9feb132beb5eb140f6c4ebbbd5c0c4e582b0a9b5e696139",
+      "name": "Track intervals",
+      "updatedAt": "2026-12-03T10:00:00Z",
+      "blocks": [
+        {
+          "$type": "be.wielerpraat.velodrome.training.workout#ramp",
+          "kind": "warmup",
+          "durationMs": 120000,
+          "startFtpPermille": 450,
+          "endFtpPermille": 800
+        },
+        {
+          "$type": "be.wielerpraat.velodrome.training.workout#constantPower",
+          "kind": "steadyState",
+          "durationMs": 180000,
+          "targetFtpPermille": 850,
+          "events": [
+            {
+              "offsetMs": 999999,
+              "message": "Settle into a steady cadence"
+            }
+          ]
+        },
+        {
+          "$type": "be.wielerpraat.velodrome.training.workout#intervals",
+          "repeat": 3,
+          "onDurationMs": 60000,
+          "offDurationMs": 60000,
+          "onFtpPermille": 1100,
+          "offFtpPermille": 550
+        },
+        {
+          "$type": "be.wielerpraat.velodrome.training.workout#freeRide",
+          "durationMs": 120000
+        }
+      ]
+    }
+  },
+  {
+    "name": "unsupported team size",
+    "layer": "lexicon",
+    "rkey": "self",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.game.settings",
+      "language": "nl",
+      "alwaysShowIntro": true,
+      "aiDifficultyPermille": 800,
+      "venueId": "velodrome",
+      "teamPursuit": {
+        "teamSize": 5,
+        "preferences": {
+          "opponent": "ai",
+          "aiRiderId": "v-4abee25449d5e8179e122cdfed470b80750cd75634a1e5f43562ababe4c9ade3",
+          "distanceMm": 4000000
+        }
+      },
+      "madisonProgress": {
+        "advancedUnlocked": true,
+        "lastAttempts": 10,
+        "lastSuccesses": 8
+      },
+      "updatedAt": "2026-12-03T10:00:00Z"
+    }
+  }
+]

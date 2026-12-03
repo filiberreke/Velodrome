@@ -1,0 +1,444 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.activity.ride",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A saved race or training session. The source describes the recorded power, including held or simulated readings.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "powerSource",
+          "powerProvenance",
+          "final",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "race",
+              "derny",
+              "madison",
+              "freeRide",
+              "takeLap",
+              "flyingStart",
+              "ftpTest",
+              "ergWorkout"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "maxGraphemes": 100
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 4096
+          },
+          "playerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "maxGraphemes": 100
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "startedLocal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800000
+          },
+          "distanceMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000000000
+          },
+          "powerSource": {
+            "type": "string",
+            "enum": [
+              "physical",
+              "manual",
+              "mixed",
+              "unknown"
+            ]
+          },
+          "powerProvenance": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "simulated",
+              "mixed",
+              "unknown"
+            ]
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "trainerVirtual": {
+            "type": "boolean"
+          },
+          "final": {
+            "type": "boolean"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "fitEligible": {
+            "type": "boolean"
+          },
+          "exportOnly": {
+            "type": "boolean"
+          },
+          "trainingHistory": {
+            "type": "boolean"
+          },
+          "withGps": {
+            "type": "boolean"
+          },
+          "venue": {
+            "type": "ref",
+            "ref": "#venue"
+          },
+          "location": {
+            "type": "ref",
+            "ref": "#location"
+          },
+          "stats": {
+            "type": "ref",
+            "ref": "#stats"
+          },
+          "training": {
+            "type": "ref",
+            "ref": "#training"
+          },
+          "analysisReferences": {
+            "type": "ref",
+            "ref": "be.wielerpraat.velodrome.actor.physiology#references"
+          },
+          "lapTimesMs": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 604800000
+            },
+            "minLength": 0,
+            "maxLength": 4096
+          },
+          "lapTimerOffsetMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800000
+          },
+          "omniumId": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "venue": {
+      "type": "object",
+      "required": [
+        "venueId"
+      ],
+      "properties": {
+        "venueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "description": "Stable application code. Resolve through the local registry."
+        },
+        "geometryVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "lapLengthMm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "averagePowerMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "maxPowerMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "averageSpeedMmPerSecond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "maxSpeedMmPerSecond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "averageHeartRateMilliBpm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000
+        },
+        "maxHeartRateMilliBpm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000
+        },
+        "averageCadenceMilliRpm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400000
+        },
+        "maxCadenceMilliRpm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400000
+        }
+      }
+    },
+    "training": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4096
+        },
+        "ftpEstimateMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "ftpReferenceMilliwatts": {
+          "type": "integer",
+          "minimum": 20000,
+          "maximum": 1000000
+        },
+        "meanPowerMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "peakPowerMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000000
+        },
+        "entrySpeedMmPerSecond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "startSpeedMmPerSecond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "pelotonSpeedMmPerSecond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "completedSpeedMmPerSecond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "assistedMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "gainedMm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000000000
+        },
+        "timeLimitMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "exerciseSuccess": {
+          "type": "boolean"
+        },
+        "advanced": {
+          "type": "boolean"
+        },
+        "laps": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#trainingLap"
+          },
+          "minLength": 0,
+          "maxLength": 4096
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "successes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "target": {
+          "type": "integer",
+          "enum": [
+            10,
+            20
+          ]
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "exchanges": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#exchange"
+          },
+          "minLength": 0,
+          "maxLength": 20
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": [
+        "latitudeMicrodegrees",
+        "longitudeMicrodegrees"
+      ],
+      "properties": {
+        "latitudeMicrodegrees": {
+          "type": "integer",
+          "minimum": -90000000,
+          "maximum": 90000000
+        },
+        "longitudeMicrodegrees": {
+          "type": "integer",
+          "minimum": -180000000,
+          "maximum": 180000000
+        },
+        "virtual": {
+          "type": "boolean"
+        },
+        "lapLengthMm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        }
+      }
+    },
+    "exchange": {
+      "type": "object",
+      "required": [
+        "number",
+        "playerRole",
+        "success",
+        "scorePermille",
+        "momentumPermille"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "playerRole": {
+          "type": "string",
+          "enum": [
+            "giver",
+            "receiver"
+          ]
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4096
+        },
+        "scorePermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "momentumPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
+    "trainingLap": {
+      "type": "object",
+      "required": [
+        "lap",
+        "durationMs",
+        "elapsedMs"
+      ],
+      "properties": {
+        "lap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800000
+        },
+        "elapsedMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        }
+      }
+    }
+  }
+}

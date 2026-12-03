@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.space.personal",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "literal:self",
+      "title": "Velodrome personal data",
+      "description": "Use the personalspace policy so only the owner has access.",
+      "collections": [
+        "be.wielerpraat.velodrome.activity.exportStatus",
+        "be.wielerpraat.velodrome.activity.file",
+        "be.wielerpraat.velodrome.activity.ride",
+        "be.wielerpraat.velodrome.actor.appearance",
+        "be.wielerpraat.velodrome.actor.physiology",
+        "be.wielerpraat.velodrome.actor.profile",
+        "be.wielerpraat.velodrome.asset.image",
+        "be.wielerpraat.velodrome.catalog.retiredRider",
+        "be.wielerpraat.velodrome.catalog.rider",
+        "be.wielerpraat.velodrome.game.personalRecord",
+        "be.wielerpraat.velodrome.game.recordReset",
+        "be.wielerpraat.velodrome.game.settings",
+        "be.wielerpraat.velodrome.race.omnium",
+        "be.wielerpraat.velodrome.race.result",
+        "be.wielerpraat.velodrome.sync.tombstone",
+        "be.wielerpraat.velodrome.training.workout"
+      ]
+    }
+  }
+}

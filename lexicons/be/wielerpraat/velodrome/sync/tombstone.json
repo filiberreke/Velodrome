@@ -1,0 +1,55 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.sync.tombstone",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Deletion marker scoped to a collection and record key in the owner's personal space.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "collection",
+          "recordKey",
+          "deletedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "collection": {
+            "type": "string",
+            "enum": [
+              "be.wielerpraat.velodrome.activity.ride",
+              "be.wielerpraat.velodrome.activity.file",
+              "be.wielerpraat.velodrome.activity.exportStatus",
+              "be.wielerpraat.velodrome.race.result",
+              "be.wielerpraat.velodrome.race.omnium",
+              "be.wielerpraat.velodrome.catalog.rider",
+              "be.wielerpraat.velodrome.asset.image",
+              "be.wielerpraat.velodrome.training.workout",
+              "be.wielerpraat.velodrome.game.personalRecord"
+            ]
+          },
+          "recordKey": {
+            "type": "string",
+            "format": "record-key"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "previousCid": {
+            "type": "string",
+            "format": "cid"
+          }
+        }
+      }
+    }
+  }
+}
