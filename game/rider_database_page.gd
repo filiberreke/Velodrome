@@ -1,6 +1,7 @@
 extends VBoxContainer
 
 signal edit_requested(rider: Dictionary)
+signal add_requested
 
 const Catalog := preload("res://rider_catalog.gd")
 const Flags := preload("res://national_flags.gd")
@@ -16,6 +17,7 @@ var category: OptionButton
 var table: Tree
 var status: Label
 var details: Label
+var add_button: Button
 var store: CatalogStore
 var riders: Array[Dictionary] = []
 var source_path := ""
@@ -47,6 +49,11 @@ func _ready() -> void:
 	refresh.text = "RIDER_DATABASE_RELOAD"
 	refresh.pressed.connect(func(): store.reload(); reload())
 	filters.add_child(refresh)
+	add_button = Button.new()
+	add_button.text = "RIDER_DATABASE_ADD"
+	Style.primary(add_button)
+	add_button.pressed.connect(func(): add_requested.emit())
+	filters.add_child(add_button)
 
 	table = Tree.new()
 	table.columns = COLUMN_LABELS.size()
@@ -84,20 +91,23 @@ func _ready() -> void:
 	table.gui_input.connect(_table_input)
 	_localize()
 
-func reload() -> void:
+func reload(preferred_id: String = "") -> void:
 	store.ensure_loaded()
 	source_path = store.source_path
 	load_error = store.error
 	riders.clear()
 	if load_error.is_empty():
 		riders = Catalog.entries(store.config)
-	_localize()
+	if not preferred_id.is_empty():
+		search.text = ""
+		category.select(0)
+	_localize(preferred_id)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		_localize()
 
-func _localize() -> void:
+func _localize(preferred_id: String = "") -> void:
 	search.accessibility_name = tr("RIDER_DATABASE_SEARCH")
 	category.accessibility_name = tr("AVATAR_CATEGORY")
 	table.accessibility_name = tr("MENU_RIDER_DATABASE")
@@ -106,11 +116,14 @@ func _localize() -> void:
 	source.text = tr("RIDER_DATABASE_SOURCE") % source_path if not source_path.is_empty() else ""
 	source.tooltip_text = source_path
 	source.visible = not source_path.is_empty()
-	_populate()
+	_populate(preferred_id)
 
-func _populate() -> void:
+func _populate(preferred_id: String = "") -> void:
 	var previous := table.get_selected()
-	var selected_id := String(previous.get_metadata(0).id) if previous != null else ""
+	var selected_id := preferred_id
+	if selected_id.is_empty() and previous != null:
+		selected_id = String(previous.get_metadata(0).id)
+	add_button.disabled = not load_error.is_empty()
 	table.clear()
 	var root := table.create_item()
 	var query := search.text.strip_edges().to_lower()

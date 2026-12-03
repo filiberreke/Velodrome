@@ -18,6 +18,13 @@ op naam, land of renner-ID en filteren op categorie. Klik op een naam of
 bevestig de gekozen rij om die renner te bewerken. De renner-ID blijft
 vast zodat opgeslagen resultaten eraan gekoppeld blijven.
 
+Met Renner toevoegen begin je met een leeg naamveld, basiswaarden voor
+een tijdrijder en een standaardoutfit. Na opslaan krijgt de renner een
+eigen vaste ID. Open een bestaande renner en kies Renner verwijderen om
+die na bevestiging uit de catalogus te halen. Opgeslagen resultaten en
+startlijsten blijven behouden. De gereserveerde IDs staan in [catalog]
+onder retired_rider_ids, zodat standaardrenners die IDs niet overnemen.
+
 De catalogus wordt bij het opstarten geladen en gevalideerd. Opslaan in
 de editor werkt de catalogus in het geheugen bij voor nieuwe startlijsten.
 Gebruik Catalogus herladen na handmatige wijzigingen op schijf. Een

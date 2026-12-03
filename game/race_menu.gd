@@ -392,6 +392,7 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	rider_database_page = preload("res://rider_database_page.gd").new()
 	rider_database_page.store = avatar_game.rider_catalog_store
 	rider_database_page.edit_requested.connect(_show_rider_editor)
+	rider_database_page.add_requested.connect(_show_rider_editor)
 	layout.add_child(rider_database_page)
 	var database_back := _hub_button(rider_database_page, "MENU_CONFIGURATION", _back_from_rider_database)
 	place_back(database_back, rider_database_page)
@@ -399,6 +400,7 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	rider_editor.game = avatar_game
 	rider_editor.store = avatar_game.rider_catalog_store
 	rider_editor.closed.connect(_back_from_rider_editor)
+	rider_editor.rider_added.connect(show_rider_database)
 	layout.add_child(rider_editor)
 
 func _build_performance(layout: VBoxContainer) -> void:
@@ -804,22 +806,26 @@ func show_avatar_editor() -> void:
 	_show_section(AVATAR_PAGE, "MENU_MY_RIDER", avatar_editor)
 	avatar_editor.begin()
 
-func show_rider_database() -> void:
-	rider_database_page.reload()
+func show_rider_database(preferred_id: String = "") -> void:
+	rider_database_page.reload(preferred_id)
 	_show_section(RIDER_DATABASE_PAGE, "MENU_RIDER_DATABASE", rider_database_page)
+	if not preferred_id.is_empty():
+		rider_database_page.table.grab_focus.call_deferred()
 
 func _back_from_rider_database() -> void:
 	show_configuration()
 	rider_database_tile.grab_focus.call_deferred()
 
-func _show_rider_editor(rider: Dictionary) -> void:
+func _show_rider_editor(rider: Dictionary = {}) -> void:
 	if page != RIDER_DATABASE_PAGE: return
-	_show_section(RIDER_EDITOR_PAGE, "RIDER_DATABASE_EDIT", rider_editor)
+	_show_section(RIDER_EDITOR_PAGE, "RIDER_DATABASE_ADD" if rider.is_empty() else "RIDER_DATABASE_EDIT", rider_editor)
 	rider_editor.begin_rider(rider)
 
 func _back_from_rider_editor() -> void:
 	show_rider_database()
-	if rider_database_page.table.get_selected() != null:
+	if rider_editor.creating:
+		rider_database_page.add_button.grab_focus.call_deferred()
+	elif rider_database_page.table.get_selected() != null:
 		rider_database_page.table.grab_focus.call_deferred()
 
 func show_training() -> void:

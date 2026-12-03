@@ -9,6 +9,8 @@ const TYPES := ["SETTINGS_PLAYER_TAB", "RACE_TIME_TRIALLIST", "RACE_SPRINTER", "
 const MORPHS := {"shoulder_width":"ShoulderWidth", "torso_mass":"TorsoMass", "hip_width":"HipWidth", "thigh_mass":"ThighMass", "calf_mass":"CalfMass", "arm_mass":"ArmMass"}
 const FACTORS := ["cp_factor", "max_power_factor", "w_prime_factor"]
 const RECORD_KEYS := ["record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"]
+const METADATA_SECTION := "catalog"
+const RETIRED_IDS_KEY := "retired_rider_ids"
 
 static func load_config(cfg: ConfigFile, path: String = "") -> String:
 	if path.is_empty(): path = Paths.resolve_project(FILENAME, true)
@@ -106,6 +108,14 @@ static func rider_slot(section: String) -> int:
 static func stable_id(cfg: ConfigFile, section: String) -> String:
 	var id := String(cfg.get_value(section, "id", section)).strip_edges()
 	return section if id.is_empty() else id
+
+static func retired_ids(cfg: ConfigFile) -> PackedStringArray:
+	var saved: Variant = cfg.get_value(METADATA_SECTION, RETIRED_IDS_KEY, PackedStringArray())
+	var result := PackedStringArray()
+	if saved is Array or saved is PackedStringArray:
+		for id in saved:
+			if id is String and not id.is_empty(): result.append(id)
+	return result
 
 static func normalized_category(cfg: ConfigFile, section: String) -> String:
 	var value: Variant = cfg.get_value(section, "category", "men")

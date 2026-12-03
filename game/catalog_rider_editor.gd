@@ -1,5 +1,7 @@
 extends "res://avatar_editor.gd"
-## Shares the player editor's appearance controls and preview. Writes only the selected AI rider.
+## Shares the player editor's appearance controls and preview for catalogue riders.
+
+signal rider_added(id: String)
 
 const PROFILE_IDS := ["", "tt", "sprinter", "attacker"]
 const CatalogStore := preload("res://rider_catalog_store.gd")
@@ -22,10 +24,27 @@ var saved_draft: Dictionary
 var saved_stats: Dictionary
 var id_label: Label
 var base_power: Label
+var creating := false
+var delete_button: Button
+var delete_dialog: ConfirmationDialog
 
 func _ready() -> void:
 	super._ready()
 	restore_button.hide()
+	var actions := restore_button.get_parent() as HBoxContainer
+	delete_button = _button(actions, "RIDER_DATABASE_DELETE", _request_delete)
+	actions.move_child(delete_button, restore_button.get_index() + 1)
+	Style.destructive(delete_button)
+	delete_dialog = ConfirmationDialog.new()
+	delete_dialog.transient = true
+	delete_dialog.exclusive = true
+	delete_dialog.ok_button_text = "WORKOUT_EDITOR_DELETE"
+	delete_dialog.cancel_button_text = "WORKOUT_EDITOR_CANCEL"
+	delete_dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Style.destructive(delete_dialog.get_ok_button())
+	delete_dialog.confirmed.connect(_delete_rider)
+	delete_dialog.canceled.connect(_cancel_delete)
+	add_child(delete_dialog)
 
 func _build_fields() -> void:
 	id_label = Label.new()
@@ -65,25 +84,32 @@ func _build_training_fields() -> void:
 
 func begin_rider(entry: Dictionary) -> void:
 	baseline = store.config
-	rider_entry = entry
-	var values: Dictionary = entry.jersey.duplicate()
-	values.merge({"name": entry.name, "country": entry.country, "category": entry.category}, true)
+	creating = entry.is_empty()
+	rider_entry = {"profile": 1, "jersey": {}, "morphs": {}, "records": {}} if creating else entry
+	var values: Dictionary = rider_entry.jersey.duplicate()
+	if not creating:
+		values.merge({"name": entry.name, "country": entry.country, "category": entry.category}, true)
 	for key in Catalog.MORPHS:
-		if entry.morphs.has(Catalog.MORPHS[key]):
-			values[key] = entry.morphs[Catalog.MORPHS[key]]
+		if rider_entry.morphs.has(Catalog.MORPHS[key]):
+			values[key] = rider_entry.morphs[Catalog.MORPHS[key]]
 	draft = Appearance.normalize(values)
+	if creating: draft.name = ""
 	for key in Catalog.MORPHS:
 		if not values.has(key): draft.erase(key)
 	saved_draft = draft.duplicate()
-	preview_profile = int(entry.profile)
+	preview_profile = int(rider_entry.profile)
 	_select("profile", PROFILE_IDS[preview_profile])
 	saved_stats = {}
 	for key in STAT_LABELS:
 		var input: SpinBox = fields[key]
-		input.set_value_no_signal(entry.get(key, entry.records.get(key, 0.0)))
+		var default := 1.0 if key in Catalog.FACTORS else 0.0
+		input.set_value_no_signal(rider_entry.get(key, rider_entry.records.get(key, default)))
 		saved_stats[key] = input.value
-	id_label.text = tr("RIDER_DATABASE_FIXED_ID") % entry.id
+	id_label.visible = not creating
+	delete_button.visible = not creating
+	if not creating: id_label.text = tr("RIDER_DATABASE_FIXED_ID") % entry.id
 	_populate()
+	if creating: status.text = ""
 	preview.set_active(true)
 	scroll.set_deferred("scroll_vertical", 0)
 
@@ -110,7 +136,7 @@ func _update_base_power() -> void:
 	var cp: float = Catalog.CP[preview_profile] * fields.cp_factor.value
 	var peak := maxf(cp + 1.0, Catalog.PMAX[preview_profile] * fields.max_power_factor.value)
 	var reserve: float = Catalog.WPRIME[preview_profile] * fields.w_prime_factor.value
-	base_power.text = tr("RIDER_DATABASE_DETAILS") % [rider_entry.id, roundi(cp), roundi(peak), roundi(reserve)]
+	base_power.text = tr("RIDER_DATABASE_POWER_VALUES") % [roundi(cp), roundi(peak), roundi(reserve)]
 
 func save() -> void:
 	var issue := _validation()
@@ -120,22 +146,66 @@ func save() -> void:
 	var changes := {}
 	var normalized := Appearance.normalize(draft)
 	for key in draft:
-		if draft[key] != saved_draft.get(key):
+		if creating or draft[key] != saved_draft.get(key):
 			changes[key] = normalized[key]
-	if changes.has("country_kit") or changes.has("skinsuit_png"):
+	if not creating and (changes.has("country_kit") or changes.has("skinsuit_png")):
 		var section := "rider_%02d" % int(rider_entry.slot)
 		if String(baseline.get_value(section, "country", "")).strip_edges().is_empty():
 			# Legacy entries may infer nationality from their old outfit.
 			changes["country"] = normalized.country
-	if preview_profile != rider_entry.profile:
+	if creating or preview_profile != rider_entry.profile:
 		changes["profile"] = PROFILE_IDS[preview_profile]
 	for key in STAT_LABELS:
 		var input: SpinBox = fields[key]
 		if input.get_line_edit().is_editing(): input.apply()
 		if input.value != saved_stats[key]:
 			changes[key] = input.value
+	if creating:
+		var result := store.add_rider(baseline, changes)
+		if not result.error.is_empty():
+			status.text = result.error
+		else:
+			rider_added.emit(result.id)
+		return
 	issue = store.save_rider(baseline, rider_entry.slot, rider_entry.id, changes)
 	if not issue.is_empty():
 		status.text = issue
 		return
 	closed.emit()
+
+func _request_delete() -> void:
+	if creating: return
+	delete_dialog.title = tr("RIDER_DATABASE_DELETE")
+	delete_dialog.dialog_text = tr("RIDER_DATABASE_DELETE_CONFIRM") % rider_entry.name
+	delete_dialog.popup_centered(Vector2i(610, 200))
+	delete_dialog.get_cancel_button().grab_focus.call_deferred()
+
+func _cancel_delete() -> void:
+	delete_dialog.hide()
+	delete_button.grab_focus()
+
+func cancel() -> void:
+	if delete_dialog.visible: _cancel_delete()
+	else: super.cancel()
+
+func _delete_rider() -> void:
+	delete_dialog.hide()
+	var issue := store.delete_rider(baseline, rider_entry.slot, rider_entry.id)
+	if not issue.is_empty():
+		status.text = issue
+		delete_button.grab_focus()
+		return
+	closed.emit()
+
+func handle_delete_navigation(button: String) -> bool:
+	if not delete_dialog.visible: return false
+	var focused := delete_dialog.gui_get_focus_owner()
+	match button:
+		"B": _cancel_delete()
+		"LEFT", "RIGHT":
+			var target := delete_dialog.get_cancel_button() if focused == delete_dialog.get_ok_button() else delete_dialog.get_ok_button()
+			target.grab_focus()
+		"A":
+			if focused == delete_dialog.get_ok_button(): _delete_rider()
+			else: _cancel_delete()
+	return true

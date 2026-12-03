@@ -206,6 +206,8 @@ func _load_rider_config() -> void:
 				rider_config.set_value("player", key, rider_catalog_store.config.get_value("player", key))
 	rider_config_ready = not rider_config.get_sections().is_empty()
 	configured_rider_ids.clear()
+	for id in Catalog.retired_ids(rider_config):
+		configured_rider_ids[id] = true
 	for section in rider_config.get_sections():
 		if Catalog.rider_slot(section) > 0:
 			configured_rider_ids[Catalog.stable_id(rider_config, section)] = true
@@ -213,7 +215,7 @@ func _load_rider_config() -> void:
 func _configured_rider(i: int, default_profile: int) -> Dictionary:
 	var rider := Catalog.entry(rider_config, i, default_profile)
 	if not rider_config.has_section("rider_%02d" % i):
-		# A real rider can keep a legacy ID after moving to a different slot.
+		# Keep generated entries separate from configured and retired riders.
 		while configured_rider_ids.has(rider.id):
 			rider.id += "_"
 	return rider
@@ -1233,6 +1235,7 @@ func _ride_action(key: String, source: String = "B") -> void:
 			if key in ["B", "Z"]: exit_menu.cancel_or_resume()
 			else: ride_navigation.navigate(exit_menu.backdrop, key, exit_menu.resume_button, true)
 		"setup":
+			if setup_panel.page == setup_panel.RIDER_EDITOR_PAGE and setup_panel.rider_editor.handle_delete_navigation(key): return
 			if key == "Z": preferences.toggle_menu()
 			elif key == "B" and setup_panel.page == 0: exit_menu.show_quit()
 			elif setup_panel.selected in [1, 2] and setup_panel.pursuit_flow.visible:
