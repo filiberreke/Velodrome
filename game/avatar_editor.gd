@@ -49,6 +49,8 @@ var rows: Dictionary = {}
 var preview: Preview
 var preview_name: Label
 var preview_flag: TextureRect
+var preview_profile := 0
+var restore_button: Button
 var status: Label
 var pursuit_notice: Label
 var scroll: ScrollContainer
@@ -81,7 +83,7 @@ func _ready() -> void:
 	actions.add_theme_constant_override("separation", 12)
 	add_child(actions)
 	_button(actions, "WORKOUT_EDITOR_CANCEL", cancel)
-	_button(actions, "AVATAR_RESTORE_DEFAULTS", restore_defaults)
+	restore_button = _button(actions, "AVATAR_RESTORE_DEFAULTS", restore_defaults)
 	actions.add_spacer(false)
 	Style.primary(_button(actions, "WORKOUT_EDITOR_SAVE", save))
 
@@ -303,7 +305,7 @@ func _populate() -> void:
 				break
 	_select("helmet", helmet)
 	for key in Catalog.MORPHS:
-		fields[key].set_value_no_signal(draft[key])
+		fields[key].set_value_no_signal(_shape_value(key))
 	syncing = false
 	_update_preview()
 
@@ -337,19 +339,25 @@ func _change_bike_color(key: String) -> void:
 		selection = fields[key].text
 	_change(key, selection)
 
-func _validation() -> String:
+func _shape_value(key: String) -> float:
+	return float(draft.get(key, 0.0))
+
+func _preview_values() -> Dictionary:
+	return Appearance.normalize(draft)
+
+func _validation(original: Dictionary = {}) -> String:
 	if str(draft.name).strip_edges().is_empty(): return "AVATAR_NAME_REQUIRED"
-	if _selected("outfit") == "custom" and Visual.load_outfit_png(draft.skinsuit_png) == null:
+	if draft.skinsuit_png != original.get("skinsuit_png") and _selected("outfit") == "custom" and Visual.load_outfit_png(draft.skinsuit_png) == null:
 		return "AVATAR_INVALID_SKINSUIT"
-	if _selected("outfit") == "national" and not ResourceLoader.exists(Visual.national_kit_path(draft.country_kit, "skinsuit"), "Texture2D"):
+	if draft.country_kit != original.get("country_kit") and _selected("outfit") == "national" and not ResourceLoader.exists(Visual.national_kit_path(draft.country_kit, "skinsuit"), "Texture2D"):
 		return "AVATAR_INVALID_KIT"
-	if _selected("helmet") == "custom" and Visual.load_outfit_png(draft.helmet_png) == null:
+	if draft.helmet_png != original.get("helmet_png") and _selected("helmet") == "custom" and Visual.load_outfit_png(draft.helmet_png) == null:
 		return "AVATAR_INVALID_HELMET"
 	var color := str(draft.hair_color).strip_edges().to_lower()
-	if not color.is_empty() and not Visual.HAIR_COLORS.has(color) and not color.is_valid_html_color():
+	if draft.hair_color != original.get("hair_color") and not color.is_empty() and not Visual.HAIR_COLORS.has(color) and not color.is_valid_html_color():
 		return "AVATAR_INVALID_HAIR_COLOR" if draft.category == "women" else "AVATAR_INVALID_HAIR_COLOR_HIDDEN"
 	for key in BIKE_COLOR_LABELS:
-		if _selected(key + "_mode") == "custom" and Visual.normalized_bike_color(draft[key]).is_empty():
+		if draft[key] != original.get(key) and _selected(key + "_mode") == "custom" and Visual.normalized_bike_color(draft[key]).is_empty():
 			return "AVATAR_INVALID_BIKE_COLOR"
 	return ""
 
@@ -364,9 +372,9 @@ func _update_preview() -> void:
 		rows[key].visible = _selected(key + "_mode") == "custom"
 	pursuit_notice.visible = female
 	status.text = _validation()
-	preview_name.text = tr("RECORDS_YOU") if draft.name == "JIJ" else draft.name
+	preview_name.text = tr("RECORDS_YOU") if preview_profile == 0 and draft.name == "JIJ" else draft.name
 	preview_flag.texture = Flags.texture(draft.country)
-	preview.show_configuration(Appearance.normalize(draft))
+	preview.show_configuration(_preview_values(), preview_profile)
 	if is_visible_in_tree() and game.ride_navigation != null:
 		game.ride_navigation.refresh_focus.call_deferred()
 

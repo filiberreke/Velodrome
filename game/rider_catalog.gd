@@ -7,6 +7,8 @@ const WPRIME := [0.0, 24120.4, 30638.0, 32658.4]
 const PMAX := [0.0, 856.79, 1661.88, 1149.10]
 const TYPES := ["SETTINGS_PLAYER_TAB", "RACE_TIME_TRIALLIST", "RACE_SPRINTER", "RACE_ATTACKER"]
 const MORPHS := {"shoulder_width":"ShoulderWidth", "torso_mass":"TorsoMass", "hip_width":"HipWidth", "thigh_mass":"ThighMass", "calf_mass":"CalfMass", "arm_mass":"ArmMass"}
+const FACTORS := ["cp_factor", "max_power_factor", "w_prime_factor"]
+const RECORD_KEYS := ["record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"]
 
 static func load_config(cfg: ConfigFile, path: String = "") -> String:
 	if path.is_empty(): path = Paths.resolve_project(FILENAME, true)
@@ -33,7 +35,11 @@ static func read_config(path: String, cfg: ConfigFile) -> String:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return "Kon configuratie niet openen: " + path
-	var source := file.get_as_text().trim_prefix("\uFEFF")
+	return parse_config(file.get_as_text(), cfg)
+
+static func parse_config(source: String, cfg: ConfigFile) -> String:
+	cfg.clear()
+	source = source.trim_prefix("\uFEFF")
 	var error := cfg.parse(source)
 	if error != OK:
 		cfg.clear()
@@ -123,7 +129,7 @@ static func entry(cfg: ConfigFile, index: int, default_profile: int) -> Dictiona
 	var section := "rider_%02d" % index
 	var kind := profile_kind(cfg, section, default_profile)
 	var outfit := {}
-	for key in ["country", "number", "jersey_color", "jersey_secondary", "shorts_color", "helmet_color", "jersey_design", "country_kit", "skinsuit_png", "helmet_png", "visor", "hair_style", "hair_color"]:
+	for key in ["country", "number", "jersey_color", "jersey_secondary", "shorts_color", "helmet_color", "jersey_design", "country_kit", "skinsuit_png", "helmet_png", "helmet_default", "visor", "hair_style", "hair_color", "bike_frame_color", "bike_accent_color", "bike_disc_color"]:
 		if cfg.has_section_key(section, key): outfit[key] = cfg.get_value(section, key)
 	var country := Countries.from_kit(outfit)
 	if country.is_empty(): country = Countries.Box.COUNTRIES[(index - 1) % Countries.Box.COUNTRIES.size()]
@@ -141,7 +147,7 @@ static func entry(cfg: ConfigFile, index: int, default_profile: int) -> Dictiona
 	var name := String(cfg.get_value(section, "name", String(TranslationServer.translate(TYPES[kind])).capitalize() + " %02d" % index)).strip_edges()
 	var id := stable_id(cfg, section)
 	var records := {}
-	for key in ["record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"]:
+	for key in RECORD_KEYS:
 		var value = cfg.get_value(section, key, 0.0)
 		if (value is float or value is int) and is_finite(float(value)) and float(value) > 0: records[key] = float(value)
 	return {"id":id, "slot":index, "outfit_version":1, "name":name if not name.is_empty() else String(TranslationServer.translate(TYPES[kind])).capitalize(), "profile":kind, "category":category, "country":country, "jersey":outfit, "morphs":shapes,

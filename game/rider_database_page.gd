@@ -1,9 +1,12 @@
 extends VBoxContainer
 
+signal edit_requested(rider: Dictionary)
+
 const Catalog := preload("res://rider_catalog.gd")
 const Flags := preload("res://national_flags.gd")
 const Passport := preload("res://rider_passport.gd")
 const Style := preload("res://menu_theme.gd")
+const CatalogStore := preload("res://rider_catalog_store.gd")
 const CATEGORY_LABELS := {"": "RIDER_DATABASE_ALL_CATEGORIES", "men": "OMNIUM_CATEGORY_MEN", "women": "OMNIUM_CATEGORY_WOMEN"}
 const COLUMN_LABELS := ["RIDER_DATABASE_NAME", "AVATAR_NATIONALITY", "AVATAR_CATEGORY", "RIDER_DATABASE_SPECIALITY"]
 
@@ -13,6 +16,7 @@ var category: OptionButton
 var table: Tree
 var status: Label
 var details: Label
+var store: CatalogStore
 var riders: Array[Dictionary] = []
 var source_path := ""
 var load_error := ""
@@ -39,6 +43,10 @@ func _ready() -> void:
 		category.add_item(CATEGORY_LABELS[key])
 		category.set_item_metadata(category.item_count - 1, key)
 	filters.add_child(category)
+	var refresh := Button.new()
+	refresh.text = "RIDER_DATABASE_RELOAD"
+	refresh.pressed.connect(func(): store.reload(); reload())
+	filters.add_child(refresh)
 
 	table = Tree.new()
 	table.columns = COLUMN_LABELS.size()
@@ -51,6 +59,12 @@ func _ready() -> void:
 	table.set_column_expand_ratio(1, 2)
 	table.add_theme_stylebox_override("focus", Style.focus_ring())
 	table.add_theme_color_override("title_button_color", Style.INK)
+	for state in ["hovered", "hovered_dimmed"]:
+		table.add_theme_stylebox_override(state, Style.panel(Style.PALE, Color.TRANSPARENT, 4, 4))
+		table.add_theme_color_override("font_" + state + "_color", Style.INK)
+	for state in ["hovered_selected", "hovered_selected_focus"]:
+		table.add_theme_stylebox_override(state, Style.panel(Style.BLUE.lightened(0.10), Color.TRANSPARENT, 4, 4))
+	table.add_theme_color_override("font_hovered_selected_color", Color.WHITE)
 	var heading := Style.panel(Style.PALE, Style.LINE, 8, 4)
 	for state in ["title_button_normal", "title_button_hover", "title_button_pressed"]:
 		table.add_theme_stylebox_override(state, heading)
@@ -66,15 +80,17 @@ func _ready() -> void:
 	search.text_changed.connect(func(_value: String): _populate())
 	category.item_selected.connect(func(_index: int): _populate())
 	table.item_selected.connect(_update_details)
+	table.item_activated.connect(func(): _edit_row(table.get_selected()))
+	table.gui_input.connect(_table_input)
 	_localize()
 
 func reload() -> void:
-	source_path = Catalog.Paths.resolve_project(Catalog.FILENAME, true)
-	var config := ConfigFile.new()
-	load_error = Catalog.load_config(config, source_path)
+	store.ensure_loaded()
+	source_path = store.source_path
+	load_error = store.error
 	riders.clear()
 	if load_error.is_empty():
-		riders = Catalog.entries(config)
+		riders = Catalog.entries(store.config)
 	_localize()
 
 func _notification(what: int) -> void:
@@ -109,6 +125,7 @@ func _populate() -> void:
 		var row := table.create_item(root)
 		row.set_metadata(0, rider)
 		row.set_text(0, rider.name)
+		row.set_tooltip_text(0, tr("RIDER_DATABASE_EDIT"))
 		row.set_text(1, country)
 		row.set_icon(1, Flags.texture(rider.country))
 		row.set_icon_max_width(1, 26)
@@ -136,3 +153,12 @@ func _update_details() -> void:
 	if row == null: return
 	var rider: Dictionary = row.get_metadata(0)
 	details.text = tr("RIDER_DATABASE_DETAILS") % [rider.id, roundi(rider.cp_w), roundi(rider.max_power_w), roundi(rider.w_prime_j)]
+
+func _table_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		if table.get_column_at_position(event.position) == 0:
+			_edit_row(table.get_item_at_position(event.position))
+
+func _edit_row(row: TreeItem) -> void:
+	if row != null and row.get_metadata(0) is Dictionary:
+		edit_requested.emit(row.get_metadata(0))

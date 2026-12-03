@@ -44,13 +44,14 @@ func _ready() -> void:
 	_update_camera()
 	set_process(false)
 
-func show_configuration(config: Dictionary) -> void:
+func show_configuration(config: Dictionary, profile: int = 0) -> void:
 	var female: bool = config.get("category") == "women"
-	if rider != null and rider.female != female:
+	if rider != null and (rider.female != female or rider.get_meta("rider_index", 0) != profile):
 		rider.free()
 		rider = null
 	if rider == null:
 		rider = Visual.new()
+		rider.set_meta("rider_index", profile)
 		Appearance.prepare_rider(rider, config)
 		stage.add_child(rider)
 		var bike := rider.rig_scene.find_child("Bike", true, false) as MeshInstance3D

@@ -14,8 +14,21 @@ bij onvoldoende landen (minimaal 8); handmatig zijn 8 tot 24 mogelijk.
 
 Via Service Course > Rennersdatabase bekijk je de actieve catalogus.
 De pagina toont welk CFG-bestand Velodrome heeft geladen. Je kunt zoeken
-op naam, land of renner-ID en filteren op categorie. Renners bewerken
-gebeurt voorlopig in het persoonlijke CFG-bestand.
+op naam, land of renner-ID en filteren op categorie. Klik op een naam of
+bevestig de gekozen rij om die renner te bewerken. De renner-ID blijft
+vast zodat opgeslagen resultaten eraan gekoppeld blijven.
+
+De catalogus wordt bij het opstarten geladen en gevalideerd. Opslaan in
+de editor werkt de catalogus in het geheugen bij voor nieuwe startlijsten.
+Gebruik Catalogus herladen na handmatige wijzigingen op schijf. Een
+lopende wedstrijd of opgeslagen omnium behoudt zijn eigen startlijst.
+
+Opslaan vanuit het voorbeeld maakt een persoonlijk bestand aan onder
+user://config/riders_config.cfg. Bij een bestaand persoonlijk bestand
+wordt de vorige versie bewaard als riders_config.cfg.bak. Godot schrijft
+de CFG-opmaak opnieuw en bewaart de overige waarden. Opmerkingen blijven
+beschikbaar in de reservekopie. Bij een externe wijziging tijdens het
+bewerken vraagt de editor om opnieuw te laden.
 
 Strava: kopieer strava_config.example.cfg naar strava_config.cfg in deze map.
 Vul je eigen gegevens in; persoonlijke configs worden niet gecommit.

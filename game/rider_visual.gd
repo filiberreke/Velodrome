@@ -163,7 +163,7 @@ func _update_body_shapes(body: MeshInstance3D, index: int, shapes: Dictionary) -
 		var shape_name := String(body.mesh.get_blend_shape_name(shape_index))
 		var profile_key := SHAPE_KEYS.find(shape_name)
 		if profile_key >= 0:
-			body.set_blend_shape_value(shape_index, clampf(float(shapes.get(shape_name, _profile_shape(index, profile_key))), -1.0, 1.0))
+			body.set_blend_shape_value(shape_index, clampf(float(shapes.get(shape_name, profile_shape(index, profile_key, female))), -1.0, 1.0))
 
 func _apply_palette_to_mesh(mesh_node: MeshInstance3D, palette: Dictionary) -> void:
 	if mesh_node.mesh == null:
@@ -504,7 +504,7 @@ func resume_riding() -> void:
 	stopped = false
 	_apply_phase()
 
-func _profile_shape(index: int, key: int) -> float:
+static func profile_shape(index: int, key: int, female: bool) -> float:
 	var value: float = RIDER_SHAPES[index][key]
 	if female and value > 0.0:
 		value *= float(FEMALE_PROFILE_SCALE.get(SHAPE_KEYS[key], 1.0))

@@ -178,6 +178,7 @@ var keirin = preload("res://keirin_race.gd").new()
 var rider_count_input: SpinBox
 var form_rng := RandomNumberGenerator.new()
 var rider_config := ConfigFile.new()
+var rider_catalog_store := preload("res://rider_catalog_store.gd").new()
 var rider_config_ready := false
 var configured_rider_ids := {}
 const Catalog := preload("res://rider_catalog.gd")
@@ -194,11 +195,15 @@ var pursuit_opponent_percent := 80.0
 const RaceCountries := preload("res://rennersboxen/race_countries.gd")
 
 func _load_rider_config() -> void:
-	var error := Catalog.load_config(rider_config)
-	if not error.is_empty():
-		push_warning(error)
-		for section in rider_config.get_sections():
-			if section.begins_with("rider_"): rider_config.erase_section(section)
+	rider_catalog_store.ensure_loaded()
+	rider_config = rider_catalog_store.config
+	if not rider_catalog_store.error.is_empty():
+		push_warning(rider_catalog_store.error)
+		# Preserve the legacy player settings without accepting invalid AI sections.
+		rider_config = ConfigFile.new()
+		if rider_catalog_store.config.has_section("player"):
+			for key in rider_catalog_store.config.get_section_keys("player"):
+				rider_config.set_value("player", key, rider_catalog_store.config.get_value("player", key))
 	rider_config_ready = not rider_config.get_sections().is_empty()
 	configured_rider_ids.clear()
 	for section in rider_config.get_sections():

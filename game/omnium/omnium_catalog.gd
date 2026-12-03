@@ -1,13 +1,21 @@
 extends RefCounted
 const Catalog := preload("res://rider_catalog.gd")
 const Countries := preload("res://rennersboxen/race_countries.gd")
+const CatalogStore := preload("res://rider_catalog_store.gd")
+var store: CatalogStore
 var entries: Array[Dictionary] = []
 var error := ""
 
 func load_catalog() -> bool:
 	entries.clear()
-	var config := ConfigFile.new()
-	error = Catalog.load_config(config)
+	var config: ConfigFile
+	if store == null:
+		config = ConfigFile.new()
+		error = Catalog.load_config(config)
+	else:
+		store.ensure_loaded()
+		config = store.config
+		error = store.error
 	if not error.is_empty(): return false
 	entries.append_array(Catalog.entries(config))
 	return true

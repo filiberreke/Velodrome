@@ -25,6 +25,7 @@ var picker_layer: CanvasLayer
 var details = preload("res://omnium/omnium_details.gd").new()
 
 func _ready() -> void:
+	if menu.avatar_game != null: draft.catalog.store = menu.avatar_game.rider_catalog_store
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
