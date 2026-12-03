@@ -158,6 +158,13 @@ renner/wedstrijd 0.975..1.025 voor CP, piek en W-prime.
 De AI-slider blijft gevraagd vermogen * percentage / 80 toepassen, voor de
 bestaande fysiologische begrenzing; 80% blijft het referentieniveau.
 
+De sterren op rennerkaarten en in de Rennersdatabase tonen de basissterkte
+van een AI-renner. De score telt 50% CP, 25% sprintvermogen en 25% W′ mee,
+telkens als verhouding ten opzichte van de standaard voor de specialiteit.
+De grenzen voor 2, 3, 4 en 5 sterren liggen op 75%, 87%, 105% en 110%.
+Een standaardprofiel krijgt 3 sterren. Het AI-percentage en de dagvorm
+tellen afzonderlijk mee in de wedstrijd.
+
 Achtervolging gebruikt de geselecteerde identiteit en diens CP, piek en
 W-prime, zonder gelote massakoers-dagvorm. Eerst kies je de afstand; daarna
 kies je met pijlen een AI-profiel of eigen prestatie. Op deze tweede pagina

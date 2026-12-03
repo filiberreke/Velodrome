@@ -1,9 +1,29 @@
 extends SceneTree
 const Catalog := preload("res://omnium/omnium_catalog.gd")
+const Riders := preload("res://rider_catalog.gd")
+
+func test_strength(catalog: RefCounted) -> void:
+	var levels := {}
+	for rider in catalog.entries:
+		var stars := Riders.strength_stars(rider)
+		assert(stars >= 1 and stars <= 5)
+		levels[stars] = true
+	assert(levels.size() == 5)
+	for profile in range(1, 4):
+		var base := Riders.entry(ConfigFile.new(), 1, profile)
+		assert(Riders.strength_stars(base) == 3)
+		base.cp_w *= 1.2
+		assert(Riders.strength_stars(base) == 3) # Race adjustments leave the base rating intact.
+		for key in Riders.FACTORS: base.erase(key)
+		assert(Riders.strength_stars(base) == 5)
+	assert(Riders.strength_stars({"profile": 1, "is_player": true}) == 0)
+	assert(Riders.stars_text(3) == "★★★☆☆")
+
 func _initialize() -> void:
 	var catalog = Catalog.new()
 	assert(catalog.load_catalog(), catalog.error)
 	assert(catalog.entries.size() > 48)
+	test_strength(catalog)
 	# Former omnium riders retain their national helmet assets.
 	var legacy_count := 0
 	for rider in catalog.entries:

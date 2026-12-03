@@ -62,6 +62,7 @@ func run() -> void:
 	assert(omnium_catalog.load_catalog() and menu.page == menu.RIDER_DATABASE_PAGE)
 	assert(database.search.has_focus() and database.riders == omnium_catalog.entries)
 	var first: Dictionary = database.riders[0]
+	assert(database.table.get_selected().get_text(4) == Catalog.stars_text(Catalog.strength_stars(first)))
 	database.table.grab_focus()
 	game._ride_action("DOWN")
 	await settle()

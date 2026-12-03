@@ -10,7 +10,7 @@ const Passport := preload("res://rider_passport.gd")
 const Style := preload("res://menu_theme.gd")
 const CatalogStore := preload("res://rider_catalog_store.gd")
 const CATEGORY_LABELS := {"": "RIDER_DATABASE_ALL_CATEGORIES", "men": "OMNIUM_CATEGORY_MEN", "women": "OMNIUM_CATEGORY_WOMEN"}
-const COLUMN_LABELS := ["RIDER_DATABASE_NAME", "AVATAR_NATIONALITY", "AVATAR_CATEGORY", "RIDER_DATABASE_SPECIALITY"]
+const COLUMN_LABELS := ["RIDER_DATABASE_NAME", "AVATAR_NATIONALITY", "AVATAR_CATEGORY", "RIDER_DATABASE_SPECIALITY", "RIDER_STRENGTH"]
 
 var source: Label
 var search: LineEdit
@@ -141,6 +141,9 @@ func _populate(preferred_id: String = "") -> void:
 		row.set_icon_max_width(1, 26)
 		row.set_text(2, tr(CATEGORY_LABELS[rider.category]))
 		row.set_text(3, tr(Catalog.TYPES[rider.profile]))
+		var stars := Catalog.strength_stars(rider)
+		row.set_text(4, Catalog.stars_text(stars))
+		row.set_tooltip_text(4, (tr("RIDER_STRENGTH_STARS") % stars) + "\n" + tr("RIDER_STRENGTH_HINT"))
 		if selected == null or rider.id == selected_id:
 			selected = row
 		count += 1

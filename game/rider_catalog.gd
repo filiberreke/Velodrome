@@ -8,6 +8,7 @@ const PMAX := [0.0, 856.79, 1661.88, 1149.10]
 const TYPES := ["SETTINGS_PLAYER_TAB", "RACE_TIME_TRIALLIST", "RACE_SPRINTER", "RACE_ATTACKER"]
 const MORPHS := {"shoulder_width":"ShoulderWidth", "torso_mass":"TorsoMass", "hip_width":"HipWidth", "thigh_mass":"ThighMass", "calf_mass":"CalfMass", "arm_mass":"ArmMass"}
 const FACTORS := ["cp_factor", "max_power_factor", "w_prime_factor"]
+const STRENGTH_THRESHOLDS := [0.75, 0.87, 1.05, 1.10]
 const RECORD_KEYS := ["record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"]
 const METADATA_SECTION := "catalog"
 const RETIRED_IDS_KEY := "retired_rider_ids"
@@ -137,6 +138,37 @@ static func factor(cfg: ConfigFile, section: String, key: String) -> float:
 	var value = cfg.get_value(section, key, 1.0)
 	if not (value is float or value is int) or not is_finite(float(value)) or float(value) <= 0.0: return 1.0
 	return clampf(float(value), 0.1, 3.0)
+
+static func strength_stars(rider: Dictionary) -> int:
+	# Compare the rider with the base values for their speciality.
+	var profile: Variant = rider.get("profile", 0)
+	if rider.get("is_player", false) or not (profile is int or profile is float) or not is_finite(float(profile)):
+		return 0
+	var kind := int(profile)
+	if kind <= 0 or kind >= CP.size(): return 0
+
+	var references := [CP[kind], PMAX[kind], WPRIME[kind]]
+	var powers := ["cp_w", "max_power_w", "w_prime_j"]
+	var weights := [0.50, 0.25, 0.25]
+	var score := 0.0
+	for index in FACTORS.size():
+		var multiplier: Variant = rider.get(FACTORS[index])
+		if multiplier == null:
+			# Older rosters can contain the base watts and joules alone.
+			var power: Variant = rider.get(powers[index])
+			if not (power is int or power is float): return 0
+			multiplier = float(power) / references[index]
+		if not (multiplier is int or multiplier is float) or not is_finite(float(multiplier)) or multiplier <= 0.0:
+			return 0
+		score += float(multiplier) * weights[index]
+	var stars := 1
+	for threshold in STRENGTH_THRESHOLDS:
+		if score < threshold and not is_equal_approx(score, threshold): break
+		stars += 1
+	return stars
+
+static func stars_text(stars: int) -> String:
+	return "★".repeat(stars) + "☆".repeat(5 - stars) if stars in range(1, 6) else ""
 
 static func entry(cfg: ConfigFile, index: int, default_profile: int) -> Dictionary:
 	var section := "rider_%02d" % index
