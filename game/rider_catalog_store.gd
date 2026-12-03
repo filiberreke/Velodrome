@@ -46,7 +46,7 @@ func add_rider(baseline: ConfigFile, values: Dictionary) -> Dictionary:
 	return {"error": batch.error} if not batch.error.is_empty() else {"error": "", "id": batch.ids[0]}
 
 func import_riders(baseline: ConfigFile, operations: Array[Dictionary]) -> String:
-	if operations.is_empty(): return "RIDER_CSV_SELECT_REQUIRED"
+	if operations.is_empty(): return "RIDER_IMPORT_SELECT_REQUIRED"
 	return _write_batch(baseline, operations).error
 
 func _write_batch(baseline: ConfigFile, operations: Array[Dictionary]) -> Dictionary:

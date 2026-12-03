@@ -52,7 +52,7 @@ func _ready() -> void:
 	refresh.pressed.connect(func(): store.reload(); reload())
 	filters.add_child(refresh)
 	import_button = Button.new()
-	import_button.text = "RIDER_CSV_IMPORT"
+	import_button.text = "RIDER_IMPORT_IMPORT"
 	import_button.pressed.connect(func(): import_requested.emit())
 	filters.add_child(import_button)
 	add_button = Button.new()

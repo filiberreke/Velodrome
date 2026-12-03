@@ -50,10 +50,7 @@ static func parse_config(source: String, cfg: ConfigFile) -> String:
 	var section := ""
 	var seen := {}
 	var keys := {}
-	# Mask strings (including multiline values) and comments before scanning headers.
-	var quoted_or_comment := RegEx.new()
-	quoted_or_comment.compile('("(?:[^"\\\\]|\\\\[\\s\\S])*")|(;)[^\\r\\n]*')
-	var structure := quoted_or_comment.sub(source, "$2", true)
+	var structure := config_structure(source)
 	for raw_line in structure.split("\n"):
 		var line := raw_line.strip_edges()
 		if line.begins_with("["):
@@ -73,6 +70,12 @@ static func parse_config(source: String, cfg: ConfigFile) -> String:
 			if keys.has(key): return "Dubbele sleutel %s in [%s]" % [key, section]
 			keys[key] = true
 	return ""
+
+static func config_structure(source: String) -> String:
+	# Mask strings (including multiline values) and comments before scanning keys.
+	var quoted_or_comment := RegEx.new()
+	quoted_or_comment.compile('("(?:[^"\\\\]|\\\\[\\s\\S])*")|(;)[^\\r\\n]*')
+	return quoted_or_comment.sub(source, "$2", true)
 
 static func validate(cfg: ConfigFile) -> String:
 	var ids := {}

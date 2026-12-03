@@ -3,18 +3,18 @@ extends VBoxContainer
 signal closed
 signal imported(added: int, replaced: int)
 
-const Csv := preload("res://rider_csv.gd")
+const CfgImport := preload("res://rider_cfg_import.gd")
 const Catalog := preload("res://rider_catalog.gd")
 const Store := preload("res://rider_catalog_store.gd")
 const Passport := preload("res://rider_passport.gd")
 const Style := preload("res://menu_theme.gd")
-const HEADERS := ["WORKOUT_EDITOR_IMPORT", "RIDER_CSV_LINE", "RIDER_DATABASE_NAME", "AVATAR_NATIONALITY",
-	"AVATAR_CATEGORY", "RIDER_CSV_CHECK"]
+const HEADERS := ["WORKOUT_EDITOR_IMPORT", "RIDER_IMPORT_LINE", "RIDER_DATABASE_NAME", "AVATAR_NATIONALITY",
+	"AVATAR_CATEGORY", "RIDER_IMPORT_CHECK"]
 
 var store: Store
 var baseline: ConfigFile
 var rows: Array[Dictionary] = []
-var ignored_columns := PackedStringArray()
+var ignored_fields := PackedStringArray()
 var reviewing := false
 var existing := {}
 var operations: Array[Dictionary] = []
@@ -26,6 +26,7 @@ var file_label: Label
 var status: Label
 var summary: Label
 var details: VBoxContainer
+var section_label: Label
 var name_input: LineEdit
 var resolution: OptionButton
 var explanation: Label
@@ -38,7 +39,7 @@ func _ready() -> void:
 	var toolbar := HBoxContainer.new()
 	toolbar.add_theme_constant_override("separation", 16)
 	add_child(toolbar)
-	open_button = _button(toolbar, "RIDER_CSV_OPEN", open_file)
+	open_button = _button(toolbar, "RIDER_IMPORT_OPEN", open_file)
 	file_label = _label()
 	file_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	file_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -80,9 +81,12 @@ func _ready() -> void:
 	details = VBoxContainer.new()
 	details.add_theme_constant_override("separation", 10)
 	panel.add_child(details)
-	details.add_child(_label("RIDER_CSV_NAME"))
+	section_label = _label()
+	section_label.add_theme_color_override("font_color", Style.MUTED)
+	details.add_child(section_label)
+	details.add_child(_label("RIDER_IMPORT_NAME"))
 	name_input = LineEdit.new()
-	name_input.accessibility_name = tr("RIDER_CSV_NAME")
+	name_input.accessibility_name = tr("RIDER_IMPORT_NAME")
 	name_input.text_changed.connect(_rename)
 	details.add_child(name_input)
 	resolution = OptionButton.new()
@@ -107,7 +111,7 @@ func _ready() -> void:
 	summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(summary)
-	approve_button = _button(actions, "RIDER_CSV_APPROVE", approve)
+	approve_button = _button(actions, "RIDER_IMPORT_APPROVE", approve)
 	Style.primary(approve_button)
 
 	picker = FileDialog.new()
@@ -115,8 +119,8 @@ func _ready() -> void:
 	picker.exclusive = true
 	picker.access = FileDialog.ACCESS_FILESYSTEM
 	picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	picker.add_filter("*.csv, *.CSV", "CSV")
-	picker.title = tr("RIDER_CSV_OPEN")
+	picker.add_filter("*.cfg, *.CFG", "CFG")
+	picker.title = tr("RIDER_IMPORT_OPEN")
 	picker.get_cancel_button().text = "WORKOUT_EDITOR_CANCEL"
 	picker.file_selected.connect(load_file)
 	add_child(picker)
@@ -156,13 +160,13 @@ func _button(parent: Container, caption: String, action: Callable) -> Button:
 func begin() -> void:
 	baseline = null
 	rows.clear()
-	ignored_columns.clear()
+	ignored_fields.clear()
 	reviewing = false
 	existing.clear()
 	file_label.text = ""
 	file_label.tooltip_text = ""
 	_build_rows()
-	status.text = "RIDER_CSV_HINT"
+	status.text = "RIDER_IMPORT_HINT"
 
 func open_file() -> void:
 	picker.popup_centered_ratio(0.7)
@@ -171,29 +175,29 @@ func load_file(path: String) -> void:
 	begin()
 	file_label.text = path.get_file()
 	file_label.tooltip_text = path
-	var result := Csv.read(path)
+	var result := CfgImport.read(path)
 	if not result.error.is_empty():
 		status.text = result.error
 		return
 	baseline = store.config
 	for rider in Catalog.entries(baseline):
-		var key := Csv.name_key(rider.name)
+		var key := CfgImport.name_key(rider.name)
 		if not existing.has(key): existing[key] = []
 		existing[key].append(rider)
 	rows = result.rows
-	ignored_columns = result.ignored
+	ignored_fields = result.ignored
 	_build_rows()
 	if rows.is_empty():
-		status.text = "RIDER_CSV_EMPTY"
+		status.text = "RIDER_IMPORT_EMPTY"
 	else:
 		reviewing = true
 		_review_notice()
 		table.grab_focus.call_deferred()
 
 func _review_notice() -> void:
-	status.text = tr("RIDER_CSV_REVIEW_HINT")
-	if not ignored_columns.is_empty():
-		status.text += "\n" + (tr("RIDER_CSV_IGNORED_COLUMNS") % ", ".join(ignored_columns))
+	status.text = tr("RIDER_IMPORT_REVIEW_HINT")
+	if not ignored_fields.is_empty():
+		status.text += "\n" + (tr("RIDER_IMPORT_IGNORED_FIELDS") % ", ".join(ignored_fields))
 
 func _build_rows() -> void:
 	table.clear()
@@ -206,6 +210,7 @@ func _build_rows() -> void:
 		item.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
 		item.set_editable(0, row.errors.is_empty())
 		item.set_text(1, str(row.line))
+		item.set_tooltip_text(1, row.section)
 		item.set_text(3, Passport.country_name(row.values.country) if row.values.has("country") else "—")
 		var category: String = row.values.get("category", "")
 		item.set_text(4, "—" if category.is_empty() else tr("OMNIUM_CATEGORY_WOMEN" if category == "women" else "OMNIUM_CATEGORY_MEN"))
@@ -222,27 +227,28 @@ func _show_current() -> void:
 	var row := _current()
 	details.visible = not row.is_empty()
 	if row.is_empty(): return
+	section_label.text = tr("RIDER_IMPORT_SECTION") % row.section
 	name_input.editable = row.errors.is_empty()
 	name_input.text = row.name
 	var lines := PackedStringArray()
 	for key in row.values:
 		if key != "name": lines.append("%s · %s" % [key, row.values[key]])
 	for key in row.cleared:
-		lines.append("%s · %s" % [key, tr("RIDER_CSV_EMPTY_VALUE")])
+		lines.append("%s · %s" % [key, tr("RIDER_IMPORT_EMPTY_VALUE")])
 	values_label.text = "\n".join(lines)
 	_update_current()
 
 func _update_current() -> void:
 	var row := _current()
 	if row.is_empty(): return
-	var matches: Array = existing.get(Csv.name_key(row.name), [])
+	var matches: Array = existing.get(CfgImport.name_key(row.name), [])
 	resolution.clear()
 	resolution.visible = not matches.is_empty() and row.errors.is_empty()
 	if resolution.visible:
-		resolution.add_item(tr("RIDER_CSV_RENAME"))
+		resolution.add_item(tr("RIDER_IMPORT_RENAME"))
 		resolution.set_item_metadata(0, "")
 		for match_rider in matches:
-			resolution.add_item(tr("RIDER_CSV_REPLACE_OPTION") % [match_rider.name, match_rider.id])
+			resolution.add_item(tr("RIDER_IMPORT_REPLACE_OPTION") % [match_rider.name, match_rider.id])
 			var index := resolution.item_count - 1
 			resolution.set_item_metadata(index, match_rider.id)
 			if match_rider.id == row.replace_id: resolution.select(index)
@@ -253,17 +259,17 @@ func _update_current() -> void:
 		if row.warnings.is_empty() or resolution.visible:
 			messages.append(table.get_selected().get_text(5))
 		if resolution.visible:
-			messages.append(tr("RIDER_CSV_REPLACE_HINT"))
+			messages.append(tr("RIDER_IMPORT_REPLACE_HINT"))
 	for warning in row.warnings:
-		messages.append("%s · %s" % [tr("RIDER_CSV_WARNING"), _message(warning)])
+		messages.append("%s · %s" % [tr("RIDER_IMPORT_WARNING"), _message(warning)])
 	if not row.warnings.is_empty() and row.errors.is_empty():
-		messages.append(tr("RIDER_CSV_WARNING_HINT"))
+		messages.append(tr("RIDER_IMPORT_WARNING_HINT"))
 	explanation.text = "\n".join(messages)
 
 func _rename(value: String) -> void:
 	var row := _current()
 	if row.is_empty() or not row.errors.is_empty(): return
-	if Csv.name_key(row.name) != Csv.name_key(value): row.replace_id = ""
+	if CfgImport.name_key(row.name) != CfgImport.name_key(value): row.replace_id = ""
 	row.name = value.strip_edges()
 	_update_plan()
 	_update_current()
@@ -304,12 +310,12 @@ func _update_plan() -> void:
 			continue
 		if not row.selected: continue
 		selected += 1
-		var key := Csv.name_key(row.name)
+		var key := CfgImport.name_key(row.name)
 		names[key] = int(names.get(key, 0)) + 1
 	for index in rows.size():
 		var row := rows[index]
 		var item := table_rows[index]
-		var key := Csv.name_key(row.name)
+		var key := CfgImport.name_key(row.name)
 		var matches: Array = existing.get(key, [])
 		var replacement := matches.any(func(rider: Dictionary): return rider.id == row.replace_id)
 		var issue := ""
@@ -318,14 +324,14 @@ func _update_plan() -> void:
 		elif key.is_empty():
 			issue = tr("AVATAR_NAME_REQUIRED")
 		elif row.selected and int(names.get(key, 0)) > 1:
-			issue = tr("RIDER_CSV_DUPLICATE_SELECTION")
+			issue = tr("RIDER_IMPORT_DUPLICATE_SELECTION")
 		elif not matches.is_empty() and not replacement:
-			issue = tr("RIDER_CSV_NAME_CONFLICT")
+			issue = tr("RIDER_IMPORT_NAME_CONFLICT")
 		item.set_checked(0, row.selected)
 		item.set_text(2, row.name if not row.name.is_empty() else "—")
-		var check := issue if not issue.is_empty() else tr("RIDER_CSV_REPLACING" if replacement else "RIDER_CSV_READY")
+		var check := issue if not issue.is_empty() else tr("RIDER_IMPORT_REPLACING" if replacement else "RIDER_IMPORT_READY")
 		if not row.warnings.is_empty():
-			check = check + " · " + tr("RIDER_CSV_WARNING") if not issue.is_empty() else "%s · %s" % [tr("RIDER_CSV_WARNING"), _message(row.warnings[0])]
+			check = check + " · " + tr("RIDER_IMPORT_WARNING") if not issue.is_empty() else "%s · %s" % [tr("RIDER_IMPORT_WARNING"), _message(row.warnings[0])]
 		item.set_text(5, check)
 		item.set_tooltip_text(5, item.get_text(5))
 		if not row.selected or not issue.is_empty(): continue
@@ -333,7 +339,7 @@ func _update_plan() -> void:
 		values["name"] = row.name
 		operations.append({"values": values, "replace_id": row.replace_id if replacement else "", "cleared": row.cleared})
 	approve_button.disabled = operations.is_empty() or operations.size() != selected
-	summary.text = tr("RIDER_CSV_SUMMARY") % [selected, rows.size(), selected - operations.size()] if not rows.is_empty() else ""
+	summary.text = tr("RIDER_IMPORT_SUMMARY") % [selected, rows.size(), selected - operations.size()] if not rows.is_empty() else ""
 
 func approve() -> void:
 	_update_plan()

@@ -405,7 +405,7 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	rider_editor.closed.connect(_back_from_rider_editor)
 	rider_editor.rider_added.connect(show_rider_database)
 	layout.add_child(rider_editor)
-	rider_import_page = preload("res://rider_csv_review.gd").new()
+	rider_import_page = preload("res://rider_import_review.gd").new()
 	rider_import_page.store = avatar_game.rider_catalog_store
 	rider_import_page.closed.connect(_back_from_rider_import)
 	rider_import_page.imported.connect(_riders_imported)
@@ -840,7 +840,7 @@ func _back_from_rider_editor() -> void:
 
 func _show_rider_import() -> void:
 	if page != RIDER_DATABASE_PAGE: return
-	_show_section(RIDER_IMPORT_PAGE, "RIDER_CSV_IMPORT", rider_import_page)
+	_show_section(RIDER_IMPORT_PAGE, "RIDER_IMPORT_IMPORT", rider_import_page)
 	rider_import_page.begin()
 	rider_import_page.open_file()
 
@@ -850,7 +850,7 @@ func _back_from_rider_import() -> void:
 
 func _riders_imported(added: int, replaced: int) -> void:
 	_back_from_rider_import()
-	rider_database_page.status.text = tr("RIDER_CSV_RESULT") % [added, replaced]
+	rider_database_page.status.text = tr("RIDER_IMPORT_RESULT") % [added, replaced]
 
 func show_training() -> void:
 	refresh_workout_tiles()
