@@ -20,6 +20,7 @@ var existing := {}
 var operations: Array[Dictionary] = []
 var picker: FileDialog
 var open_button: Button
+var select_all: CheckBox
 var approve_button: Button
 var table: Tree
 var file_label: Label
@@ -49,6 +50,12 @@ func _ready() -> void:
 	toolbar.add_child(file_label)
 	status = _label()
 	add_child(status)
+	select_all = CheckBox.new()
+	select_all.text = "RIDER_IMPORT_SELECT_ALL"
+	select_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	select_all.hide()
+	select_all.toggled.connect(_toggle_all)
+	add_child(select_all)
 
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 20)
@@ -296,6 +303,12 @@ func _toggle_current() -> void:
 	_update_plan()
 	_update_current()
 
+func _toggle_all(checked: bool) -> void:
+	for row in rows:
+		row.selected = checked and row.errors.is_empty()
+	_update_plan()
+	_update_current()
+
 func _message(issue: Array) -> String:
 	var message := tr(issue[0])
 	return message % issue[1] if issue.size() > 1 else message
@@ -304,10 +317,12 @@ func _update_plan() -> void:
 	operations.clear()
 	var names := {}
 	var selected := 0
+	var selectable := 0
 	for row in rows:
 		if not row.errors.is_empty():
 			row.selected = false
 			continue
+		selectable += 1
 		if not row.selected: continue
 		selected += 1
 		var key := CfgImport.name_key(row.name)
@@ -338,6 +353,9 @@ func _update_plan() -> void:
 		var values: Dictionary = row.values.duplicate()
 		values["name"] = row.name
 		operations.append({"values": values, "replace_id": row.replace_id if replacement else "", "cleared": row.cleared})
+	select_all.visible = not rows.is_empty()
+	select_all.disabled = selectable == 0
+	select_all.set_pressed_no_signal(selectable > 0 and selected == selectable)
 	approve_button.disabled = operations.is_empty() or operations.size() != selected
 	summary.text = tr("RIDER_IMPORT_SUMMARY") % [selected, rows.size(), selected - operations.size()] if not rows.is_empty() else ""
 

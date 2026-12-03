@@ -59,14 +59,14 @@ worden opgelost vanaf de map van het gekozen CFG-bestand. Andere secties,
 zoals [player] of [catalog], worden overgeslagen. Herkende rennersecties
 tonen ongebruikte velden zoals id in het overzicht.
 
-Vink de renners aan die je wilt importeren. Een ongeldig optioneel veld
-krijgt een waarschuwing en wordt leeggelaten. Dit geldt ook als hetzelfde
-helmveld meerdere keren voorkomt. Een onleesbare sectie, dubbele
-sectienaam of sectie zonder eenduidige naam kun je niet selecteren.
-Als een naam al voorkomt, geef
-de te importeren renner een andere naam of kies welke bestaande renner
-je wilt vervangen. Voor naamcontrole tellen hoofdletters en extra spaties
-niet mee. Dezelfde naam kan slechts één keer per import geselecteerd worden.
+Vink de renners aan die je wilt importeren of kies Alles selecteren.
+Een ongeldig optioneel veld krijgt een waarschuwing en wordt leeggelaten.
+Dit geldt ook als hetzelfde helmveld meerdere keren voorkomt. Een
+onleesbare sectie, dubbele sectienaam of sectie zonder eenduidige naam
+kun je niet selecteren. Als een naam al voorkomt, geef de te importeren
+renner een andere naam of kies welke bestaande renner je wilt vervangen.
+Voor naamcontrole tellen hoofdletters en extra spaties niet mee. Dezelfde
+naam kan slechts één keer per import geselecteerd worden.
 
 Vervangen behoudt de bestaande ID en werkt de ingevulde velden bij.
 Velden met een waarschuwing worden ook bij vervangen leeggemaakt. Andere
