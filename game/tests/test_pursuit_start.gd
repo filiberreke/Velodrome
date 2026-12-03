@@ -37,7 +37,7 @@ func run() -> void:
 	check(our_shirt.get_active_material(0) is ShaderMaterial, "Helpers have independent team shirt materials")
 	check(not our_shirt.get_active_material(0).get_shader_parameter("use_atlas"), "Untextured rider palettes remain supported")
 	check((our_shirt.get_active_material(0).get_shader_parameter("team_color") as Color).is_equal_approx(Color("eac736")), "Default helpers match the actual rider color")
-	game.player_appearance.suit_id = "belgium"
+	check(game.player_appearance.save_choices("belgium", "configured", "configured") == OK, "Save Belgian outfit in the avatar profile")
 	game.apply_player_appearance()
 	game.bikes[1].get_child(0).set_country_kit("netherlands")
 	start.refresh_kits(game)

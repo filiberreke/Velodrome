@@ -156,9 +156,7 @@ func test_menu() -> void:
 	check(menu.flying_lap_record_label.text.contains("%.3f" % gent_leadout), "Lead-out has its own track record")
 	menu.select_venue("roubaix")
 	check(menu.flying_lap_record_label.text.contains("%.3f" % race.flying_lap_records.best("roubaix", true)), "Switching venues replaces the displayed record")
-	race.player_appearance.suit_id = "default"
-	race.player_appearance.helmet_id = "default"
-	race.player_appearance.visor_id = "doorzichtig"
+	check(race.player_appearance.save_choices("default", "default", "doorzichtig") == OK, "Save the default avatar before starting")
 	menu.start_button.pressed.emit()
 	race.broadcast_intro.finish()
 	race._begin_riding()
@@ -171,9 +169,7 @@ func test_menu() -> void:
 	var player: Node = race.bikes[0].get_child(0)
 	var teammate: Node = leadout.leadout.get_child(0)
 	check(teammate.get_meta("appearance_profile") == player.get_meta("rider_index") and teammate.visor == player.visor, "The lead-out starts in the same default colours and visor")
-	race.player_appearance.suit_id = "portugal"
-	race.player_appearance.helmet_id = "white"
-	race.player_appearance.visor_id = "donker"
+	check(race.player_appearance.save_choices("portugal", "white", "donker") == OK, "Save the new avatar during the run-up")
 	race.apply_player_appearance()
 	check(teammate.skinsuit_png == player.skinsuit_png and teammate.skinsuit_png.ends_with("portugal/skinsuit.png"), "A live suit change applies to the lead-out")
 	check(teammate.helmet_png == player.helmet_png and teammate.visor == "donker", "A live helmet and visor change applies to the lead-out")

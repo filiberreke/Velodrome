@@ -60,7 +60,7 @@ func update(game, podium: Node3D) -> void:
 			var source = game.bikes[index].get_child(0)
 			for key in Appearance.KEYS: kit[key] = String(source.get(key))
 		elif index == 0:
-			kit = game.player_appearance.resolve(game.get_player_appearance_base())
+			kit = game.get_player_appearance_base()
 		Appearance.prepare_rider(visual,kit)
 		holder.add_child(visual)
 		var bike := visual.rig_scene.find_child("Bike",true,false) as GeometryInstance3D

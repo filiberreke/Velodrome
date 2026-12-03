@@ -35,7 +35,7 @@ func start(game: Node, owner_manager) -> bool:
 	game._reset()
 	if not game._use_venue(String(owner_manager.state.active.get("venue_id", "velodrome"))): return false
 	manager = owner_manager
-	attempt = manager.begin_attempt(now)
+	attempt = manager.begin_attempt(now, game.player_avatar_entry())
 	if attempt.is_empty(): error = manager.error; return false
 	context = manager.state.active.duplicate(true)
 	committed = false; finish_energy.clear(); error = ""

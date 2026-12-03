@@ -52,6 +52,17 @@ func text(value: String, font_size: int, color: Color = MenuStyle.INK) -> Label:
 	node.add_theme_color_override("font_color",color)
 	return node
 
+func _add_strength_badge(row: HBoxContainer) -> void:
+	var stars := Catalog.strength_stars(entry)
+	if stars == 0: return
+	var badge := text(Catalog.stars_text(stars), 17, MenuStyle.WOOD.darkened(0.35))
+	badge.name = "StrengthStars"
+	badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.accessibility_name = tr("RIDER_STRENGTH_STARS") % stars
+	badge.tooltip_text = badge.accessibility_name + "\n" + tr("RIDER_STRENGTH_HINT")
+	row.add_child(badge)
+
 func _ready() -> void:
 	theme = MenuStyle.create()
 	accent = MenuStyle.BLUE
@@ -86,7 +97,10 @@ func _ready() -> void:
 	flag.country = entry.country
 	flag.custom_minimum_size = Vector2(38,24)
 	country_row.add_child(flag)
-	country_row.add_child(text(country_name(entry.country),17,MenuStyle.MUTED))
+	var country := text(country_name(entry.country), 17, MenuStyle.MUTED)
+	country.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	country_row.add_child(country)
+	_add_strength_badge(country_row)
 	var line := HSeparator.new()
 	line.modulate = accent.darkened(.5)
 	column.add_child(line)
@@ -162,7 +176,13 @@ func _build_compact() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
-	column.add_child(text(Catalog.TYPES[int(entry.profile)], 14, MenuStyle.BLUE))
+	var heading := HBoxContainer.new()
+	column.add_child(heading)
+	var speciality := text(Catalog.TYPES[int(entry.profile)], 14, MenuStyle.BLUE)
+	speciality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speciality.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.add_child(speciality)
+	_add_strength_badge(heading)
 	var name_label := text(String(entry.name), 20)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.clip_text = true

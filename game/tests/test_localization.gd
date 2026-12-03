@@ -35,6 +35,21 @@ func check_catalog() -> void:
 			check(not row[column].strip_edges().is_empty(), "Missing translation for " + row[0])
 	check(seen.size() >= 850, "The existing catalog is covered")
 
+func check_omnium_categories(game: Game, labels: Array[String]) -> void:
+	var page = game.setup_panel.tournament_page
+	page.opened = true
+	page.choosing_startlist = true
+	page.refresh()
+	var captions: Array[String] = []
+	for child in page.body.get_children():
+		if child is Button:
+			captions.append(child.text)
+	for label in labels:
+		check(label in captions, "Missing localized omnium source: " + label)
+	page.choosing_startlist = false
+	page.opened = false
+	page.refresh()
+
 func run() -> void:
 	check_catalog()
 	var path := ConfigPaths.user_path("display_settings.cfg")
@@ -53,6 +68,9 @@ func run() -> void:
 	check(game.setup_panel.page_title.tr(game.setup_panel.page_title.text) == "Welcome to Velodrome", "English main menu is translated")
 	check(game.setup_panel.hub_button.tooltip_text.contains("Races"), "English race tile is translated")
 	check(settings.language_choice.selected == 0, "Settings show the active language")
+	var general: Control = settings.appearance_tabs.get_tab_control(0)
+	check(general.tr(settings.appearance_tabs.get_tab_title(0)) == "General", "General tab is translated in English")
+	check_omnium_categories(game, ["Random list · Men", "Random list · Women", "Random list · Mixed"])
 	var jury = preload("res://points_race_rules.gd").new()
 	var notifications = preload("res://points_notifications.gd").new()
 	jury.reset(4, 40)
@@ -62,10 +80,13 @@ func run() -> void:
 	game.running = true
 	game.clock = 25.0
 	settings.toggle_menu()
+	check(game.ride_navigation.controls(general) == [settings.language_choice], "General tab contains only the language choice")
 	settings.language_choice.select(1)
 	settings._on_apply()
 	await process_frame
 	check(TranslationServer.get_locale() == "nl", "Applying settings activates Dutch")
+	check(general.tr(settings.appearance_tabs.get_tab_title(0)) == "Algemeen", "General tab is translated in Dutch")
+	check_omnium_categories(game, ["Willekeurige lijst · Mannen", "Willekeurige lijst · Vrouwen", "Willekeurige lijst · Gemengd"])
 	check(game.start_state == "RACING" and not game.race_paused and game.clock == 25.0, "Changing language resumes the same race")
 	check(game.setup_panel.hub_button.tooltip_text.contains("Wedstrijden"), "Existing race tile translates after switching language")
 	game.exit_menu.show_pause()

@@ -1,5 +1,6 @@
 extends SceneTree
 const Records:=preload("res://pursuit_records.gd")
+const Catalog := preload("res://rider_catalog.gd")
 class Screen extends "res://main.gd":
 	func _bind_bridge(_port:int=UDP_PORT)->Error:return super._bind_bridge(0)
 	func _save_recording(_reason:String)->void:pass
@@ -29,6 +30,8 @@ func run_test()->void:
 	flow.select_distance(4000);flow.next_step()
 	await process_frame;await process_frame
 	check(menu.page==4 and flow.current_card.entry.id==menu.pursuit_options.selected_ai().id,"Second page shows the actual current rider card")
+	var badge := flow.current_card.find_child("StrengthStars", true, false) as Label
+	check(badge != null and badge.text == Catalog.stars_text(Catalog.strength_stars(menu.pursuit_options.selected_ai())), "Selected rival shows their base strength")
 	check(flow.proceed_button.get_global_rect().end.y<=1080.1,"Two-step navigation fits the reference screen")
 	flow.cycle(1)
 	var chosen:String=menu.pursuit_options.selected_ai().id

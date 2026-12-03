@@ -20,9 +20,21 @@ func run() -> void:
 	var catalog := Catalog.new(); assert(catalog.load_catalog())
 	var human: Dictionary = page.player()
 	human.country = "netherlands"
-	var belgian: Dictionary = catalog.candidates([human], "women").filter(func(entry: Dictionary) -> bool: return entry.country == "belgium")[0]
+	human.erase("jersey")
+	human.erase("morphs")
+	human.erase("category")
+	var avatar := game.get_player_appearance_base()
+	avatar.country_kit = "portugal"
+	avatar.bike_frame_color = "#23824e"
+	assert(game.player_appearance.save_profile(avatar) == OK)
+	var belgian: Dictionary = catalog.candidates([human], "women").filter(func(entry: Dictionary) -> bool: return entry.country == "belgium" and int(entry.slot) >= 100 and not entry.jersey.has("helmet_png"))[0]
 	var riders: Array[Dictionary] = [human, belgian]
-	riders.append_array(catalog.candidates(riders).slice(0, 6))
+	while riders.size() < 8:
+		var available: Array = catalog.candidates(riders).filter(func(entry: Dictionary) -> bool: return int(entry.slot) >= 100 and not entry.jersey.has("helmet_png"))
+		assert(not available.is_empty())
+		riders.append(available[0])
+	riders[1].erase("outfit_version")
+	riders[1].jersey.erase("country_kit")
 	var helmet := "res://assets/riders/national_kits/belgium/helmet.png"
 	assert(game.player_appearance.resolve({}, "", "belgium").helmet_png == helmet)
 	assert(page.manager.create(riders, "women", 95, int(Time.get_unix_time_from_system())))
@@ -38,6 +50,17 @@ func run() -> void:
 	await process_frame
 	assert(not menu.visible)
 	assert(game.bikes[1].get_child(0).female)
+	assert(game.bikes[0].get_child(0).country_kit == "portugal")
+	var saved_player: Dictionary = page.manager.state.active.riders[0].duplicate(true)
+	assert(saved_player.country == "netherlands" and saved_player.jersey.country_kit == "portugal")
+	assert(saved_player.jersey.bike_frame_color == "#23824e")
+	avatar.name = "Changed after tournament start"
+	avatar.country_kit = "france"
+	avatar.bike_frame_color = "#1d65b0"
+	assert(game.player_appearance.save_profile(avatar) == OK)
+	game.apply_player_appearance()
+	assert(game.bikes[0].get_child(0).country_kit == "portugal")
+	assert(game._active_player_name() == saved_player.name)
 	check_national_helmets(game, riders)
 	for i in range(8): assert(game.rider_identities[i].id == riders[i].id)
 	game._reset()
@@ -50,6 +73,9 @@ func run() -> void:
 	assert(page.manager.load_session(int(Time.get_unix_time_from_system())))
 	menu.start_omnium_scratch()
 	assert(game.omnium_race.enabled() and game.race_laps == 40)
+	assert(game.bikes[0].get_child(0).country_kit == "portugal")
+	assert(page.manager.state.active.riders[0] == JSON.parse_string(JSON.stringify(saved_player)))
+	assert(game.rider_kits[0].bike_frame_color == "#23824e")
 	check_national_helmets(game, riders)
 	game._finish_neutral_start()
 	for i in range(8): game.finish_times[i] = 100 + i

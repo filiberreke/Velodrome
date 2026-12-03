@@ -25,7 +25,7 @@ func _ready() -> void:
 	camp.name = "EigenPloegtent"
 	camp.position = CAMP
 	add_child(camp)
-	var outfit: Dictionary = game.player_appearance.resolve(game.get_player_appearance_base())
+	var outfit: Dictionary = game.get_player_appearance_base()
 	var country: String = game.RaceCountries.from_kit(outfit)
 	var colour := Color(Themes.DATA[country].base) if Themes.DATA.has(country) else Color("164e98")
 	camp.set_meta("country", country)

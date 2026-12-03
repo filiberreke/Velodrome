@@ -1,8 +1,12 @@
 extends VBoxContainer
 const Style := preload("res://menu_theme.gd")
 const Formats := preload("res://omnium/omnium_formats.gd")
-const Countries := preload("res://rennersboxen/race_countries.gd")
 const DEFAULT_RIDER_COUNT := 16
+const CATEGORY_LABELS := {
+	"men": "OMNIUM_CATEGORY_MEN",
+	"women": "OMNIUM_CATEGORY_WOMEN",
+	"mixed": "OMNIUM_CATEGORY_MIXED",
+}
 var menu
 var manager = preload("res://omnium/omnium_manager.gd").new()
 var draft = preload("res://omnium/omnium_selection.gd").new()
@@ -21,6 +25,7 @@ var picker_layer: CanvasLayer
 var details = preload("res://omnium/omnium_details.gd").new()
 
 func _ready() -> void:
+	if menu.avatar_game != null: draft.catalog.store = menu.avatar_game.rider_catalog_store
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -46,9 +51,7 @@ func button(text: String, action: Callable, parent: Node = null) -> Button:
 func player() -> Dictionary:
 	var game = menu.get_parent()
 	while game != null and not game.has_method("get_player_appearance_base"): game = game.get_parent()
-	var country := Countries.from_kit(game.player_appearance.resolve(game.get_player_appearance_base()))
-	if country.is_empty(): country = String(Countries.roster(game).player)
-	return {"id":"player", "name":game.player_display_name, "country":country, "profile":0, "is_player":true}
+	return game.player_avatar_entry()
 
 func refresh() -> void:
 	clear_body()
@@ -77,17 +80,25 @@ func refresh() -> void:
 		return
 	if not choosing_startlist: render_setup(); return
 	body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_CREATE_START_LIST_CHOOSE_YOUR_RIDER_SOURCE", 26))
-	if not draft.catalog.load_catalog(): body.add_child(menu.label(draft.catalog.error, 20)); return
-	for category in ["men", "women", "mixed"]:
-		button(String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_RANDOM_LIST")) + {"men":"mannen", "women":"vrouwen", "mixed":"gemengd"}[category], generate.bind(category))
-	button("OMNIUM_OMNIUM_PAGE_BUILD_YOUR_OWN", manual)
+	if draft.catalog.load_catalog():
+		for category in CATEGORY_LABELS:
+			button(tr("OMNIUM_OMNIUM_PAGE_RANDOM_LIST") + tr(CATEGORY_LABELS[category]), generate.bind(category))
+		button("OMNIUM_OMNIUM_PAGE_BUILD_YOUR_OWN", manual)
+	else:
+		body.add_child(menu.label(draft.catalog.error, 20))
 	for tournament in manager.state.archive:
 		button(String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_COPY_RIDERS")) + String(tournament.id), copy_previous.bind(tournament))
 
 func generate(category: String) -> void:
 	if roster_locked(): return
+	var human := player()
+	var count: int = mini(DEFAULT_RIDER_COUNT, draft.catalog.available_count(human, category))
+	if count < 8:
+		refresh()
+		body.add_child(menu.label("OMNIUM_NOT_ENOUGH_ELIGIBLE_COUNTRIES", 18))
+		return
 	var rng := RandomNumberGenerator.new(); rng.randomize()
-	draft.riders = draft.catalog.generate(player(), DEFAULT_RIDER_COUNT, category, rng)
+	draft.riders = draft.catalog.generate(human, count, category, rng)
 	editing = true; refresh()
 
 func manual() -> void:

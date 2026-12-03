@@ -2,6 +2,7 @@ extends VBoxContainer
 const MenuStyle := preload("res://menu_theme.gd")
 signal changed
 const Records := preload("res://pursuit_records.gd")
+const Catalog := preload("res://rider_catalog.gd")
 var library = Records.new()
 var distance_choice: OptionButton
 var opponent_choice: OptionButton
@@ -124,7 +125,10 @@ func refresh_ai_choices() -> void:
 	ai_entries = available_ai_entries()
 	ai_choice.clear()
 	for entry in ai_entries:
-		ai_choice.add_item(String(entry.name))
+		var stars := Catalog.strength_stars(entry)
+		ai_choice.add_item("%s · %s" % [entry.name, Catalog.stars_text(stars)] if stars > 0 else String(entry.name))
+		if stars > 0:
+			ai_choice.set_item_tooltip(ai_choice.item_count - 1, (tr("RIDER_STRENGTH_STARS") % stars) + "\n" + tr("RIDER_STRENGTH_HINT"))
 
 func selected_ai() -> Dictionary:
 	return ai_entries[ai_choice.selected].duplicate(true) if ai_choice != null and ai_choice.selected >= 0 and ai_choice.selected < ai_entries.size() else {}

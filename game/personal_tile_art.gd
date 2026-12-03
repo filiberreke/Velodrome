@@ -1,12 +1,20 @@
 extends Control
-## Vector illustrations in the native ivory/blue Velodrome menu palette.
+## Tile artwork in the Velodrome menu palette.
 const Style = preload("res://menu_theme.gd")
+const DEFAULT_CONFIGURATION_ART := preload("res://assets/menu/configuration_rider_box/belgium.webp")
 const AWARDS := preload("res://assets/menu/performance_awards.webp")
 const POWER_BLUE := Color("1463d9")
 const HEART_RED := Color("c9483a")
 const POWER_PROFILE := [0.19, 0.24, 0.22, 0.33, 0.28, 0.38, 0.44, 0.34, 0.43, 0.36, 0.47, 0.42, 0.49, 0.4, 0.48, 0.55, 0.48, 0.63, 0.89, 0.65, 0.5, 0.43, 0.47, 0.39, 0.43]
 const HEART_PROFILE := [0.09, 0.105, 0.13, 0.13, 0.15, 0.18, 0.18, 0.2, 0.21, 0.22, 0.24, 0.24, 0.27, 0.28, 0.3, 0.31, 0.32, 0.34, 0.37, 0.42, 0.41, 0.39, 0.37, 0.365, 0.36]
-@export_enum("rider", "palmares", "rides", "ride_analysis", "performance_awards") var kind := "rider"
+@export_enum("rider", "configuration_rider_box", "palmares", "rides", "ride_analysis", "performance_awards") var kind := "rider"
+
+var configuration_art: Texture2D = DEFAULT_CONFIGURATION_ART
+
+func set_configuration_country(country: String) -> void:
+	var path := "res://assets/menu/configuration_rider_box/%s.webp" % country
+	configuration_art = load(path) if ResourceLoader.exists(path, "Texture2D") else DEFAULT_CONFIGURATION_ART
+	queue_redraw()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -20,7 +28,11 @@ func _draw() -> void:
 	var h := size.y
 	draw_style_box(Style.panel(Style.PALE, Style.LINE, 0, 12), Rect2(Vector2.ZERO, size))
 	var c := Vector2(w * 0.5, h * 0.48)
-	if kind == "ride_analysis":
+	if kind == "configuration_rider_box":
+		var dimensions := configuration_art.get_size()
+		dimensions *= minf(w / dimensions.x, h / dimensions.y)
+		draw_texture_rect(configuration_art, Rect2((size - dimensions) * 0.5, dimensions), false)
+	elif kind == "ride_analysis":
 		_draw_ride_analysis()
 	elif kind == "performance_awards":
 		var scale_factor := minf((w - 16.0) / AWARDS.get_width(), (h - 12.0) / AWARDS.get_height())

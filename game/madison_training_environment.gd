@@ -41,7 +41,7 @@ func _setup_session() -> void:
 	hud.leave_button.pressed.connect(page.leave)
 	for i in range(2):
 		var bike := Node3D.new(); bike.name = "Speler" if i == 0 else "Ploegmaat"; add_child(bike); bikes.append(bike)
-		var rider := preload("res://rider_visual.gd").new(); rider.set_meta("rider_index",i); rider.set_meta("appearance_profile",0); bike.add_child(rider)
+		_add_rider_visual(i, game.get_player_appearance_base())
 	exchange_zone = MeshInstance3D.new(); exchange_zone.name = "Wisselzone"; add_child(exchange_zone)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -235,11 +235,26 @@ func _spawn_partner() -> void:
 	# Keep the recycled model invisible until _present has placed it at spawn.
 	for mesh in partner_meshes: mesh.transparency = 1.0
 	partner_spawned.emit()
+func _add_rider_visual(index: int, outfit: Dictionary) -> void:
+	var rider := preload("res://rider_visual.gd").new()
+	rider.set_meta("rider_index", index)
+	rider.set_meta("appearance_profile", 0)
+	game.PlayerAppearance.prepare_rider(rider, outfit)
+	bikes[index].add_child(rider)
+
 func _sync_kit() -> void:
-	var outfit: Dictionary = game.player_appearance.resolve(game.get_player_appearance_base())
+	var outfit: Dictionary = game.get_player_appearance_base()
 	if outfit == _outfit: return
 	_outfit = outfit.duplicate(true)
-	for bike in bikes: game.PlayerAppearance.apply_to_rider(bike.get_child(0),outfit)
+	if bikes[0].get_child(0).female != (outfit.get("category") == "women"):
+		animation.clear()
+		for i in bikes.size():
+			bikes[i].get_child(0).free()
+			_add_rider_visual(i, outfit)
+		partner_meshes.assign(bikes[1].find_children("*", "GeometryInstance3D", true, false))
+	else:
+		for bike in bikes:
+			game.PlayerAppearance.apply_to_rider(bike.get_child(0), outfit, true)
 func _present(dt: float) -> void:
 	_sync_kit()
 	game.bikes[0].hide()

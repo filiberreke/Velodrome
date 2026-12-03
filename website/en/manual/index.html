@@ -77,6 +77,17 @@
 
   <section class="prose" id="data">
     <h2>Settings and data</h2>
+    <p>Change the language under <strong>Settings → General</strong>.</p>
+    <h3>My rider</h3>
+    <p>Open <strong>Service Course → My rider</strong> from the main menu. Choose your name, nationality, category, kit, helmet and visor. Under Bike, set the colours of the frame, frame accents and disc wheel ring. Hair settings appear when you select Women. The six body shape sliders affect appearance only.</p>
+    <p>Under <strong>Training profile</strong>, edit your weight, FTP and maximum heart rate. Use 0 to leave your maximum heart rate unset.</p>
+    <p>Drag the 3D preview, use the rotation slider, or choose Front, Rear or Side. You can move through the options with the keyboard or Zwift Ride. <strong>Save</strong> applies your changes, <strong>Cancel</strong> discards them, and <strong>Restore defaults</strong> loads the default values for review before saving.</p>
+    <p>Pursuit and time trials that use the pursuit bike use the existing pursuit model. After an omnium starts, its roster keeps the recorded player appearance. Your current avatar is stored at <code>config/player_appearance.cfg</code> in your user folder.</p>
+    <h3>Rider database</h3>
+    <p>Open <strong>Service Course → Rider database</strong> to browse virtual riders, search by name, country or rider ID, and filter by category. Click a rider’s name or confirm the selected row to edit the rider and see the live 3D preview. Saving updates the catalogue for new start lists. Use <strong>Reload catalogue</strong> after editing the file outside the game.</p>
+    <p>Use <strong>Add rider</strong> to start with a blank name and default equipment. To remove an existing rider, open their editor and choose <strong>Delete rider</strong>. Saved results and start lists are kept.</p>
+    <p>Choose <strong>Import CFG</strong> to review rider sections from an external configuration file. Select the riders you want to add. An invalid optional value shows a warning and is cleared on import. An unreadable section or a section without an unambiguous name cannot be selected. If a name already exists, rename the incoming rider or choose an existing rider to replace. Replacement keeps the existing ID. The catalogue changes when you choose <strong>Import selected riders</strong>. See <code>CONFIGURATION.txt</code> for a CFG example.</p>
+    <p>Standalone races and omnium share <code>riders_config.cfg</code>. The first change to the built-in example creates a personal copy in <code>config/</code> in your user folder. For catalogue locations and migration, see <code>CONFIGURATION.txt</code> in the Windows demo or source tree.</p>
     <p>Keep the rider IDs when you change names so your records stay linked. Your records and saved rides are stored in your user folder.</p>
     <h3>Windows</h3>
     <pre><code>%APPDATA%\Godot\app_userdata\Velodrome 250 - Sprint Beta\</code></pre>

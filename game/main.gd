@@ -178,9 +178,10 @@ var keirin = preload("res://keirin_race.gd").new()
 var rider_count_input: SpinBox
 var form_rng := RandomNumberGenerator.new()
 var rider_config := ConfigFile.new()
+var rider_catalog_store := preload("res://rider_catalog_store.gd").new()
 var rider_config_ready := false
+var configured_rider_ids := {}
 const Catalog := preload("res://rider_catalog.gd")
-const ConfigPaths := preload("res://config_paths.gd")
 var rider_identities: Array[Dictionary] = []
 var selected_startlist: Array[Dictionary] = []
 var startlist_mode := -1
@@ -194,15 +195,30 @@ var pursuit_opponent_percent := 80.0
 const RaceCountries := preload("res://rennersboxen/race_countries.gd")
 
 func _load_rider_config() -> void:
-	# Personal config is intentionally excluded from distributed ZIP updates.
-	# Prefer per-project file so players can edit names in a text editor.
-	var err: Error = ConfigPaths.load_project(rider_config, "riders_config.cfg", true)
-	rider_config_ready = err == OK
-	if err != OK and err != ERR_FILE_NOT_FOUND:
-		push_warning("Velodrome: riders_config.cfg kon niet worden ingelezen (%d); standaardnamen worden gebruikt." % err)
+	rider_catalog_store.ensure_loaded()
+	rider_config = rider_catalog_store.config
+	if not rider_catalog_store.error.is_empty():
+		push_warning(rider_catalog_store.error)
+		# Preserve the legacy player settings without accepting invalid AI sections.
+		rider_config = ConfigFile.new()
+		if rider_catalog_store.config.has_section("player"):
+			for key in rider_catalog_store.config.get_section_keys("player"):
+				rider_config.set_value("player", key, rider_catalog_store.config.get_value("player", key))
+	rider_config_ready = not rider_config.get_sections().is_empty()
+	configured_rider_ids.clear()
+	for id in Catalog.retired_ids(rider_config):
+		configured_rider_ids[id] = true
+	for section in rider_config.get_sections():
+		if Catalog.rider_slot(section) > 0:
+			configured_rider_ids[Catalog.stable_id(rider_config, section)] = true
 
 func _configured_rider(i: int, default_profile: int) -> Dictionary:
-	return Catalog.entry(rider_config, i, default_profile)
+	var rider := Catalog.entry(rider_config, i, default_profile)
+	if not rider_config.has_section("rider_%02d" % i):
+		# Keep generated entries separate from configured and retired riders.
+		while configured_rider_ids.has(rider.id):
+			rider.id += "_"
+	return rider
 
 func _profile(i: int) -> int:
 	return rider_profiles[i] if i < rider_profiles.size() else 1
@@ -235,17 +251,21 @@ func _configure_peloton() -> void:
 	for i in range(rider_count):
 		var kind: int = 0 if i == 0 else 1 + ((i - 1) % 3)
 		# 1 = TT, 2 = sprinter, 3 = attacker.
-		var configured: Dictionary = _configured_rider(i, kind) if i > 0 else {"profile": 0, "name": player_display_name}
+		var configured: Dictionary = _configured_rider(i, kind) if i > 0 else player_avatar_entry()
 		if race_mode in [0,1,2,3,8] and race_mode == startlist_mode and i > 0 and selected_startlist.size() == rider_count - 1:
 			configured = selected_startlist[i - 1].duplicate(true)
 		if race_mode == 4 and i > 0:
 			configured = pursuit_opponent_config.duplicate(true) if not pursuit_opponent_config.is_empty() else _configured_rider(1, 1)
 		if race_mode == 5:
-			var ours := i < team_size
-			var outfit: Dictionary = player_appearance.resolve(get_player_appearance_base()) if ours else {"country_kit": pursuit_opponent_country}
-			outfit["country"] = RaceCountries.from_kit(outfit) if ours else pursuit_opponent_country
-			if String(outfit.country).is_empty(): outfit["country"] = "belgium"
-			configured = {"profile": 0 if ours else 1, "name": player_display_name if i == 0 else ("Ploegmaat %d" % i if ours else "%s %d" % [pursuit_opponent_country, i - team_size + 1]), "jersey": outfit}
+			if i < team_size:
+				configured = player_avatar_entry()
+				if i > 0:
+					configured.erase("id")
+					configured.erase("is_player")
+					configured.name = "Ploegmaat %d" % i
+			else:
+				configured = {"profile": 1, "name": "%s %d" % [pursuit_opponent_country, i - team_size + 1],
+					"country": pursuit_opponent_country, "jersey": {"country_kit": pursuit_opponent_country}}
 		if omnium_race.enabled(): configured = omnium_race.context.riders[i].duplicate(true)
 		if _restarting_event:
 			configured = replay_setup.riders[i].duplicate(true)
@@ -256,11 +276,8 @@ func _configure_peloton() -> void:
 		if omnium_race.enabled(): rider_forms[i] = 1.0
 		var kit: Dictionary = configured.get("jersey", {})
 		kit = kit.duplicate()
-		if omnium_race.enabled() and i > 0 and not kit.has("helmet_png"):
-			var country := RaceCountries.valid_country(String(configured.get("country", ""))).to_lower()
-			var helmet_path := "res://assets/riders/national_kits/%s/helmet.png" % country
-			if not country.is_empty() and ResourceLoader.exists(helmet_path, "Texture2D"):
-				kit["helmet_png"] = helmet_path
+		if omnium_race.enabled() and i > 0 and not configured.has("outfit_version") and not kit.has("helmet_png"):
+			kit["legacy_helmet_kit"] = RaceCountries.valid_country(str(configured.get("country", "")))
 		kit["number"] = clampi(int(kit.get("number", i + 1)), 1, 99)
 		rider_kits.append(kit)
 	var count: int = rider_count
@@ -362,17 +379,8 @@ func _spawn_peloton() -> void:
 		rider.set_meta("pursuit_mode", race_mode in [4, 5, 7])
 		rider.set_meta("jersey_config", rider_kits[i])
 		rider.set_meta("body_shapes", rider_identities[i].get("morphs", {}))
-		if rider_config_ready and race_mode not in [4, 5] and not omnium_race.enabled():
-			var source_slot := int(rider_identities[i].get("slot",i)) if i > 0 else 0
-			var kit_section := "player" if i == 0 else "rider_%02d" % source_slot
-			rider.set_meta("country_kit", String(rider_config.get_value(kit_section, "country_kit", rider_kits[i].get("country_kit",""))))
-			rider.set_meta("skinsuit_png", String(rider_config.get_value(kit_section, "skinsuit_png", rider_kits[i].get("skinsuit_png",""))))
-			rider.set_meta("helmet_png", String(rider_config.get_value(kit_section, "helmet_png", rider_kits[i].get("helmet_png",""))))
-			rider.set_meta("visor", String(rider_config.get_value(kit_section, "visor", rider_kits[i].get("visor",""))))
-		if race_mode == 5:
-			PlayerAppearance.prepare_rider(rider, rider_kits[i])
-		if i == 0:
-			PlayerAppearance.prepare_rider(rider, player_appearance.resolve(get_player_appearance_base()))
+		if i == 0 and not rider_identities[i].has("jersey"):
+			PlayerAppearance.prepare_rider(rider, get_player_appearance_base())
 		node.add_child(rider)
 		if race_mode != 5:
 			var tag := Label3D.new()
@@ -389,23 +397,47 @@ func _spawn_peloton() -> void:
 		InterpolationGuard.interpolate(node)
 		bikes.append(node)
 
-func get_player_appearance_base() -> Dictionary:
-	var config: Dictionary = {}
-	for key in PlayerAppearance.KEYS:
-		config[key] = String(rider_config.get_value("player", key, "")) if rider_config_ready else ""
-	return config
+func _legacy_player_config() -> Dictionary:
+	var values := {}
+	if rider_config.has_section("player"):
+		for key in rider_config.get_section_keys("player"):
+			values[key] = rider_config.get_value("player", key)
+	return values
 
-func apply_player_appearance() -> void:
-	# Update the existing player visual in place: preserve pose, cadence and race.
-	if bikes.is_empty() or not is_instance_valid(bikes[0]) or bikes[0].get_child_count() == 0:
+func get_player_appearance_base() -> Dictionary:
+	if not player_appearance.profile.is_empty(): return player_appearance.profile.duplicate()
+	return player_appearance.resolve(_legacy_player_config())
+
+func player_avatar_entry() -> Dictionary:
+	var outfit := get_player_appearance_base()
+	outfit.erase("name")
+	var country := RaceCountries.from_kit(outfit)
+	if country.is_empty(): country = "belgium"
+	return {"id": "player", "name": player_display_name, "profile": 0, "is_player": true,
+		"category": outfit.get("category", "men"), "country": country, "jersey": outfit,
+		"morphs": PlayerAppearance.body_shapes(outfit)}
+
+func apply_player_appearance(apply_shapes: bool = false) -> void:
+	var outfit := get_player_appearance_base()
+	player_display_name = str(outfit.get("name", player_display_name))
+	# Tournament stages use the player identity stored with the roster.
+	if omnium_race.enabled() or bikes.is_empty():
 		return
-	var outfit: Dictionary = player_appearance.resolve(get_player_appearance_base())
+	var player = bikes[0].get_child(0)
+	var pursuit := bool(player.get_meta("pursuit_mode", false))
+	if not pursuit and player.female != (outfit.get("category", "men") == "women") and start_state == "SETUP":
+		_configure_peloton()
+		return
+	# Keep the existing pose, cadence and physics when applying cosmetic edits.
+	if not rider_names.is_empty(): rider_names[0] = player_display_name
+	if not rider_identities.is_empty(): rider_identities[0]["name"] = player_display_name
 	for i in range(team_size if race_mode == 5 else 1):
 		if i >= bikes.size(): break
-		PlayerAppearance.apply_to_rider(bikes[i].get_child(0), outfit)
-		if race_mode == 5:
-			rider_kits[i]["country"] = RaceCountries.from_kit(outfit)
-			for key in PlayerAppearance.KEYS: rider_kits[i][key] = outfit.get(key, "")
+		PlayerAppearance.apply_to_rider(bikes[i].get_child(0), outfit, apply_shapes)
+		rider_kits[i].merge(outfit, true)
+		rider_identities[i]["jersey"] = rider_kits[i].duplicate()
+		rider_identities[i]["country"] = RaceCountries.from_kit(outfit)
+		if apply_shapes: rider_identities[i]["morphs"] = PlayerAppearance.body_shapes(outfit)
 	if race_mode == FLYING_LAP_MODE:
 		flying_lap_leadout.apply_outfit(outfit)
 	pursuit_start.refresh_kits(self)
@@ -685,7 +717,12 @@ func _ready() -> void:
 	ride_mapping.load_settings(ride_mapping.PATH, legacy_mapping)
 	keyboard_mapping.load_settings()
 	keyboard_mapping.apply_ui()
-	player_appearance.load_preferences()
+	_load_rider_config()
+	var avatar_error: Error = player_appearance.load_preferences(_legacy_player_config())
+	if avatar_error != OK:
+		push_warning("Velodrome: player_appearance.cfg (%s)" % error_string(avatar_error))
+	player_display_name = str(player_appearance.profile.get("name", "JIJ"))
+	player_weight_kg = preload("res://player_profile.gd").new().weight_kg()
 	Engine.max_fps = 90
 	# Riders, cameras and badges move in _physics_process at 60 Hz. Interpolate
 	# only those, so they move evenly at any frame rate; the arena and the UI
@@ -1206,6 +1243,8 @@ func _ride_action(key: String, source: String = "B") -> void:
 			if key in ["B", "Z"]: exit_menu.cancel_or_resume()
 			else: ride_navigation.navigate(exit_menu.backdrop, key, exit_menu.resume_button, true)
 		"setup":
+			if setup_panel.page == setup_panel.RIDER_EDITOR_PAGE and setup_panel.rider_editor.handle_delete_navigation(key): return
+			if setup_panel.page == setup_panel.RIDER_IMPORT_PAGE and setup_panel.rider_import_page.handle_picker_navigation(key): return
 			if key == "Z": preferences.toggle_menu()
 			elif key == "B" and setup_panel.page == 0: exit_menu.show_quit()
 			elif setup_panel.selected in [1, 2] and setup_panel.pursuit_flow.visible:
@@ -2844,6 +2883,7 @@ func _build_hud() -> void:
 	# Separate mode gallery and race configuration, above a quiet arena.
 	var menu = preload("res://race_menu.gd").new()
 	menu.keyboard_mapping = keyboard_mapping
+	menu.avatar_game = self
 	menu.library = pursuit_library
 	menu.records_store = performance_records
 	menu.flying_lap_records = flying_lap_records
@@ -3108,9 +3148,15 @@ func _grab_finish_photo() -> void:
 		if stadium_screen != null and stadium_screen.get("scoreboard") != null:
 			stadium_screen.scoreboard.show_elimination_photo(finish_photo_rect.texture, 5.0)
 
+func _active_player_name() -> String:
+	if (start_state != "SETUP" or _restarting_event or omnium_race.enabled()) and not rider_names.is_empty():
+		return rider_names[0]
+	return player_display_name
+
 func _rider_name(index: int) -> String:
 	if index == 0:
-		return tr("RECORDS_YOU").to_upper() if player_display_name == "JIJ" else player_display_name
+		var rider_name := _active_player_name()
+		return tr("RECORDS_YOU").to_upper() if rider_name == "JIJ" else rider_name
 	return rider_names[index] if index < rider_names.size() else "AI"
 
 func _set_race_hud_visible(is_visible: bool) -> void:
@@ -4549,9 +4595,8 @@ func available_pursuit_riders() -> Array[Dictionary]:
 	for i in range(1, 16): ids.append(i)
 	if rider_config_ready:
 		for section in rider_config.get_sections():
-			if section.begins_with("rider_") and section.substr(6).is_valid_int():
-				var id := int(section.substr(6))
-				if id > 0 and id not in ids: ids.append(id)
+			var slot := Catalog.rider_slot(section)
+			if slot > 0 and slot not in ids: ids.append(slot)
 	ids.sort()
 	var result: Array[Dictionary] = []
 	for id in ids:
@@ -4735,8 +4780,6 @@ func available_startlist_riders() -> Array[Dictionary]:
 		var entry := _configured_rider(slot,1+((slot-1)%3))
 		if String(entry.id) not in seen:
 			result.append(entry);seen.append(String(entry.id))
-	for entry in result:
-		if not entry.jersey.has("country_kit"): entry.jersey["country_kit"] = entry.country
 	return result
 
 func _upload_training(activity: Dictionary) -> void:
@@ -4836,7 +4879,7 @@ func _archive_completed_ride() -> void:
 		"title":_strava_activity_title(), "description":_strava_activity_description(),
 		"power_source":_ride_power_source(), "trainer_virtual":ride_power_mask & 2 != 0 or trainer_virtual, "export_only":ride_power_mask > 0, "fit_eligible":trainer_seen and not trainer_virtual and ride_power_mask in [0, 1],
 		"location":VenueCatalog.location(venue.id), "result":_archived_race_result(complete),
-		"result_final":complete, "participants":rider_count, "player_name":player_display_name}
+		"result_final":complete, "participants":rider_count, "player_name":_active_player_name()}
 	metadata.merge(VenueCatalog.metadata(venue.id))
 	metadata["analysis_references"] = ride_analysis_references
 	metadata["lap_times_s"] = lap_times[0].duplicate()
