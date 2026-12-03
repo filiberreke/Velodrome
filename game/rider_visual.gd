@@ -6,6 +6,8 @@ const HAIR_STYLES: Array[String] = ["low_bun", "ponytail", "short"]
 const HAIR_COLORS := {"blond": Color("d9b56a"), "lichtbruin": Color("9c7a4e"), "kastanjebruin": Color("6e4026"), "donkerbruin": Color("3b2a22"), "zwart": Color("1e1a18"), "rood": Color("b5502e"), "grijs": Color("a7a49d")}
 const FEMALE_PROFILE_SCALE := {"ShoulderWidth": 0.7, "ArmMass": 0.7}
 const PURSUIT_SCENE: PackedScene = preload("res://assets/riders/velodrome_pursuit.glb")
+# Female pursuit rider: same skeleton, bike and clips as velodrome_pursuit.glb, plus three hair meshes.
+const PURSUIT_FEMALE_SCENE: PackedScene = preload("res://assets/riders/velodrome_pursuit_female.glb")
 const SKINSUIT_COVERAGE: Shader = preload("res://skinsuit_coverage.gdshader")
 const BASE_CADENCE: float = 60.0
 const BLEND_SECONDS: float = 0.25
@@ -54,10 +56,8 @@ func _ready() -> void:
 	var requested_category := String(get_meta("category", appearance.get("category", category))).strip_edges().to_lower()
 	female = requested_category == "women"
 	var pursuit := bool(get_meta("pursuit_mode", false))
-	if female and pursuit:
-		push_warning("Velodrome rider: vrouwelijk pursuit-model ontbreekt; standaard pursuit-model gebruikt")
-		female = false
-	rig_scene = (PURSUIT_SCENE if pursuit else (RIDER_FEMALE_SCENE if female else RIDER_SCENE)).instantiate()
+	var scene: PackedScene = (PURSUIT_FEMALE_SCENE if female else PURSUIT_SCENE) if pursuit else (RIDER_FEMALE_SCENE if female else RIDER_SCENE)
+	rig_scene = scene.instantiate()
 	rig_scene.name = "BlenderRiderAndBike"
 	add_child(rig_scene)
 	animator = _find_animation_player(rig_scene)
@@ -138,6 +138,7 @@ func _apply_rider_profile(index: int) -> void:
 		var profile_key: int = SHAPE_KEYS.find(shape_name)
 		if profile_key >= 0:
 			body.set_blend_shape_value(shape_index, clampf(float((get_meta("body_shapes", {}) as Dictionary).get(shape_name, _profile_shape(index, profile_key))), -1.0, 1.0))
+	_sync_hair_shapes(body)
 	# Independent material overrides on every instance. Neither mutate shared
 	# GLB materials nor tint skin, chain, tires, visor or other bike parts.
 	var palettes: Array[Dictionary] = [
@@ -496,3 +497,15 @@ func get_visible_hair_style() -> String:
 		var node := _hair_mesh(name)
 		if node != null and node.visible: return name
 	return ""
+
+## Hair meshes carry the same shape keys as the body (built from the back surface beneath them), so a
+## broader or slimmer back moves the ponytail / bun with it. Copy the body's values onto every hair mesh.
+func _sync_hair_shapes(body: MeshInstance3D) -> void:
+	for style_name in HAIR_STYLES:
+		var hair := _hair_mesh(style_name)
+		if hair == null or hair.mesh == null:
+			continue
+		for i in range(hair.mesh.get_blend_shape_count()):
+			var shape_index := body.find_blend_shape_by_name(hair.mesh.get_blend_shape_name(i))
+			if shape_index >= 0:
+				hair.set_blend_shape_value(i, body.get_blend_shape_value(shape_index))
