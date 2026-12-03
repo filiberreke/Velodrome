@@ -158,7 +158,7 @@ func finish_race(id: String, result: Dictionary, description: String) -> bool:
 	return _checkpoint(entry)
 
 func can_upload(entry: Dictionary) -> bool:
-	return not entry.is_empty() and not entry.get("demo", false) and entry.get("final", true) and entry.get("status") != "uploaded" and FileAccess.file_exists(store.path(str(entry.get("id", "")), "fit"))
+	return not entry.is_empty() and not entry.get("demo", false) and not entry.get("synced_test_activity", false) and entry.get("final", true) and entry.get("status") != "uploaded" and FileAccess.file_exists(store.path(str(entry.get("id", "")), "fit"))
 
 func request_upload(id: String) -> void:
 	var entry := store.load_activity(id)

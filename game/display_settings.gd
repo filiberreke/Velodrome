@@ -28,6 +28,8 @@ var crowd_label: Label
 var panel_root: Control
 var close_button: Button
 var open_button: Button
+var sync_page: Control
+var sync_client
 var resolution_choice: OptionButton
 var scale_slider: HSlider
 var scale_label: Label
@@ -62,6 +64,7 @@ static func restore_language() -> void:
 
 
 func _ready() -> void:
+	sync_client = get_node("/root/AccountSync")
 	layer = 110
 	appearance = get_parent().get("player_appearance")
 	_load_settings()
@@ -459,6 +462,9 @@ func _build_menu() -> void:
 	appearance_tabs.set_tab_title(1, "SETTINGS_DISPLAY")
 	appearance_tabs.set_tab_title(3, "DEVICES_CONTROLS")
 	appearance_tabs.set_tab_title(4, "SETTINGS_KEYBOARD")
+	sync_page = preload("res://account_sync_page.gd").new()
+	appearance_tabs.add_child(sync_page)
+	appearance_tabs.set_tab_title(sync_page.get_index(), "SYNC_TAB")
 	appearance_tabs.tab_changed.connect(_on_settings_tab_changed)
 
 func _build_appearance_controls(box: VBoxContainer, player_tab: HBoxContainer) -> void:
@@ -545,7 +551,15 @@ func _update_appearance_preview() -> void:
 func _on_appearance_draft(_index: int) -> void:
 	_update_appearance_preview()
 
+func open_sync_page() -> void:
+	if not panel_root.visible: toggle_menu()
+	appearance_tabs.current_tab = sync_page.get_index()
+	_on_settings_tab_changed(appearance_tabs.current_tab)
+	ride_tabs.grab_focus()
+
 func _on_settings_tab_changed(index: int) -> void:
+	if panel_root.visible and sync_page != null and index == sync_page.get_index():
+		sync_client.request_service()
 	get_parent().call("_clear_look_back")
 	appearance_preview.set_active(panel_root.visible and index == 0)
 	if controller_test != null:
@@ -609,7 +623,10 @@ func _on_apply() -> void:
 		appearance_tabs.current_tab = 0
 		appearance_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"
 		return
-	TranslationServer.set_locale(LANGUAGES[language_choice.selected])
+	var selected_locale: String = LANGUAGES[language_choice.selected]
+	if selected_locale != TranslationServer.get_locale():
+		TranslationServer.set_locale(selected_locale)
+		sync_client.queue_change({"locale": selected_locale})
 	_save_rider_profile()
 	get_parent().call("apply_player_appearance")
 	_close_settings()
@@ -695,6 +712,10 @@ func bridge_action(button: String, from_keyboard: bool = false) -> void:
 
 func _process(delta: float) -> void:
 	_update_fps_label(delta)
+	var game := get_parent()
+	var in_menu: bool = game.setup_panel != null and game.setup_panel.visible
+	var training: bool = (game.training_environment != null and game.training_environment.active) or (game.piste_training != null and game.piste_training.active)
+	sync_client.set_gameplay(not in_menu or training)
 	open_button.text = String(TranslationServer.translate("SETTINGS_SHORTCUT")) % get_parent().keyboard_mapping.caption("global", "settings")
 	ride_tabs.text = String(TranslationServer.translate("SETTINGS_TAB_LEFT_RIGHT_CONTROLLER_B_Z_TO_CLOSE_KEYBOARD")) + get_parent().keyboard_mapping.caption("menu","back") + String(TranslationServer.translate("SETTINGS_TO_CLOSE"))
 	if open_button != null:

@@ -1,0 +1,149 @@
+import { NodeOAuthClient, requestLocalLock, type NodeSavedSessionStore, type NodeSavedState } from '@atproto/oauth-client-node'
+import { Client } from '@atproto/lex'
+import { mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { homedir } from 'node:os'
+import path from 'node:path'
+import type { Store } from './store.js'
+import { readFileSync } from 'node:fs'
+import { PersonalSpace } from './space.js'
+
+const exec = promisify(execFile)
+const metadata = JSON.parse(readFileSync(new URL('../oauth-client-metadata.json', import.meta.url), 'utf8'))
+const nativeScheme = 'be.wielerpraat.velodrome'
+const validState = /^[A-Za-z0-9_-]{20,128}$/
+
+function callbackDirectory() {
+  const parent = process.platform === 'win32' ? process.env.LOCALAPPDATA : path.join(homedir(), 'Library/Application Support')
+  if (!parent) throw new Error('CallbackUnavailable')
+  return path.join(parent, 'Velodrome OAuth')
+}
+
+export async function forwardCallback(raw: string) {
+  const url = new URL(raw)
+  if (url.protocol !== nativeScheme + ':' || url.host || url.pathname !== '/callback' || url.hash) return
+  const state = url.searchParams.get('state')
+  if (!state || !validState.test(state)) return
+  const port = Number(await readFile(path.join(callbackDirectory(), state), 'utf8'))
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return
+  await fetch('http://127.0.0.1:' + port + '/oauth/callback', {
+    method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: raw,
+    signal: AbortSignal.timeout(15_000),
+  }).then(response => response.body?.cancel())
+}
+
+export class Auth {
+  private oauth: NodeOAuthClient
+  private state = new Map<string, {value: NodeSavedState, until: number}>()
+  private expected?: {handle: string, did: string}
+  private completing = false
+  private starting = false
+  private port = 0
+
+  constructor(private store: Store, private vault: NodeSavedSessionStore) {
+    this.oauth = new NodeOAuthClient({
+      clientMetadata: metadata, responseMode: 'query',
+      requestLock: requestLocalLock,
+      fetch: (input, init) => {
+        const request = new Request(input, init)
+        return fetch(request, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]) })
+      },
+      stateStore: {
+        get: async state => {
+          const entry = this.state.get(state)
+          return entry && entry.until > Date.now() ? entry.value : undefined
+        },
+        set: async (state, value) => {
+          if (!validState.test(state)) throw new Error('InvalidState')
+          const directory = callbackDirectory()
+          await mkdir(directory, { recursive: true, mode: 0o700 })
+          await writeFile(path.join(directory, state), String(this.port), { flag: 'wx', mode: 0o600 })
+          this.state.set(state, { value, until: Date.now() + 300_000 })
+          setTimeout(() => { void this.drop(state).catch(() => {}) }, 300_000).unref()
+        },
+        del: state => this.drop(state),
+      },
+      sessionStore: vault,
+    })
+  }
+
+  private async drop(state: string) {
+    if (this.state.delete(state)) await rm(path.join(callbackDirectory(), state), { force: true })
+  }
+
+  async signIn(handle: string, port: number): Promise<string> {
+    if (this.starting || this.completing || this.store.account()) throw new Error('SignOutFirst')
+    this.starting = true
+    try {
+      if (process.platform === 'win32') {
+        const reg = path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32/reg.exe')
+        const root = 'HKCU\\Software\\Classes\\' + nativeScheme
+        const entry = path.resolve(process.argv[1])
+        await exec(reg, ['add', root, '/v', 'URL Protocol', '/d', '', '/f'], { windowsHide: true })
+        await exec(reg, ['add', root + '\\shell\\open\\command', '/ve', '/d',
+          '"' + process.execPath + '" "' + entry + '" --callback "%1"', '/f'], { windowsHide: true })
+      }
+      if (process.platform === 'darwin') {
+        const executable = path.resolve(import.meta.dirname, '../native/Velodrome OAuth.app/Contents/MacOS/VelodromeOAuth')
+        await exec(executable, ['--register'])
+      }
+      for (const state of this.state.keys()) await this.drop(state)
+      this.port = port
+      const { identityInfo, metadata: server } = await this.oauth.oauthResolver.resolve(handle, {
+        signal: AbortSignal.timeout(15_000),
+      })
+      if (!identityInfo || !server.pushed_authorization_request_endpoint) throw new Error('ProviderUnsupported')
+      this.expected = { handle: identityInfo.handle, did: identityInfo.did }
+      const url = await this.oauth.authorize(handle, { signal: AbortSignal.timeout(15_000) })
+      if (url.protocol !== 'https:' || !url.searchParams.has('request_uri')) throw new Error('ProviderUnsupported')
+      return url.toString()
+    } finally { this.starting = false }
+  }
+
+  async callback(raw: string): Promise<boolean> {
+    const url = new URL(raw)
+    const state = url.searchParams.get('state')
+    const expected = this.expected
+    if (!expected || !state || !validState.test(state) || this.completing || this.starting ||
+        url.protocol !== nativeScheme + ':' || url.host || url.pathname !== '/callback' || url.hash ||
+        !url.searchParams.get('iss') || (this.state.get(state)?.until ?? 0) <= Date.now()) return false
+    this.completing = true
+    try {
+      const { session } = await this.oauth.callback(url.searchParams)
+      if (session.did !== expected.did) {
+        await session.signOut().catch(() => this.vault.del(session.did))
+        throw new Error('WrongAccount')
+      }
+      await this.requireScope(session)
+      this.store.activate(session.did, expected.handle)
+      return true
+    } finally {
+      this.expected = undefined
+      this.completing = false
+    }
+  }
+
+  private async requireScope(session: Awaited<ReturnType<NodeOAuthClient['restore']>>) {
+    const granted = new Set((await session.getTokenInfo(false)).scope.split(' '))
+    if (!metadata.scope.split(' ').every((scope: string) => granted.has(scope))) {
+      await this.vault.del(session.did)
+      throw new Error('MissingPermission')
+    }
+  }
+
+  async space(did: string, signal: AbortSignal): Promise<PersonalSpace> {
+    if (!await this.vault.get(did)) throw new Error('SignInAgain')
+    signal.throwIfAborted()
+    const session = await this.oauth.restore(did, false)
+    signal.throwIfAborted()
+    await this.requireScope(session)
+    return new PersonalSpace(new Client(session))
+  }
+
+  async signOut(did: string): Promise<void> {
+    // Drop the local session even when the provider is offline.
+    try { await this.oauth.revoke(did).catch(() => {}) }
+    finally { await this.vault.del(did) }
+  }
+}

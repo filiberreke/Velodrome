@@ -1,0 +1,63 @@
+extends SceneTree
+
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run_test")
+
+func check(condition: bool, message: String) -> void:
+	if condition: return
+	failures += 1
+	push_error(message)
+
+func run_test() -> void:
+	var game = preload("res://tests/arena_roof_test_game.gd").new()
+	root.add_child(game)
+	await process_frame
+	var settings := game.get_node("GameSettings")
+	var client := root.get_node("AccountSync")
+	var uploads := root.get_node("ActivityUploads")
+	var cloud: Button = game.setup_panel.find_child("AccountCloudStatus", true, false)
+	check(cloud != null and cloud.focus_mode == Control.FOCUS_ALL, "Cloud icon is in menu navigation")
+	cloud.pressed.emit()
+	check(settings.panel_root.visible and settings.appearance_tabs.get_current_tab_control() == settings.sync_page,
+		"Cloud opens Account & sync directly under Settings")
+	if client.platform_available:
+		for i in range(120):
+			if client.port > 0 and not client.status.is_empty(): break
+			await create_timer(0.05).timeout
+		check(client.port > 0 and not client.status.is_empty(), "Godot launched the real sidecar and authenticated over loopback")
+		game._set_menu_visible(false)
+		await process_frame
+		await create_timer(0.3).timeout
+		var state: Dictionary = await client._request("/status")
+		check(state.get("paused", false), "Sidecar pauses outside menus")
+		client.wanted = false
+	client.set_gameplay(true)
+	await create_timer(0.1).timeout
+	var fixture := ProjectSettings.globalize_path("res://").path_join("../docs/atproto/examples/blobs")
+	var fit := FileAccess.get_file_as_bytes(fixture.path_join("track.fit"))
+	var samples := FileAccess.get_file_as_bytes(fixture.path_join("track.samples"))
+	check(not fit.is_empty() and not samples.is_empty(), "Synthetic fixture files are available")
+	client.local.set_value("account", "did", "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa")
+	client._select_activity_account()
+	client._import_activity({"ride": {"startedAt": "2026-12-03T10:00:00Z", "endedAt": "2026-12-03T10:00:01Z",
+		"durationMs": 1000, "distanceMm": 8350}, "fit": Marshalls.raw_to_base64(fit),
+		"samples": Marshalls.raw_to_base64(samples)})
+	var id: String = client._activity_id()
+	var entry: Dictionary = uploads.store.load_activity(id)
+	check(not entry.is_empty() and not uploads.can_upload(entry) and entry.status == "unavailable",
+		"Imported ride cannot enter the Strava queue")
+	check(uploads.store.all().any(func(row: Dictionary): return row.id == id), "Imported ride is listed in the activity archive")
+	check(FileAccess.get_file_as_bytes(uploads.store.path(id, "fit")) == fit, "FIT bytes preserved")
+	check(FileAccess.get_file_as_bytes(uploads.store.path(id, "samples")) == samples, "Original samples preserved")
+	client.local.set_value("account", "did", "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb")
+	client._select_activity_account()
+	check(uploads.store.load_activity(id).is_empty(), "Other account cannot see the previous import")
+	client.local.set_value("account", "did", "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa")
+	client._select_activity_account()
+	client._remove_activity()
+	check(uploads.store.load_activity(id).is_empty(), "Tombstone removes the local imported ride")
+	if failures == 0: print("PASS Account & sync")
+	game.free()
+	quit(1 if failures else 0)

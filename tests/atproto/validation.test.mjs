@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { jsonToLex } from '@atproto/lex'
+import { temporary } from '../../sync-service/scripts/temporary.mjs'
 
 const namespace = 'be.wielerpraat.velodrome.'
 const lexicons = path.resolve(import.meta.dirname, '../../lexicons')
@@ -21,18 +22,6 @@ const categoryFields = [
   'difficultyPermille', 'format', 'participants', 'teamSize', 'startType', 'leadout',
   'opponentKind', 'resistanceMode',
 ]
-const nsidFields = new Set(['id', 'ref', 'refs', 'collections', 'enum', '$type', 'collection', 'spaceType'])
-
-function temporary(value, field) {
-  if (typeof value === 'string' && nsidFields.has(field) && value.startsWith(namespace)) {
-    return namespace + 'temp.' + value.slice(namespace.length)
-  }
-  if (Array.isArray(value)) return value.map((child) => temporary(child, field))
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, temporary(child, key)]))
-  }
-  return value
-}
 
 async function build(t, useTemporaryNamespace) {
   const working = await mkdtemp(path.join(import.meta.dirname, '.codegen-'))
@@ -43,7 +32,7 @@ async function build(t, useTemporaryNamespace) {
   const definitions = new Map()
   for (const file of files) {
     const original = await readJson(path.join(lexicons, file))
-    assert.equal(file, original.id.replaceAll('.', '/') + '.json')
+    assert.equal(file.split(path.sep).join('/'), original.id.replaceAll('.', '/') + '.json')
     assert.ok(original.id.startsWith(namespace))
     const doc = useTemporaryNamespace ? temporary(original) : original
     assert.ok(!definitions.has(doc.id), doc.id)
@@ -55,7 +44,7 @@ async function build(t, useTemporaryNamespace) {
     }
   }
 
-  execFileSync(path.join(import.meta.dirname, 'node_modules/.bin/lex'), [
+  execFileSync(process.execPath, [path.join(import.meta.dirname, 'node_modules/@atproto/lex/bin/lex'),
     'build', '--lexicons', source, '--out', generated, '--import-ext', '.ts',
   ], { stdio: ['ignore', 'pipe', 'inherit'] })
   const schemas = new Map()
@@ -201,7 +190,7 @@ for (const useTemporaryNamespace of [false, true]) {
   const prefix = useTemporaryNamespace ? namespace + 'temp.' : namespace
   test(prefix + 'official code generation and fixture validation', async (t) => {
     const { schemas, definitions } = await build(t, useTemporaryNamespace)
-    assert.equal(schemas.size, 17)
+    assert.equal(schemas.size, 18)
     const fixtures = useTemporaryNamespace ? temporary(valid) : valid
     const space = schemas.get(fixtures.space.spaceType)
     assert.equal(space.type, 'space')
@@ -210,7 +199,7 @@ for (const useTemporaryNamespace of [false, true]) {
     assert.equal(fixtures.space.policy.$type, 'com.atproto.personalspace.policy')
     assert.deepEqual(space.collections.map((schema) => schema.$type).sort(),
       [...new Set(fixtures.records.map((row) => row.record.$type))].sort())
-    assert.equal(space.collections.length, 16)
+    assert.equal(space.collections.length, 17)
 
     for (const row of fixtures.records) {
       await t.test(row.record.$type + '/' + row.rkey, () => {

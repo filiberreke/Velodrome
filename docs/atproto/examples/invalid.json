@@ -1,5 +1,23 @@
 [
   {
+    "name": "unsupported language change",
+    "layer": "lexicon",
+    "rkey": "eef83a60-92d4-40bb-a041-94ac8dab8966",
+    "record": {
+      "$type": "be.wielerpraat.velodrome.sync.operation",
+      "id": "eef83a60-92d4-40bb-a041-94ac8dab8966",
+      "installation": "5f381e17-574b-4717-91bc-eb938723002a",
+      "sequence": 1,
+      "lamport": 1,
+      "parents": [],
+      "change": {
+        "$type": "be.wielerpraat.velodrome.sync.operation#language",
+        "locale": "fr"
+      },
+      "createdAt": "2026-12-03T10:00:00Z"
+    }
+  },
+  {
     "name": "wrong singleton key",
     "layer": "key",
     "rkey": "profile",

@@ -38,3 +38,7 @@ dist/
 
 # Isolated local Godot test settings, logs and captures
 /.test-user/
+
+# Locally installed sync SDK and generated Lexicons
+node_modules/
+/sync-service/src/generated/

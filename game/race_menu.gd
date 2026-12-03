@@ -7,6 +7,7 @@ signal piste_environment_requested(active: bool)
 signal exercise_environment_requested(active: bool)
 signal madison_environment_requested(active: bool)
 signal training_upload_requested(activity: Dictionary)
+signal account_sync_requested
 const LocalizedText := preload("res://localized_text.gd")
 const MenuStyle := preload("res://menu_theme.gd")
 const Preview := preload("res://mode_preview.gd")
@@ -169,6 +170,12 @@ func _ready() -> void:
 	outer.add_child(brand_row)
 	brand_row.add_child(MenuStyle.logo())
 	brand_row.add_spacer(false)
+	var cloud := preload("res://account_cloud_button.gd").new()
+	cloud.name = "AccountCloudStatus"
+	cloud.custom_minimum_size = Vector2(48, 48)
+	cloud.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cloud.pressed.connect(func(): account_sync_requested.emit())
+	brand_row.add_child(cloud)
 	# Reserve the shared status/setup button's space in the header. The button
 	# lives above the pause layer, so the same control remains usable in a race.
 	var bridge_space := Control.new()

@@ -22,6 +22,7 @@
         "be.wielerpraat.velodrome.game.settings",
         "be.wielerpraat.velodrome.race.omnium",
         "be.wielerpraat.velodrome.race.result",
+        "be.wielerpraat.velodrome.sync.operation",
         "be.wielerpraat.velodrome.sync.tombstone",
         "be.wielerpraat.velodrome.training.workout"
       ]

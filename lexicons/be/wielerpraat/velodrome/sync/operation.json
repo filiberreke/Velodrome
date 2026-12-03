@@ -1,0 +1,125 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.sync.operation",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "An immutable Velodrome field change. The record key equals id. Parents are observed heads of the same field group.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "installation",
+          "sequence",
+          "lamport",
+          "parents",
+          "change",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "installation": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lamport": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "parents": {
+            "type": "array",
+            "maxLength": 256,
+            "items": {
+              "type": "string",
+              "format": "record-key",
+              "minLength": 36,
+              "maxLength": 36
+            }
+          },
+          "change": {
+            "type": "union",
+            "closed": true,
+            "refs": [
+              "#language",
+              "#completedRide",
+              "#deletedRide"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "language": {
+      "type": "object",
+      "required": [
+        "locale"
+      ],
+      "properties": {
+        "locale": {
+          "type": "string",
+          "enum": [
+            "en",
+            "nl"
+          ]
+        }
+      }
+    },
+    "completedRide": {
+      "type": "object",
+      "required": [
+        "rideId",
+        "fitId",
+        "samplesId"
+      ],
+      "properties": {
+        "rideId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66
+        },
+        "fitId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66
+        },
+        "samplesId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66
+        }
+      }
+    },
+    "deletedRide": {
+      "type": "object",
+      "required": [
+        "tombstoneId"
+      ],
+      "properties": {
+        "tombstoneId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66
+        }
+      }
+    }
+  }
+}

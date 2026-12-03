@@ -712,6 +712,7 @@ func _ready() -> void:
 	ride_navigation = preload("res://ride_navigation.gd").new()
 	add_child(ride_navigation)
 	add_child(preferences)
+	setup_panel.account_sync_requested.connect(preferences.open_sync_page)
 	broadcast_intro = preload("res://broadcast_intro.gd").new()
 	broadcast_intro.setup(self)
 	exit_menu = preload("res://exit_menu.gd").new()

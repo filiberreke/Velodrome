@@ -1,12 +1,13 @@
 # ATProto Lexicons voor Velodrome
 
-Fase 2 definieert zestien private recordcollecties en één persoonlijk Space-type. De JSON-bestanden in [lexicons/](../../lexicons/be/wielerpraat/velodrome/) volgen ATProto Lexicon v1. Ze beschrijven het toekomstige uitwisselingsformaat naast de bestaande Godot-bestanden. Het spel blijft offline werken met zijn eigen lokale opslag.
+Fase 2 definieerde zestien private recordcollecties en één persoonlijk Space-type. Fase 3 voegt een zeventiende collectie toe voor onveranderlijke synchronisatiewijzigingen. De JSON-bestanden in [lexicons/](../../lexicons/be/wielerpraat/velodrome/) volgen ATProto Lexicon v1. Het spel blijft offline werken met zijn eigen lokale opslag.
 
 - [Dataschema’s en Godot-veldmapping](schema-mapping.md)
 - [Identiteit, migratie en conflicten](migration.md)
 - [Privacy, Spaces en fase 3](privacy.md)
 - [Sportinteroperabiliteit en latere publicatie](interoperability.md)
 - [Geldige voorbeelden](examples/valid.json), [ongeldige voorbeelden](examples/invalid.json) en [synthetische blobbytes](examples/blobs/)
+- [Fase 3 bouwen en live testen op twee computers](phase-3.md)
 
 De veldmapping volgt `v0.4` op `b513ea4650c87018828c003e92a33ecf2bf27f9d` en gebruikt de drie issue-66-branches voor de opvolgende avatar- en catalogusformaten. De Lexicons staan onder `be.wielerpraat.velodrome`. Tijdelijke implementaties kunnen dezelfde definities opbouwen onder `be.wielerpraat.velodrome.temp` in een aparte personal Space. De tests bouwen beide varianten.
 

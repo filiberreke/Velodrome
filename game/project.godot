@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 ActivityUploads="*res://activity_uploads.gd"
+AccountSync="*res://account_sync.gd"
 
 [display]
 

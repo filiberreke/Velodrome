@@ -1,6 +1,7 @@
 extends RefCounted
 ## Immutable FIT files and atomic, independently recoverable upload receipts.
 var folder := "user://activities"
+var synced_folder := ""
 var error := ""
 var indexed_folder := ""
 var index: Dictionary = {}
@@ -18,7 +19,11 @@ var power_record_reset := {}
 
 func path(id: String, extension: String = "json") -> String:
 	if id.is_empty() or id != id.validate_filename() or id.contains(".."): return ""
-	return folder.path_join(id + "." + extension)
+	var destination := folder
+	if id.begins_with("atproto-poc-"):
+		if synced_folder.is_empty() or id != "atproto-poc-" + synced_folder.get_file(): return ""
+		destination = synced_folder
+	return destination.path_join(id + "." + extension)
 
 func load_activity(id: String) -> Dictionary:
 	var filename := path(id)
@@ -37,7 +42,7 @@ func save(activity: Dictionary) -> bool:
 	error = ""
 	var filename := path(str(activity.get("id", "")))
 	if filename.is_empty(): return false
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder)) != OK: return false
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(filename.get_base_dir())) != OK: return false
 	var file := FileAccess.open(filename + ".tmp", FileAccess.WRITE)
 	if file == null: return false
 	file.store_string(JSON.stringify(activity)); file.flush()
@@ -88,7 +93,7 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 	return activity
 
 func _write_payload(filename: String, payload: PackedByteArray) -> bool:
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder)) != OK: return false
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(filename.get_base_dir())) != OK: return false
 	var file := FileAccess.open(filename + ".tmp", FileAccess.WRITE)
 	if file == null: return false
 	file.store_buffer(payload)
@@ -216,6 +221,10 @@ func all() -> Array[Dictionary]:
 				if index.has(id): continue
 				var entry := load_activity(id)
 				if not entry.is_empty(): index[id] = entry
+		if not synced_folder.is_empty():
+			var id := "atproto-poc-" + synced_folder.get_file()
+			var entry := load_activity(id)
+			if not entry.is_empty(): index[id] = entry
 	if index_dirty:
 		ordered.assign(index.values())
 		ordered.sort_custom(func(a, b):
