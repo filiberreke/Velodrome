@@ -438,6 +438,8 @@ func apply_player_appearance(apply_shapes: bool = false) -> void:
 		rider_identities[i]["jersey"] = rider_kits[i].duplicate()
 		rider_identities[i]["country"] = RaceCountries.from_kit(outfit)
 		if apply_shapes: rider_identities[i]["morphs"] = PlayerAppearance.body_shapes(outfit)
+	if race_mode == FLYING_LAP_MODE:
+		flying_lap_leadout.apply_outfit(outfit)
 	pursuit_start.refresh_kits(self)
 	infield_riders_changed.emit()
 
@@ -893,6 +895,12 @@ func _physics_process(delta: float) -> void:
 	_update_visuals(delta)
 	_update_boost_dog(delta)
 	_update_countdown_display()
+	if race_overlay != null and race_mode == FLYING_LAP_MODE:
+		var exchange_state := {}
+		if _controls_flying_lap_leadout() and (not trainer_seen or connected or _power_hold_active()):
+			var key: String = keyboard_mapping.caption(_keyboard_profile(), "madison_grab")
+			exchange_state = flying_lap_leadout.exchange_hud_state(key)
+		race_overlay.update_madison_exchange(exchange_state)
 	if _hud_due(delta): _update_hud()
 	if elimination_notice != null:
 		elimination_notice.visible = race_mode == 2 and clock < elimination_notice_until and start_state == "RACING"
@@ -1587,6 +1595,7 @@ func _reset(omnium_archive: Dictionary = {}) -> void:
 	if race_overlay != null:
 		race_overlay.popup.clear()
 		race_overlay.signals.clear()
+		race_overlay.update_madison_exchange({})
 	if broadcast_intro != null: broadcast_intro.cancel()
 	trainer_control.release(_now_s())
 	trainer_telemetry_resume = false
@@ -2397,8 +2406,13 @@ func _direction(s: float, offset: float) -> Vector3:
 func _curve_factor(s: float) -> float:
 	return track_geometry.bend(_track_s(s))
 
-func _visual_lean(i: int) -> float:
-	return _corner_lean(_rider_distance(i, distances[i]), speeds[i])
+func _smooth_rider_lean(roll: float, distance: float, speed_mps: float, dt: float) -> float:
+	var target := _corner_lean(distance, speed_mps)
+	return lerp_angle(roll, target, clampf(dt * (12.0 if target == 0.0 else 5.0), 0.0, 1.0))
+
+static func _rider_model_lift(roll: float) -> float:
+	# Leave room for the inboard tyre on banked track.
+	return 0.085 + 0.18 * absf(sin(roll))
 
 func _corner_lean(distance: float, speed_mps: float) -> float:
 	var curve: float = _curve_factor(distance)
@@ -2486,15 +2500,12 @@ func _update_visuals(dt: float) -> void:
 		var starting_grid: float = float(i / 4) * 2.4 if start_state != "RACING" and not finished and race_mode not in [0, 1, 2, 4, 5] else 0.0
 		display_distance = _rider_distance(i, display_distance)
 		var position: Vector3 = _at(display_distance - FRONT_WHEEL_TIP_M - starting_grid, lateral)
-		# Imported Blender wheel mesh reaches local ground at y=0.  On the
-		# bank, visual lean can otherwise push the inboard tyre below the track.
-		var model_lift: float = 0.085 + 0.18 * absf(sin(visual_rolls[i]))
+		var model_lift := _rider_model_lift(visual_rolls[i])
 		if race_mode == 3 and lateral < 0.0: position.y = 0.015
 		bikes[i].position = position + Vector3(0.0, model_lift, 0.0)
 		var tangent: Vector3 = _direction(display_distance, lateral)
 		bikes[i].rotation.y = atan2(tangent.x, tangent.z)
-		var lean_target: float = _visual_lean(i)
-		visual_rolls[i] = lerp_angle(visual_rolls[i], lean_target, clampf(dt * (12.0 if lean_target == 0.0 else 5.0), 0.0, 1.0))
+		visual_rolls[i] = _smooth_rider_lean(visual_rolls[i], _rider_distance(i, distances[i]), speeds[i], dt)
 		bikes[i].rotation.z = visual_rolls[i]
 		pursuit_start.align_rider(self, i, display_distance - FRONT_WHEEL_TIP_M - starting_grid, model_lift)
 		if race_mode in [2, 3] and elimination_exit.has(i) and int(elimination_exit[i]["stage"]) >= 1:

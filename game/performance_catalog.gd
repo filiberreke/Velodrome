@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Venues := preload("res://venues/venue_catalog.gd")
+const Analysis := preload("res://ride_analysis.gd")
 const MODES := {
 	0:"RACE_MENU_SCRATCH_RACE", 1:"RACE_MENU_POINTS_RACE", 2:"RACE_MENU_ELIMINATION_RACE",
 	3:"MENU_KEIRIN", 4:"RACE_MENU_INDIVIDUAL_PURSUIT", 5:"RACE_MENU_TEAM_PURSUIT",
@@ -26,6 +27,12 @@ const RULES := {
 static func source(entry: Dictionary) -> String:
 	var value := str(entry.get("power_source", "unknown"))
 	return value if SOURCES.has(value) else "unknown"
+
+static func ride_source(entry: Dictionary) -> String:
+	return "bridge" if Analysis.measured_power(entry) else source(entry)
+
+static func source_label(code: String) -> String:
+	return "PERFORMANCE_BRIDGE_POWER" if code == "bridge" else SOURCES[code]
 
 static func kind(entry: Dictionary) -> String:
 	if entry.get("kind") == "race":

@@ -27,26 +27,31 @@ func run() -> void:
 		prior("future", -3, 600), prior("paused", 0, 900, {"final": false}),
 		prior("demo", 0, 1000, {"demo": true}), prior("mixed", 0, 1200, {"power_source": "mixed"}),
 		prior("manual", 0, 1300, {"power_source": "manual"}),
-		prior("virtual", 0, 500, {"power_source": "manual", "trainer_virtual": true}),
+		prior("virtual", 0, 290, {"power_source": "manual", "trainer_virtual": true}),
 	]:
 		book.observe(ride, NOW)
-	var periods := book.periods("physical", NOW)
+	var periods := book.periods(NOW)
 	check(periods[0]["5"].id == "old" and periods[1]["5"].id == "year" and periods[2]["5"].id == "month",
 		"Each rolling window finds its own best and a tie preserves the first effort")
-	check(book.periods("virtual", NOW)[2]["5"].id == "virtual", "Virtual trainer rides rank in a separate set")
 	var next_day := NOW + Book.DAY_SECONDS
-	periods = book.periods("physical", next_day)
+	periods = book.periods(next_day)
 	check(periods[0]["5"].id == "old" and periods[1]["5"].id == "winter" and periods[2]["5"].id == "tie",
 		"Expired winners yield to the next best without a new ride")
-	check(book.periods("physical", NOW + 3 * Book.DAY_SECONDS)[2]["5"].id == "future",
+	check(book.periods(NOW + 3 * Book.DAY_SECONDS)[2]["5"].id == "future",
 		"Future-dated rides enter the rankings when their timestamp arrives")
 	book.observe(prior("improved", 0, 550), NOW)
-	check(book.periods("physical", NOW)[0]["5"].id == "improved", "An improved ride updates the all-time record")
+	check(book.periods(NOW)[0]["5"].id == "improved", "An improved ride updates the all-time record")
 	book.observe(prior("duration", 0, 200, {"best_power_w": {"30": 200}}), NOW)
-	check(book.periods("physical", NOW)[2]["30"].watts == 200 and book.periods("physical", NOW)[2]["5"].watts == 550,
+	check(book.periods(NOW)[2]["30"].watts == 200 and book.periods(NOW)[2]["5"].watts == 550,
 		"An update to one duration preserves records for the other durations")
 	book.observe(prior("improved", 0, 250), NOW)
-	check(book.periods("physical", NOW)[0]["5"].watts == 450, "Replacing a ride's measurements refreshes a record it used to hold")
+	check(book.periods(NOW)[0]["5"].watts == 450, "Replacing a ride's measurements refreshes a record it used to hold")
+	book.observe(prior("virtual_best", 0, 560, {"power_source": "manual", "trainer_virtual": true}), NOW)
+	check(book.periods(NOW).all(func(period): return period["5"].id == "virtual_best"),
+		"A virtual bridge effort can beat a physical trainer record in each period")
+	book.observe(prior("physical_best", 0, 580), NOW)
+	check(book.periods(NOW).all(func(period): return period["5"].id == "physical_best"),
+		"A physical trainer effort can beat a virtual bridge record in each period")
 
 	var store := Store.new()
 	store.folder = "user://power-record-test-%d" % Time.get_ticks_usec()
@@ -57,10 +62,10 @@ func run() -> void:
 		"power_source": "physical", "fit_eligible": false, "final": false}
 	store.prepare_power_records()
 	store.capture(metadata, samples)
-	check(store.power_records.periods("physical", started + 300)[0].is_empty(), "Saving a workout checkpoint does not set a record")
+	check(store.power_records.periods(started + 300)[0].is_empty(), "Saving a workout checkpoint does not set a record")
 	metadata.final = true
 	var entry := store.capture(metadata, samples)
-	var periods_after_capture := store.power_records.periods("physical", started + 300)
+	var periods_after_capture := store.power_records.periods(started + 300)
 	check(entry.best_power_w["120"] == 320 and periods_after_capture[2]["120"].id == "ride",
 		"Finalizing the ride immediately checks all its saved durations, independently of FIT export")
 	var legacy := entry.duplicate()
@@ -71,7 +76,7 @@ func run() -> void:
 	var reopened := Store.new()
 	reopened.folder = store.folder
 	reopened.prepare_power_records()
-	check(reopened.pending_power_records.is_empty() and reopened.power_records.periods("physical", started + 300)[1]["120"].watts == 320,
+	check(reopened.pending_power_records.is_empty() and reopened.power_records.periods(started + 300)[1]["120"].watts == 320,
 		"Backfilled powers stay in the activity metadata and reconstruct the records after restarting")
 	check(FileAccess.file_exists(store.path("ride") + ".bak"), "Updating legacy metadata preserves the previous on-disk copy")
 	var shadow := entry.duplicate()
@@ -93,9 +98,8 @@ func run() -> void:
 	clean.folder = store.folder
 	clean.prepare_power_records()
 	var after_reset := Time.get_unix_time_from_system() + 900
-	for kind in Book.SOURCES:
-		check(clean.power_records.periods(kind, after_reset).all(func(period): return period.is_empty()),
-			"Restarting and future dates cannot bring back previous records")
+	check(clean.power_records.periods(after_reset).all(func(period): return period.is_empty()),
+		"Restarting and future dates cannot bring back previous bridge records")
 	check(clean.samples_for("ride").size() == 121 and clean.load_activity("virtual").best_power_w["120"] == 320,
 		"Resetting the record projections preserves the activity and raw samples")
 	var imported := legacy.duplicate()
@@ -105,7 +109,7 @@ func run() -> void:
 	next_ride.id = "next_player"
 	next_ride.started_unix = clean.power_record_reset.at
 	next_ride.ended_unix = next_ride.started_unix + 120
-	check(clean.save(next_ride) and clean.power_records.periods("physical", after_reset)[2]["120"].id == "next_player",
+	check(clean.save(next_ride) and clean.power_records.periods(after_reset)[2]["120"].id == "next_player",
 		"A new activity, including one starting in the reset second, starts a new record")
 	var directory := DirAccess.open(store.folder)
 	for filename in directory.get_files(): directory.remove(filename)

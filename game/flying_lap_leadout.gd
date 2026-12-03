@@ -8,6 +8,8 @@ const GRAB_BEFORE_EXIT_M := 18.0
 const EXCHANGE_APPROACH_M := 38.0
 const WHEEL_GAP_M := 2.0 # Room for both bikes while staying close in the draft.
 const RELEASE_AFTER_EXIT_M := 12.0
+const RELEASE_CUE_M := 3.0
+const RECEIVER_HEAD_START_M := 1.25
 
 var madison := Exchange.new()
 var animation: Node
@@ -22,7 +24,7 @@ var finished := false
 var bend_exit_m := 0.0
 var grab_m := 0.0
 var sling_start_m := 0.0
-var grabbed := false
+var contact_gap_m := 0.0
 var approach_lane := -1.0
 var draft_reduction := 0.0
 var leader_power_w := 0.0
@@ -62,7 +64,7 @@ func prepare(race: Node3D) -> void:
 	bend_exit_m = game.LAP * roundf(500.0 / game.LAP) - last_straight
 	grab_m = bend_exit_m - GRAB_BEFORE_EXIT_M
 	handoff_done = false
-	grabbed = false
+	contact_gap_m = 0.0
 	approach_lane = -1.0
 	release_distance = -1.0
 	distances.assign([WHEEL_GAP_M, 0.0])
@@ -74,15 +76,21 @@ func prepare(race: Node3D) -> void:
 		return
 	leadout = Node3D.new()
 	leadout.name = "FlyingLapLeadout"
+	var player: Node = game.bikes[0].get_child(0)
 	var rider := preload("res://rider_visual.gd").new()
-	rider.set_meta("jersey_config", {"country_kit": "netherlands"})
 	rider.set_meta("rider_index", 1)
+	rider.set_meta("appearance_profile", player.get_meta("appearance_profile", player.get_meta("rider_index", 0)))
+	game.PlayerAppearance.prepare_rider(rider, game.player_appearance.resolve(game.get_player_appearance_base()))
 	leadout.add_child(rider)
 	game.add_child(leadout)
 	leadout.hide()
 	bikes.assign([leadout, game.bikes[0]])
 	animation = preload("res://madison_animation.gd").new()
 	game.add_child(animation)
+
+func apply_outfit(outfit: Dictionary) -> void:
+	if is_instance_valid(leadout):
+		game.PlayerAppearance.apply_to_rider(leadout.get_child(0), outfit)
 
 func controls_leadout() -> bool:
 	return is_instance_valid(game) and not handoff_done
@@ -104,7 +112,7 @@ func grab_button(source: String, pressed: bool) -> void:
 	madison.button(true)
 	if madison.phase == Exchange.Phase.GRAB:
 		sling_start_m = distances[0]
-		grabbed = true
+		contact_gap_m = distances[1] - distances[0]
 
 func cancel_input(source: String) -> void:
 	if input_sources.erase(source) and input_sources.is_empty():
@@ -149,7 +157,7 @@ func step(dt: float) -> void:
 		_advance_rider(0, leader_lane, leader_power_w, dt)
 		_position_receiver(dt, move_out)
 		if distances[0] >= grab_m - 12.0:
-			madison.step(self, dt, _sling_phase())
+			madison.step(self, dt, _sling_phase(distances[0]))
 		if not handoff_done and distances[0] >= bend_exit_m + RELEASE_AFTER_EXIT_M:
 			madison.cancel(TranslationServer.translate("MADISON_MISSED_GRAB"))
 			_handoff()
@@ -167,12 +175,10 @@ func _update_draft() -> void:
 			shelter = game._single_wheel_drag_reduction(gap, lateral) * game._race_draft_speed_factor(speeds[1])
 	draft_reduction = shelter
 
-func _sling_phase() -> float:
-	if not grabbed:
-		return 0.0
-	if distances[0] <= bend_exit_m:
-		return madison.peak_t * inverse_lerp(sling_start_m, bend_exit_m, distances[0])
-	var late := (distances[0] - bend_exit_m) / RELEASE_AFTER_EXIT_M
+func _sling_phase(distance: float) -> float:
+	if distance <= bend_exit_m:
+		return madison.peak_t * clampf(inverse_lerp(sling_start_m, bend_exit_m, distance), 0.0, 1.0)
+	var late := (distance - bend_exit_m) / RELEASE_AFTER_EXIT_M
 	return lerpf(madison.peak_t, 1.0, late)
 
 func _advance_rider(index: int, target: float, power: float, dt: float) -> void:
@@ -189,30 +195,54 @@ func _advance_rider(index: int, target: float, power: float, dt: float) -> void:
 
 func _position_receiver(dt: float, move_out: float) -> void:
 	var progress := distances[0]
-	var alongside := smoothstep(grab_m - 24.0, grab_m - 10.0, progress)
-	var gap := lerpf(-WHEEL_GAP_M, 3.0, alongside) * (1.0 - smoothstep(grab_m - 10.0, grab_m, progress))
-	if not grabbed:
-		gap -= 3.0 * smoothstep(grab_m + 2.0, grab_m + 8.0, progress)
-	distances[1] = progress + gap
-	lane_offsets[1] = lerpf(approach_lane, RECEIVER_LANE, move_out) if approach_lane >= 0.0 else lane_offsets[0]
-	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
-		speeds[1] = lerpf(speeds[1], speeds[0], minf(dt * 5.0, 1.0))
+	var in_contact := madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]
+	var gap: float
+	if in_contact:
+		# Keep the spacing at the instant of the grab until the shared Madison
+		# impulse releases both riders into their individual trajectories.
+		gap = contact_gap_m
 	else:
-		speeds[1] = maxf(0.0, speeds[0] - 0.7 * alongside)
+		var pull_up := smoothstep(grab_m - 29.0, grab_m - 12.0, progress)
+		var catch_up := smoothstep(grab_m - 12.0, grab_m + 12.0, progress)
+		gap = lerpf(-WHEEL_GAP_M, RECEIVER_HEAD_START_M, pull_up)
+		gap -= (RECEIVER_HEAD_START_M + WHEEL_GAP_M) * catch_up
+	var previous := distances[1]
+	distances[1] = maxf(previous, progress + gap)
+	lane_offsets[1] = lerpf(approach_lane, RECEIVER_LANE, move_out) if approach_lane >= 0.0 else lane_offsets[0]
+	var motion_speed: float = (distances[1] - previous) / dt * game._path_metric(previous, lane_offsets[1])
+	speeds[1] = lerpf(speeds[1], motion_speed, minf(dt * 5.0, 1.0)) if in_contact else motion_speed
+
+func exchange_hud_state(grab_key: String) -> Dictionary:
+	if not madison.active or madison.phase not in [Exchange.Phase.APPROACH, Exchange.Phase.GRAB, Exchange.Phase.SLING]:
+		return {}
+	var state := madison.parameters()
+	state["caption"] = TranslationServer.translate("FLYING_LAP_HAND_SLING")
+	state["grab_key"] = grab_key + " / Ride A"
+	state["instruction"] = TranslationServer.translate("FLYING_LAP_EXCHANGE_APPROACH")
+	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
+		state["release_window"] = Vector2(_sling_phase(bend_exit_m - RELEASE_CUE_M), _sling_phase(bend_exit_m + RELEASE_CUE_M))
+		state["release_hint"] = _release_hint(grab_key)
+	return state
+
+func _release_hint(grab_key: String) -> String:
+	var to_exit := bend_exit_m - distances[0]
+	if to_exit <= RELEASE_CUE_M:
+		return TranslationServer.translate("FLYING_LAP_RELEASE") % grab_key
+	return TranslationServer.translate("FLYING_LAP_HOLD") % ceili(to_exit)
 
 func notice(grab_key: String) -> String:
 	if handoff_done:
 		var steer_self := TranslationServer.translate("FLYING_LAP_STEER_SELF")
 		if not madison.failure_reason.is_empty():
 			return "%s · %s" % [madison.failure_reason, steer_self]
+		if release_distance >= 0.0:
+			var score: String = TranslationServer.translate("FLYING_LAP_EXCHANGE_SCORE") % roundi(madison.score_percent())
+			return "%s · %s" % [score, steer_self]
 		return steer_self
 	if madison.can_grab:
 		return TranslationServer.translate("FLYING_LAP_GRAB") % grab_key
 	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
-		var to_exit := bend_exit_m - distances[0]
-		if to_exit <= 3.0:
-			return TranslationServer.translate("FLYING_LAP_RELEASE") % grab_key
-		return TranslationServer.translate("FLYING_LAP_HOLD") % ceili(to_exit)
+		return _release_hint(grab_key)
 	if not madison.failure_reason.is_empty():
 		return madison.failure_reason
 	if exchange_approach_started():
@@ -227,9 +257,10 @@ func present(dt: float) -> void:
 		if is_instance_valid(animation.rig_g): animation.clear()
 		return
 	var lane := lane_offsets[0] + madison.visual_offsets[0]
-	var distance := distances[0] - float(game.FRONT_WHEEL_TIP_M)
+	var distance := distances[0]
 	var tangent: Vector3 = game._direction(distance, lane)
-	leadout.position = _at(distance, lane) + Vector3.UP * 0.085
-	leadout.rotation.y = atan2(tangent.x, tangent.z)
+	var roll: float = game._smooth_rider_lean(leadout.rotation.z, distance, speeds[0], dt)
+	leadout.position = _at(distance - game.FRONT_WHEEL_TIP_M, lane) + Vector3.UP * game._rider_model_lift(roll)
+	leadout.rotation = Vector3(0.0, atan2(tangent.x, tangent.z), roll)
 	leadout.get_child(0).pedal(dt, clampf(speeds[0] * 6.0, 0.0, 120.0), leader_power_w)
 	animation.update_pair(self, dt)

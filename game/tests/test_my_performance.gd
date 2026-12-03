@@ -309,6 +309,9 @@ func run() -> void:
 		earlier.id = historical_power[0]
 		earlier.started_unix = today - historical_power[1] * 86400
 		earlier.ended_unix = earlier.started_unix + 1200
+		if earlier.id == "year_power":
+			earlier.power_source = "manual"
+			earlier.trainer_virtual = true
 		for duration in earlier.best_power_w:
 			earlier.best_power_w[duration] *= historical_power[2]
 		check(uploads.store.save(earlier), "Save an example for the power records chart")
@@ -329,12 +332,8 @@ func run() -> void:
 	page.power_records.period.item_selected.emit(2)
 	check(page.power_records.grid.visible and page.power_records.grid.get_child(10).text == "400 W"
 		and page.power_records.chart.comparison_curves.size() == 3, "The period filters the table while all curves remain visible")
-	page.power_records.source.select(1)
-	page.power_records.source.item_selected.emit(1)
-	check(page.power_records.status.text == "POWER_RECORDS_EMPTY" and not page.power_records.chart_box.visible,
-		"Switching to the virtual trainer source hides the measured results and curves")
-	page.power_records.source.select(0)
-	page.power_records.source.item_selected.emit(0)
+	check(page.power_records.find_child("RidePowerRecordSource", true, false) == null,
+		"Physical and virtual bridge records appear together without a source selector")
 	await capture("13-power-records")
 	var reset: Button = page.power_records.find_child("RidePowerRecordReset", true, false)
 	reset.pressed.emit()

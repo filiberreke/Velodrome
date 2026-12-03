@@ -8,6 +8,8 @@ const Intensity := preload("res://workout_intensity.gd")
 const PowerRose := preload("res://ride_power_rose.gd")
 const LapGraph := preload("res://ride_lap_graph.gd")
 const Style := preload("res://ride_analysis_theme.gd")
+const Catalog := preload("res://performance_catalog.gd")
+const Metrics := preload("res://activity_metrics.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -26,6 +28,47 @@ func readings(seconds: int, watts: float, bpm: float) -> Array[Dictionary]:
 		if bpm > 0: sample.heart_rate_bpm = bpm
 		samples.append(sample)
 	return samples
+
+func power_note(page: Control, duration_index: int) -> String:
+	var cards := page.find_child("RideBestPower", true, false)
+	return cards.get_child(duration_index).get_child(0).get_child(0).get_child(2).text
+
+func check_virtual_race_prs(archive: Store) -> void:
+	var stamp := int(Time.get_unix_time_from_system()) - 5000
+	var samples := readings(120, 400, -1)
+	for i in range(30): samples[i].power_w = 655 if i < 5 else 496.6
+	var previous := {"id":"prior_bridge", "version":1, "power_source":"physical", "started_unix":stamp - 1200,
+		"best_power_w_version":Analysis.VERSION, "best_power_w":{"5":375, "30":220}}
+	previous.best_power_w["60"] = Metrics.best_average_power(samples)["60"]
+	check(archive.save(previous), "Save an earlier physical trainer record")
+	var manual := previous.duplicate(true)
+	manual.id = "keyboard_ride"
+	manual.power_source = "manual"
+	manual.best_power_w = {"5":1500, "30":1200}
+	check(archive.save(manual), "Save a keyboard ride which cannot supply PR references")
+	var ride: Dictionary = archive.capture({"id":"virtual_scratch", "kind":"race", "race_mode":0,
+		"started_unix":stamp, "power_source":"manual", "trainer_virtual":true, "fit_eligible":false}, samples)
+	check(Catalog.ride_source(ride) == "bridge" and Catalog.ride_source(previous) == "bridge"
+		and Catalog.ride_source(manual) == "manual", "Activity labels group both bridges and keep manual rides separate")
+	var dashboard := Dashboard.new()
+	root.add_child(dashboard)
+	dashboard.setup(ride, archive, "Scratch", "2026-01-01", "", 2)
+	await process_frame
+	check(power_note(dashboard, 0) == "New PR\nPrevious PR: 375 W" and power_note(dashboard, 1) == "New PR\nPrevious PR: 220 W",
+		"The virtual race shows its two improved PRs and their earlier physical references")
+	check(not power_note(dashboard, 2).begins_with("New PR") and power_note(dashboard, 3) == "New PR",
+		"A tie keeps the earlier record and a first valid duration starts a record")
+	var rose := dashboard.find_child("RidePowerRose", true, false) as PowerRose
+	check(rose != null and is_equal_approx(rose.percentages[0], 655.0 / 375.0 * 100.0)
+		and rose._spoke_reading(30) == "523 W", "The radar keeps the earlier physical bridge reference")
+	dashboard.free()
+	check(archive.reset_power_records(), "Reset the bridge records before reopening the same activity")
+	dashboard = Dashboard.new()
+	root.add_child(dashboard)
+	dashboard.setup(ride, archive, "Scratch", "2026-01-01", "", 2)
+	check(power_note(dashboard, 0) == "PR: —" and is_equal_approx(archive.best_power_for(ride)["5"], 655),
+		"A reset clears the PR annotation but keeps the original wattage")
+	dashboard.free()
 
 func run() -> void:
 	var refs := {"ftp_w":250, "hr_max_bpm":200, "weight_kg":75}
@@ -147,8 +190,8 @@ func run() -> void:
 		check(card.get_theme_stylebox("panel").bg_color == Style.SURFACE.lerp(Style.POWER_ZONE_COLORS[0], 0.43),
 			"The full card is tinted using the ride-to-PR comparison")
 		var unrated_card: PanelContainer = cards.get_child(3)
-		check(unrated_card.get_child(0).get_child(0).get_child(2).text == "PR: —"
-			and unrated_card.get_theme_stylebox("panel").bg_color == Style.SURFACE, "A card with no earlier best stays neutral")
+		check(unrated_card.get_child(0).get_child(0).get_child(2).text == "New PR"
+			and unrated_card.get_theme_stylebox("panel").bg_color == Style.SURFACE, "The first eligible effort sets a PR without a comparison tint")
 	var record_rose := PowerRose.new()
 	check(record_rose.set_comparison({"5":150}, {"5":100}) and record_rose.percentages[0] == 150.0 and record_rose._scale_limit() >= 150.0,
 		"A personal best extends beyond the 100 percent reference ring without clipping")
@@ -264,15 +307,20 @@ func run() -> void:
 	check(partial.cursor_reading(0) == null, "The legend stays empty in the middle of a recording gap")
 	check(not partial.set_lap(25, 30), "An interval entirely outside the sensor timeline has no preview")
 	partial.free()
+	await check_virtual_race_prs(archive)
 	TranslationServer.set_locale("nl")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analyse", "Dutch translations imported")
 	check(TranslationServer.translate("RIDES_LAP_END") == "Einde", "Dutch label at the lap finish")
 	check(TranslationServer.translate("RIDES_POWER_ROSE") == "Vermogensroos", "Dutch power radar title")
+	check(TranslationServer.translate("RIDES_BEST_POWER_NEW_PR") == "Nieuw PR"
+		and TranslationServer.translate("RIDES_BEST_POWER_PREVIOUS_PR") == "Vorig PR: %s", "Dutch record annotations")
 	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logaritmisch" and curve != null and curve._time_caption(3600) == "1 u", "Dutch curve scale and time unit")
 	TranslationServer.set_locale("en")
 	check(TranslationServer.translate("RIDES_ANALYSIS") == "Analysis", "English translations imported")
 	check(TranslationServer.translate("RIDES_LAP_END") == "Finish", "English label at the lap finish")
 	check(TranslationServer.translate("RIDES_POWER_ROSE") == "Power radar", "English power radar title")
+	check(TranslationServer.translate("RIDES_BEST_POWER_NEW_PR") == "New PR"
+		and TranslationServer.translate("RIDES_BEST_POWER_PREVIOUS_PR") == "Previous PR: %s", "English record annotations")
 	check(TranslationServer.translate("RIDES_CURVE_LOG") == "Logarithmic" and curve != null and curve._time_caption(3600) == "1 h", "English curve scale and time unit")
 	page.free()
 	var folder := DirAccess.open(archive.folder)
