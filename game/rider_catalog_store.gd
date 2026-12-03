@@ -42,30 +42,65 @@ func save_rider(baseline: ConfigFile, slot: int, id: String, changes: Dictionary
 	return _publish(next)
 
 func add_rider(baseline: ConfigFile, values: Dictionary) -> Dictionary:
+	var batch := _write_batch(baseline, [{"values": values}])
+	return {"error": batch.error} if not batch.error.is_empty() else {"error": "", "id": batch.ids[0]}
+
+func import_riders(baseline: ConfigFile, operations: Array[Dictionary]) -> String:
+	if operations.is_empty(): return "RIDER_CSV_SELECT_REQUIRED"
+	return _write_batch(baseline, operations).error
+
+func _write_batch(baseline: ConfigFile, operations: Array[Dictionary]) -> Dictionary:
 	if not _can_edit(baseline):
 		return {"error": "RIDER_DATABASE_EDIT_CONFLICT"}
-	if str(values.get("name", "")).strip_edges().is_empty():
-		return {"error": "AVATAR_NAME_REQUIRED"}
 
 	var taken_ids := {}
+	var sections := {}
 	for id in Catalog.retired_ids(config): taken_ids[id] = true
 	for section in config.get_sections():
-		if Catalog.rider_slot(section) > 0:
-			taken_ids[Catalog.stable_id(config, section)] = true
+		if Catalog.rider_slot(section) <= 0: continue
+		var id := Catalog.stable_id(config, section)
+		sections[id] = section
+		taken_ids[id] = true
 	var crypto := Crypto.new()
-	var id := "ai_" + crypto.generate_random_bytes(16).hex_encode()
-	while id != "ai_" and taken_ids.has(id):
-		id = "ai_" + crypto.generate_random_bytes(16).hex_encode()
-	if id == "ai_": return {"error": "RIDER_DATABASE_SAVE_ERROR"}
-
 	var slot := 1
-	while config.has_section("rider_%02d" % slot): slot += 1
-	var section := "rider_%02d" % slot
 	var next := _copy_config()
-	for key in values: next.set_value(section, key, values[key])
-	next.set_value(section, "id", id)
+	var ids := PackedStringArray()
+	var replaced := {}
+	for operation in operations:
+		var values: Dictionary = operation.values
+		var cleared: PackedStringArray = operation.get("cleared", PackedStringArray())
+		if str(values.get("name", "")).strip_edges().is_empty():
+			return {"error": "AVATAR_NAME_REQUIRED"}
+		var id: String = operation.get("replace_id", "")
+		var section: String
+		if id.is_empty():
+			id = "ai_" + crypto.generate_random_bytes(16).hex_encode()
+			while id != "ai_" and taken_ids.has(id):
+				id = "ai_" + crypto.generate_random_bytes(16).hex_encode()
+			if id == "ai_": return {"error": "RIDER_DATABASE_SAVE_ERROR"}
+			taken_ids[id] = true
+			while next.has_section("rider_%02d" % slot): slot += 1
+			section = "rider_%02d" % slot
+		else:
+			if not sections.has(id) or replaced.has(id):
+				return {"error": "RIDER_DATABASE_EDIT_CONFLICT"}
+			replaced[id] = true
+			section = sections[id]
+			var kit_updated := values.has("country_kit") or values.has("skinsuit_png") or "country_kit" in cleared or "skinsuit_png" in cleared
+			if kit_updated and not values.has("country") and "country" not in cleared and str(config.get_value(section, "country", "")).strip_edges().is_empty():
+				# Changing a kit should not change an existing rider's inferred nationality.
+				var old_slot := Catalog.rider_slot(section)
+				var old_entry := Catalog.entry(config, old_slot, 1 + ((old_slot - 1) % 3))
+				next.set_value(section, "country", old_entry.country)
+		for key in values:
+			if key != "id": next.set_value(section, key, values[key])
+		for key in cleared:
+			if key not in ["id", "name"] and next.has_section_key(section, key):
+				next.erase_section_key(section, key)
+		next.set_value(section, "id", id)
+		ids.append(id)
 	var issue := _publish(next)
-	return {"error": issue} if not issue.is_empty() else {"error": "", "id": id}
+	return {"error": issue, "ids": ids}
 
 func delete_rider(baseline: ConfigFile, slot: int, id: String) -> String:
 	var section := "rider_%02d" % slot

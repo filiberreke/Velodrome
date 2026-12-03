@@ -56,6 +56,7 @@ const CONFIGURATION_PAGE := 21
 const AVATAR_PAGE := 22
 const RIDER_DATABASE_PAGE := 23
 const RIDER_EDITOR_PAGE := 24
+const RIDER_IMPORT_PAGE := 25
 const FLYING_LAP_INDEX := 9
 const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX]
 const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX]
@@ -101,6 +102,7 @@ var my_rider_tile: Button
 var rider_database_tile: Button
 var rider_database_page: VBoxContainer
 var rider_editor: VBoxContainer
+var rider_import_page: VBoxContainer
 var training_page: VBoxContainer
 var piste_page: VBoxContainer
 var piste_tiles := {}
@@ -393,6 +395,7 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	rider_database_page.store = avatar_game.rider_catalog_store
 	rider_database_page.edit_requested.connect(_show_rider_editor)
 	rider_database_page.add_requested.connect(_show_rider_editor)
+	rider_database_page.import_requested.connect(_show_rider_import)
 	layout.add_child(rider_database_page)
 	var database_back := _hub_button(rider_database_page, "MENU_CONFIGURATION", _back_from_rider_database)
 	place_back(database_back, rider_database_page)
@@ -402,6 +405,13 @@ func _build_configuration(layout: VBoxContainer) -> void:
 	rider_editor.closed.connect(_back_from_rider_editor)
 	rider_editor.rider_added.connect(show_rider_database)
 	layout.add_child(rider_editor)
+	rider_import_page = preload("res://rider_csv_review.gd").new()
+	rider_import_page.store = avatar_game.rider_catalog_store
+	rider_import_page.closed.connect(_back_from_rider_import)
+	rider_import_page.imported.connect(_riders_imported)
+	layout.add_child(rider_import_page)
+	var import_back := _hub_button(rider_import_page, "MENU_RIDER_DATABASE", rider_import_page.cancel)
+	place_back(import_back, rider_import_page)
 
 func _build_performance(layout: VBoxContainer) -> void:
 	performance_hub = VBoxContainer.new()
@@ -739,7 +749,7 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
 	if rider_editor != null: rider_editor.stop_preview()
-	for node in [hub_page, configuration_page, avatar_editor, rider_database_page, rider_editor, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -827,6 +837,20 @@ func _back_from_rider_editor() -> void:
 		rider_database_page.add_button.grab_focus.call_deferred()
 	elif rider_database_page.table.get_selected() != null:
 		rider_database_page.table.grab_focus.call_deferred()
+
+func _show_rider_import() -> void:
+	if page != RIDER_DATABASE_PAGE: return
+	_show_section(RIDER_IMPORT_PAGE, "RIDER_CSV_IMPORT", rider_import_page)
+	rider_import_page.begin()
+	rider_import_page.open_file()
+
+func _back_from_rider_import() -> void:
+	show_rider_database()
+	rider_database_page.import_button.grab_focus.call_deferred()
+
+func _riders_imported(added: int, replaced: int) -> void:
+	_back_from_rider_import()
+	rider_database_page.status.text = tr("RIDER_CSV_RESULT") % [added, replaced]
 
 func show_training() -> void:
 	refresh_workout_tiles()
@@ -1275,7 +1299,7 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE]:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
@@ -1339,6 +1363,7 @@ func bridge_action(button: String) -> void:
 		elif page == AVATAR_PAGE: avatar_editor.cancel()
 		elif page == RIDER_DATABASE_PAGE: _back_from_rider_database()
 		elif page == RIDER_EDITOR_PAGE: rider_editor.cancel()
+		elif page == RIDER_IMPORT_PAGE: rider_import_page.cancel()
 		elif page == 17:
 			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
 			else: show_training()

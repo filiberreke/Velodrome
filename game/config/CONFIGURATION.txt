@@ -37,6 +37,41 @@ de CFG-opmaak opnieuw en bewaart de overige waarden. Opmerkingen blijven
 beschikbaar in de reservekopie. Bij een externe wijziging tijdens het
 bewerken vraagt de editor om opnieuw te laden.
 
+CSV importeren
+--------------
+Open Service Course > Rennersdatabase > CSV importeren. Gebruik UTF-8
+met één renner per regel, inclusief een kopregel met name of naam.
+Komma, puntkomma en tab worden herkend. Dubbele aanhalingstekens kunnen
+een veld met een scheidingsteken omsluiten. Schrijf een aanhalingsteken
+in zo'n veld als twee aanhalingstekens.
+
+Voorbeeld:
+
+  name;country;category;profile;cp_factor
+  Nieuwe tijdrijder;belgium;men;tt;1,05
+  Nieuwe sprinter;netherlands;women;sprinter;1,10
+
+De overige kolommen gebruiken dezelfde veldnamen als riders_config.cfg.
+Onder meer country_kit, skinsuit_png, helmet_png, de vermogensfactoren,
+de lichaamsvormen en records worden ondersteund. Relatieve PNG-paden
+worden opgelost vanaf de map van het CSV-bestand. Velden die niet worden
+gebruikt, zoals id, worden in het overzicht gemeld.
+
+Vink de renners aan die je wilt importeren. Een ongeldig optioneel veld
+krijgt een waarschuwing en wordt leeggelaten. Dit geldt ook als hetzelfde
+helmveld twee ingevulde waarden heeft. Een rij met een leesfout of zonder
+eenduidige naam kun je niet selecteren. Als een naam al voorkomt, geef
+de te importeren renner een andere naam of kies welke bestaande renner
+je wilt vervangen. Voor naamcontrole tellen hoofdletters en extra spaties
+niet mee. Dezelfde naam kan slechts één keer per import geselecteerd worden.
+
+Vervangen behoudt de bestaande ID en werkt de ingevulde CSV-velden bij.
+Velden met een waarschuwing worden ook bij vervangen leeggemaakt. Andere
+velden die je leeg laat, behouden bij vervangen hun bestaande waarde.
+Nieuwe renners krijgen een nieuwe vaste ID en standaardwaarden voor
+velden die je leeg laat. Met Geselecteerde renners importeren wordt de
+volledige selectie in één keer opgeslagen. Annuleren schrijft niets weg.
+
 Strava: kopieer strava_config.example.cfg naar strava_config.cfg in deze map.
 Vul je eigen gegevens in; persoonlijke configs worden niet gecommit.
 

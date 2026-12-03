@@ -1236,6 +1236,7 @@ func _ride_action(key: String, source: String = "B") -> void:
 			else: ride_navigation.navigate(exit_menu.backdrop, key, exit_menu.resume_button, true)
 		"setup":
 			if setup_panel.page == setup_panel.RIDER_EDITOR_PAGE and setup_panel.rider_editor.handle_delete_navigation(key): return
+			if setup_panel.page == setup_panel.RIDER_IMPORT_PAGE and setup_panel.rider_import_page.handle_picker_navigation(key): return
 			if key == "Z": preferences.toggle_menu()
 			elif key == "B" and setup_panel.page == 0: exit_menu.show_quit()
 			elif setup_panel.selected in [1, 2] and setup_panel.pursuit_flow.visible:

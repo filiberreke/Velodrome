@@ -2,6 +2,7 @@ extends VBoxContainer
 
 signal edit_requested(rider: Dictionary)
 signal add_requested
+signal import_requested
 
 const Catalog := preload("res://rider_catalog.gd")
 const Flags := preload("res://national_flags.gd")
@@ -18,6 +19,7 @@ var table: Tree
 var status: Label
 var details: Label
 var add_button: Button
+var import_button: Button
 var store: CatalogStore
 var riders: Array[Dictionary] = []
 var source_path := ""
@@ -49,6 +51,10 @@ func _ready() -> void:
 	refresh.text = "RIDER_DATABASE_RELOAD"
 	refresh.pressed.connect(func(): store.reload(); reload())
 	filters.add_child(refresh)
+	import_button = Button.new()
+	import_button.text = "RIDER_CSV_IMPORT"
+	import_button.pressed.connect(func(): import_requested.emit())
+	filters.add_child(import_button)
 	add_button = Button.new()
 	add_button.text = "RIDER_DATABASE_ADD"
 	Style.primary(add_button)
@@ -64,17 +70,7 @@ func _ready() -> void:
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table.set_column_expand_ratio(0, 3)
 	table.set_column_expand_ratio(1, 2)
-	table.add_theme_stylebox_override("focus", Style.focus_ring())
-	table.add_theme_color_override("title_button_color", Style.INK)
-	for state in ["hovered", "hovered_dimmed"]:
-		table.add_theme_stylebox_override(state, Style.panel(Style.PALE, Color.TRANSPARENT, 4, 4))
-		table.add_theme_color_override("font_" + state + "_color", Style.INK)
-	for state in ["hovered_selected", "hovered_selected_focus"]:
-		table.add_theme_stylebox_override(state, Style.panel(Style.BLUE.lightened(0.10), Color.TRANSPARENT, 4, 4))
-	table.add_theme_color_override("font_hovered_selected_color", Color.WHITE)
-	var heading := Style.panel(Style.PALE, Style.LINE, 8, 4)
-	for state in ["title_button_normal", "title_button_hover", "title_button_pressed"]:
-		table.add_theme_stylebox_override(state, heading)
+	Style.catalogue_table(table)
 	add_child(table)
 
 	details = Label.new()
@@ -124,6 +120,7 @@ func _populate(preferred_id: String = "") -> void:
 	if selected_id.is_empty() and previous != null:
 		selected_id = String(previous.get_metadata(0).id)
 	add_button.disabled = not load_error.is_empty()
+	import_button.disabled = not load_error.is_empty()
 	table.clear()
 	var root := table.create_item()
 	var query := search.text.strip_edges().to_lower()
