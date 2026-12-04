@@ -81,6 +81,46 @@ func _lane_safe(i: int, candidate: float, active: Array[int], distances: Array[f
 		if not Motion.can_merge(gap, relative, departure): return false
 	return true
 
+# Look ahead to the intended lines, not just the current wheel. A faster
+# follower should escape before the longitudinal safety cap becomes necessary.
+func _preventive_escape(i: int, active: Array[int], distances: Array[float],
+		speeds: Array[float], lanes: Array[float], reserved: Dictionary, clock: float) -> float:
+	var current: float = lanes[i]
+	var intended: float = lane_targets[i]
+	var reference_speed: float = speeds[i] / _metric(i, current, lanes)
+	var threatened := false
+	for j in active:
+		if j == i: continue
+		var gap := Motion.signed_gap(distances[i], distances[j], LAP)
+		if gap <= 0.0 or gap > 15.0: continue
+		var other: float = float(reserved.get(j, lane_targets[j]))
+		if Motion.laterally_separate(current, intended, lanes[j], other): continue
+		var closing: float = reference_speed - speeds[j] / _metric(j, lanes[j], lanes)
+		if closing <= 0.05: continue
+		var warning_gap: float = maxf(5.0, Motion.MERGE_GAP + closing * 1.2 + closing * closing / (2.0 * Motion.MERGE_BRAKING_MPS2))
+		if gap <= warning_gap:
+			threatened = true
+			break
+	if not threatened: return intended
+	# Include the intended paths of riders not yet processed in this bucket.
+	var occupied: Dictionary = reserved.duplicate()
+	for j in active:
+		if not occupied.has(j): occupied[j] = lane_targets[j]
+		if pushing != null and pushing.ends.has(j): occupied[j] = pushing.endpoint(j, lanes[j])
+	# Prefer the nearest safe outer line, then a safe inner line.
+	var candidates: Array[float] = []
+	for line in GRID:
+		if float(line) >= maxf(current, intended) + Motion.LATERAL_CLEARANCE - 0.00001:
+			candidates.append(float(line))
+	if pushing == null or not pushing.held(i, clock):
+		for k in range(GRID.size() - 1, -1, -1):
+			if float(GRID[k]) <= current - Motion.LATERAL_CLEARANCE:
+				candidates.append(float(GRID[k]))
+	for candidate in candidates:
+		if _lane_safe(i, candidate, active, distances, speeds, lanes, occupied):
+			return candidate
+	return intended
+
 func _plan_lines(active: Array[int], distances: Array[float], speeds: Array[float], lanes: Array[float], clock: float, urgency: float, final_pair: bool) -> void:
 	var reserved: Dictionary={0:lane_targets[0]}
 	push_targets.clear()
@@ -93,6 +133,13 @@ func _plan_lines(active: Array[int], distances: Array[float], speeds: Array[floa
 			reserved[i] = pushing.endpoint(i, lanes[i])
 			boxed_since.erase(i)
 			continue
+		var escape: float = _preventive_escape(i, active, distances, speeds, lanes, reserved, clock)
+		if absf(escape - lane_targets[i]) > 0.05:
+			lane_targets[i] = escape
+			reserved[i] = escape
+			lane_lock[i] = clock + 2.0
+			boxed_since.erase(i)
+			continue
 		if clock<lane_lock[i]: reserved[i]=lane_targets[i]; continue
 		var cur: float=lanes[i]
 		var grid_index:=0
@@ -100,7 +147,7 @@ func _plan_lines(active: Array[int], distances: Array[float], speeds: Array[floa
 			if absf(float(GRID[k])-cur)<absf(float(GRID[grid_index])-cur): grid_index=k
 		var nearest:=INF;var front:=-1
 		for j in active:
-			var gap: float=distances[j]-distances[i]
+			var gap: float=Motion.signed_gap(distances[i], distances[j], LAP)
 			if j!=i and gap>0.0 and gap<8.0 and absf(lanes[j]-cur)<Motion.LATERAL_CLEARANCE and gap<nearest:
 				nearest=gap;front=j
 		var choices: Array[float]=[]
