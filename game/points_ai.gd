@@ -92,6 +92,8 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 		if not turns.has(key):
 			turns[key] = {"leader": int(group[0]), "until": clock + 8.0}
 		var state: Dictionary = turns[key]
+		if not relay_state.is_empty() and int(relay_state.old) in member_keys and not bool(relay_state.passed):
+			continue
 		if clock >= float(state["until"]) or not member_keys.has(int(state["leader"])):
 			var available: Array[int] = []
 			for i in member_keys:
