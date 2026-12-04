@@ -162,11 +162,18 @@ func set_ranking(distances: Array) -> void:
 		text += "%d  %s    " % [rank + 1, host_game._rider_name(order[rank])]
 	board.text = text
 	var completed: int
-	if host_game.race_mode == 0:
-		completed = host_game.scratch_rules.completed_laps
+	if host_game.race_mode in [0, 1, 8]:
+		var positions: Array[float] = host_game._race_positions()
+		var progress: float = float(positions.max()) if not positions.is_empty() else 0.0
+		# Presentation only: show the next lap before the first eligible crossing.
+		var lead_m: float = 10.0 if host_game.start_state == "RACING" else 0.0
+		completed = floori((progress + lead_m) / venue.lap_length_m)
+		if host_game.race_mode == 0:
+			completed = maxi(completed, host_game.scratch_rules.completed_laps)
+		if (host_game.race_mode == 1 and host_game.points_rules.finish_clock >= 0.0) or (host_game.race_mode == 8 and host_game.tempo_rules.finish_clock >= 0.0):
+			completed = host_game.race_laps
 	else:
-		var progress: float = host_game._last_lap_progress() if host_game.race_mode == 8 else float(distances.max())
-		completed = floori(progress / venue.lap_length_m)
+		completed = floori(float(distances.max()) / venue.lap_length_m)
 	var remaining := clampi(host_game.race_laps - completed, 0, host_game.race_laps)
 	for face in infield.lap_display.get_children():
 		if face is Label3D: face.text = str(remaining)
