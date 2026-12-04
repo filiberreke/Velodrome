@@ -52,6 +52,9 @@ var omnium_tactics: RefCounted
 var initialized := false
 var human_power_w := 0.0
 var rotation_events: Array[Dictionary] = []
+var relay_state: Dictionary = {}
+var relay_previous_lanes: Array[float] = []
+var relay_next_scan := 0.0
 
 static func pcurve(seconds: float, cp_w: float, w_j: float, max_w: float) -> float:
 	return cp_w + w_j / (maxf(0.0, seconds) + w_j / maxf(1.0, max_w - cp_w))
@@ -77,6 +80,9 @@ func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float
 	rng.randomize()
 	turns.clear()
 	rotation_events.clear()
+	relay_state.clear()
+	relay_previous_lanes.assign(initial_lanes)
+	relay_next_scan = 0.0
 	tactic_clock = 0.0
 	previous_player_speed = -1.0
 	player_attack_until = 0.0
@@ -274,6 +280,7 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 			for member in group:
 				escape_member[int(member)] = group
 	# Group leader rotates; identity is preserved as long as membership stays similar.
+	_relay_scan(clock, distances, speeds, lanes, finished, not final_stage)
 	var active_keys: Dictionary = {}
 	for group in breaks:
 		if group.size() < 2:
@@ -555,6 +562,9 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 		# An attack is short; solo pace or group work only after establishing a gap.
 		var cap_duration: float = (18.0 if m == MODE_ATTACK else (25.0 if m in [MODE_PULL, MODE_BREAK_PULL, MODE_CHASE] else 12.0))
 		target = minf(target, pcurve(cap_duration, cp[i], wmax[i], pmax[i])) if not sprint_started[i] else target
+		if not final_stage:
+			target = _relay_demand(i, target, clock, distances, speeds, lanes, finished, draft_factor)
+			target = _traffic_power(i, target, distances, speeds, lanes, finished, draft_factor)
 		var actual: float = _phys_power(i, target, dt)
 		power_w[i] = actual
 		output[i] = actual
@@ -565,6 +575,100 @@ func _escape_group_order(active: Array[int], distances: Array[float], finished: 
 	if finished[0] < 0.0: result.append(0)
 	result.sort_custom(func(a: int, b: int) -> bool: return distances[a] < distances[b])
 	return result
+
+# Physical relay: an outward-moving leader offers the inside to a willing
+# follower. Keep the manoeuvre independent of ordinary wheel alignment.
+func _relay_scan(clock: float, distances: Array[float], speeds: Array[float], lanes: Array[float], finished: Array[float], allow_offer: bool) -> void:
+	if clock < relay_next_scan: return
+	relay_next_scan = clock + 0.2
+	if relay_previous_lanes.size() != lanes.size():
+		relay_previous_lanes.assign(lanes)
+		return
+	if not relay_state.is_empty():
+		var old: int = int(relay_state.old)
+		var next: int = int(relay_state.next)
+		var members: Array = relay_state.members
+		if finished[old] >= 0.0 or finished[next] >= 0.0 or clock > float(relay_state.deadline):
+			relay_state.clear()
+		else:
+			var gap: float = physical_ahead(distances[old], distances[next], LAP)
+			if not bool(relay_state.passed) and gap >= 1.5 and gap < 25.0:
+				relay_state.passed = true
+				# Start the assigned turn only once the successor is ahead.
+				for key in turns:
+					var state: Dictionary = turns[key]
+					if int(state.get("leader", -1)) in members:
+						state["leader"] = next
+						state["until"] = clock + 15.0
+						state["lap"] = floori(distances[next] / LAP)
+				rotation_events.append({"seconds":clock,"leader":next,"members":members.duplicate()})
+			if bool(relay_state.passed):
+				var all_passed := true
+				for j in members:
+					if int(j) == old or finished[int(j)] >= 0.0: continue
+					var ahead: float = physical_ahead(distances[old], distances[int(j)], LAP)
+					if ahead < 2.5 or ahead > 35.0: all_passed = false
+				if all_passed and (old == 0 or absf(lanes[old] - float(relay_state.inside)) < 0.2):
+					relay_state.clear()
+	if relay_state.is_empty() and allow_offer:
+		for old in range(lanes.size()):
+			if finished[old] >= 0.0: continue
+			var outward: bool = lanes[old] - relay_previous_lanes[old] > 0.06
+			var ai_offer := false
+			if old > 0 and modes[old] == MODE_BREAK_PULL:
+				for key in turns:
+					var state: Dictionary = turns[key]
+					if int(state.get("leader", -1)) == old and clock >= float(state.get("until", INF)):
+						ai_offer = true
+			if not outward and not ai_offer: continue
+			var inside: float = relay_previous_lanes[old] if outward else lanes[old]
+			var next := -1
+			var nearest := 9.0
+			var members: Array[int] = [old]
+			var front_clear := true
+			for j in range(lanes.size()):
+				if j == old or finished[j] >= 0.0: continue
+				var ahead: float = physical_ahead(distances[old], distances[j], LAP)
+				if ahead > 0.0 and ahead < 9.0 and absf(lanes[j] - inside) < 0.85:
+					front_clear = false
+				var behind: float = physical_ahead(distances[j], distances[old], LAP)
+				if behind > 0.5 and behind < 15.0 and absf(lanes[j] - inside) < 0.85:
+					members.append(j)
+					if j > 0 and behind < nearest and wprime[j] / maxf(wmax[j], 1.0) > 0.22 and cooperation[j] > 0.32:
+						next = j
+						nearest = behind
+			if not front_clear or next < 0: continue
+			var outside: float = minf(TRACK_LANE_POSITIONS[-1], inside + 1.2)
+			if outside - inside < 0.85: continue
+			if old > 0 and not _inner_corridor_clear(old, outside, distances, speeds, lanes, finished): continue
+			relay_state = {"old":old,"next":next,"members":members,"inside":inside,"outside":outside,"speed":speeds[old],"deadline":clock+18.0,"passed":false}
+			break
+	relay_previous_lanes.assign(lanes)
+
+func _relay_demand(i: int, target: float, clock: float, distances: Array[float], speeds: Array[float], lanes: Array[float], finished: Array[float], aero: float) -> float:
+	if relay_state.is_empty() or sprint_started[i]: return target
+	var old: int = int(relay_state.old)
+	var next: int = int(relay_state.next)
+	var members: Array = relay_state.members
+	if not i in members: return target
+	var inside: float = float(relay_state.inside)
+	if i == old:
+		var all_passed := bool(relay_state.passed)
+		for j in members:
+			if int(j) == old or finished[int(j)] >= 0.0: continue
+			var ahead: float = physical_ahead(distances[old], distances[int(j)], LAP)
+			if ahead < 2.5 or ahead > 35.0: all_passed = false
+		var destination: float = inside if all_passed else float(relay_state.outside)
+		if _inner_corridor_clear(i, destination, distances, speeds, lanes, finished):
+			lane_targets[i] = destination
+		return minf(target, road_power(maxf(2.5, float(relay_state.speed) - 0.65), aero) / DRIVETRAIN)
+	if _inner_corridor_clear(i, inside, distances, speeds, lanes, finished):
+		lane_targets[i] = inside
+	if i != next: return target
+	var wanted: float = float(relay_state.speed) + (0.0 if bool(relay_state.passed) else 0.25)
+	var required: float = road_power(wanted, aero) / DRIVETRAIN
+	var budget: float = cp[i] + minf(170.0, wprime[i] / 18.0)
+	return minf(maxf(target, required), budget)
 
 func _break_pull_power(i: int, group: Array, distances: Array[float], speeds: Array[float], aero: float) -> float:
 	var front: int = i
