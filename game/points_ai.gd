@@ -78,6 +78,7 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 			for member in group:
 				escape_member[int(member)] = group
 	# Group leader rotates; identity is preserved as long as membership stays similar.
+	_relay_scan(clock, distances, speeds, lanes, finished, not final_stage)
 	var active_keys: Dictionary = {}
 	for group in breaks:
 		if group.size() < 2:
@@ -385,6 +386,9 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 			var budget: float = cp[i] + 0.88 * wprime[i] / maxf(6.0, seconds)
 			target = maxf(target, minf(effort, budget))
 			sprint_started[i] = true
+		if not final_stage and not sprint_started[i]:
+			target = _relay_demand(i, target, clock, distances, speeds, lanes, finished, draft_factor)
+			target = _traffic_power(i, target, distances, speeds, lanes, finished, draft_factor)
 		var actual: float = _phys_power(i, target, dt)
 		power_w[i] = actual
 		output[i] = actual
