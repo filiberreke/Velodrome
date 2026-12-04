@@ -1729,7 +1729,7 @@ func _draft_target(rider: int) -> float:
 	for other in range(rider_count):
 		if other == rider or finish_times[other] >= 0.0:
 			continue
-		var gap: float = ScratchRules.ahead_gap(distances[rider], distances[other]) if race_mode in [0, 1, 2, 3, 8] else distances[other] - distances[rider]
+		var gap: float = ScratchRules.ahead_gap(distances[rider], distances[other], LAP) if race_mode in [0, 1, 2, 3, 8] else distances[other] - distances[rider]
 		if gap <= 0.35 or gap >= 9.0:
 			continue
 		var lateral: float = absf(lane_offsets[other] - lane_offsets[rider])
@@ -1744,7 +1744,7 @@ func _draft_target(rider: int) -> float:
 			for third in range(rider_count):
 				if third == rider or finish_times[third] >= 0.0:
 					continue
-				var third_gap: float = ScratchRules.ahead_gap(distances[rider], distances[third])
+				var third_gap: float = ScratchRules.ahead_gap(distances[rider], distances[third], LAP)
 				if third_gap > 0.35 and third_gap < 15.0 and absf(lane_offsets[third] - lane_offsets[rider]) < 1.5:
 					more_wheels += 1
 			drag_benefit += minf(0.12, 0.04 * float(maxi(0, more_wheels - 1)))
@@ -1867,7 +1867,7 @@ func _ai_decide_lanes(dt: float) -> void:
 		for j in range(rider_count):
 			if i == j or finish_times[j] >= 0.0:
 				continue
-			var ahead: float = ScratchRules.ahead_gap(distances[i], distances[j]) if race_mode == 0 else distances[j] - distances[i]
+			var ahead: float = ScratchRules.ahead_gap(distances[i], distances[j], LAP) if race_mode == 0 else distances[j] - distances[i]
 			if ahead > 0.0 and ahead < gap:
 				nearest = j
 				gap = ahead
