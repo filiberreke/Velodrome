@@ -294,6 +294,8 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 		if not turns.has(key):
 			turns[key] = {"leader": int(group[0]), "until": clock + 8.0}
 		var state: Dictionary = turns[key]
+		if not relay_state.is_empty() and int(relay_state.old) in member_keys and not bool(relay_state.passed):
+			continue
 		if clock >= float(state["until"]) or not member_keys.has(int(state["leader"])):
 			var available: Array[int] = []
 			for i in member_keys:
@@ -597,7 +599,7 @@ func _relay_scan(clock: float, distances: Array[float], speeds: Array[float], la
 				# Start the assigned turn only once the successor is ahead.
 				for key in turns:
 					var state: Dictionary = turns[key]
-					if int(state.get("leader", -1)) in members:
+					if int(state.get("leader", -1)) == old:
 						state["leader"] = next
 						state["until"] = clock + 15.0
 						state["lap"] = floori(distances[next] / LAP)
@@ -634,7 +636,7 @@ func _relay_scan(clock: float, distances: Array[float], speeds: Array[float], la
 				var behind: float = physical_ahead(distances[j], distances[old], LAP)
 				if behind > 0.5 and behind < 15.0 and absf(lanes[j] - inside) < 0.85:
 					members.append(j)
-					if j > 0 and behind < nearest and wprime[j] / maxf(wmax[j], 1.0) > 0.22 and cooperation[j] > 0.32:
+					if behind < nearest and ((j == 0 and ai_offer) or (j > 0 and wprime[j] / maxf(wmax[j], 1.0) > 0.22 and cooperation[j] > 0.32)):
 						next = j
 						nearest = behind
 			if not front_clear or next < 0: continue
