@@ -231,8 +231,8 @@ Wijzigingen worden toegepast bij Opslaan. De vorige versie van het
 trainingsprofiel wordt bewaard als rider_profile.cfg.bak. Met 0 laat je
 de maximale hartslag leeg. De taalkeuze staat onder Instellingen > Algemeen.
 Lichaamsvormen zijn cosmetisch. Individuele en ploegenachtervolging en
-tijdritten met de achtervolgingsfiets gebruiken het bestaande pursuit-model.
-Het vrouwelijke baanmodel, inclusief haar, wordt in andere races gebruikt.
+tijdritten met de achtervolgingsfiets kiezen het achtervolgingsmodel op basis
+van de categorie. Het vrouwelijke model ondersteunt ook het gekozen kapsel.
 
 Een omnium bewaart naam, land, outfit en lichaamsvormen bij het
 bevestigen van de startlijst. Na de start gebruikt elke rit dezelfde

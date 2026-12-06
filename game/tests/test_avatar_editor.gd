@@ -94,7 +94,7 @@ func run() -> void:
 	text_field(editor, "name", "Preview rider")
 	assert(editor.preview_name.text == "Preview rider")
 	choose(editor, "category", "women")
-	assert(editor.rows.hair_style.visible and editor.pursuit_notice.visible and editor.preview.rider.female)
+	assert(editor.rows.hair_style.visible and editor.preview.rider.female)
 	choose(editor, "hair_style", "short")
 	text_field(editor, "hair_color", "#613720")
 	assert(editor.preview.rider.get_visible_hair_style() == "short")

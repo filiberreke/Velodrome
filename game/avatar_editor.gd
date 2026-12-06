@@ -52,7 +52,6 @@ var preview_flag: TextureRect
 var preview_profile := 0
 var restore_button: Button
 var status: Label
-var pursuit_notice: Label
 var scroll: ScrollContainer
 var syncing := false
 
@@ -94,11 +93,6 @@ func _build_fields() -> void:
 		countries[country] = "RIDER_BELGIUM" if country == "belgium" else Appearance.COUNTRY_NAMES[country]
 	_choice("country", "AVATAR_NATIONALITY", countries)
 	_choice("category", "AVATAR_CATEGORY", {"men": "OMNIUM_CATEGORY_MEN", "women": "OMNIUM_CATEGORY_WOMEN"})
-	pursuit_notice = Label.new()
-	pursuit_notice.text = "AVATAR_PURSUIT_FALLBACK"
-	pursuit_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pursuit_notice.add_theme_color_override("font_color", Style.MUTED)
-	form.add_child(pursuit_notice)
 
 	var outfit := _choice("outfit", "DISPLAY_SETTINGS_JERSEY_SKINSUIT",
 		{"default": "APPEARANCE_DEFAULT_COLOURS", "national": "AVATAR_NATIONAL_KIT", "custom": "AVATAR_CUSTOM_PNG"}, false)
@@ -370,7 +364,6 @@ func _update_preview() -> void:
 	rows.hair_color.visible = female
 	for key in BIKE_COLOR_LABELS:
 		rows[key].visible = _selected(key + "_mode") == "custom"
-	pursuit_notice.visible = female
 	status.text = _validation()
 	preview_name.text = tr("RECORDS_YOU") if preview_profile == 0 and draft.name == "JIJ" else draft.name
 	preview_flag.texture = Flags.texture(draft.country)

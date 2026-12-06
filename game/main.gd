@@ -265,7 +265,8 @@ func _configure_peloton() -> void:
 					configured.name = "Ploegmaat %d" % i
 			else:
 				configured = {"profile": 1, "name": "%s %d" % [pursuit_opponent_country, i - team_size + 1],
-					"country": pursuit_opponent_country, "jersey": {"country_kit": pursuit_opponent_country}}
+					"country": pursuit_opponent_country, "category": get_player_appearance_base().get("category", "men"),
+					"jersey": {"country_kit": pursuit_opponent_country}}
 		if omnium_race.enabled(): configured = omnium_race.context.riders[i].duplicate(true)
 		if _restarting_event:
 			configured = replay_setup.riders[i].duplicate(true)
@@ -381,6 +382,7 @@ func _spawn_peloton() -> void:
 		rider.set_meta("body_shapes", rider_identities[i].get("morphs", {}))
 		if i == 0 and not rider_identities[i].has("jersey"):
 			PlayerAppearance.prepare_rider(rider, get_player_appearance_base())
+		rider.set_meta("category", rider_identities[i].get("category", rider.get_meta("jersey_config", {}).get("category", "men")))
 		node.add_child(rider)
 		if race_mode != 5:
 			var tag := Label3D.new()
@@ -424,8 +426,7 @@ func apply_player_appearance(apply_shapes: bool = false) -> void:
 	if omnium_race.enabled() or bikes.is_empty():
 		return
 	var player = bikes[0].get_child(0)
-	var pursuit := bool(player.get_meta("pursuit_mode", false))
-	if not pursuit and player.female != (outfit.get("category", "men") == "women") and start_state == "SETUP":
+	if player.female != (outfit.get("category", "men") == "women") and start_state == "SETUP":
 		_configure_peloton()
 		return
 	# Keep the existing pose, cadence and physics when applying cosmetic edits.
