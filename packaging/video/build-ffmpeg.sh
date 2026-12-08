@@ -36,9 +36,13 @@ build() {
             executable=ffmpeg.exe
             ;;
         macos)
-            cflags="-arch $arch -mmacosx-version-min=12.0"
             local host="$arch"
-            if [[ "$arch" = arm64 ]]; then host=aarch64; fi
+            local minimum=10.13
+            if [[ "$arch" = arm64 ]]; then
+                host=aarch64
+                minimum=11.0
+            fi
+            cflags="-arch $arch -mmacosx-version-min=$minimum"
             x264_target=(--host="$host-apple-darwin")
             ffmpeg_target=(--arch="$host" --target-os=darwin --enable-cross-compile --enable-videotoolbox)
             ;;

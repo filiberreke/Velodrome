@@ -872,7 +872,9 @@ func show_piste_training() -> void:
 	_show_section(11, "MENU_TRACK_TRAINING", piste_page)
 
 func show_madison_training(new_training: bool = true) -> void:
-	if new_training: madison_page.prepare_new_training()
+	if new_training:
+		_clear_training_videos(madison_page)
+		madison_page.prepare_new_training()
 	_show_section(16,"MENU_MADISON_EXCHANGE_TRAINING",madison_page)
 
 func _madison_environment(active: bool) -> void:
@@ -883,13 +885,16 @@ func _madison_environment(active: bool) -> void:
 	menu_tint.visible = not active
 
 func show_derny(new_training: bool = true) -> void:
-	if new_training: derny_page.prepare_new_training()
+	if new_training:
+		_clear_training_videos(derny_page)
+		derny_page.prepare_new_training()
 	_show_section(12, "TRAINING_HISTORY_DERNY_TRAINING", derny_page)
 
 func show_piste_exercise(kind: String, new_training: bool = true) -> void:
 	# Opening the result of the same ride must preserve its return destination.
 	if new_training:
 		exercise_page.omnium_origin = ""
+		_clear_training_videos(exercise_page)
 		exercise_page.prepare_new_training()
 		if kind == "flying_start": exercise_page.records_table.set_venue(venue_id)
 	exercise_page.configure(kind)
@@ -901,11 +906,17 @@ func _exercise_environment(active: bool) -> void:
 	menu_margin.visible = not active
 	menu_tint.visible = not active
 
+func _clear_training_videos(page: Control) -> void:
+	if is_instance_valid(avatar_game): avatar_game.clear_training_videos(page)
+
 func show_erg_history() -> void:
+	_clear_training_videos(ftp_page)
+	_clear_training_videos(workout_play_page)
 	erg_history_page.refresh()
 	_show_section(17,"MENU_HISTORY_ERG_TRAINING",erg_history_page)
 
 func show_training_history() -> void:
+	for page in [derny_page, exercise_page, madison_page]: _clear_training_videos(page)
 	training_history_page.refresh()
 	_show_section(13,"RACE_MENU_SAVED_TRAINING_SESSIONS",training_history_page)
 
@@ -1001,6 +1012,7 @@ func apply_workout_filters() -> void:
 func show_workout(id: String) -> void:
 	var item: Dictionary = workout_library.get_workout(id)
 	if item.is_empty(): return
+	_clear_training_videos(workout_play_page)
 	workout_play_page.load_workout(item)
 	_show_section(14,str(item.name),workout_play_page)
 func edit_workout(id: String) -> void:
@@ -1025,6 +1037,7 @@ func show_workout_editor() -> void:
 	_show_section(10, String(TranslationServer.translate("MENU_WORKOUT_EDITOR")), workout_editor_page)
 
 func show_ftp() -> void:
+	_clear_training_videos(ftp_page)
 	ftp_page.select_test(false)
 	ftp_page.get_meta("preparation_card").preview.set_workout(preload("res://ftp_ramp.gd").preview_blocks(ftp_page.player_profile.ftp()))
 	_show_section(8, "MENU_FTP_RAMP_TEST_2", ftp_page)
@@ -1037,6 +1050,7 @@ func _twenty_ftp_preview() -> Array:
 	]
 
 func show_ftp_twenty() -> void:
+	_clear_training_videos(ftp_page)
 	ftp_page.select_test(true)
 	ftp_page.get_meta("preparation_card").preview.set_workout(_twenty_ftp_preview())
 	_show_section(8, "MENU_20_MINUTE_FTP_TEST", ftp_page)

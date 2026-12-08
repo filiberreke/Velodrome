@@ -5008,6 +5008,13 @@ func _toggle_video() -> void:
 				break
 	video.start(get_viewport(), video_group, String(venue.id).capitalize().replace(" ", ""), discipline)
 
+func clear_training_videos(page: Control) -> void:
+	var panel: Control = video_training_lists.get(page)
+	if panel == null: return
+	panel.show_clips([])
+	if video_training_results == panel and video_training.is_empty():
+		video_training_results = null
+
 func _video_training_started(page: Control, discipline: String) -> void:
 	video_training = discipline
 	video_training_results = video_training_lists[page]

@@ -149,10 +149,15 @@ func run() -> void:
 	check(game.video_training_results.visible and game.video_training_results.rows.get_child_count() == 8,
 		"Training results show both clips and their actions")
 	print("VIDEO_FUNCTIONAL_CLIPS ", JSON.stringify(video.clips.get(session, [])))
+	await check_open_actions(game.video_training_results, first.get("path", ""))
+	var result_list: Control = game.video_training_results
+	game.setup_panel.show_training_history()
+	check(not result_list.visible, "A different training history view clears the previous session's clips")
 	check(AudioServer.get_bus_effect_count(0) == 0, "Audio effects are removed after sequential recordings")
 	await check_race_results(game)
 	shell.free()
 	await process_frame
+	await check_failures(output)
 
 	if OS.get_environment("VELO_VIDEO_SKIP_LIMIT") != "1":
 		var viewport := SubViewport.new()
@@ -249,3 +254,37 @@ func check_race_results(game: Node) -> void:
 	check(game.exit_menu.video_results.visible and game.exit_menu.video_results.rows.get_child_count() == 8,
 		"Early race exit still lists both omnium clips")
 	print("VIDEO_OMNIUM_CLIPS ", JSON.stringify(video.clips.get(omnium_group, [])))
+
+
+func check_open_actions(results: PanelContainer, path: String) -> void:
+	var trace := OS.get_environment("VELO_VIDEO_OPEN_TRACE")
+	if trace.is_empty() or path.is_empty(): return
+	var actions := results.rows.get_child(2)
+	actions.get_child(0).pressed.emit()
+	var deadline := Time.get_ticks_msec() + 2000
+	while not FileAccess.file_exists(trace) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(FileAccess.get_file_as_string(trace).strip_edges() == path, "Video button passes the full file path to the OS")
+	DirAccess.remove_absolute(trace)
+	actions.get_child(1).pressed.emit()
+	deadline = Time.get_ticks_msec() + 2000
+	while not FileAccess.file_exists(trace) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(FileAccess.get_file_as_string(trace).strip_edges() == path.get_base_dir(), "Folder button passes the containing directory to the OS")
+
+func check_failures(output: String) -> void:
+	var recorder := Capture.new()
+	root.add_child(recorder)
+	recorder.folder = "relative/path"
+	recorder.start(root, "bad-folder", "Test", "Error")
+	check(not await wait_saved(recorder) and recorder.last_error == "VIDEO_ERROR_FOLDER", "Invalid folder fails gracefully")
+	if OS.get_name() == "Linux" and OS.has_feature("editor"):
+		var previous_path := OS.get_environment("PATH")
+		OS.set_environment("PATH", "")
+		recorder.folder = output
+		recorder.start(root, "missing-encoder", "Test", "Error")
+		var saved := await wait_saved(recorder)
+		OS.set_environment("PATH", previous_path)
+		check(not saved and recorder.last_error == "VIDEO_ERROR_ENCODER", "Missing encoder fails gracefully")
+	check(recorder.target == null and recorder.worker == null and recorder.thread == null, "Failure clears the render and worker state")
+	recorder.free()
