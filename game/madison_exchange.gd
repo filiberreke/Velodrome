@@ -8,6 +8,7 @@ signal animation_parameters(parameters: Dictionary)
 enum Phase { APPROACH, GRAB, SLING, RELEASE, SEPARATE }
 const NAMES := ["APPROACH", "GRAB", "SLING", "RELEASE", "SEPARATE"]
 var advanced := false
+var receiver_approaches_from_behind := false
 var lap_length_m := 250.0
 var approach_distance := 10.0
 var max_reach := 1.8
@@ -131,7 +132,8 @@ func positioning(game) -> Dictionary:
 	var r: int = 1-g
 	var lateral: float = game._at(game.distances[0],game.lane_offsets[g]).distance_to(game._at(game.distances[0],game.lane_offsets[r]))
 	var reason := ""
-	if game.lane_offsets[g] >= game.lane_offsets[r]-0.4: reason = String(TranslationServer.translate("MADISON_FAST_RIDER_INSIDE"))
+	if game.lane_offsets[g] >= game.lane_offsets[r]-0.4:
+		reason = String(TranslationServer.translate("FLYING_LAP_RECEIVER_OUTSIDE" if receiver_approaches_from_behind else "MADISON_FAST_RIDER_INSIDE"))
 	elif absf(game.lane_offsets[r]-3.58) > 0.15 and absf(game.lane_offsets[r]-2.98) > 0.15: reason = String(TranslationServer.translate("MADISON_RECEIVER_AT_BLUE_LINE"))
 	elif lateral < 0.6: reason = String(TranslationServer.translate("MADISON_TOO_CLOSE"))
 	elif lateral > max_reach+0.0001: reason = String(TranslationServer.translate("MADISON_TOO_FAR"))
@@ -148,6 +150,9 @@ func speed_guidance(game) -> Dictionary:
 	var reason := ""
 	if game.speeds[g]*3.6 > giver_max_kmh:
 		reason = String(TranslationServer.translate("MADISON_GIVER_TOO_FAST")) % [game.speeds[g]*3.6,giver_max_kmh] if g == 0 else String(TranslationServer.translate("MADISON_TEAMMATE_GIVER_TOO_FAST")) % giver_max_kmh
+	elif receiver_approaches_from_behind:
+		if -difference <= minimum_closing_mps:
+			reason = String(TranslationServer.translate("FLYING_LAP_RECEIVER_MUST_BE_FASTER"))
 	elif game.speeds[r]*3.6 < minimum_kmh:
 		reason = String(TranslationServer.translate("MADISON_RECEIVER_TOO_SLOW")) % [game.speeds[r]*3.6,minimum_kmh,game.speeds[g]*3.6] if r == 0 else String(TranslationServer.translate("MADISON_TEAMMATE_RECEIVER_TOO_SLOW")) % [game.speeds[r]*3.6,minimum_kmh]
 	elif difference <= minimum_closing_mps:
@@ -173,7 +178,8 @@ func _update_grab_window(game) -> void:
 	var visual_r: float = r_lane+visual_offsets[receiver]
 	var visual_tangent: Vector3 = game._at(d+.5,visual_r)-game._at(d-.5,visual_r)
 	var relative_speed: float = game.speeds[giver]-game.speeds[receiver]
-	var drift: float = relative_speed*absf(relative_speed)/maxf(.001,4.0*contact_acceleration)
+	# In a lead-out the receiver's advance while holding hands is controlled.
+	var drift := 0.0 if receiver_approaches_from_behind else relative_speed*absf(relative_speed)/maxf(.001,4.0*contact_acceleration)
 	var interval := Vector2(-1.0,1.0) # Original 0.72–0.88 timing target.
 	var constraints := [
 		_gap_interval(r_base-game._at(d,g_lane),tangent,max_reach),
@@ -181,6 +187,10 @@ func _update_grab_window(game) -> void:
 		_gap_interval(r_base-game._at(d+drift,g_lane),tangent,max_reach)]
 	for allowed in constraints:
 		interval.x = maxf(interval.x,allowed.x); interval.y = minf(interval.y,allowed.y)
+	if receiver_approaches_from_behind:
+		# Grab while drawing level. Leave room to move ahead during the sling.
+		interval.y = minf(interval.y, 0.15)
+		interval = Vector2(-interval.y, -interval.x)
 	grab_window_valid = interval.x <= interval.y
 	grab_left = (approach_distance-interval.y)/(approach_distance+2.5)
 	grab_right = (approach_distance-interval.x)/(approach_distance+2.5)
@@ -191,11 +201,13 @@ func step(game, dt: float, sling_phase: float = -1.0) -> void:
 	if game.finished or game.finish_times[0] >= 0.0 or game.finish_times[1] >= 0.0:
 		cancel()
 	var half_lap := lap_length_m * 0.5
-	var gap: float = wrapf(game.distances[receiver] - game.distances[giver], -half_lap, half_lap)
+	var approach_sign := -1.0 if receiver_approaches_from_behind else 1.0
+	var gap: float = wrapf(game.distances[receiver] - game.distances[giver], -half_lap, half_lap) * approach_sign
 	if not active and cooldown <= 0.0 and not game.finished and game.finish_times[0] < 0.0 and game.finish_times[1] < 0.0:
 		giver = active_rider; receiver = 1 - giver
-		gap = wrapf(game.distances[receiver] - game.distances[giver], -half_lap, half_lap)
-		if gap >= -1.5 and gap <= approach_distance and game.speeds[giver] > game.speeds[receiver] + minimum_closing_mps:
+		gap = wrapf(game.distances[receiver] - game.distances[giver], -half_lap, half_lap) * approach_sign
+		var closing_speed: float = (game.speeds[giver] - game.speeds[receiver]) * approach_sign
+		if gap >= -1.5 and gap <= approach_distance and closing_speed > minimum_closing_mps:
 			active = true
 			precision = 0.0; efficiency = 0.0; sling_t = 0.0; attempted = false
 			release_reason = ""; failure_reason = ""
@@ -238,11 +250,12 @@ func step(game, dt: float, sling_phase: float = -1.0) -> void:
 				elif physical_span > max_reach + 0.05:
 					_release("reach")
 				else:
-					# Compliant contact: equal and opposite impulses, no position snaps.
-					var dv: float = clampf((game.speeds[giver] - game.speeds[receiver]) * 0.5, -contact_acceleration * dt, contact_acceleration * dt)
-					game.speeds[giver] -= dv
-					game.speeds[receiver] += dv
-					game.baseline_speed = game.speeds[0]
+					if not receiver_approaches_from_behind:
+						# In training the rider coming from behind pulls the other rider up to speed.
+						var dv: float = clampf((game.speeds[giver] - game.speeds[receiver]) * 0.5, -contact_acceleration * dt, contact_acceleration * dt)
+						game.speeds[giver] -= dv
+						game.speeds[receiver] += dv
+						game.baseline_speed = game.speeds[0]
 					if phase == Phase.GRAB and elapsed >= grab_seconds:
 						_impulse = minf(max_impulse_mps, maxf(0.0, game.speeds[giver]) * impulse_speed_fraction)
 						_change(Phase.SLING)

@@ -33,6 +33,7 @@ func run() -> void:
 	test_race("gent", true, true, false)
 	test_race("gent", true, true, true, 850.0)
 	test_draft()
+	test_sling_timing()
 	await test_menu()
 	await create_timer(0.1).timeout
 	DirAccess.remove_absolute(record_path)
@@ -59,10 +60,17 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 	var previous_distance := 0.0
 	var next_sample := 0.0
 	var green_elapsed := 0.0
+	var saw_receiver_in_the_wheel := false
+	var approached_from_the_wheel := true
 	while race.start_state == "RUN_UP" and run_up.elapsed < 150.0:
 		if with_leadout and not pressed:
+			var gap := leadout.distances[1] - leadout.distances[0]
+			if not leadout.exchange_approach_started():
+				saw_receiver_in_the_wheel = saw_receiver_in_the_wheel or is_equal_approx(gap, -leadout.WHEEL_GAP_M)
+			if not leadout.madison.can_grab and green_elapsed == 0.0 and not leadout.handoff_done:
+				approached_from_the_wheel = approached_from_the_wheel and gap < 0.0
 			if leadout.madison.can_grab:
-				check(leadout.speeds[0] > leadout.speeds[1] + leadout.madison.minimum_closing_mps, "Lead-out closes before hand contact")
+				check(leadout.speeds[1] > leadout.speeds[0], "The receiver catches the lead-out from behind")
 				check(leadout.bend_exit_m - leadout.distances[0] >= leadout.MIN_HOLD_BEFORE_EXIT_M, "The green grab window leaves time to hold before release")
 				green_elapsed += DT
 			else:
@@ -74,9 +82,12 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 			check(leadout.controls_leadout() and leadout.release_distance < 0.0, "Holding the hand does not trigger an automatic hand-sling")
 			var giver_before := leadout.speeds[0]
 			var receiver_before := leadout.speeds[1]
+			check(receiver_before > giver_before, "The receiver is already faster before the release")
 			leadout.grab_button("keyboard", false)
-			check(leadout.speeds[1] > receiver_before and leadout.speeds[0] < giver_before, "The release transfers speed from the lead-out to the race rider")
-			check(is_equal_approx(leadout.speeds[0] + leadout.speeds[1], giver_before + receiver_before), "The release preserves pair momentum")
+			var received := leadout.speeds[1] ** 2.0 - receiver_before ** 2.0
+			var donated := giver_before ** 2.0 - leadout.speeds[0] ** 2.0
+			check(received > 0.0 and is_equal_approx(received, donated), "The release transfers kinetic energy from the lead-out")
+			check(is_equal_approx(received / (giver_before ** 2.0), leadout.SLING_ENERGY_FRACTION * leadout.madison.efficiency), "Timing determines the share of the lead-out's energy transferred")
 			released = true
 		record_telemetry(race, next_sample)
 		if race._training_seconds() >= next_sample: next_sample += 0.2
@@ -95,6 +106,7 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 		check(leadout.handoff_done and race.rider_count == 1, "Only the race rider is timed")
 		check(pressed == take_exchange, "The Madison input window allows a half-second reaction at %.0f W on %s" % [watts, venue_id])
 		if released:
+			check(saw_receiver_in_the_wheel and approached_from_the_wheel, "The receiver starts behind and moves alongside once")
 			check(absf(leadout.release_distance - leadout.bend_exit_m) < 0.5 and leadout.madison.efficiency > 0.0, "Releasing at the bend exit transfers speed at " + venue_id)
 			check(leadout.madison.release_reason == "player", "The actual release input triggers the hand-sling")
 		elif take_exchange:
@@ -115,6 +127,37 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 	var best := race.flying_lap_records.best(venue_id, with_leadout)
 	check(best > 0.0 and best <= race.finish_times[0] + 0.000001, "Completed lap updates its venue and start option record")
 	check(not race.flying_lap_records.record(venue_id, with_leadout, best + 1.0), "A slower attempt preserves the record")
+	race.free()
+
+func test_sling_timing() -> void:
+	var race := Model.new()
+	root.add_child(race)
+	race.race_mode = race.FLYING_LAP_MODE
+	race.race_laps = 1
+	race.flying_lap_with_leadout = true
+	race._configure_peloton()
+	race._prepare_flying_lap()
+	race._begin_riding()
+	var leadout := race.flying_lap_leadout
+	var prior := Vector2.ZERO
+	for receiver_speed in [14.0, 17.0]:
+		leadout.prepare(race)
+		var grab_at := leadout.bend_exit_m - 20.0
+		leadout.distances.assign([grab_at, grab_at - 0.25])
+		leadout.lane_offsets.assign([leadout.GIVER_LANE, leadout.RECEIVER_LANE])
+		leadout.speeds.assign([13.0, receiver_speed])
+		var exchange := leadout.madison
+		exchange.step(leadout, DT)
+		check(exchange.can_grab, "A faster receiver can grab at the same position at either speed")
+		leadout.grab_button("keyboard", true)
+		exchange.step(leadout, exchange.grab_seconds)
+		exchange.step(leadout, DT, exchange.peak_t)
+		leadout.grab_button("keyboard", false)
+		var outcome := Vector2(exchange.efficiency, leadout.speeds[1] ** 2.0 - receiver_speed ** 2.0)
+		check(outcome.x > 0.0 and outcome.y > 0.0, "A timed release produces a boost")
+		if prior != Vector2.ZERO:
+			check(outcome.is_equal_approx(prior), "Identical timing transfers the same energy at different closing speeds")
+		prior = outcome
 	race.free()
 
 func test_draft() -> void:
@@ -216,7 +259,7 @@ func test_menu() -> void:
 	var showed_grab_window := false
 	var showed_release_window := false
 	var smooth_approach := true
-	var held_spacing := true
+	var held_contact := true
 	for frame in range(1200):
 		if race.start_state != "RUN_UP": break
 		var exchange_hud = race.race_overlay.madison_exchange
@@ -238,11 +281,12 @@ func test_menu() -> void:
 		var travelled := leadout.distances[1] - previous_receiver
 		smooth_approach = smooth_approach and travelled >= 0.0 and travelled < 0.6
 		if leadout.madison.phase in [leadout.Exchange.Phase.GRAB, leadout.Exchange.Phase.SLING]:
-			held_spacing = held_spacing and absf(leadout.distances[1] - leadout.distances[0] - leadout.contact_gap_m) < 0.001
+			var gap := leadout.distances[1] - leadout.distances[0]
+			held_contact = held_contact and gap >= leadout.contact_gap_m - 0.001 and gap <= leadout.RECEIVER_RELEASE_LEAD_M
 		rendered_exchange = rendered_exchange or is_instance_valid(leadout.animation.rig_g)
 	check(grabbed and released and rendered_exchange and leadout.madison.efficiency > 0.0, "Ride A starts and releases the animated hand-sling")
 	check(showed_grab_window and showed_release_window, "The race displays the Madison grab and release timing windows")
-	check(smooth_approach and held_spacing, "The receiver moves forward continuously and holds their spacing during contact")
+	check(smooth_approach and held_contact, "The receiver rolls ahead smoothly while keeping the hand in reach")
 	check(not race.race_overlay.madison_exchange.visible, "The timing bar hides at the start of the timed lap")
 	check(race.lane_offsets[0] < leadout.RECEIVER_LANE and not leadout.leadout.visible, "Steering after the exchange affects the race rider and the lead-out leaves")
 	check(race.start_state == "RACING" and race.race_overlay.signals.last_lap_announced, "The bell rings at the timed start")
