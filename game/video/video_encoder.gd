@@ -92,14 +92,16 @@ func _run() -> Dictionary:
 	stage = temporary
 	var silent := stage.path_join("video.mp4")
 	var encoder := _choose_encoder(ffmpeg)
-	if encoder.is_empty(): return {"error": "VIDEO_ERROR_CODEC"}
 	if _stopped_before_start(): return {"error": "VIDEO_ERROR_EMPTY"}
+	if encoder.is_empty(): return {"error": "VIDEO_ERROR_CODEC"}
 
 	server = TCPServer.new()
+	var ports := RandomNumberGenerator.new()
+	ports.randomize()
 	var port := 0
 	# TCPServer has no API to return the OS-assigned port after listen(0).
 	for attempt in 16:
-		port = randi_range(20000, 59999)
+		port = ports.randi_range(20000, 59999)
 		if server.listen(port, "127.0.0.1") == OK: break
 	if not server.is_listening(): return {"error": "VIDEO_ERROR_ENCODE"}
 	var args := _base_args()

@@ -94,14 +94,20 @@ func run() -> void:
 		quit(2)
 		return
 	video.folder = output
-	video.height = 720
+	video.height = 1080
 	video.fps = 25
-	video.sound = true
+	video.hud = false
+	video.sound = false
 	check(video.save_preferences() == OK, "Video settings write")
 	var second := Capture.new()
 	root.add_child(second)
-	check(second.folder == output and second.fps == 25 and second.height == 720 and second.sound, "Video settings survive reload")
+	check(second.folder == output and second.fps == 25 and second.height == 1080 and not second.sound and not second.hud,
+		"Video settings survive reload")
 	second.free()
+	video.height = 720
+	video.hud = true
+	video.sound = true
+	check(not game.video_results.visible, "No clip section is shown before a recording")
 
 	game.setup_panel.show_piste_exercise("free_ride")
 	game.setup_panel.exercise_page.begin()
@@ -232,6 +238,13 @@ func check_race_results(game: Node) -> void:
 	game.get_node("GameSettings").toggle_menu()
 
 	var omnium_group: String = game.video_group
+	game._toggle_video()
+	check(await wait_active(video), "Second recording starts in the same race")
+	await create_timer(0.35).timeout
+	game._pause_race()
+	check(video.stop_requested and await wait_saved(video), "Pausing finalizes an active recording")
+	game._resume_race()
+	check(video.clips.get(omnium_group, []).size() == 2, "Same race retains both clips")
 	for i in 8:
 		game.finish_times[i] = 100.0 + i
 	game.finished = true
@@ -251,15 +264,15 @@ func check_race_results(game: Node) -> void:
 	await create_timer(0.5).timeout
 	game.leave_race_with_videos()
 	check(await wait_saved(video), "Early race exit finalizes the clip")
-	check(game.exit_menu.video_results.visible and game.exit_menu.video_results.rows.get_child_count() == 8,
-		"Early race exit still lists both omnium clips")
+	check(game.exit_menu.video_results.visible and game.exit_menu.video_results.rows.get_child_count() == 12,
+		"Early race exit still lists all three omnium clips")
 	print("VIDEO_OMNIUM_CLIPS ", JSON.stringify(video.clips.get(omnium_group, [])))
 
 
 func check_open_actions(results: PanelContainer, path: String) -> void:
 	var trace := OS.get_environment("VELO_VIDEO_OPEN_TRACE")
 	if trace.is_empty() or path.is_empty(): return
-	var actions := results.rows.get_child(2)
+	var actions: HBoxContainer = results.rows.get_child(2)
 	actions.get_child(0).pressed.emit()
 	var deadline := Time.get_ticks_msec() + 2000
 	while not FileAccess.file_exists(trace) and Time.get_ticks_msec() < deadline:

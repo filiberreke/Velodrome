@@ -12,6 +12,7 @@ func _ready() -> void:
 	viewport.size_2d_override_stretch = true
 	game.attach_video_controls(self)
 	get_window().size_changed.connect(_resize_game)
+	get_window().close_requested.connect(game.window_notification.bind(NOTIFICATION_WM_CLOSE_REQUEST))
 	_resize_game()
 
 func _resize_game() -> void:
@@ -23,5 +24,5 @@ func _resize_game() -> void:
 	game.video_controls.transform = Transform2D(0.0, Vector2(factor, factor), 0.0, position)
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT] and is_instance_valid(game):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(game):
 		game.window_notification(what)
