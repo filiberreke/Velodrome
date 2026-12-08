@@ -28,6 +28,7 @@ func run() -> void:
 	for venue_id in ["velodrome", "gent", "roubaix"]:
 		for with_leadout in [false, true]:
 			test_race(venue_id, with_leadout, true)
+		test_race(venue_id, true, true, true, 1200.0)
 	test_race("gent", true, false)
 	test_race("gent", true, true, false)
 	test_race("gent", true, true, true, 850.0)
@@ -57,13 +58,25 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 	var released := false
 	var previous_distance := 0.0
 	var next_sample := 0.0
+	var green_elapsed := 0.0
 	while race.start_state == "RUN_UP" and run_up.elapsed < 150.0:
-		if with_leadout and take_exchange and not pressed and leadout.madison.can_grab:
-			race._keyboard_race_action("madison_grab")
-			pressed = true
+		if with_leadout and not pressed:
+			if leadout.madison.can_grab:
+				check(leadout.speeds[0] > leadout.speeds[1] + leadout.madison.minimum_closing_mps, "Lead-out closes before hand contact")
+				check(leadout.bend_exit_m - leadout.distances[0] >= leadout.MIN_HOLD_BEFORE_EXIT_M, "The green grab window leaves time to hold before release")
+				green_elapsed += DT
+			else:
+				green_elapsed = 0.0
+			if take_exchange and green_elapsed >= 0.5:
+				race._keyboard_race_action("madison_grab")
+				pressed = true
 		if pressed and release_on_cue and not released and leadout.distances[0] >= leadout.bend_exit_m:
 			check(leadout.controls_leadout() and leadout.release_distance < 0.0, "Holding the hand does not trigger an automatic hand-sling")
+			var giver_before := leadout.speeds[0]
+			var receiver_before := leadout.speeds[1]
 			leadout.grab_button("keyboard", false)
+			check(leadout.speeds[1] > receiver_before and leadout.speeds[0] < giver_before, "The release transfers speed from the lead-out to the race rider")
+			check(is_equal_approx(leadout.speeds[0] + leadout.speeds[1], giver_before + receiver_before), "The release preserves pair momentum")
 			released = true
 		record_telemetry(race, next_sample)
 		if race._training_seconds() >= next_sample: next_sample += 0.2
@@ -80,7 +93,7 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 	check(race.clock <= DT and race.pursuit_half_crossings[0].is_empty(), "Race clock and splits begin at the bell")
 	if with_leadout:
 		check(leadout.handoff_done and race.rider_count == 1, "Only the race rider is timed")
-		check(pressed == take_exchange, "The Madison input window is available during the approach")
+		check(pressed == take_exchange, "The Madison input window allows a half-second reaction at %.0f W on %s" % [watts, venue_id])
 		if released:
 			check(absf(leadout.release_distance - leadout.bend_exit_m) < 0.5 and leadout.madison.efficiency > 0.0, "Releasing at the bend exit transfers speed at " + venue_id)
 			check(leadout.madison.release_reason == "player", "The actual release input triggers the hand-sling")
