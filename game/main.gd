@@ -667,6 +667,17 @@ var ride_buttons: Dictionary = {}
 var keyboard_mapping := preload("res://keyboard_mapping.gd").new()
 var keyboard_held := {}
 var keyboard_capture_releases := {}
+const VideoCapture := preload("res://video/video_capture.gd")
+const VideoList := preload("res://video/video_clip_list.gd")
+var video := VideoCapture.new()
+var video_controls: CanvasLayer
+var video_group := ""
+var video_results: PanelContainer
+var video_training := ""
+var video_training_results: PanelContainer
+var video_training_lists := {}
+var video_leaving := false
+var video_quitting := false
 var ride_mapping := preload("res://ride_mapping.gd").new()
 var last_controller_signal := -1.0
 var bridge_devices: CanvasLayer
@@ -718,6 +729,8 @@ func _ready() -> void:
 	ride_mapping.load_settings(ride_mapping.PATH, legacy_mapping)
 	keyboard_mapping.load_settings()
 	keyboard_mapping.apply_ui()
+	add_child(video)
+	video.saved.connect(_video_saved)
 	_load_rider_config()
 	var avatar_error: Error = player_appearance.load_preferences(_legacy_player_config())
 	if avatar_error != OK:
@@ -886,9 +899,13 @@ func _physics_process(delta: float) -> void:
 		_update_coasting(delta)
 		_record_ai_performances()
 	if finished:
+		if video.busy() and not video.stop_requested: video.stop()
 		_clear_look_back()
 		finish_elapsed += delta
 		if (finish_elapsed >= FINISH_PRESENTATION_SECONDS or _all_riders_finished()) and finish_overlay != null:
+			if not finish_overlay.visible:
+				video_results.show_clips(video.clips.get(video_group, []))
+				_refresh_video_controls()
 			finish_overlay.show()
 			_set_race_hud_visible(false)
 			_refresh_fullscreen_results()
@@ -914,6 +931,7 @@ func _hud_due(delta: float) -> bool:
 	_hud_wait -= delta
 	if state == _hud_state and _hud_wait > 0.0:
 		return false
+	if state != _hud_state: _refresh_video_controls()
 	_hud_state = state
 	_hud_wait = HUD_INTERVAL_S
 	return true
@@ -1072,7 +1090,10 @@ func _input(event: InputEvent) -> void:
 		return
 	var action: String = keyboard_mapping.action_for("global", key)
 	if not action.is_empty():
-		if not key.echo: preferences.toggle_menu()
+		if action == "video_capture":
+			if not video.busy() and not _video_can_start(): return
+			if not key.echo: _toggle_video()
+		elif not key.echo: preferences.toggle_menu()
 		get_viewport().set_input_as_handled()
 		return
 	if not keyboard_mapping.enabled: return
@@ -1160,7 +1181,9 @@ func _keyboard_race_action(action: String) -> void:
 
 func _pause_race(show_menu: bool = true) -> void:
 	if race_paused or finished or start_state in ["SETUP", "INTRO"]: return
+	video.stop()
 	race_paused = true
+	_refresh_video_controls()
 	_set_elimination_push_animations_paused(true)
 	_clear_look_back()
 	trainer_telemetry_resume = false
@@ -1171,6 +1194,7 @@ func _pause_race(show_menu: bool = true) -> void:
 func _resume_race() -> void:
 	if not race_paused: return
 	race_paused = false
+	_refresh_video_controls()
 	_set_elimination_push_animations_paused(false)
 	# Finish servicing any pending release before re-probing our own session.
 	trainer_pause_resume = trainer_control.error.is_empty()
@@ -1178,11 +1202,15 @@ func _resume_race() -> void:
 	exit_menu.set_exit_visible(true)
 
 func _quit_application() -> void:
+	if video_quitting: return
+	video_quitting = true
+	video.stop()
 	if setup_panel != null and setup_panel.workout_play_page != null: setup_panel.workout_play_page.shutdown()
 	if piste_training != null and piste_training.active: piste_training.finish_session(String(TranslationServer.translate("MAIN_GAME_CLOSED")),false)
 	if setup_panel != null and setup_panel.ftp_page != null: setup_panel.ftp_page.shutdown()
 	trainer_control.close()
 	_save_recording("exit")
+	while video.busy(): await get_tree().process_frame
 	get_tree().quit()
 
 func _cycle_camera(direction: int) -> void:
@@ -1214,6 +1242,9 @@ func _ride_context() -> String:
 	return "race"
 
 func _ride_action(key: String, source: String = "B") -> void:
+	if key == "VIDEO_CAPTURE":
+		_toggle_video()
+		return
 	ride_navigation.refresh_focus()
 	if piste_training != null and piste_training.active and _ride_context() == "piste":
 		if source.begins_with("SHIFT_"): return
@@ -1276,7 +1307,7 @@ func _ride_action(key: String, source: String = "B") -> void:
 				"DOWN": _cycle_camera(1)
 
 func _ride_profile() -> String:
-	return "race" if _ride_context() in ["race","piste"] else "menu"
+	return "race" if _ride_context() in ["race", "piste"] else "menu"
 
 func _madison_training_active() -> bool:
 	return piste_training != null and piste_training.active and piste_training.has_method("grab_button")
@@ -1297,23 +1328,25 @@ func _madison_release_input(disconnected: bool = false) -> void:
 
 func _ride_raw_button(packet: Dictionary, testing: bool) -> void:
 	var exchange = _madison_input_target()
-	if exchange != null and not testing and packet.get("source_button") == "A" and packet.get("pressed") is bool and (not packet.pressed or _ride_context() in ["race", "piste"]):
+	var source := ride_mapping.physical(str(packet.get("source_button", "")))
+	var video_binding := _video_can_start() and ride_mapping.action_for("race", source) == "video_capture"
+	if exchange != null and not video_binding and not ride_buttons.has(source) and not testing and source == "A" and packet.get("pressed") is bool and (not packet.pressed or _ride_context() in ["race", "piste"]):
 		exchange.grab_button("ride:A", packet.pressed)
 		return
-	var source := ride_mapping.physical(str(packet.get("source_button", "")))
 	if source not in ride_mapping.BUTTONS or not packet.get("pressed") is bool: return
 	if packet.pressed:
 		if ride_buttons.has(source): return
-		var action: String = ride_mapping.action_for(_ride_profile(), source)
+		var profile := "race" if video_binding else _ride_profile()
+		var action: String = ride_mapping.action_for(profile, source)
 		var trigger := "press"
-		if not action.is_empty(): trigger = ride_mapping.profiles[_ride_profile()][action].trigger
+		if not action.is_empty(): trigger = ride_mapping.profiles[profile][action].trigger
 		var key: String = ride_mapping.KEYS.get(action, "")
 		if key.is_empty() and piste_training != null and piste_training.active and source in ["LEFT","RIGHT","UP","DOWN"]: key = source
 		# Older/custom bridge files remain authoritative until a UI mapping is saved.
 		if not ride_mapping.customized and packet.has("mapped_action"):
 			key = str(packet.mapped_action) if not source.begins_with("SHIFT_") else ""
 			trigger = "hold" if key == "B" and _ride_profile() == "race" else "press"
-		if piste_training != null and piste_training.active and source in ["LEFT","RIGHT"]:
+		if not video_binding and piste_training != null and piste_training.active and source in ["LEFT","RIGHT"]:
 			key = source
 			trigger = "press"
 		ride_buttons[source] = {"context":_ride_context(), "key":key, "trigger":trigger, "testing":testing}
@@ -1493,7 +1526,7 @@ func _process_bridge_packet(packet: Dictionary) -> void:
 		var key := str(packet.get("button", ""))
 		var source: String = ride_mapping.physical(str(packet.get("source_button", key)))
 		var exchange = _madison_input_target()
-		if exchange != null and _ride_context() in ["race", "piste"] and not testing and source == "A":
+		if exchange != null and ride_mapping.action_for(_ride_profile(), source) != "video_capture" and not ride_buttons.has(source) and _ride_context() in ["race", "piste"] and not testing and source == "A":
 			exchange.grab_button("ride:A", bool(packet.get("pressed", true)))
 			return
 		# Raw edges already routed this press; suppress the bridge's legacy copy.
@@ -1505,7 +1538,7 @@ func _process_bridge_packet(packet: Dictionary) -> void:
 			return
 		if ride_mapping.customized:
 			var action: String = ride_mapping.action_for(_ride_profile(), source)
-			if action.is_empty() or ride_mapping.profiles[_ride_profile()][action].trigger != "press": return
+			if action in ["", "video_capture"] or ride_mapping.profiles[_ride_profile()][action].trigger != "press": return
 			_ride_action(ride_mapping.KEYS.get(action, ""), source)
 			return
 		if source.begins_with("SHIFT_") or key.begins_with("SHIFT_") or source in ["POWER_LEFT", "POWER_RIGHT", "DROP_LEFT", "DROP_RIGHT", "ONOFF_LEFT", "ONOFF_RIGHT"]:
@@ -1577,6 +1610,9 @@ func _reset(omnium_archive: Dictionary = {}) -> void:
 			return
 		omnium_race.clear()
 		selected_startlist.clear(); startlist_mode = -1
+	video.stop()
+	video_group = ""
+	if video_results != null: video_results.show_clips([])
 	results_completion.cancel()
 	if RenderingServer.frame_post_draw.is_connected(_grab_finish_photo): RenderingServer.frame_post_draw.disconnect(_grab_finish_photo)
 	finish_photo_capture_pending = false
@@ -2890,6 +2926,10 @@ func _build_hud() -> void:
 	menu.flying_lap_records = flying_lap_records
 	setup_panel = menu
 	layer.add_child(menu)
+	for page in [menu.derny_page, menu.exercise_page, menu.madison_page, menu.ftp_page, menu.workout_play_page]:
+		var panel := VideoList.new()
+		page.add_child(panel)
+		video_training_lists[page] = panel
 	rider_count_input = menu.count_input
 	laps_input = menu.laps_input
 	difficulty_slider = menu.difficulty_slider
@@ -2965,6 +3005,10 @@ func _build_hud() -> void:
 	shell_style.set_content_margin_all(26)
 	shell.add_theme_stylebox_override("panel", shell_style)
 	results_body.add_child(shell)
+	video_results = VideoList.new()
+	video_results.custom_minimum_size.x = 390
+	video_results.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	results_body.add_child(video_results)
 	results_body.add_spacer(false)
 	var sheet := VBoxContainer.new()
 	sheet.add_theme_constant_override("separation", 13)
@@ -3169,6 +3213,9 @@ func _set_menu_visible(is_visible: bool) -> void:
 	if setup_panel == null:
 		return
 	setup_panel.visible = is_visible
+	if not is_visible:
+		video_group = _video_session()
+		video_training_results = null
 	if is_visible:
 		results_podium.clear()
 		_clear_elimination_feedback()
@@ -3184,6 +3231,7 @@ func _set_menu_visible(is_visible: bool) -> void:
 		boost_dog.visible = not is_visible
 	if arena != null and arena.get("board") != null:
 		arena.get("board").visible = not is_visible
+	_refresh_video_controls()
 
 func _training_environment_requested(active: bool) -> void:
 	if active:
@@ -3195,8 +3243,10 @@ func _training_environment_requested(active: bool) -> void:
 			add_child(training_environment)
 		broadcast_intro.cancel()
 		training_environment.enter()
+		_video_training_started(setup_panel.ftp_page, "FTP20" if setup_panel.ftp_page.twenty_mode else "FTPRamp")
 	elif training_environment != null:
 		training_environment.leave()
+		_video_training_ended(setup_panel.ftp_page)
 		exit_menu.set_exit_visible(true)
 
 func _workout_environment_requested(active: bool) -> void:
@@ -3210,9 +3260,11 @@ func _workout_environment_requested(active: bool) -> void:
 		broadcast_intro.cancel()
 		training_environment.training_page = setup_panel.workout_play_page
 		training_environment.enter()
+		_video_training_started(setup_panel.workout_play_page, "Workout")
 	elif training_environment != null:
 		training_environment.leave()
 		training_environment.training_page = null
+		_video_training_ended(setup_panel.workout_play_page)
 		exit_menu.set_exit_visible(true)
 
 func _piste_start_blocker() -> String:
@@ -3241,8 +3293,10 @@ func _piste_environment_requested(active: bool) -> void:
 		piste_training = derny_training_environment
 		broadcast_intro.cancel()
 		piste_training.enter()
+		_video_training_started(setup_panel.derny_page, "Derny")
 	elif piste_training != null:
 		piste_training.leave()
+		_video_training_ended(setup_panel.derny_page)
 		exit_menu.set_exit_visible(true)
 
 func _exercise_environment_requested(active: bool) -> void:
@@ -3261,8 +3315,10 @@ func _exercise_environment_requested(active: bool) -> void:
 		piste_training = exercise_training_environment
 		broadcast_intro.cancel()
 		piste_training.enter()
+		_video_training_started(setup_panel.exercise_page, String(setup_panel.exercise_page.kind).capitalize().replace(" ", ""))
 	elif piste_training != null:
 		piste_training.leave()
+		_video_training_ended(setup_panel.exercise_page)
 		exit_menu.set_exit_visible(true)
 
 func _madison_environment_requested(active: bool) -> void:
@@ -3279,8 +3335,10 @@ func _madison_environment_requested(active: bool) -> void:
 		piste_training = madison_training_environment
 		broadcast_intro.cancel()
 		piste_training.enter()
+		_video_training_started(setup_panel.madison_page, "MadisonTraining")
 	elif madison_training_environment != null:
 		madison_training_environment.leave()
+		_video_training_ended(setup_panel.madison_page)
 		exit_menu.set_exit_visible(true)
 
 func _difficulty_changed(value: float) -> void:
@@ -3582,14 +3640,17 @@ func _export_strava_fit(with_gps: bool, demo_confirmed: bool = false) -> void:
 	_refresh_fullscreen_results()
 
 func _notification(what: int) -> void:
+	if is_inside_tree() and get_viewport() == get_window(): window_notification(what)
+	if what == NOTIFICATION_PREDELETE:
+		trainer_control.close()
+		_save_recording("exit")
+
+func window_notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_clear_look_back()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if exit_menu != null: exit_menu.show_quit()
 		return
-	if what == NOTIFICATION_PREDELETE:
-		trainer_control.close()
-		_save_recording("exit")
 
 func _show_results() -> void:
 	var first_show: bool = not results_shown
@@ -4912,3 +4973,76 @@ func _archive_completed_ride() -> void:
 		for sample in samples: sample.erase("cadence_rpm")
 	ride_activity_saved = uploads.capture(metadata, samples, true)
 	ride_result_final = not ride_activity_saved.is_empty() and complete
+
+
+func attach_video_controls(window: Control) -> void:
+	video_controls = preload("res://video/video_controls.gd").new()
+	video_controls.game = self
+	video_controls.video = video
+	window.add_child(video_controls)
+
+func _refresh_video_controls() -> void:
+	if video_controls != null: video_controls.refresh()
+
+func _video_session(omnium_id: String = "") -> String:
+	if omnium_race.enabled(): omnium_id = str(omnium_race.context.get("id", ""))
+	if not omnium_id.is_empty(): return "omnium_" + omnium_id
+	return Crypto.new().generate_random_bytes(12).hex_encode()
+
+func _video_can_start() -> bool:
+	if video_quitting or video_leaving: return false
+	var scope := _ride_context()
+	return not video_training.is_empty() and scope in ["piste", "setup"] or (scope == "race" and start_state != "SETUP")
+
+func _toggle_video() -> void:
+	if video.busy():
+		video.stop()
+		return
+	if not _video_can_start(): return
+	if video_group.is_empty(): video_group = _video_session()
+	var discipline := video_training
+	if discipline.is_empty():
+		for mode in setup_panel.MODES:
+			if mode.race_id == race_mode:
+				discipline = String(mode.key).capitalize().replace(" ", "")
+				break
+	video.start(get_viewport(), video_group, String(venue.id).capitalize().replace(" ", ""), discipline)
+
+func clear_training_videos(page: Control) -> void:
+	var panel: Control = video_training_lists.get(page)
+	if panel == null: return
+	panel.show_clips([])
+	if video_training_results == panel and video_training.is_empty():
+		video_training_results = null
+
+func _video_training_started(page: Control, discipline: String) -> void:
+	video_training = discipline
+	video_training_results = video_training_lists[page]
+	video_training_results.show_clips([])
+	var omnium_id := str(page.omnium_origin) if page == setup_panel.exercise_page else ""
+	video_group = _video_session(omnium_id)
+	_refresh_video_controls()
+
+func _video_training_ended(page: Control) -> void:
+	if video_training.is_empty() or video_training_results != video_training_lists[page]: return
+	video.stop()
+	video_training = ""
+	video_training_results.show_clips(video.clips.get(video_group, []))
+	_refresh_video_controls()
+
+func _video_saved(session: String) -> void:
+	if session != video_group: return
+	if finish_overlay.visible: video_results.show_clips(video.clips[session])
+	if video_training.is_empty() and is_instance_valid(video_training_results):
+		video_training_results.show_clips(video.clips[session])
+
+func leave_race_with_videos() -> void:
+	if video_leaving: return
+	var session := video_group
+	var was_finished := finished
+	video_leaving = true
+	video.stop()
+	_reset()
+	video_leaving = false
+	if not was_finished and start_state == "SETUP" and (video.busy() or not video.clips.get(session, []).is_empty()):
+		exit_menu.show_video_results(session)

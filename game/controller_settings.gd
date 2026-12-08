@@ -221,6 +221,15 @@ func _refresh_trigger() -> void:
     trigger_choice.set_item_disabled(2, not hold)
     trigger_choice.select(["press", "release", "hold"].find(mapping.profiles[_context()][_action()].trigger))
 
+func select_mapping(context: String, action: String) -> void:
+    context_choice.select(["menu", "race", "arcade"].find(context))
+    cancel_capture()
+    _populate_actions()
+    action_choice.select(Mapping.ACTIONS[context].keys().find(action))
+    _refresh_trigger()
+    _refresh_mapping()
+    action_choice.grab_focus()
+
 func begin_capture() -> void:
     cancel_capture()
     capturing = true

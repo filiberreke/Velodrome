@@ -36,6 +36,7 @@ var fullscreen_check: CheckButton
 var keyboard_settings: Control
 var controller_test: Control
 var appearance_tabs: TabContainer
+var video_settings: VBoxContainer
 var ride_tabs: Button
 var return_to_devices := false
 var return_focus: Control
@@ -79,7 +80,7 @@ func _load_settings() -> void:
 func _apply_display() -> void:
 	# Keep 2D UI at the reference viewport resolution while scaling 3D separately.
 	get_window().content_scale_size = Vector2i(1920, 1080)
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED if get_viewport() is SubViewport else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	get_viewport().scaling_3d_scale = render_scale
 	Engine.max_fps = max_fps
 	if fps_label != null:
@@ -357,6 +358,11 @@ func _build_menu() -> void:
 	keyboard_settings = preload("res://keyboard_settings.gd").new()
 	keyboard_settings.name = "Toetsenbord"
 	appearance_tabs.add_child(keyboard_settings)
+	video_settings = preload("res://video/video_settings.gd").new()
+	video_settings.settings = self
+	video_settings.capture = get_parent().video
+	appearance_tabs.add_child(video_settings)
+	appearance_tabs.set_tab_title(video_settings.get_index(), "VIDEO_SETTINGS")
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	actions.add_theme_constant_override("separation", 12)
@@ -386,7 +392,8 @@ func _build_menu() -> void:
 	appearance_tabs.set_tab_title(4, "SETTINGS_KEYBOARD")
 	appearance_tabs.tab_changed.connect(_on_settings_tab_changed)
 
-func _on_settings_tab_changed(_index: int) -> void:
+func _on_settings_tab_changed(index: int) -> void:
+	if index == video_settings.get_index(): video_settings.refresh_shortcut()
 	get_parent().call("_clear_look_back")
 	if controller_test != null:
 		controller_test.call("set_testing", controller_test_active())
@@ -412,6 +419,7 @@ func _close_settings() -> void:
 	keyboard_settings.cancel_capture()
 	panel_root.hide()
 	var game := get_parent()
+	game._refresh_video_controls()
 	if resume_race_on_close:
 		game.call("_resume_race")
 	elif restore_pause_menu:
@@ -428,6 +436,10 @@ func _close_settings() -> void:
 		get_parent().bridge_devices.open_page()
 
 func _on_apply() -> void:
+	var video_error: Error = video_settings.apply()
+	if video_error != OK:
+		save_status.text = "VIDEO_ERROR_FOLDER" if video_error == ERR_FILE_BAD_PATH else "VIDEO_ERROR_SETTINGS"
+		return
 	resolution = OPTIONS[resolution_choice.selected]
 	render_scale = float(scale_slider.value)
 	fullscreen = fullscreen_check.button_pressed
@@ -488,6 +500,8 @@ func toggle_menu() -> void:
 		return_focus = get_viewport().gui_get_focus_owner()
 		get_parent().call("_clear_look_back")
 		var game := get_parent()
+		game.video.stop()
+		video_settings.refresh()
 		restore_pause_menu = game.exit_menu.backdrop.visible
 		game.exit_menu.backdrop.hide()
 		resume_race_on_close = not game.race_paused and game.start_state not in ["SETUP", "INTRO"] and not game.finished
@@ -500,6 +514,7 @@ func toggle_menu() -> void:
 		fps_choice.select(FPS_LIMITS.find(max_fps))
 		preset_hint.visible = false
 		panel_root.show()
+		game._refresh_video_controls()
 		_on_settings_tab_changed(appearance_tabs.current_tab)
 		ride_tabs.grab_focus()
 
