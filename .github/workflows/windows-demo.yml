@@ -250,6 +250,19 @@ jobs:
           name: windows-demo-candidate
           path: build
 
+      - name: Assemble portable encoder for Godot playtests
+        run: |
+          mkdir -p editor-package/tools
+          cp -a build/video editor-package/tools/ffmpeg
+
+      - name: Upload encoder for Godot playtests
+        uses: actions/upload-artifact@v4
+        with:
+          name: Velodrome-Godot-FFmpeg-Windows-x64
+          path: editor-package/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload downloadable demo
         uses: actions/upload-artifact@v4
         with:

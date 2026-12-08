@@ -1796,6 +1796,7 @@ VIDEO_SAVED,Video saved,Video opgeslagen
 VIDEO_AUTO_SAVED,Recording limit reached. Video saved.,Opnamelimiet bereikt. Video opgeslagen.
 VIDEO_ERROR_DISPLAY,Video capture requires an active game display.,Video-opname vereist een actief spelscherm.
 VIDEO_ERROR_ENCODER,FFmpeg is missing. Video capture is unavailable.,FFmpeg ontbreekt. Video-opname is niet beschikbaar.
+VIDEO_ERROR_ENCODER_EDITOR,FFmpeg is missing. Unzip the encoder package into the repository root.,FFmpeg ontbreekt. Pak het encoderpakket uit in de hoofdmap van de checkout.
 VIDEO_ERROR_CODEC,FFmpeg has no usable H.264 encoder.,FFmpeg heeft geen bruikbare H.264-encoder.
 VIDEO_ERROR_SPACE,Not enough free disk space for video capture.,Onvoldoende vrije schijfruimte voor video-opname.
 VIDEO_ERROR_FOLDER,"Choose a valid, writable folder.","Kies een geldige, beschrijfbare opslagmap."

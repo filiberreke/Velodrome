@@ -22,6 +22,15 @@ MP4-afronding en het verplaatsen naar de definitieve bestandsnaam gebeuren op de
 
 ## Distributie
 
+### Testen vanuit de Godot-editor
+
+- **Windows x64.** Download `Velodrome-Godot-FFmpeg-Windows-x64` bij een geslaagde Windows-build van `feature/video-capture`. Pak de zip uit in de hoofdmap van de checkout, naast `game` en `packaging`. De encoder komt terecht op `tools/ffmpeg/ffmpeg.exe`. Je kunt ook uit het [eerder gevalideerde Windows-gamepakket](https://github.com/filiberreke/Velodrome/actions/runs/48090145300/artifacts/16182730779) de hele map `video` kopiëren naar `tools/ffmpeg`.
+- **macOS en Linux.** Godot gebruikt een FFmpeg in `tools/ffmpeg/ffmpeg` of op `PATH`. Op macOS vindt de game in de editor ook de gewone Homebrew-locaties in `/opt/homebrew/bin` en `/usr/local/bin`.
+
+Open `game/project.godot`, start het project met F5 en druk tijdens een rit op F3. Een projectlokale encoder vereist geen wijziging aan `PATH`.
+
+### Geëxporteerde game
+
 De Windows- en macOS-gameworkflows bouwen FFmpeg 7.1.5 en statisch gekoppeld x264 vanaf vastgelegde bronversies via `packaging/video/build-ffmpeg.sh`. Windows levert `video/ffmpeg.exe` naast de game. macOS levert een universele encoder in `Contents/Resources/video`, met macOS 10.13 als minimale buildtarget voor Intel en macOS 11 voor Apple Silicon. De bestaande bridge-bundels nemen het game-artifact als geheel over. Zij houden hun eigen bridge- en launcherlogica. Een ontwikkelcheckout of andere desktop-export kan ook een FFmpeg op het lokale `PATH` gebruiken. Zonder bruikbare encoder geeft de game feedback en blijft de sessie speelbaar.
 
 FFmpeg wordt hier met `--enable-gpl` gebouwd wegens libx264. De verpakking bevat de licentieteksten, exacte bronarchieven en het buildscript naast de aparte encoder. De build gebruikt geen `--enable-nonfree`. Codecpatenten en eventuele licentieverplichtingen voor H.264-distributie staan los van de opensourcelicenties. De applicatie-, hardware- en codeccompatibiliteit van de distributiepakketten moet op Windows en op beide ondersteunde macOS-architecturen worden gecontroleerd. De kwetsbaarheid van softwarematige readback bij hoge renderresoluties blijft ook daar relevant.

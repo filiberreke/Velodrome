@@ -50,13 +50,22 @@ func finish(count: int) -> void:
 	lock.unlock()
 
 static func executable() -> String:
-	var name := "ffmpeg.exe" if OS.get_name() == "Windows" else "ffmpeg"
+	var platform := OS.get_name()
+	var name := "ffmpeg.exe" if platform == "Windows" else "ffmpeg"
 	var directory := OS.get_executable_path().get_base_dir()
-	var directories := [directory.path_join("video"), directory.path_join("../Resources/video")]
-	var delimiter := ";" if OS.get_name() == "Windows" else ":"
+	var directories := PackedStringArray()
+	var editor := OS.has_feature("editor")
+	if editor:
+		directories.append(ProjectSettings.globalize_path("res://../tools/ffmpeg").simplify_path())
+	directories.append(directory.path_join("video"))
+	directories.append(directory.path_join("../Resources/video"))
+	var delimiter := ";" if platform == "Windows" else ":"
 	directories.append_array(OS.get_environment("PATH").split(delimiter, false))
+	if editor and platform == "macOS":
+		# Godot launched from Finder may not inherit the shell's Homebrew PATH.
+		directories.append_array(PackedStringArray(["/opt/homebrew/bin", "/usr/local/bin"]))
 	for folder in directories:
-		var candidate: String = folder.path_join(name)
+		var candidate := folder.strip_edges().trim_prefix('"').trim_suffix('"').path_join(name)
 		if candidate.is_absolute_path() and FileAccess.file_exists(candidate):
 			return candidate.simplify_path()
 	return ""

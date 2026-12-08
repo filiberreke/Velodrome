@@ -3,6 +3,7 @@ extends SceneTree
 const Mapping := preload("res://ride_mapping.gd")
 const Keyboard := preload("res://keyboard_mapping.gd")
 const Capture := preload("res://video/video_capture.gd")
+const Encoder := preload("res://video/video_encoder.gd")
 const Catalog := preload("res://omnium/omnium_catalog.gd")
 var failures: Array[String] = []
 
@@ -294,10 +295,11 @@ func check_failures(output: String) -> void:
 	if OS.get_name() == "Linux" and OS.has_feature("editor"):
 		var previous_path := OS.get_environment("PATH")
 		OS.set_environment("PATH", "")
-		recorder.folder = output
-		recorder.start(root, "missing-encoder", "Test", "Error")
-		var saved := await wait_saved(recorder)
+		if Encoder.executable().is_empty():
+			recorder.folder = output
+			recorder.start(root, "missing-encoder", "Test", "Error")
+			var saved := await wait_saved(recorder)
+			check(not saved and recorder.last_error == "VIDEO_ERROR_ENCODER", "Missing encoder fails gracefully")
 		OS.set_environment("PATH", previous_path)
-		check(not saved and recorder.last_error == "VIDEO_ERROR_ENCODER", "Missing encoder fails gracefully")
 	check(recorder.target == null and recorder.worker == null and recorder.thread == null, "Failure clears the render and worker state")
 	recorder.free()

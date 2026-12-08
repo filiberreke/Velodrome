@@ -38,3 +38,6 @@ dist/
 
 # Isolated local Godot test settings, logs and captures
 /.test-user/
+
+# Portable FFmpeg for local Godot playtests
+/tools/ffmpeg/

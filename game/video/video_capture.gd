@@ -228,6 +228,8 @@ func _collect() -> void:
 		saved.emit(group)
 	else:
 		status = last_error
+		if last_error == "VIDEO_ERROR_ENCODER" and OS.has_feature("editor"):
+			status = "VIDEO_ERROR_ENCODER_EDITOR"
 	changed.emit()
 
 func _exit_tree() -> void:
