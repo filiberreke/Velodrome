@@ -92,15 +92,17 @@ func refresh() -> void:
 		var key := Button.new()
 		key.text = mapping.caption(context(), action)
 		key.custom_minimum_size = Vector2(240, 42)
-		key.pressed.connect(func():
-			capture_context = context()
-			capture_action = action
-			status.text = String(TranslationServer.translate("KEYBOARD_SETTINGS_PRESS_A_KEY_FOR")) + TranslationServer.translate(Mapping.ACTIONS[capture_context][action]))
+		key.pressed.connect(begin_capture.bind(context(), action))
 		row.add_child(key)
 		var clear := Button.new()
 		clear.text = "KEYBOARD_SETTINGS_UNASSIGN"
 		clear.pressed.connect(func(): store(context(), action, 0))
 		row.add_child(clear)
+
+func begin_capture(scope: String, action: String) -> void:
+	capture_context = scope
+	capture_action = action
+	status.text = String(TranslationServer.translate("KEYBOARD_SETTINGS_PRESS_A_KEY_FOR")) + TranslationServer.translate(Mapping.ACTIONS[scope][action])
 
 func cancel_capture() -> void:
 	capture_action = ""

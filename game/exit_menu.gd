@@ -14,6 +14,8 @@ var confirming_leave := false
 var quitting_application := false
 var returning_to_menu := false
 var resume_race_after_quit := false
+var video_results: PanelContainer
+var video_session := ""
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -56,6 +58,11 @@ func setup(owner_game: Node) -> void:
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.add_theme_color_override("font_color", MenuStyle.MUTED)
 	box.add_child(detail)
+	video_results = preload("res://video/video_clip_list.gd").new()
+	video_results.custom_minimum_size.x = 620
+	box.add_child(video_results)
+	game.video.saved.connect(func(session):
+		if session == video_session: video_results.show_clips(game.video.clips[session]))
 	resume_button = Button.new()
 	resume_button.custom_minimum_size.y = 60
 	MenuStyle.primary(resume_button)
@@ -69,7 +76,7 @@ func setup(owner_game: Node) -> void:
 	stop_race_button = Button.new()
 	stop_race_button.text = "EXIT_STOP_RACE"
 	stop_race_button.custom_minimum_size.y = 60
-	stop_race_button.pressed.connect(func(): game._reset())
+	stop_race_button.pressed.connect(func(): game.leave_race_with_videos())
 	box.add_child(stop_race_button)
 	leave_button = Button.new()
 	leave_button.custom_minimum_size.y = 60
@@ -96,9 +103,13 @@ func show_pause() -> void:
 
 func hide_pause() -> void:
 	resume_race_after_quit = false
+	video_session = ""
+	video_results.hide()
 	returning_to_menu = false
 	quitting_application = false
 	backdrop.hide()
+	detail.show()
+	leave_button.show()
 	confirming_leave = false
 	resume_button.release_focus()
 	leave_button.release_focus()
@@ -113,6 +124,7 @@ func cancel_or_resume() -> void:
 	else: game._resume_race()
 
 func show_quit() -> void:
+	game.video.stop()
 	var race_in_progress: bool = not game.finished and game.start_state not in ["SETUP", "INTRO"]
 	resume_race_after_quit = race_in_progress and not game.race_paused
 	if resume_race_after_quit: game._pause_race(false)
@@ -134,7 +146,7 @@ func _leave_pressed() -> void:
 		game._quit_application()
 		return
 	if confirming_leave:
-		game._reset()
+		game.leave_race_with_videos()
 		return
 	confirming_leave = true
 	settings_button.hide()
@@ -157,3 +169,13 @@ func show_results_leave() -> void:
 	backdrop.show()
 	exit_button.hide()
 	resume_button.grab_focus()
+
+
+func show_video_results(session: String) -> void:
+	show_results_leave()
+	video_session = session
+	heading.text = "VIDEO_RACE_STOPPED"
+	detail.hide()
+	leave_button.hide()
+	resume_button.text = "SETTINGS_CLOSE"
+	video_results.show_clips(game.video.clips.get(session, []))

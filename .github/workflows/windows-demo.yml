@@ -35,7 +35,7 @@ jobs:
           PY
 
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y unzip zip
+        run: sudo apt-get update && sudo apt-get install -y unzip zip gcc-mingw-w64-x86-64 nasm pkg-config
 
       - name: Install Godot and matching export templates
         shell: bash
@@ -151,6 +151,10 @@ jobs:
             exit 1
           fi
 
+      - name: Build and include H.264 encoder and corresponding sources
+        shell: bash
+        run: packaging/video/build-ffmpeg.sh windows "$GITHUB_WORKSPACE/build/video"
+
       - name: Prepare build files and safe configuration templates
         shell: bash
         run: |
@@ -194,6 +198,12 @@ jobs:
         run: |
           & ./source/packaging/windows-demo/tests/test-config.ps1
           & ./build/Initialize-Config.ps1
+
+      - name: Verify the bundled software encoder
+        shell: pwsh
+        run: |
+          & ./build/video/ffmpeg.exe -hide_banner -loglevel error -f lavfi -i color=size=1280x720 -frames:v 1 -c:v libx264 -f mp4 "$env:RUNNER_TEMP/encoder.mp4"
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled FFmpeg could not encode H.264.' }
 
       - name: Run exported executable headlessly and verify startup logs
         shell: pwsh

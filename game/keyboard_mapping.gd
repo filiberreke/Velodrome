@@ -2,12 +2,12 @@ extends RefCounted
 ## Keyboard profiles are independent of the physical Ride mapping.
 const PATH := "user://keyboard_mapping.json"
 const BASE_ACTIONS := {
-	"global": {"settings":"INPUT_TOGGLE_SETTINGS"},
+	"global": {"settings":"INPUT_TOGGLE_SETTINGS", "video_capture":"VIDEO_ACTION"},
 	"menu": {"up":"INPUT_UP", "down":"INPUT_DOWN", "left":"INPUT_LEFT", "right":"INPUT_RIGHT", "accept":"CONTROLLER_SETTINGS_CONFIRM", "back":"COMMON_BACK"},
 	"race": {"shift_up":"INPUT_SHIFT_UP", "shift_down":"INPUT_SHIFT_DOWN", "steer_left":"INPUT_STEER_LEFT", "steer_right":"INPUT_STEER_RIGHT", "camera_next":"INPUT_NEXT_CAMERA", "camera_previous":"INPUT_PREVIOUS_CAMERA", "look_back":"INPUT_LOOK_BACK_HOLD", "rider_info":"INPUT_RIDER_INFO", "pause":"INPUT_PAUSE_OR_STOP", "power_up":"INPUT_SIM_POWER_UP", "power_down":"INPUT_SIM_POWER_DOWN", "boost":"INPUT_SIM_SPRINT", "tempo_up":"INPUT_DERNY_FASTER", "tempo_down":"INPUT_DERNY_SLOWER", "record":"INPUT_SAVE_RECORDING", "restart":"INPUT_RESTART_RETURN", "developer":"INPUT_SHOW_DIAGNOSTICS"}
 }
 const BASE_KEYS := {
-	"global": {"settings":KEY_F10},
+	"global": {"settings":KEY_F10, "video_capture":KEY_F3},
 	"menu": {"up":KEY_UP,"down":KEY_DOWN,"left":KEY_LEFT,"right":KEY_RIGHT,"accept":KEY_ENTER,"back":KEY_ESCAPE},
 	"race": {"shift_up":KEY_UP,"shift_down":KEY_DOWN,"steer_left":KEY_A,"steer_right":KEY_D,"camera_next":KEY_C,"camera_previous":KEY_Q,"look_back":KEY_B,"rider_info":KEY_V,"pause":KEY_ESCAPE,"power_up":KEY_EQUAL,"power_down":KEY_MINUS,"boost":KEY_SPACE,"tempo_up":KEY_RIGHT,"tempo_down":KEY_LEFT,"record":KEY_P,"restart":KEY_R,"developer":KEY_X}
 }
@@ -56,7 +56,10 @@ func validate(data: Variant) -> String:
 			if typeof(key) not in [TYPE_INT,TYPE_FLOAT] or float(key) != floor(float(key)) or key < 0 or key > 0x7fffffff: return "Ongeldige toets"
 			if key == 0: continue
 			if used.has(int(key)): return String(TranslationServer.translate("KEYBOARD_KEY_ALREADY_USED")) + TranslationServer.translate(ACTIONS[context][used[int(key)]])
-			if context != "global" and data.global.values().has(key): return String(TranslationServer.translate("KEYBOARD_KEY_USED_BY_SETTINGS"))
+			if context != "global":
+				for global_key in data.global.values():
+					if typeof(global_key) in [TYPE_INT, TYPE_FLOAT] and int(global_key) == int(key):
+						return String(TranslationServer.translate("KEYBOARD_KEY_USED_BY_SETTINGS"))
 			used[int(key)] = action
 	return ""
 
@@ -117,6 +120,16 @@ func load_settings(path: String = PATH) -> void:
 	var parser := JSON.new()
 	var parsed := parser.parse(FileAccess.get_file_as_string(path))
 	var data: Variant = parser.data if parsed == OK else null
+	if data is Dictionary and data.get("version") == 1 and data.get("profiles") is Dictionary:
+		var global: Variant = data.profiles.get("global")
+		if global is Dictionary and not global.has("video_capture"):
+			var default_key := KEY_F3
+			for profile in data.profiles.values():
+				if not profile is Dictionary: continue
+				for key in profile.values():
+					if typeof(key) in [TYPE_INT, TYPE_FLOAT] and int(key) == KEY_F3:
+						default_key = 0
+			global["video_capture"] = default_key
 	if data is Dictionary and data.get("version") == 1 and data.get("enabled") is bool and validate(data.get("profiles")).is_empty():
 		profiles = data.profiles
 		enabled = data.enabled

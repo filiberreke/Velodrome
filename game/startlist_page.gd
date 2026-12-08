@@ -139,7 +139,7 @@ func open_picker(slot: int) -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 30
 	picker.layer = overlay
-	get_tree().root.add_child(overlay)
+	get_viewport().add_child(overlay)
 	overlay.tree_exited.connect(func() -> void: active_picker = null; start_button.grab_focus.call_deferred())
 	picker.selected.connect(func(entry: Dictionary) -> void: replace_opponent(slot, entry))
 	overlay.add_child(picker)

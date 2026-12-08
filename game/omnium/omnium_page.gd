@@ -190,7 +190,7 @@ func open_picker(slot: int) -> void:
 	picker.entries = draft.catalog.candidates(draft.riders, "mixed", slot)
 	picker_layer = CanvasLayer.new(); picker_layer.layer = 30
 	picker.layer = picker_layer
-	get_tree().root.add_child(picker_layer)
+	get_viewport().add_child(picker_layer)
 	picker.selected.connect(func(entry):
 		if slot < 0: draft.add(entry)
 		else: draft.replace(slot, entry)

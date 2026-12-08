@@ -1523,7 +1523,7 @@ RONDE %s   •   SPLIT %s"
 "STRAVA_RANK","Result: %d/%d","Uitslag: %d/%d"
 "ARENA_YOUR_TEAM","YOUR TEAM","JOUW PLOEG"
 "KEYBOARD_KEY_ALREADY_USED","Key already assigned to ","Toets al gebruikt voor "
-"KEYBOARD_KEY_USED_BY_SETTINGS","Key already assigned to Settings","Toets al gebruikt voor Instellingen"
+"KEYBOARD_KEY_USED_BY_SETTINGS","Key already assigned to a global shortcut","Toets al gebruikt voor een algemene sneltoets"
 "OMNIUM_CLOCK_MOVED_BACK","The system clock moved backwards.","De systeemklok is achteruit versprongen."
 "OMNIUM_FOLDER_UNAVAILABLE","Omnium folder unavailable","Omniummap niet beschikbaar"
 "OMNIUM_SAVE_FAILED","Could not save the omnium","Omnium kon niet worden opgeslagen"
@@ -1776,3 +1776,36 @@ Je activiteiten en exports blijven bewaard."
 ACTIVITY_UPLOAD_QUEUED,Queued for Strava upload…,Klaar voor upload naar Strava…
 "FLYING_LAP_HAND_SLING","Hand-sling","Handwissel"
 "FLYING_LAP_EXCHANGE_SCORE","Hand-sling %d/100","Handwissel %d/100"
+VIDEO_SETTINGS,Video capture,Video-opnames
+VIDEO_ACTION,Start/stop video capture,Video-opname starten/stoppen
+VIDEO_RIDE_MAPPING,Zwift Ride button,Zwift Ride-knop
+VIDEO_FOLDER,Save location,Opslaglocatie
+VIDEO_BROWSE,Choose folder,Map kiezen
+VIDEO_RESOLUTION,Resolution,Resolutie
+VIDEO_FPS,Frames per second,Beelden per seconde
+VIDEO_HUD,Record HUD,HUD opnemen
+VIDEO_SOUND,Record game audio,Spelgeluid opnemen
+VIDEO_MAX_DURATION,Maximum clip length: 60 seconds,Maximale opnameduur: 60 seconden
+VIDEO_RECORD,● Record,● Opnemen
+VIDEO_STOP,■ Stop,■ Stoppen
+VIDEO_INDICATOR,● REC %02d:%02d / 01:00,● REC %02d:%02d / 01:00
+VIDEO_STARTING,Preparing video capture…,Video-opname voorbereiden…
+VIDEO_STOPPED,Recording stopped. Saving video…,Opname gestopt. Video wordt opgeslagen…
+VIDEO_AUTO_STOPPED,Recording limit reached. Saving video…,Opnamelimiet bereikt. Video wordt opgeslagen…
+VIDEO_SAVED,Video saved,Video opgeslagen
+VIDEO_AUTO_SAVED,Recording limit reached. Video saved.,Opnamelimiet bereikt. Video opgeslagen.
+VIDEO_ERROR_DISPLAY,Video capture requires an active game display.,Video-opname vereist een actief spelscherm.
+VIDEO_ERROR_ENCODER,FFmpeg is missing. Video capture is unavailable.,FFmpeg ontbreekt. Video-opname is niet beschikbaar.
+VIDEO_ERROR_CODEC,FFmpeg has no usable H.264 encoder.,FFmpeg heeft geen bruikbare H.264-encoder.
+VIDEO_ERROR_SPACE,Not enough free disk space for video capture.,Onvoldoende vrije schijfruimte voor video-opname.
+VIDEO_ERROR_FOLDER,"Choose a valid, writable folder.","Kies een geldige, beschrijfbare opslagmap."
+VIDEO_ERROR_SETTINGS,Could not save video capture settings.,Instellingen voor video-opname konden niet worden opgeslagen.
+VIDEO_ERROR_EMPTY,Recording stopped before the first frame was available.,Opname gestopt voordat het eerste beeld beschikbaar was.
+VIDEO_ERROR_ENCODE,The video could not be saved.,De video kon niet worden opgeslagen.
+VIDEO_AUDIO_WARNING,Video saved without game audio.,Video opgeslagen zonder spelgeluid.
+VIDEO_CLIPS,Recorded videos,Opgenomen video’s
+VIDEO_CLIP_TITLE,%s · %.2f s,%s · %.2f s
+VIDEO_OPEN,Open video,Video openen
+VIDEO_OPEN_FOLDER,Open folder,Map openen
+VIDEO_ERROR_OPEN,Could not open the file or folder.,Openen is mislukt.
+VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd

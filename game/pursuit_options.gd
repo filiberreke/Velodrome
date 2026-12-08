@@ -155,7 +155,7 @@ func open_picker() -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 30
 	picker.layer = overlay
-	get_tree().root.add_child(overlay)
+	get_viewport().add_child(overlay)
 	overlay.tree_exited.connect(func(): active_picker = null)
 	overlay.add_child(picker)
 	picker.selected.connect(func(entry: Dictionary):
