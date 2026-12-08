@@ -4,6 +4,8 @@ extends RefCounted
 const CAPACITY := 2
 const MAX_AUDIO_BYTES := 512 * 1024
 const IO_TIMEOUT_MS := 8000
+const HARDWARE_PROBE_TIMEOUT_MS := 2500
+const SOFTWARE_PROBE_TIMEOUT_MS := 10000
 var lock := Mutex.new()
 var wake := Semaphore.new()
 var frames: Array = []
@@ -13,6 +15,7 @@ var finish_deadline := 0
 var available := false
 var readback_count := 0
 var pid := -1
+var process_pipes: Dictionary
 var server: TCPServer
 var peer: StreamPeerTCP
 var stage := ""
@@ -118,7 +121,7 @@ func _run() -> Dictionary:
 		"-framerate", str(fps), "-i", "tcp://127.0.0.1:%d?timeout=8000000" % port])
 	args.append_array(_codec_args(encoder))
 	args.append_array(["-an", "-movflags", "+faststart", silent])
-	pid = OS.create_process(ffmpeg, args)
+	_start_process(ffmpeg, args)
 	var until := Time.get_ticks_msec() + IO_TIMEOUT_MS
 	while pid > 0 and OS.is_process_running(pid) and not server.is_connection_available():
 		if Time.get_ticks_msec() >= until: return {"error": "VIDEO_ERROR_ENCODE"}
@@ -164,7 +167,7 @@ func _run() -> Dictionary:
 			written += 1
 		break
 	peer.disconnect_from_host()
-	if not _wait_for_exit(IO_TIMEOUT_MS) or not FileAccess.file_exists(silent):
+	if not _wait_for_exit(IO_TIMEOUT_MS, "%s finalization" % encoder) or not FileAccess.file_exists(silent):
 		return _encoding_error(directory)
 	var output := silent
 	if wav != null:
@@ -175,8 +178,8 @@ func _run() -> Dictionary:
 			mix.append_array(["-i", silent, "-i", stage.path_join("audio.wav"), "-map", "0:v:0", "-map", "1:a:0",
 				"-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-af", "apad", "-t",
 				"%.6f" % (float(written) / fps), "-movflags", "+faststart", mixed])
-			pid = OS.create_process(ffmpeg, mix)
-			if _wait_for_exit(IO_TIMEOUT_MS) and FileAccess.file_exists(mixed):
+			_start_process(ffmpeg, mix)
+			if _wait_for_exit(IO_TIMEOUT_MS, "AAC mux") and FileAccess.file_exists(mixed):
 				output = mixed
 			else:
 				_terminate()
@@ -216,7 +219,7 @@ func _codec_args(encoder: String) -> PackedStringArray:
 		args.append_array(["-b:v", "10M" if size.y == 1080 else "6M"])
 	return args
 
-func _choose_encoder(ffmpeg: String) -> String:
+func _encoder_candidates() -> Array[String]:
 	var candidates: Array[String] = []
 	var vendor: String = options.vendor.to_lower()
 	if OS.get_name() == "macOS":
@@ -230,15 +233,24 @@ func _choose_encoder(ffmpeg: String) -> String:
 		if "nvidia" in vendor: candidates.append("h264_nvenc")
 		if DirAccess.dir_exists_absolute("/dev/dri") and DirAccess.get_files_at("/dev/dri").has("renderD128"): candidates.append("h264_vaapi")
 	candidates.append("libx264")
-	for encoder in candidates:
+	return candidates
+
+func _choose_encoder(ffmpeg: String) -> String:
+	var sample := stage.path_join("encoder-probe.mp4")
+	for encoder in _encoder_candidates():
 		if _stopped_before_start(): break
 		var args := _base_args()
-		args.append_array(["-f", "lavfi", "-i", "color=c=black:s=%dx%d:r=%d" % [size.x, size.y, fps], "-frames:v", "1"])
+		args.append_array(["-f", "lavfi", "-i", "color=c=black:s=%dx%d:r=%d,format=rgba" % [size.x, size.y, fps],
+			"-frames:v", "1"])
 		args.append_array(_codec_args(encoder))
-		args.append_array(["-f", "null", "-"])
-		pid = OS.create_process(ffmpeg, args)
-		if _wait_for_exit(2500): return encoder
+		args.append_array(["-an", sample])
+		var timeout := SOFTWARE_PROBE_TIMEOUT_MS if encoder == "libx264" else HARDWARE_PROBE_TIMEOUT_MS
+		_start_process(ffmpeg, args)
+		var encoded := _wait_for_exit(timeout, "%s probe" % encoder)
 		_terminate()
+		if FileAccess.file_exists(sample):
+			DirAccess.remove_absolute(sample)
+			if encoded: return encoder
 	return ""
 
 func _send(bytes: PackedByteArray) -> bool:
@@ -260,19 +272,35 @@ func _send(bytes: PackedByteArray) -> bool:
 			OS.delay_msec(2)
 	return true
 
-func _wait_for_exit(timeout_ms: int) -> bool:
-	if pid <= 0: return false
+func _start_process(ffmpeg: String, args: PackedStringArray) -> void:
+	# GUI exports on Windows have no console. Supply the child with standard
+	# handles and retain its error output for the Godot log.
+	process_pipes = OS.execute_with_pipe(ffmpeg, args, false)
+	pid = int(process_pipes.get("pid", -1))
+
+func _wait_for_exit(timeout_ms: int, step: String) -> bool:
+	if pid <= 0:
+		push_warning("Video capture: FFmpeg could not start (%s)." % step)
+		return false
 	var until := Time.get_ticks_msec() + timeout_ms
 	while OS.is_process_running(pid):
-		if Time.get_ticks_msec() >= until: return false
+		if Time.get_ticks_msec() >= until:
+			push_warning("Video capture: FFmpeg timed out after %d ms (%s)." % [timeout_ms, step])
+			return false
 		OS.delay_msec(5)
 	var code := OS.get_process_exit_code(pid)
+	if code != 0:
+		var stderr: FileAccess = process_pipes.get("stderr")
+		var detail := stderr.get_buffer(4096).get_string_from_utf8().strip_edges() if stderr != null else ""
+		push_warning("Video capture: FFmpeg exit %d (%s). %s" % [code, step, detail])
 	pid = -1
+	process_pipes.clear()
 	return code == 0
 
 func _terminate() -> void:
 	if pid > 0 and OS.is_process_running(pid): OS.kill(pid)
 	pid = -1
+	process_pipes.clear()
 
 func _open_audio() -> void:
 	wav = FileAccess.open(stage.path_join("audio.wav"), FileAccess.WRITE)

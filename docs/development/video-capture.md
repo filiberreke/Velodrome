@@ -35,6 +35,8 @@ De Windows- en macOS-gameworkflows bouwen FFmpeg 7.1.5 en statisch gekoppeld x26
 
 FFmpeg wordt hier met `--enable-gpl` gebouwd wegens libx264. De verpakking bevat de licentieteksten, exacte bronarchieven en het buildscript naast de aparte encoder. De build gebruikt geen `--enable-nonfree`. Codecpatenten en eventuele licentieverplichtingen voor H.264-distributie staan los van de opensourcelicenties. De applicatie-, hardware- en codeccompatibiliteit van de distributiepakketten moet op Windows en op beide ondersteunde macOS-architecturen worden gecontroleerd. De kwetsbaarheid van softwarematige readback bij hoge renderresoluties blijft ook daar relevant.
 
+De encoderproef maakt een korte MP4 met dezelfde invoerindeling als een opname. Godot logt time-outs en de foutuitvoer van FFmpeg per geteste encoder. Op Windows staat het logboek standaard in `%APPDATA%\Godot\app_userdata\Velodrome 250 - Sprint Beta\logs\godot.log`. De Windows-workflow voert ook de Godot-encoderworker uit met een geforceerde hardwarefout en controleert of de softwarefallback een decodeerbare MP4 met geluid oplevert.
+
 ## Testprotocol
 
 `game/tests/benchmark_video_capture.gd` draait uitsluitend met een actieve renderer en geïsoleerde gebruikersinstellingen. De nulmeting gebruikt de code van `fd607fd72e431d01c78b9dca51af1bf32a9b5e31`. Kopieer het benchmarkscript naar `game/tests` in een aparte checkout van die commit om de nulmeting later te herhalen.

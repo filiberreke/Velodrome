@@ -190,7 +190,11 @@ jobs:
       - name: Check out packaging tests
         uses: actions/checkout@v4
         with:
-          sparse-checkout: packaging/windows-demo
+          sparse-checkout: |
+            packaging/windows-demo
+            game/video/video_encoder.gd
+            game/tests/test_video_encoder.gd
+          sparse-checkout-cone-mode: false
           path: source
 
       - name: Verify configuration preservation and initialize smoke-test configs
@@ -204,6 +208,24 @@ jobs:
         run: |
           & ./build/video/ffmpeg.exe -hide_banner -loglevel error -f lavfi -i color=size=1280x720 -frames:v 1 -c:v libx264 -f mp4 "$env:RUNNER_TEMP/encoder.mp4"
           if ($LASTEXITCODE -ne 0) { throw 'Bundled FFmpeg could not encode H.264.' }
+
+      - name: Verify capture and MP4 finalization from Godot on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $testRoot = Join-Path $env:RUNNER_TEMP 'Godot video capture'
+          $project = Join-Path $testRoot 'project'
+          New-Item -ItemType Directory -Force "$project/video","$project/tests" | Out-Null
+          Set-Content -Encoding ascii "$project/project.godot" 'config_version=5'
+          Copy-Item source/game/video/video_encoder.gd "$project/video/"
+          Copy-Item source/game/tests/test_video_encoder.gd "$project/tests/"
+          $download = "$testRoot/godot.zip"
+          curl.exe -fsSL --retry 3 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip' -o $download
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Windows Godot.' }
+          Expand-Archive -LiteralPath $download -DestinationPath $testRoot
+          Copy-Item build/video "$testRoot/video" -Recurse
+          & "$testRoot/Godot_v4.7.2-stable_win64_console.exe" --headless --path $project --script res://tests/test_video_encoder.gd
+          if ($LASTEXITCODE -ne 0) { throw 'Godot could not capture and finalize a Windows MP4.' }
 
       - name: Run exported executable headlessly and verify startup logs
         shell: pwsh
