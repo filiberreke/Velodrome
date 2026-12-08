@@ -1,0 +1,19 @@
+{
+  "client_id": "https://velodrome.wielerpraat.be/oauth-client-metadata.json",
+  "client_name": "Velodrome",
+  "client_uri": "https://velodrome.wielerpraat.be/",
+  "application_type": "native",
+  "redirect_uris": [
+    "be.wielerpraat.velodrome:/callback"
+  ],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true,
+  "scope": "atproto space:be.wielerpraat.velodrome.temp.space.personal?authority=self&skey=self&collection=be.wielerpraat.velodrome.temp.sync.operation&collection=be.wielerpraat.velodrome.temp.sync.tombstone&collection=be.wielerpraat.velodrome.temp.activity.ride&collection=be.wielerpraat.velodrome.temp.activity.file&action=read_self&action=create&manage=create blob:application/octet-stream"
+}
