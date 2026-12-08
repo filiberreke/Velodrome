@@ -5,14 +5,14 @@ const Exchange := preload("res://madison_exchange.gd")
 const RECEIVER_LANE := 3.58
 const GIVER_LANE := 2.38
 const GRAB_BEFORE_EXIT_M := 18.0
-const EXCHANGE_APPROACH_M := 38.0
+const EXCHANGE_APPROACH_M := 60.0
 const WHEEL_GAP_M := 2.0 # Room for both bikes while staying close in the draft.
 const RELEASE_AFTER_EXIT_M := 12.0
 const RELEASE_CUE_M := 3.0
 const MIN_HOLD_BEFORE_EXIT_M := 7.0
-const MOVE_OUT_BEFORE_GRAB_M := 16.0
-const CLOSING_SPEED_MPS := 1.3
-const RECEIVER_PASS_GAP_M := 1.8
+const ALONGSIDE_BEFORE_GRAB_M := 31.0
+const ALONGSIDE_GAP_M := -0.42
+const LAST_GRAB_GAP_M := 0.10
 const RECEIVER_RELEASE_LEAD_M := 0.40
 const SLING_ENERGY_FRACTION := 0.20
 
@@ -87,7 +87,7 @@ func prepare(race: Node3D) -> void:
 	rider.set_meta("appearance_profile", player.get_meta("appearance_profile", player.get_meta("rider_index", 0)))
 	game.PlayerAppearance.prepare_rider(rider, game.player_appearance.resolve(game.get_player_appearance_base()))
 	leadout.add_child(rider)
-	game.add_child(leadout)
+	game.add_child(game.InterpolationGuard.interpolate(leadout))
 	leadout.hide()
 	bikes.assign([leadout, game.bikes[0]])
 	animation = preload("res://madison_animation.gd").new()
@@ -150,7 +150,8 @@ func step(dt: float) -> void:
 	var player_power: float = game._pc_power(dt)
 	if handoff_done:
 		_advance_rider(1, game.LANES[game.player_lane], player_power, dt)
-		_advance_rider(0, 6.58, 0.0, dt)
+		# The receiver is outside. Let the lead-out peel away to the inside.
+		_advance_rider(0, game.LANES[0], 0.0, dt)
 		if madison.active: madison.step(self, dt)
 	else:
 		_update_draft()
@@ -162,11 +163,11 @@ func step(dt: float) -> void:
 		if exchange_approach_started() and approach_lane < 0.0:
 			approach_lane = lane_offsets[0]
 		var previous_leader := distances[0]
-		var move_out := smoothstep(grab_m - EXCHANGE_APPROACH_M, grab_m - MOVE_OUT_BEFORE_GRAB_M, previous_leader)
+		var move_out := _move_out_progress(previous_leader)
 		var leader_lane: float = lerpf(approach_lane, GIVER_LANE, move_out) if approach_lane >= 0.0 else game.LANES[game.player_lane]
 		_advance_rider(0, leader_lane, leader_power_w, dt)
 		_position_receiver(dt, move_out, previous_leader)
-		if approach_lane >= 0.0:
+		if move_out >= 1.0:
 			_update_exchange(dt)
 		if not handoff_done and distances[0] >= bend_exit_m + RELEASE_AFTER_EXIT_M:
 			madison.cancel(TranslationServer.translate("MADISON_MISSED_GRAB"))
@@ -211,19 +212,26 @@ func _advance_rider(index: int, target: float, power: float, dt: float) -> void:
 	speeds[index] = float(result.speed)
 	distances[index] += float(result.step)
 
+func _move_out_progress(progress: float) -> float:
+	return smoothstep(grab_m - EXCHANGE_APPROACH_M, grab_m - ALONGSIDE_BEFORE_GRAB_M, progress)
+
 func _position_receiver(dt: float, move_out: float, previous_leader: float) -> void:
 	var progress := distances[0]
 	var previous := distances[1]
 	var gap: float
 	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
-		# Draw ahead through the hand-sling without losing contact or jumping.
-		var hold_progress := clampf(inverse_lerp(sling_start_m, bend_exit_m + RELEASE_AFTER_EXIT_M, progress), 0.0, 1.0)
+		# Continue to move forward beside the lead-out while holding hands.
+		var hold_progress := smoothstep(sling_start_m, bend_exit_m + RELEASE_AFTER_EXIT_M, progress)
 		gap = lerpf(contact_gap_m, RECEIVER_RELEASE_LEAD_M, hold_progress)
 	else:
-		var step_m := progress - previous_leader
-		var pull_up := smoothstep(0.35, 0.75, move_out)
-		var gain := minf(CLOSING_SPEED_MPS * dt, step_m * 0.20) * pull_up
-		gap = minf(RECEIVER_PASS_GAP_M, previous - previous_leader + gain)
+		# Move out from the wheel, then creep forward within reach. This keeps
+		# the grab window open while both bikes travel through the final bend.
+		var pull_up := smoothstep(0.10, 1.0, move_out)
+		var alongside := smoothstep(grab_m - ALONGSIDE_BEFORE_GRAB_M, bend_exit_m - MIN_HOLD_BEFORE_EXIT_M, progress)
+		gap = lerpf(-WHEEL_GAP_M, ALONGSIDE_GAP_M, pull_up)
+		gap += (LAST_GRAB_GAP_M - ALONGSIDE_GAP_M) * alongside
+		# A cancelled grab must not pull the receiver back into formation.
+		gap = maxf(gap, previous - previous_leader)
 	lane_offsets[1] = lerpf(approach_lane, RECEIVER_LANE, move_out) if approach_lane >= 0.0 else lane_offsets[0]
 	distances[1] = progress + gap
 	var metric: float = game._path_metric(previous, lane_offsets[1])

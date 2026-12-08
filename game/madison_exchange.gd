@@ -150,13 +150,11 @@ func speed_guidance(game) -> Dictionary:
 	var reason := ""
 	if game.speeds[g]*3.6 > giver_max_kmh:
 		reason = String(TranslationServer.translate("MADISON_GIVER_TOO_FAST")) % [game.speeds[g]*3.6,giver_max_kmh] if g == 0 else String(TranslationServer.translate("MADISON_TEAMMATE_GIVER_TOO_FAST")) % giver_max_kmh
-	elif receiver_approaches_from_behind:
-		if -difference <= minimum_closing_mps:
-			reason = String(TranslationServer.translate("FLYING_LAP_RECEIVER_MUST_BE_FASTER"))
-	elif game.speeds[r]*3.6 < minimum_kmh:
-		reason = String(TranslationServer.translate("MADISON_RECEIVER_TOO_SLOW")) % [game.speeds[r]*3.6,minimum_kmh,game.speeds[g]*3.6] if r == 0 else String(TranslationServer.translate("MADISON_TEAMMATE_RECEIVER_TOO_SLOW")) % [game.speeds[r]*3.6,minimum_kmh]
-	elif difference <= minimum_closing_mps:
-		reason = String(TranslationServer.translate("MADISON_GIVER_MUST_BE_FASTER")) if g == 0 else String(TranslationServer.translate("MADISON_PLAYER_TOO_FAST"))
+	elif not receiver_approaches_from_behind:
+		if game.speeds[r]*3.6 < minimum_kmh:
+			reason = String(TranslationServer.translate("MADISON_RECEIVER_TOO_SLOW")) % [game.speeds[r]*3.6,minimum_kmh,game.speeds[g]*3.6] if r == 0 else String(TranslationServer.translate("MADISON_TEAMMATE_RECEIVER_TOO_SLOW")) % [game.speeds[r]*3.6,minimum_kmh]
+		elif difference <= minimum_closing_mps:
+			reason = String(TranslationServer.translate("MADISON_GIVER_MUST_BE_FASTER")) if g == 0 else String(TranslationServer.translate("MADISON_PLAYER_TOO_FAST"))
 	return {"valid":reason.is_empty(),"reason":reason,"minimum_kmh":minimum_kmh,"maximum_closing_kmh":maximum_closing*3.6,"giver_max_kmh":giver_max_kmh}
 
 func _gap_interval(offset: Vector3, tangent: Vector3, reach: float) -> Vector2:
@@ -207,7 +205,7 @@ func step(game, dt: float, sling_phase: float = -1.0) -> void:
 		giver = active_rider; receiver = 1 - giver
 		gap = wrapf(game.distances[receiver] - game.distances[giver], -half_lap, half_lap) * approach_sign
 		var closing_speed: float = (game.speeds[giver] - game.speeds[receiver]) * approach_sign
-		if gap >= -1.5 and gap <= approach_distance and closing_speed > minimum_closing_mps:
+		if gap >= -1.5 and gap <= approach_distance and (receiver_approaches_from_behind or closing_speed > minimum_closing_mps):
 			active = true
 			precision = 0.0; efficiency = 0.0; sling_t = 0.0; attempted = false
 			release_reason = ""; failure_reason = ""

@@ -2637,6 +2637,10 @@ func _follow_rider_camera(follow_distance: float, offset: float, dt: float, star
 		target_fov += 4.0
 	camera.global_position = camera.global_position.lerp(desired, clampf(dt * (11.0 if look_back_held else (9.0 if camera_mode == 2 else 5.0)), 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, target_fov, clampf(dt * 3.0, 0.0, 1.0))
+	if race_mode == FLYING_LAP_MODE and flying_lap_with_leadout and start_state == "RUN_UP" and flying_lap_leadout.handoff_done and not look_back_held:
+		# Ease the change in aim when the camera moves from the lead-out to the player.
+		var aim := (target - camera.global_position).normalized()
+		target = camera.global_position + (-camera.global_basis.z).slerp(aim, 1.0 - exp(-12.0 * dt))
 	camera.look_at(target)
 	# Follow the bicycle frame, independently of animated head/bone motion.
 	var follow_ratio: float = 0.08 if look_back_held else (1.0 if camera_mode == 2 else (0.0 if camera_mode == 3 else (0.22 if camera_mode == 0 else 0.12)))

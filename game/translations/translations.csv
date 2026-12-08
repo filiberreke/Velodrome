@@ -1810,5 +1810,4 @@ VIDEO_OPEN,Open video,Video openen
 VIDEO_OPEN_FOLDER,Open folder,Map openen
 VIDEO_ERROR_OPEN,Could not open the file or folder.,Openen is mislukt.
 VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
-"FLYING_LAP_RECEIVER_MUST_BE_FASTER","Your rider is still catching up to the lead-out","Je renner loopt nog in op de lead-out"
 "FLYING_LAP_RECEIVER_OUTSIDE","Your rider needs to be on the outside","Je renner moet aan de buitenkant rijden"
