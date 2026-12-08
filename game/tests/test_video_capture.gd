@@ -179,6 +179,7 @@ func run() -> void:
 		root.add_child(recorder)
 		recorder.folder = output
 		recorder.fps = 25
+		recorder.hud = true # The limit fixture renders a 2D color swatch.
 		recorder.sound = false
 		recorder.start(viewport, "limit", "Test", "Limit")
 		check(await wait_active(recorder), "Limit fixture starts recording")
