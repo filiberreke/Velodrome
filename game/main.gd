@@ -956,7 +956,7 @@ func _begin_riding() -> void:
 	elif race_mode == 3:
 		keirin.begin(self)
 	elif race_mode == FLYING_LAP_MODE:
-		flying_start.begin(self, LAP * roundf(500.0 / LAP))
+		flying_start.begin(self, flying_start.lap_run_up_length(LAP))
 		_capture_flying_lap_boundary()
 	elif race_mode == 7 and time_trial_start_type == "flying":
 		flying_start.begin(self, LAP)

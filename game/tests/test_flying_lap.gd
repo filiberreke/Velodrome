@@ -32,6 +32,7 @@ func run() -> void:
 	test_race("gent", true, false)
 	test_race("gent", true, true, false)
 	test_race("gent", true, true, true, 850.0)
+	test_race("velodrome", true, true, true, 250.0)
 	test_draft()
 	test_sling_timing()
 	await test_menu()
@@ -64,8 +65,15 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 	var approached_from_the_wheel := true
 	var previous_gap := -leadout.WHEEL_GAP_M
 	var kept_moving_forward := true
+	var alongside_peak := 0.0
+	var largest_drop := 0.0
+	var measuring_pace := false
 	while race.start_state == "RUN_UP" and run_up.elapsed < 150.0:
 		if with_leadout and not leadout.handoff_done:
+			measuring_pace = measuring_pace or leadout.madison.can_grab
+			if measuring_pace:
+				alongside_peak = maxf(alongside_peak, leadout.speeds[1])
+				largest_drop = maxf(largest_drop, alongside_peak - leadout.speeds[1])
 			var gap := leadout.distances[1] - leadout.distances[0]
 			kept_moving_forward = kept_moving_forward and gap >= previous_gap - 0.00001
 			previous_gap = gap
@@ -112,6 +120,8 @@ func test_race(venue_id: String, with_leadout: bool, take_exchange: bool, releas
 		check(pressed == take_exchange, "The green grab window allows a 1.5-second reaction at %.0f W on %s" % [watts, venue_id])
 		check(kept_moving_forward, "The receiver never slides back relative to the lead-out during the exchange")
 		if released:
+			if watts == 250.0:
+				check(largest_drop < 0.1, "The player holds their speed before and after the grab at steady 250 W")
 			check(saw_receiver_in_the_wheel and approached_from_the_wheel, "The receiver starts behind and moves alongside once")
 			check(absf(leadout.release_distance - leadout.bend_exit_m) < 0.5 and leadout.madison.efficiency > 0.0, "Releasing at the bend exit transfers speed at " + venue_id)
 			check(leadout.madison.release_reason == "player", "The actual release input triggers the hand-sling")
@@ -266,23 +276,36 @@ func test_menu() -> void:
 	var showed_release_window := false
 	var smooth_approach := true
 	var held_contact := true
+	var grab_gap := 0.0
+	var grab_window := Vector2.ZERO
+	var release_window := Vector2.ZERO
+	var previous_marker := 0.0
+	var continuous_bar := true
 	var leadout_stays_inside := true
 	var green_elapsed := 0.0
 	for frame in range(1200):
 		if race.start_state != "RUN_UP": break
 		var exchange_hud = race.race_overlay.madison_exchange
+		if exchange_hud.visible and not released:
+			var marker: float = exchange_hud.state.timing_marker
+			continuous_bar = continuous_bar and marker >= previous_marker
+			previous_marker = marker
+			if grabbed:
+				continuous_bar = continuous_bar and exchange_hud.state.grab_window == grab_window and exchange_hud.state.release_window == release_window
 		green_elapsed = green_elapsed + DT if leadout.madison.can_grab else 0.0
 		if green_elapsed >= 1.5 and not grabbed:
 			showed_grab_window = exchange_hud.visible and exchange_hud.show_slider and exchange_hud.state.can_grab
 			var key: String = race.keyboard_mapping.caption(race._keyboard_profile(), "madison_grab")
 			check(exchange_hud.hint.text.contains(String(TranslationServer.translate("FLYING_LAP_GRAB")) % key), "The grab prompt tells the player to hold until the release window")
+			grab_window = exchange_hud.state.grab_window
+			release_window = exchange_hud.state.release_window
+			grab_gap = leadout.distances[1] - leadout.distances[0]
 			race._ride_raw_button({"source_button": "A", "pressed": true}, false)
 			grabbed = true
 			check(is_equal_approx(leadout.lane_offsets[0], leadout.GIVER_LANE) and is_equal_approx(leadout.lane_offsets[1], leadout.RECEIVER_LANE), "Automatic positioning finds a valid exchange from the outside lane")
 			check(race._draft_drag_reduction(0) == 0.0, "Riders are out of the slipstream at the exchange")
 		if grabbed and not released and leadout.distances[0] >= leadout.bend_exit_m:
-			var release_window: Vector2 = exchange_hud.state.get("release_window", Vector2.ZERO)
-			showed_release_window = exchange_hud.visible and exchange_hud.show_slider and release_window.x < leadout.madison.sling_t and leadout.madison.sling_t < release_window.y
+			showed_release_window = exchange_hud.visible and exchange_hud.show_slider and release_window.x < previous_marker and previous_marker < release_window.y
 			race._ride_raw_button({"source_button": "A", "pressed": false}, false)
 			released = true
 		if leadout.handoff_done:
@@ -295,10 +318,10 @@ func test_menu() -> void:
 			leadout_stays_inside = leadout_stays_inside and leadout.lane_offsets[0] <= leadout.GIVER_LANE
 		if leadout.madison.phase in [leadout.Exchange.Phase.GRAB, leadout.Exchange.Phase.SLING]:
 			var gap := leadout.distances[1] - leadout.distances[0]
-			held_contact = held_contact and gap >= leadout.contact_gap_m - 0.001 and gap <= leadout.RECEIVER_RELEASE_LEAD_M
+			held_contact = held_contact and gap >= grab_gap - 0.001 and gap <= leadout.RECEIVER_RELEASE_LEAD_M
 		rendered_exchange = rendered_exchange or is_instance_valid(leadout.animation.rig_g)
 	check(grabbed and released and rendered_exchange and leadout.madison.efficiency > 0.0, "Ride A starts and releases the animated hand-sling")
-	check(showed_grab_window and showed_release_window, "The race displays the Madison grab and release timing windows")
+	check(showed_grab_window and showed_release_window and continuous_bar, "One continuous timing bar shows both windows without resetting after A")
 	check(smooth_approach and held_contact, "The receiver rolls ahead smoothly while keeping the hand in reach")
 	check(leadout_stays_inside and leadout.lane_offsets[0] < leadout.GIVER_LANE, "The lead-out peels away on the inside after release")
 	check(leadout.leadout.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_ON, "The lead-out interpolates between physics ticks just like the player")

@@ -28,7 +28,7 @@ var finished := false
 var bend_exit_m := 0.0
 var grab_m := 0.0
 var sling_start_m := 0.0
-var contact_gap_m := 0.0
+var formation_drag_reduction := 0.0
 var approach_lane := -1.0
 var draft_reduction := 0.0
 var leader_power_w := 0.0
@@ -66,10 +66,10 @@ func prepare(race: Node3D) -> void:
 	madison.lap_length_m = game.LAP
 	# The finish is near the end of the straight, measured from the final bank transition.
 	var last_straight: float = game.STRAIGHT - game.venue.transition_m - game.FINISH_STRAIGHT_CLEARANCE_M
-	bend_exit_m = game.LAP * roundf(500.0 / game.LAP) - last_straight
+	bend_exit_m = game.flying_start.lap_run_up_length(game.LAP) - last_straight
 	grab_m = bend_exit_m - GRAB_BEFORE_EXIT_M
 	handoff_done = false
-	contact_gap_m = 0.0
+	formation_drag_reduction = 0.0
 	approach_lane = -1.0
 	release_distance = -1.0
 	distances.assign([WHEEL_GAP_M, 0.0])
@@ -117,7 +117,6 @@ func grab_button(source: String, pressed: bool) -> void:
 	madison.button(true)
 	if madison.phase == Exchange.Phase.GRAB:
 		sling_start_m = distances[0]
-		contact_gap_m = distances[1] - distances[0]
 
 func cancel_input(source: String) -> void:
 	if input_sources.erase(source) and input_sources.is_empty():
@@ -155,20 +154,19 @@ func step(dt: float) -> void:
 		if madison.active: madison.step(self, dt)
 	else:
 		_update_draft()
-		# Only aerodynamic drag is reduced. Measure the saving as a share
-		# of the total power needed on the same line, including rolling drag.
-		var air_drag: float = game.LEGACY_AIR_DRAG * speeds[0] * speeds[0]
-		var saved_fraction: float = draft_reduction * air_drag / (air_drag + game.LEGACY_ROLLING_FORCE_N)
-		leader_power_w = player_power / (1.0 - saved_fraction)
 		if exchange_approach_started() and approach_lane < 0.0:
 			approach_lane = lane_offsets[0]
-		var previous_leader := distances[0]
-		var move_out := _move_out_progress(previous_leader)
-		var leader_lane: float = lerpf(approach_lane, GIVER_LANE, move_out) if approach_lane >= 0.0 else game.LANES[game.player_lane]
-		_advance_rider(0, leader_lane, leader_power_w, dt)
-		_position_receiver(dt, move_out, previous_leader)
-		if move_out >= 1.0:
-			_update_exchange(dt)
+			formation_drag_reduction = draft_reduction
+		if approach_lane < 0.0:
+			leader_power_w = _pace_power(player_power, speeds[0], draft_reduction)
+			_advance_rider(0, game.LANES[game.player_lane], leader_power_w, dt)
+			distances[1] = distances[0] - WHEEL_GAP_M
+			lane_offsets[1] = lane_offsets[0]
+			speeds[1] = speeds[0]
+		else:
+			_advance_formation(player_power, dt)
+			if distances[0] >= _grab_start_m():
+				_update_exchange(dt)
 		if not handoff_done and distances[0] >= bend_exit_m + RELEASE_AFTER_EXIT_M:
 			madison.cancel(TranslationServer.translate("MADISON_MISSED_GRAB"))
 			_handoff()
@@ -204,38 +202,47 @@ func _advance_rider(index: int, target: float, power: float, dt: float) -> void:
 	var distance := distances[index]
 	var previous_lane := lane_offsets[index]
 	var lane: float = move_toward(previous_lane, target, game.LANE_CHANGE_MPS * dt)
-	if index == 0 and not handoff_done and approach_lane >= 0.0:
-		lane = target
 	lane_offsets[index] = lane
 	var height := _at(distance, lane).y - _at(distance, previous_lane).y
 	var result := SoloPhysics.advance(game, distance, speeds[index], power, dt, lane, 0.0, height, absf(lane - previous_lane))
 	speeds[index] = float(result.speed)
 	distances[index] += float(result.step)
 
-func _move_out_progress(progress: float) -> float:
-	return smoothstep(grab_m - EXCHANGE_APPROACH_M, grab_m - ALONGSIDE_BEFORE_GRAB_M, progress)
+func _pace_power(player_power: float, speed: float, drag_reduction: float) -> float:
+	var air_drag: float = game.LEGACY_AIR_DRAG * speed * speed
+	var saved_fraction: float = drag_reduction * air_drag / (air_drag + game.LEGACY_ROLLING_FORCE_N)
+	return player_power / (1.0 - saved_fraction)
 
-func _position_receiver(dt: float, move_out: float, previous_leader: float) -> void:
-	var progress := distances[0]
-	var previous := distances[1]
-	var gap: float
-	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
-		# Continue to move forward beside the lead-out while holding hands.
-		var hold_progress := smoothstep(sling_start_m, bend_exit_m + RELEASE_AFTER_EXIT_M, progress)
-		gap = lerpf(contact_gap_m, RECEIVER_RELEASE_LEAD_M, hold_progress)
-	else:
-		# Move out from the wheel, then creep forward within reach. This keeps
-		# the grab window open while both bikes travel through the final bend.
-		var pull_up := smoothstep(0.10, 1.0, move_out)
-		var alongside := smoothstep(grab_m - ALONGSIDE_BEFORE_GRAB_M, bend_exit_m - MIN_HOLD_BEFORE_EXIT_M, progress)
-		gap = lerpf(-WHEEL_GAP_M, ALONGSIDE_GAP_M, pull_up)
-		gap += (LAST_GRAB_GAP_M - ALONGSIDE_GAP_M) * alongside
-		# A cancelled grab must not pull the receiver back into formation.
-		gap = maxf(gap, previous - previous_leader)
-	lane_offsets[1] = lerpf(approach_lane, RECEIVER_LANE, move_out) if approach_lane >= 0.0 else lane_offsets[0]
-	distances[1] = progress + gap
-	var metric: float = game._path_metric(previous, lane_offsets[1])
-	speeds[1] = (distances[1] - previous) / dt * metric
+func _advance_formation(player_power: float, dt: float) -> void:
+	# Continue the assisted pace from the wheel. The outside rider sets the
+	# formation's progress so banking and the grab input do not change their speed.
+	var previous_receiver := distances[1]
+	var previous_leader := distances[0]
+	leader_power_w = _pace_power(player_power, speeds[1], formation_drag_reduction)
+	speeds[1] = game._next_speed(speeds[1], leader_power_w, dt)
+	distances[1] += speeds[1] * dt / game._path_metric(previous_receiver, lane_offsets[1])
+
+	var formation_progress := distances[1] + WHEEL_GAP_M
+	var alongside_at := grab_m - ALONGSIDE_BEFORE_GRAB_M
+	var move_out := smoothstep(grab_m - EXCHANGE_APPROACH_M, alongside_at, formation_progress)
+	lane_offsets[0] = lerpf(approach_lane, GIVER_LANE, move_out)
+	lane_offsets[1] = lerpf(approach_lane, RECEIVER_LANE, move_out)
+	var pull_up := smoothstep(0.10, 1.0, move_out)
+	var alongside_end := bend_exit_m - MIN_HOLD_BEFORE_EXIT_M + WHEEL_GAP_M + LAST_GRAB_GAP_M
+	var alongside := smoothstep(alongside_at, alongside_end, formation_progress)
+	var pass_end := bend_exit_m + RELEASE_AFTER_EXIT_M + WHEEL_GAP_M + RECEIVER_RELEASE_LEAD_M
+	var pass_progress := smoothstep(alongside_end, pass_end, formation_progress)
+	var gap := lerpf(-WHEEL_GAP_M, ALONGSIDE_GAP_M, pull_up)
+	gap += (LAST_GRAB_GAP_M - ALONGSIDE_GAP_M) * alongside
+	gap += (RECEIVER_RELEASE_LEAD_M - LAST_GRAB_GAP_M) * pass_progress
+	distances[0] = distances[1] - gap
+	speeds[0] = (distances[0] - previous_leader) / dt * game._path_metric(previous_leader, lane_offsets[0])
+
+func _grab_start_m() -> float:
+	return grab_m - ALONGSIDE_BEFORE_GRAB_M - WHEEL_GAP_M - ALONGSIDE_GAP_M
+
+func _timing_marker(distance: float) -> float:
+	return clampf(inverse_lerp(_grab_start_m(), bend_exit_m + RELEASE_AFTER_EXIT_M, distance), 0.0, 1.0)
 
 func exchange_hud_state(grab_key: String) -> Dictionary:
 	if not madison.active or madison.phase not in [Exchange.Phase.APPROACH, Exchange.Phase.GRAB, Exchange.Phase.SLING]:
@@ -244,8 +251,10 @@ func exchange_hud_state(grab_key: String) -> Dictionary:
 	state["caption"] = TranslationServer.translate("FLYING_LAP_HAND_SLING")
 	state["grab_hint"] = TranslationServer.translate("FLYING_LAP_GRAB") % grab_key
 	state["instruction"] = TranslationServer.translate("FLYING_LAP_EXCHANGE_APPROACH")
+	state["timing_marker"] = _timing_marker(distances[0])
+	state["grab_window"] = Vector2(0.0, _timing_marker(bend_exit_m - MIN_HOLD_BEFORE_EXIT_M))
+	state["release_window"] = Vector2(_timing_marker(bend_exit_m - RELEASE_CUE_M), _timing_marker(bend_exit_m + RELEASE_CUE_M))
 	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
-		state["release_window"] = Vector2(_sling_phase(bend_exit_m - RELEASE_CUE_M), _sling_phase(bend_exit_m + RELEASE_CUE_M))
 		state["release_hint"] = _release_hint(grab_key)
 	return state
 

@@ -175,5 +175,9 @@ func set_ranking(distances: Array) -> void:
 	else:
 		completed = floori(float(distances.max()) / venue.lap_length_m)
 	var remaining := clampi(host_game.race_laps - completed, 0, host_game.race_laps)
+	if host_game.race_mode == host_game.FLYING_LAP_MODE and host_game.start_state != "RACING":
+		var run_up_laps := roundi(host_game.flying_start.lap_run_up_length(venue.lap_length_m) / venue.lap_length_m)
+		var run_up_completed := clampi(completed, 0, run_up_laps)
+		remaining = run_up_laps - run_up_completed + host_game.race_laps
 	for face in infield.lap_display.get_children():
 		if face is Label3D: face.text = str(remaining)

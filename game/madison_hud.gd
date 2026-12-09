@@ -65,14 +65,21 @@ func _draw() -> void:
 	if not show_slider: return
 	var bar := Rect2(20,57,size.x-40,36)
 	draw_rect(bar,Color("c6cbd0"))
-	# The controller supplies the accepted grab interval or the release target.
-	var release_timing := state.has("release_window")
-	var marker: float = state.sling_t if release_timing else state.approach_t
-	var window: Vector2 = state.release_window if release_timing else Vector2(state.grab_left, state.grab_right)
-	if release_timing or state.get("grab_window_valid", false):
-		draw_rect(Rect2(bar.position + Vector2(bar.size.x * window.x, 0), Vector2(bar.size.x * (window.y - window.x), bar.size.y)), Color("8dc799"))
+	var marker: float = state.get("timing_marker", state.approach_t)
+	var width := 4.0
+	if state.has("timing_marker"):
+		_draw_window(bar, state.grab_window)
+		_draw_window(bar, state.release_window)
+	else:
+		if state.get("grab_window_valid", false):
+			_draw_window(bar, Vector2(state.grab_left, state.grab_right))
+		width = maxf(width, bar.size.x * 0.35 * float(state.efficiency))
 	var centre := bar.position.x + bar.size.x * marker
-	var width: float = 4.0 if release_timing else maxf(4.0, bar.size.x * 0.35 * float(state.efficiency))
-	var left: float = clampf(centre-width*0.5,bar.position.x,bar.end.x-width)
-	draw_rect(Rect2(left,bar.position.y,width,bar.size.y),Color("256da5"))
-	draw_line(Vector2(centre,51),Vector2(centre,99),Color("152b43"),3.0)
+	var left := clampf(centre - width * 0.5, bar.position.x, bar.end.x - width)
+	draw_rect(Rect2(left, bar.position.y, width, bar.size.y), Color("256da5"))
+	draw_line(Vector2(centre, 51), Vector2(centre, 99), Color("152b43"), 3.0)
+
+func _draw_window(bar: Rect2, interval: Vector2) -> void:
+	var position := bar.position + Vector2(bar.size.x * interval.x, 0)
+	var window_size := Vector2(bar.size.x * (interval.y - interval.x), bar.size.y)
+	draw_rect(Rect2(position, window_size), Color("8dc799"))

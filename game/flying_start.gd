@@ -10,6 +10,9 @@ func reset() -> void:
 	distance_offset = 0.0
 	length_m = 0.0
 
+static func lap_run_up_length(lap: float) -> float:
+	return lap * roundf(500.0 / lap)
+
 func begin(game, run_up_length: float) -> void:
 	reset()
 	length_m = run_up_length

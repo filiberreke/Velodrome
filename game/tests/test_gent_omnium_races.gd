@@ -35,6 +35,7 @@ func run() -> void:
 			check(manager.state.active.is_empty() and manager.state.archive[-1].venue_id == "gent" and manager.state.archive[-1].results.size() == 4, "Completed omnium archives its venue and four results")
 		print("GENT_OMNIUM ", stages[i], " ticks=", ticks)
 		game._reset(); await process_frame
+	check_flying_lap_display(game)
 	game.free(); await process_frame
 	print("GENT_OMNIUM_RACES_OK" if failures == 0 else "GENT_OMNIUM_RACES_FAILED %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -58,3 +59,29 @@ func check_scratch_lap_display(game: Node3D) -> void:
 	for face in game.arena.infield.lap_display.get_children():
 		if face is Label3D: check(face.text == str(game.race_laps - 1), "The bunch crossing the same race lap does not count twice")
 	jury.reset(game.rider_count)
+
+
+func check_flying_lap_display(game: Node3D) -> void:
+	game.race_mode = game.FLYING_LAP_MODE
+	game.race_laps = 1
+	game._configure_peloton()
+	game._prepare_flying_lap()
+	game._begin_riding()
+	for completed in range(3):
+		game.distances[0] = completed * game.LAP
+		check_lap_faces(game, 4 - completed)
+	game.distances[0] = 0.0
+	game._finish_flying_start()
+	check_lap_faces(game, 1)
+	game.distances[0] = game.LAP - 0.1
+	check_lap_faces(game, 1)
+	game.distances[0] = game.LAP
+	game.finish_times[0] = 12.0
+	game.finished = true
+	check_lap_faces(game, 0)
+
+func check_lap_faces(game: Node3D, remaining: int) -> void:
+	game.arena.set_ranking(game.distances)
+	for face in game.arena.infield.lap_display.get_children():
+		if face is Label3D:
+			check(face.text == str(remaining), "Gent's flying lap display shows %d laps to go" % remaining)
