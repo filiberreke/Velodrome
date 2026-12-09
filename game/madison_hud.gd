@@ -43,7 +43,10 @@ func update_state(value: Dictionary) -> void:
 		if not positioned:
 			hint.text += String(TranslationServer.translate("MADISON_EXCHANGE_UNAVAILABLE_DUE_TO_POOR_POSITIONING")) + str(state.get("position_reason",""))
 		elif not pace_ok: hint.text += String(TranslationServer.translate("MADISON_EXCHANGE_UNAVAILABLE_DUE_TO_YOUR_SPEED")) + str(state.get("speed_reason",""))
-		else: hint.text += "\n" + grab_key + String(TranslationServer.translate("MADISON_GRAB")) if state.can_grab else String(TranslationServer.translate("MADISON_WAIT_UNTIL_YOUR_TEAMMATE_IS_WITHIN_REACH"))
+		elif state.can_grab:
+			hint.text += "\n" + str(state.get("grab_hint", grab_key + String(TranslationServer.translate("MADISON_GRAB"))))
+		else:
+			hint.text += String(TranslationServer.translate("MADISON_WAIT_UNTIL_YOUR_TEAMMATE_IS_WITHIN_REACH"))
 	elif state.phase in ["GRAB","SLING"]:
 		hint.text = role + (String(TranslationServer.translate("MADISON_RELEASE_S_SCORE_D_100")) % [grab_key,roundi(state.get("score",0.0))] if state.advanced else String(TranslationServer.translate("MADISON_AUTOMATIC_SLING_MAXIMUM_MOMENTUM_70")))
 	else: hint.text = role + state.message

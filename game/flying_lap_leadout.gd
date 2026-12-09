@@ -242,7 +242,7 @@ func exchange_hud_state(grab_key: String) -> Dictionary:
 		return {}
 	var state := madison.parameters()
 	state["caption"] = TranslationServer.translate("FLYING_LAP_HAND_SLING")
-	state["grab_key"] = grab_key + " / Ride A"
+	state["grab_hint"] = TranslationServer.translate("FLYING_LAP_GRAB") % grab_key
 	state["instruction"] = TranslationServer.translate("FLYING_LAP_EXCHANGE_APPROACH")
 	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
 		state["release_window"] = Vector2(_sling_phase(bend_exit_m - RELEASE_CUE_M), _sling_phase(bend_exit_m + RELEASE_CUE_M))

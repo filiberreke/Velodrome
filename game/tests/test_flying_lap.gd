@@ -274,6 +274,8 @@ func test_menu() -> void:
 		green_elapsed = green_elapsed + DT if leadout.madison.can_grab else 0.0
 		if green_elapsed >= 1.5 and not grabbed:
 			showed_grab_window = exchange_hud.visible and exchange_hud.show_slider and exchange_hud.state.can_grab
+			var key: String = race.keyboard_mapping.caption(race._keyboard_profile(), "madison_grab")
+			check(exchange_hud.hint.text.contains(String(TranslationServer.translate("FLYING_LAP_GRAB")) % key), "The grab prompt tells the player to hold until the release window")
 			race._ride_raw_button({"source_button": "A", "pressed": true}, false)
 			grabbed = true
 			check(is_equal_approx(leadout.lane_offsets[0], leadout.GIVER_LANE) and is_equal_approx(leadout.lane_offsets[1], leadout.RECEIVER_LANE), "Automatic positioning finds a valid exchange from the outside lane")
