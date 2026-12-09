@@ -8,7 +8,6 @@ const GRAB_BEFORE_EXIT_M := 18.0
 const EXCHANGE_APPROACH_M := 60.0
 const WHEEL_GAP_M := 2.0 # Room for both bikes while staying close in the draft.
 const RELEASE_AFTER_EXIT_M := 12.0
-const RELEASE_CUE_M := 3.0
 const MIN_HOLD_BEFORE_EXIT_M := 7.0
 const ALONGSIDE_BEFORE_GRAB_M := 31.0
 const ALONGSIDE_GAP_M := -0.42
@@ -241,28 +240,15 @@ func _advance_formation(player_power: float, dt: float) -> void:
 func _grab_start_m() -> float:
 	return grab_m - ALONGSIDE_BEFORE_GRAB_M - WHEEL_GAP_M - ALONGSIDE_GAP_M
 
-func _timing_marker(distance: float) -> float:
-	return clampf(inverse_lerp(_grab_start_m(), bend_exit_m + RELEASE_AFTER_EXIT_M, distance), 0.0, 1.0)
-
 func exchange_hud_state(grab_key: String) -> Dictionary:
 	if not madison.active or madison.phase not in [Exchange.Phase.APPROACH, Exchange.Phase.GRAB, Exchange.Phase.SLING]:
 		return {}
 	var state := madison.parameters()
 	state["caption"] = TranslationServer.translate("FLYING_LAP_HAND_SLING")
-	state["grab_hint"] = TranslationServer.translate("FLYING_LAP_GRAB") % grab_key
+	state["grab_key"] = grab_key + " / Ride A"
+	state["grab_hint"] = TranslationServer.translate("FLYING_LAP_GRAB") % state.grab_key
 	state["instruction"] = TranslationServer.translate("FLYING_LAP_EXCHANGE_APPROACH")
-	state["timing_marker"] = _timing_marker(distances[0])
-	state["grab_window"] = Vector2(0.0, _timing_marker(bend_exit_m - MIN_HOLD_BEFORE_EXIT_M))
-	state["release_window"] = Vector2(_timing_marker(bend_exit_m - RELEASE_CUE_M), _timing_marker(bend_exit_m + RELEASE_CUE_M))
-	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
-		state["release_hint"] = _release_hint(grab_key)
 	return state
-
-func _release_hint(grab_key: String) -> String:
-	var to_exit := bend_exit_m - distances[0]
-	if to_exit <= RELEASE_CUE_M:
-		return TranslationServer.translate("FLYING_LAP_RELEASE") % grab_key
-	return TranslationServer.translate("FLYING_LAP_HOLD") % ceili(to_exit)
 
 func notice(grab_key: String) -> String:
 	if handoff_done:
@@ -274,9 +260,9 @@ func notice(grab_key: String) -> String:
 			return "%s · %s" % [score, steer_self]
 		return steer_self
 	if madison.can_grab:
-		return TranslationServer.translate("FLYING_LAP_GRAB") % grab_key
+		return TranslationServer.translate("FLYING_LAP_GRAB") % (grab_key + " / Ride A")
 	if madison.phase in [Exchange.Phase.GRAB, Exchange.Phase.SLING]:
-		return _release_hint(grab_key)
+		return TranslationServer.translate("MADISON_RELEASE_S_SCORE_D_100") % [grab_key + " / Ride A", roundi(madison.score_percent())]
 	if not madison.failure_reason.is_empty():
 		return madison.failure_reason
 	if exchange_approach_started():

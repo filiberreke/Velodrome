@@ -50,8 +50,6 @@ func update_state(value: Dictionary) -> void:
 	elif state.phase in ["GRAB","SLING"]:
 		hint.text = role + (String(TranslationServer.translate("MADISON_RELEASE_S_SCORE_D_100")) % [grab_key,roundi(state.get("score",0.0))] if state.advanced else String(TranslationServer.translate("MADISON_AUTOMATIC_SLING_MAXIMUM_MOMENTUM_70")))
 	else: hint.text = role + state.message
-	if state.has("release_hint"):
-		hint.text = state.release_hint
 	feedback_label.text = state.get("feedback","")
 	feedback_label.position.y = 190 if show_slider else 190 if approaching and (not positioned or not pace_ok) and not waiting else 115
 	var height: float = 200 if show_slider else 200 if approaching and (not positioned or not pace_ok) and not waiting else 120
@@ -65,16 +63,10 @@ func _draw() -> void:
 	if not show_slider: return
 	var bar := Rect2(20,57,size.x-40,36)
 	draw_rect(bar,Color("c6cbd0"))
-	var marker: float = state.get("timing_marker", state.approach_t)
-	var width := 4.0
-	if state.has("timing_marker"):
-		_draw_window(bar, state.grab_window)
-		_draw_window(bar, state.release_window)
-	else:
-		if state.get("grab_window_valid", false):
-			_draw_window(bar, Vector2(state.grab_left, state.grab_right))
-		width = maxf(width, bar.size.x * 0.35 * float(state.efficiency))
-	var centre := bar.position.x + bar.size.x * marker
+	if state.get("grab_window_valid", false):
+		_draw_window(bar, Vector2(state.grab_left, state.grab_right))
+	var width := maxf(4.0, bar.size.x * 0.35 * float(state.efficiency))
+	var centre := bar.position.x + bar.size.x * float(state.approach_t)
 	var left := clampf(centre - width * 0.5, bar.position.x, bar.end.x - width)
 	draw_rect(Rect2(left, bar.position.y, width, bar.size.y), Color("256da5"))
 	draw_line(Vector2(centre, 51), Vector2(centre, 99), Color("152b43"), 3.0)

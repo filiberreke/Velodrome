@@ -273,39 +273,38 @@ func test_menu() -> void:
 	var released := false
 	var rendered_exchange := false
 	var showed_grab_window := false
-	var showed_release_window := false
+	var showed_release_score := false
 	var smooth_approach := true
 	var held_contact := true
 	var grab_gap := 0.0
 	var grab_window := Vector2.ZERO
-	var release_window := Vector2.ZERO
-	var previous_marker := 0.0
-	var continuous_bar := true
+	var grab_marker := 0.0
+	var same_grab_zone := true
 	var leadout_stays_inside := true
 	var green_elapsed := 0.0
 	for frame in range(1200):
 		if race.start_state != "RUN_UP": break
 		var exchange_hud = race.race_overlay.madison_exchange
-		if exchange_hud.visible and not released:
-			var marker: float = exchange_hud.state.timing_marker
-			continuous_bar = continuous_bar and marker >= previous_marker
-			previous_marker = marker
-			if grabbed:
-				continuous_bar = continuous_bar and exchange_hud.state.grab_window == grab_window and exchange_hud.state.release_window == release_window
+		if exchange_hud.visible and grabbed and not released:
+			var state: Dictionary = exchange_hud.state
+			same_grab_zone = same_grab_zone and Vector2(state.grab_left, state.grab_right) == grab_window
+			same_grab_zone = same_grab_zone and state.approach_t == grab_marker and not state.has("release_window")
 		green_elapsed = green_elapsed + DT if leadout.madison.can_grab else 0.0
 		if green_elapsed >= 1.5 and not grabbed:
 			showed_grab_window = exchange_hud.visible and exchange_hud.show_slider and exchange_hud.state.can_grab
 			var key: String = race.keyboard_mapping.caption(race._keyboard_profile(), "madison_grab")
-			check(exchange_hud.hint.text.contains(String(TranslationServer.translate("FLYING_LAP_GRAB")) % key), "The grab prompt tells the player to hold until the release window")
-			grab_window = exchange_hud.state.grab_window
-			release_window = exchange_hud.state.release_window
+			check(exchange_hud.hint.text.contains(String(TranslationServer.translate("FLYING_LAP_GRAB")) % (key + " / Ride A")), "The grab prompt tells the player to hold")
+			grab_window = Vector2(exchange_hud.state.grab_left, exchange_hud.state.grab_right)
+			grab_marker = exchange_hud.state.approach_t
 			grab_gap = leadout.distances[1] - leadout.distances[0]
 			race._ride_raw_button({"source_button": "A", "pressed": true}, false)
 			grabbed = true
 			check(is_equal_approx(leadout.lane_offsets[0], leadout.GIVER_LANE) and is_equal_approx(leadout.lane_offsets[1], leadout.RECEIVER_LANE), "Automatic positioning finds a valid exchange from the outside lane")
 			check(race._draft_drag_reduction(0) == 0.0, "Riders are out of the slipstream at the exchange")
 		if grabbed and not released and leadout.distances[0] >= leadout.bend_exit_m:
-			showed_release_window = exchange_hud.visible and exchange_hud.show_slider and release_window.x < previous_marker and previous_marker < release_window.y
+			var state: Dictionary = exchange_hud.state
+			var release_hint := String(TranslationServer.translate("MADISON_RELEASE_S_SCORE_D_100")) % [state.grab_key, roundi(state.score)]
+			showed_release_score = exchange_hud.visible and exchange_hud.show_slider and state.efficiency > 0.0 and exchange_hud.hint.text.contains(release_hint)
 			race._ride_raw_button({"source_button": "A", "pressed": false}, false)
 			released = true
 		if leadout.handoff_done:
@@ -321,7 +320,7 @@ func test_menu() -> void:
 			held_contact = held_contact and gap >= grab_gap - 0.001 and gap <= leadout.RECEIVER_RELEASE_LEAD_M
 		rendered_exchange = rendered_exchange or is_instance_valid(leadout.animation.rig_g)
 	check(grabbed and released and rendered_exchange and leadout.madison.efficiency > 0.0, "Ride A starts and releases the animated hand-sling")
-	check(showed_grab_window and showed_release_window and continuous_bar, "One continuous timing bar shows both windows without resetting after A")
+	check(showed_grab_window and showed_release_score and same_grab_zone, "The same Madison bar keeps one grab zone and shows the release score while holding")
 	check(smooth_approach and held_contact, "The receiver rolls ahead smoothly while keeping the hand in reach")
 	check(leadout_stays_inside and leadout.lane_offsets[0] < leadout.GIVER_LANE, "The lead-out peels away on the inside after release")
 	check(leadout.leadout.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_ON, "The lead-out interpolates between physics ticks just like the player")
