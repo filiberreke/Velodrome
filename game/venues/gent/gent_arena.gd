@@ -1,5 +1,6 @@
 extends "res://venues/gent/gent_build.gd"
 const Crowd := preload("res://crowd_kit.gd")
+const LAP_DISPLAY_LEAD_M := 10.0
 var crowd: RefCounted
 var seat_count := 0
 var spectator_count := 0
@@ -166,12 +167,14 @@ func set_ranking(distances: Array) -> void:
 		var positions: Array[float] = host_game._race_positions()
 		var progress: float = float(positions.max()) if not positions.is_empty() else 0.0
 		# Presentation only: show the next lap before the first eligible crossing.
-		var lead_m: float = 10.0 if host_game.start_state == "RACING" else 0.0
+		var lead_m: float = LAP_DISPLAY_LEAD_M if host_game.start_state == "RACING" else 0.0
 		completed = floori((progress + lead_m) / venue.lap_length_m)
 		if host_game.race_mode == 0:
 			completed = maxi(completed, host_game.scratch_rules.completed_laps)
 		if (host_game.race_mode == 1 and host_game.points_rules.finish_clock >= 0.0) or (host_game.race_mode == 8 and host_game.tempo_rules.finish_clock >= 0.0):
 			completed = host_game.race_laps
+	elif host_game.race_mode == host_game.FLYING_LAP_MODE:
+		completed = floori((float(distances[0]) + LAP_DISPLAY_LEAD_M) / venue.lap_length_m)
 	else:
 		completed = floori(float(distances.max()) / venue.lap_length_m)
 	var remaining := clampi(host_game.race_laps - completed, 0, host_game.race_laps)

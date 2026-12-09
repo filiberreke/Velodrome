@@ -62,26 +62,39 @@ func check_scratch_lap_display(game: Node3D) -> void:
 
 
 func check_flying_lap_display(game: Node3D) -> void:
-	game.race_mode = game.FLYING_LAP_MODE
-	game.race_laps = 1
-	game._configure_peloton()
-	game._prepare_flying_lap()
+	var menu = game.setup_panel
+	menu.select_mode(menu.FLYING_LAP_INDEX)
+	menu.select_venue("gent")
+	menu.flying_lap_variant.select(0)
+	game._confirm_start()
+	game.broadcast_intro.finish()
 	game._begin_riding()
-	for completed in range(3):
-		game.distances[0] = completed * game.LAP
-		check_lap_faces(game, 4 - completed)
-	game.distances[0] = 0.0
-	game._finish_flying_start()
+	game._update_hud()
+	check_lap_faces(game, 4)
+	for crossing in range(1, 4):
+		check_lap_approach(game, crossing * game.LAP, 4 - crossing)
+	game.distances[0] = game.flying_start.length_m - 0.1
+	game.speeds[0] = 14.0
+	game._physics_process(1.0 / 60.0)
+	check(game.start_state == "RACING" and game.clock < 1.0 / 60.0, "The timed lap starts at the line")
 	check_lap_faces(game, 1)
+	check_lap_approach(game, game.LAP, 0)
+	check(not game.finished, "The board anticipates the finish while race timing continues")
 	game.distances[0] = game.LAP - 0.1
-	check_lap_faces(game, 1)
-	game.distances[0] = game.LAP
-	game.finish_times[0] = 12.0
-	game.finished = true
+	game.clock = 12.0
+	game._physics_process(1.0 / 60.0)
+	check(game.finished and game.finish_times[0] >= 12.0, "The race completes at the finish line")
 	check_lap_faces(game, 0)
 
+func check_lap_approach(game: Node3D, line: float, remaining: int) -> void:
+	game.distances[0] = line - 11.0
+	game._update_hud()
+	check_lap_faces(game, remaining + 1)
+	game.distances[0] = line - 9.0
+	game._update_hud()
+	check_lap_faces(game, remaining)
+
 func check_lap_faces(game: Node3D, remaining: int) -> void:
-	game.arena.set_ranking(game.distances)
 	for face in game.arena.infield.lap_display.get_children():
 		if face is Label3D:
 			check(face.text == str(remaining), "Gent's flying lap display shows %d laps to go" % remaining)
