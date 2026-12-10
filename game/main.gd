@@ -3869,12 +3869,15 @@ func _update_compact_hud(order: Array[int]) -> void:
 		notice = String(TranslationServer.translate("RACE_TRAINER_CONNECTION_INTERRUPTED_POWER_TEMPORARILY_HELD")) if _power_hold_active() else String(TranslationServer.translate("RACE_RACE_PAUSED_WAITING_FOR_TRAINER_CONNECTION"))
 	elif finished:
 		notice = "Finish · %.2f s" % finish_times[0]
-	if omnium_race.enabled() and race_mode == 2 and start_state == "RACING" and not finished:
+	if race_mode == 2 and start_state == "RACING" and not finished:
 		var remaining_count: int = elimination_rules.remaining_count()
 		var head_rear := -INF
 		for i in range(rider_count):
 			if finish_times[i] < 0.0: head_rear = maxf(head_rear, distances[i] - REAR_TRAILING_EDGE_M)
-		notice = String(TranslationServer.translate("RACE_D_RIDERS_ELIMINATION_IN_0F_M")) % [remaining_count, maxf(0.0, elimination_rules.next_line_m - head_rear)] if remaining_count > 2 else String(TranslationServer.translate("RACE_FINAL_LAST_TWO_RIDERS"))
+		var remaining_m := maxf(0.0, elimination_rules.next_line_m - head_rear)
+		notice = String(TranslationServer.translate("RACE_D_RIDERS_ELIMINATION_IN_0F_M")) % [remaining_count, remaining_m] if remaining_count > 2 else String(TranslationServer.translate("RACE_FINAL_LAST_TWO_RIDERS"))
+		if remaining_count > 2 and remaining_m > 0.0 and remaining_m <= LAP:
+			notice += " · " + tr("RACE_ELIMINATION_NEXT_CROSSING")
 	if _now_s() < name_view_notice_until: notice = String(TranslationServer.translate("HUD_V_RIDER_NAMES")) + [String(TranslationServer.translate("COMMON_AUTO")), String(TranslationServer.translate("COMMON_ON")), String(TranslationServer.translate("COMMON_OFF"))][rider_name_mode]
 	if clock < race_event_until: notice = race_event_message
 	if start_state == "NEUTRAL" and (not trainer_seen or connected or _power_hold_active()): notice = neutral_start.notice(self)

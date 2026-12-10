@@ -1809,3 +1809,4 @@ VIDEO_OPEN_FOLDER,Open folder,Map openen
 VIDEO_ERROR_OPEN,Could not open the file or folder.,Openen is mislukt.
 VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "FLYING_LAP_RECEIVER_OUTSIDE","Your rider needs to be on the outside","Je renner moet aan de buitenkant rijden"
+"RACE_ELIMINATION_NEXT_CROSSING","Elimination at the next crossing!","Afvalling bij de volgende doorkomst!"
