@@ -7,6 +7,7 @@ on:
     paths:
       - 'game/**'
       - '.github/workflows/build-macos.yml'
+      - 'packaging/video/**'
 
 permissions:
   contents: read
@@ -135,6 +136,25 @@ jobs:
             echo "Godot export reported errors"
             exit 1
           fi
+      - name: Build and include universal encoder and corresponding sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v nasm >/dev/null || brew install nasm
+          command -v pkg-config >/dev/null || brew install pkgconf
+          output="$RUNNER_TEMP/video-app"
+          ditto -x -k build/Velodrome.zip "$output"
+          apps=("$output"/*.app)
+          test "${#apps[@]}" -eq 1
+          app="${apps[0]}"
+          test -d "$app"
+          packaging/video/build-ffmpeg.sh macos "$app/Contents/Resources/video"
+          "$app/Contents/Resources/video/ffmpeg" -hide_banner -loglevel error -f lavfi -i color=size=1280x720 -frames:v 1 -c:v libx264 -f mp4 "$RUNNER_TEMP/encoder.mp4"
+          codesign --force --sign - "$app"
+          codesign --verify "$app"
+          rm build/Velodrome.zip
+          ditto -c -k "$output" build/Velodrome.zip
+
       - name: Upload import and export diagnostics
         if: always()
         uses: actions/upload-artifact@v4

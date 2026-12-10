@@ -6,9 +6,6 @@ var samples: Array[Dictionary] = []
 var elapsed := 0.0
 var ramp_started := -1.0
 var running := false
-var workout_blocks: Array = []
-var workout_ftp := 200.0
-var workout_duration := 0.0
 var twenty_mode := false
 var twenty_target := 0.0
 var twenty_start := 300.0
@@ -17,7 +14,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 func update_profile(points: Array[Dictionary], seconds: float, ramp_at_seconds: float, active: bool) -> void:
-	workout_blocks = []
 	samples = points
 	elapsed = seconds
 	ramp_started = ramp_at_seconds
@@ -25,21 +21,11 @@ func update_profile(points: Array[Dictionary], seconds: float, ramp_at_seconds: 
 	running = active
 	queue_redraw()
 func update_twenty(points: Array[Dictionary], seconds: float, target: float, test_start: float) -> void:
-	workout_blocks = []
 	samples = points
 	elapsed = seconds
 	twenty_mode = true
 	twenty_target = target
 	twenty_start = test_start
-	running = true
-	queue_redraw()
-func update_workout(points: Array[Dictionary], seconds: float, blocks: Array, ftp: float, duration: float) -> void:
-	samples = points
-	elapsed = seconds
-	workout_blocks = blocks
-	workout_ftp = ftp
-	workout_duration = duration
-	twenty_mode = false
 	running = true
 	queue_redraw()
 
@@ -59,13 +45,9 @@ func _draw() -> void:
 	var from_s := maxf(0.0, elapsed - 360.0)
 	var to_s := (1500.0 if twenty_mode else maxf(600.0, elapsed + 300.0))
 	if twenty_mode: from_s = 0.0
-	if not workout_blocks.is_empty():
-		from_s = 0.0
-		to_s = maxf(1.0,workout_duration)
 	var max_w := 400.0
-	if ramp_started >= 0.0 and not twenty_mode and workout_blocks.is_empty(): max_w = maxf(400.0, 100.0 + 20.0 * ceilf(maxf(0.0, to_s-ramp_started)/60.0) + 40.0)
+	if ramp_started >= 0.0 and not twenty_mode: max_w = maxf(400.0, 100.0 + 20.0 * ceilf(maxf(0.0, to_s-ramp_started)/60.0) + 40.0)
 	if twenty_mode: max_w = maxf(max_w, twenty_target * 1.25)
-	for block in workout_blocks: max_w = maxf(max_w,maxf(float(block.power_low),float(block.power_high))*workout_ftp+40.0)
 	for s in samples: max_w = maxf(max_w, float(s.w) + 40.0)
 	var font := get_theme_default_font()
 	for i in range(5):
@@ -76,14 +58,7 @@ func _draw() -> void:
 	# The five-minute free warmup is followed by 100 W and +20 W every minute.
 	# During warmup the planned start is already known; after ERG confirmation
 	# the supplied ramp start aligns the blocks to the trainer's actual clock.
-	if not workout_blocks.is_empty():
-		var start := 0.0
-		for block in workout_blocks:
-			var end := start + float(block.duration)
-			if block.kind != "FreeRide":
-				_target_block(area,from_s,to_s,max_w,start,end,float(block.power_low)*workout_ftp,float(block.power_high)*workout_ftp)
-			start = end
-	elif twenty_mode:
+	if twenty_mode:
 		_target_block(area,from_s,to_s,max_w,twenty_start,to_s,twenty_target,twenty_target)
 		var x0 := area.position.x + (twenty_start - from_s) / (to_s - from_s) * area.size.x
 		var y0 := area.end.y - twenty_target / max_w * area.size.y

@@ -12,7 +12,7 @@ func run() -> void:
 		menu.show_training_history()
 		menu.training_history_page._open_activity(activity)
 		var page = menu.derny_page if kind == "derny" else menu.madison_page if kind == "madison" else menu.exercise_page
-		check(page.return_to_history and page.back_button.text == "← Opgeslagen trainingen" and page.back_button.is_visible_in_tree(),kind+" shows history back button")
+		check(page.return_to_history and page.back_button.text == "DERNY_SAVED_TRAINING_SESSIONS" and page.back_button.is_visible_in_tree(),kind+" shows history back button")
 		page.back_button.pressed.emit()
 		check(menu.page == 13 and menu.training_history_page.is_visible_in_tree(),kind+" button returns to history")
 		menu.training_history_page._open_activity(activity)
@@ -20,7 +20,7 @@ func run() -> void:
 		check(menu.page == 13 and menu.training_history_page.is_visible_in_tree(),kind+" B action returns to history")
 		menu.training_history_page._open_activity(activity)
 		page.prepare_new_training()
-		check(not page.return_to_history and page.back_button.text == "← Pistetraining",kind+" restarting resets destination")
+		check(not page.return_to_history and page.back_button.text == "TRAINING_HISTORY_TRACK_TRAINING",kind+" restarting resets destination")
 		page.back_button.pressed.emit()
 		check(menu.page == 11,kind+" fresh training returns to piste menu")
 	menu.free()

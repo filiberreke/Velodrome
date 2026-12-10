@@ -4,3 +4,4 @@ config/*.cfg
 !config/*.example.cfg
 config/*.json
 config/*.tmp
+config/*.cfg.bak

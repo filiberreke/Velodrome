@@ -58,7 +58,7 @@ func _attach(g: Node3D, r: Node3D) -> bool:
 
 func update_pair(game, dt: float) -> void:
 	var state: Dictionary = game.madison.parameters()
-	if not state.active or game.finished or game.race_mode != 6:
+	if not state.active or game.finished:
 		if is_instance_valid(rig_g): clear()
 		return
 	if game.bikes.size() < 2: return

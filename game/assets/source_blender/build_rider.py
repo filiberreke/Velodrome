@@ -810,6 +810,29 @@ for key in rider_ob.data.shape_keys.key_blocks[1:]:
         delta = key.data[src].co - rider_ob.data.vertices[src].co
         key.data[d].co = rider_ob.data.vertices[d].co + delta
 
+# Hair follows the body shape keys: a broader back (TorsoMass, ShoulderWidth, ...) lifts the ponytail and bun
+# with it, so the hair lies on the suit for every rider profile. Godot copies the body's values onto the hair.
+if hair_obs:
+    from mathutils.kdtree import KDTree
+    _kb = rider_ob.data.shape_keys.key_blocks
+    _kd = KDTree(len(bv))
+    for i in range(len(bv)):
+        _kd.insert(_kb[0].data[i].co, i)
+    _kd.balance()
+    for hob in hair_obs:
+        hob.shape_key_add(name="Basis", from_mix=False)
+        near = [_kd.find_n(v.co, 4) for v in hob.data.vertices]
+        for name in SHAPE_KEYS:
+            key = hob.shape_key_add(name=name, from_mix=False)
+            key.slider_min, key.slider_max = -1.0, 1.0
+            src = _kb[name]
+            for i, v in enumerate(hob.data.vertices):
+                ws = [(1.0 / (d + 1e-4), idx) for _, idx, d in near[i]]
+                tot = sum(w for w, _ in ws)
+                delta = sum(((src.data[idx].co - _kb[0].data[idx].co) * w for w, idx in ws), Vector()) / tot
+                key.data[i].co = v.co + delta
+        hob.data.shape_keys.use_relative = True
+
 # ----------------------------------------------------------------- bike
 bike = MB()
 for s in (1, -1):

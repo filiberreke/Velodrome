@@ -18,8 +18,8 @@ func run_test()->void:
 	await process_frame;await process_frame
 	var menu=game.setup_panel
 	var order:Array[String]=[]
-	for entry in menu.MODES:order.append(entry.key)
-	check(order==["scratch","pursuit","team_pursuit","points","madison","elimination","keirin","time_trial","tempo","records"],"Elimination directly precedes keirin; Records remains last")
+	for card in menu.gallery_grid.get_children(): order.append(str(card.name))
+	check(order==["scratch","pursuit","team_pursuit","points","elimination","madison","keirin","time_trial","tempo","flying_lap"],"The race gallery keeps all disciplines including elimination and flying lap")
 	for i in range(7):
 		var riders:=0
 		for node in menu.previews[i].get_child(0).get_children():
@@ -56,7 +56,8 @@ func run_test()->void:
 				game.clock+=.1;game.watts=350;game._update_race(.1)
 			check(game.elimination_rules.remaining_count()==3 and not game.elimination_exit.is_empty(),"Combined main runs the rear-wheel jury and eliminates a rider")
 		game._reset()
-	menu.cards[9].pressed.emit();check(menu.page==3 and menu.records_page.visible,"Reordered Records card still opens records")
+	menu.show_performance(); menu.performance_hub.find_child("MENU_RECORDS", true, false).pressed.emit()
+	check(menu.performance_page.visible and menu.performance_page.section == "records", "Performance hub opens records")
 	game.free()
 	print("ELIMINATION_MENU_FIX failures=",failures)
 	quit(0 if failures==0 else 1)

@@ -14,6 +14,8 @@ var confirming_leave := false
 var quitting_application := false
 var returning_to_menu := false
 var resume_race_after_quit := false
+var video_results: PanelContainer
+var video_session := ""
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -31,7 +33,7 @@ func setup(owner_game: Node) -> void:
 	exit_button.offset_top = 48
 	exit_button.offset_bottom = 100
 	exit_button.icon = MenuStyle.icon('<path d="M10 4H4v16h6M14 8l4 4-4 4M8 12h10"/>')
-	exit_button.tooltip_text = "Spel afsluiten"
+	exit_button.tooltip_text = "EXIT_GAME"
 	exit_button.pressed.connect(show_quit)
 	backdrop = ColorRect.new()
 	screen.add_child(backdrop)
@@ -56,20 +58,25 @@ func setup(owner_game: Node) -> void:
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.add_theme_color_override("font_color", MenuStyle.MUTED)
 	box.add_child(detail)
+	video_results = preload("res://video/video_clip_list.gd").new()
+	video_results.custom_minimum_size.x = 620
+	box.add_child(video_results)
+	game.video.saved.connect(func(session):
+		if session == video_session: video_results.show_clips(game.video.clips[session]))
 	resume_button = Button.new()
 	resume_button.custom_minimum_size.y = 60
 	MenuStyle.primary(resume_button)
 	resume_button.pressed.connect(cancel_or_resume)
 	box.add_child(resume_button)
 	settings_button = Button.new()
-	settings_button.text = "Instellingen"
+	settings_button.text = "COMMON_SETTINGS"
 	settings_button.custom_minimum_size.y = 60
 	settings_button.pressed.connect(func(): game.get_node("GameSettings").toggle_menu())
 	box.add_child(settings_button)
 	stop_race_button = Button.new()
-	stop_race_button.text = "Stop deze wedstrijd"
+	stop_race_button.text = "EXIT_STOP_RACE"
 	stop_race_button.custom_minimum_size.y = 60
-	stop_race_button.pressed.connect(func(): game._reset())
+	stop_race_button.pressed.connect(func(): game.leave_race_with_videos())
 	box.add_child(stop_race_button)
 	leave_button = Button.new()
 	leave_button.custom_minimum_size.y = 60
@@ -84,10 +91,10 @@ func set_exit_visible(value: bool) -> void:
 func show_pause() -> void:
 	quitting_application = false
 	confirming_leave = false
-	heading.text = "Wedstrijd gepauzeerd"
-	detail.text = "Wat wil je doen?"
-	resume_button.text = "Wedstrijd hervatten"
-	leave_button.text = "Wedstrijd verlaten"
+	heading.text = "EXIT_PAUSED"
+	detail.text = "EXIT_CHOICE"
+	resume_button.text = "EXIT_RESUME"
+	leave_button.text = "EXIT_LEAVE_RACE"
 	settings_button.show()
 	stop_race_button.hide()
 	backdrop.show()
@@ -96,9 +103,13 @@ func show_pause() -> void:
 
 func hide_pause() -> void:
 	resume_race_after_quit = false
+	video_session = ""
+	video_results.hide()
 	returning_to_menu = false
 	quitting_application = false
 	backdrop.hide()
+	detail.show()
+	leave_button.show()
 	confirming_leave = false
 	resume_button.release_focus()
 	leave_button.release_focus()
@@ -113,16 +124,17 @@ func cancel_or_resume() -> void:
 	else: game._resume_race()
 
 func show_quit() -> void:
+	game.video.stop()
 	var race_in_progress: bool = not game.finished and game.start_state not in ["SETUP", "INTRO"]
 	resume_race_after_quit = race_in_progress and not game.race_paused
 	if resume_race_after_quit: game._pause_race(false)
 	returning_to_menu = false
 	quitting_application = true
 	confirming_leave = false
-	heading.text = "Wedstrijd gepauzeerd" if race_in_progress else "Spel afsluiten?"
-	detail.text = "Na het stoppen kun je deze wedstrijd niet hervatten." if race_in_progress else "Wil je Velodrome afsluiten?"
-	resume_button.text = "Terug"
-	leave_button.text = "Spel afsluiten"
+	heading.text = "EXIT_PAUSED" if race_in_progress else "EXIT_CONFIRM_GAME"
+	detail.text = "EXIT_CANNOT_RESUME" if race_in_progress else "EXIT_CONFIRM_VELODROME"
+	resume_button.text = "COMMON_BACK"
+	leave_button.text = "EXIT_GAME"
 	stop_race_button.visible = race_in_progress
 	settings_button.hide()
 	backdrop.show()
@@ -134,14 +146,14 @@ func _leave_pressed() -> void:
 		game._quit_application()
 		return
 	if confirming_leave:
-		game._reset()
+		game.leave_race_with_videos()
 		return
 	confirming_leave = true
 	settings_button.hide()
-	heading.text = "Wedstrijd verlaten?"
-	detail.text = "Je kunt deze wedstrijd daarna niet hervatten."
-	resume_button.text = "Terug"
-	leave_button.text = "Terug naar omnium" if game.omnium_race.enabled() else "Verlaten naar hoofdmenu"
+	heading.text = "EXIT_CONFIRM_RACE"
+	detail.text = "EXIT_NO_RESUME"
+	resume_button.text = "COMMON_BACK"
+	leave_button.text = "EXIT_BACK_OMNIUM" if game.omnium_race.enabled() else "EXIT_MAIN_MENU"
 	resume_button.grab_focus()
 
 func show_results_leave() -> void:
@@ -149,11 +161,21 @@ func show_results_leave() -> void:
 	quitting_application = false
 	returning_to_menu = true
 	confirming_leave = true
-	heading.text = "Resultaat sluiten?"
-	detail.text = "Wil je terugkeren naar het omnium?" if game.omnium_race.enabled() else "Wil je het resultaat verlaten en terugkeren naar de wedstrijdkeuze?"
-	resume_button.text = "Resultaat bekijken"
-	leave_button.text = "Terug naar omnium" if game.omnium_race.enabled() else "Terug naar wedstrijdkeuze"
+	heading.text = "EXIT_CLOSE_RESULTS"
+	detail.text = "EXIT_CONFIRM_OMNIUM" if game.omnium_race.enabled() else "EXIT_CONFIRM_RESULTS"
+	resume_button.text = "EXIT_VIEW_RESULTS"
+	leave_button.text = "EXIT_BACK_OMNIUM" if game.omnium_race.enabled() else "EXIT_RACE_SELECTION"
 	settings_button.hide()
 	backdrop.show()
 	exit_button.hide()
 	resume_button.grab_focus()
+
+
+func show_video_results(session: String) -> void:
+	show_results_leave()
+	video_session = session
+	heading.text = "VIDEO_RACE_STOPPED"
+	detail.hide()
+	leave_button.hide()
+	resume_button.text = "SETTINGS_CLOSE"
+	video_results.show_clips(game.video.clips.get(session, []))

@@ -153,6 +153,11 @@ static func make(owner_node: Node, mode: String) -> SubViewport:
 			var positions:=[Vector3(-2.5,0,-5.4),Vector3(-0.3,0,-5.8),Vector3(2.2,0,-5.1),Vector3(-1.5,0,-3.0),Vector3(1.3,0,-2.8),Vector3(0.1,0,REAR_EDGE_Z-0.025)]
 			for i in positions.size():
 				var cyclist:=rider(world,positions[i],i,true);cyclist.name="EliminationRider%d"%i
+		"flying_lap":
+			box(world, Vector3(0.75, 0.025, 1.7), Vector3(11.5, 0.025, 0.42), Color("fff8e9"))
+			box(world, Vector3(0.75, 0.043, 1.7), Vector3(11.5, 0.012, 0.035), Color("18202a"))
+			var sprinter := rider(world, Vector3(-3.0, 0.0, -1.1), 0)
+			sprinter.pedal(0.2, 115.0, 850.0)
 		"time_trial":
 			rider(world, Vector3(0, 0, 1.2), 0)
 		"tempo":

@@ -10,6 +10,8 @@ De [spelershandleiding](https://velodrome.wielerpraat.be/nl/handleiding/) beschr
 
 ## Testen en exporteren
 
+Voor video-opname vanuit de editor kun je een lokale FFmpeg naast de projectbestanden uitpakken. Zie [video-opname testen vanuit Godot](../docs/development/video-capture.md#testen-vanuit-de-godot-editor).
+
 Voer de opdrachten uit vanuit de repositoryroot, met Godot op je PATH.
 
 ```sh

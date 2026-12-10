@@ -11,14 +11,23 @@ config_version=5
 [application]
 
 config/name="Velodrome 250 - Sprint Beta"
-run/main_scene="res://main.tscn"
+run/main_scene="res://game_window.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+ActivityUploads="*res://activity_uploads.gd"
 
 [display]
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://translations/translations.en.translation", "res://translations/translations.nl.translation")
+locale/test="en"
 
 [rendering]
 

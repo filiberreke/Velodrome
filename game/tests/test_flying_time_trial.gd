@@ -3,7 +3,10 @@ const Records := preload("res://time_trial_records.gd")
 class Model extends "res://main.gd":
 	func _ready() -> void: set_physics_process(false)
 	func _spawn_peloton() -> void: pass
-	func _save_recording(_reason: String) -> void: pass
+	func _save_recording(reason: String) -> void:
+		if reason == "finish":
+			ride_completed = true
+			_archive_completed_ride()
 	func _take_finish_photo(_winner: int) -> void: pass
 class Screen extends "res://main.gd":
 	func _bind_bridge(_port: int = UDP_PORT) -> Error: return super._bind_bridge(0)
@@ -131,13 +134,10 @@ func run_test() -> void:
 	g._process_bridge_packet({"type": "telemetry", "valid": true, "power_w": 400.0, "speed_kmh": 45.0, "sample_id": 4})
 	check(g.start_state == "RACING" and g.ride_records[-1].time_s > recorded.time_s and g.ride_records[-1].distance_m > recorded.distance_m, "Real trainer recording remains continuous over GO")
 	g._reset()
-	g.setup_panel.select_mode(9)
-	var page = g.setup_panel.records_page
-	page.mode_choice.select(2)
-	page.start_choice.select(1)
-	page.refresh()
-	check(page.start_choice.visible and page.category.text.contains("Vliegende start"), "Records page exposes the flying-start category")
-	for ride in page.shown: check(ride.get("start_type", "standing") == "flying", "Visible record rows match selected start type")
+	g.setup_panel.show_records()
+	var page = g.setup_panel.performance_page
+	var fixture := {"race_mode":7, "start_type":"flying", "kind":"race"}
+	check(page.visible and page.section == "records" and not preload("res://performance_catalog.gd").variant(fixture).is_empty(), "Records can describe flying-start records")
 	g.free()
 	await process_frame
 	print("FLYING TIME TRIAL: %d checks, %d failures" % [checks, failures])

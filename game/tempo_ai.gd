@@ -78,6 +78,7 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 			for member in group:
 				escape_member[int(member)] = group
 	# Group leader rotates; identity is preserved as long as membership stays similar.
+	_relay_scan(clock, distances, speeds, lanes, finished, not final_stage)
 	var active_keys: Dictionary = {}
 	for group in breaks:
 		if group.size() < 2:
@@ -91,6 +92,8 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 		if not turns.has(key):
 			turns[key] = {"leader": int(group[0]), "lap": floori(distances[int(group[0])] / LAP)}
 		var state: Dictionary = turns[key]
+		if not relay_state.is_empty() and int(relay_state.old) in member_keys and not bool(relay_state.passed):
+			continue
 		if int(state.get("lap", -1)) < floori(distances[int(state["leader"])] / LAP) or not member_keys.has(int(state["leader"])):
 			var available: Array[int] = []
 			for i in member_keys:
@@ -234,7 +237,7 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 		for j in range(count):
 			if i == j or finished[j] >= 0.0:
 				continue
-			var forward: float = physical_ahead(distances[i], distances[j])
+			var forward: float = physical_ahead(distances[i], distances[j], LAP)
 			if forward < 1.0 or forward > 30.0:
 				continue
 			var lateral_gap: float = absf(lanes[j] - lanes[i])
@@ -263,7 +266,7 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 			elif sheltered_wheel >= 0:
 				wheel_i = sheltered_wheel
 			if wheel_i >= 0:
-				gap = physical_ahead(distances[i], distances[wheel_i])
+				gap = physical_ahead(distances[i], distances[wheel_i], LAP)
 			shelter_wheel[i] = wheel_i
 		else:
 			shelter_wheel[i] = -1
@@ -342,6 +345,9 @@ func step(dt: float, clock: float, distances: Array[float], speeds: Array[float]
 		_update_rider_line(i, clock, distances, speeds, lanes, finished, m, wheel_i, gap, false, economical, median_d, head_d, escape_group, false)
 		var cap_duration: float = 18.0 if m == MODE_ATTACK else (30.0 if m in [MODE_PULL, MODE_BREAK_PULL, MODE_CHASE] else 12.0)
 		target = minf(target, pcurve(cap_duration, cp[i], wmax[i], pmax[i]))
+		if not final_stage and not sprint_started[i]:
+			target = _relay_demand(i, target, clock, distances, speeds, lanes, finished, draft_factor)
+			target = _traffic_power(i, target, distances, speeds, lanes, finished, draft_factor)
 		var actual: float = _phys_power(i, target, dt)
 		power_w[i] = actual
 		output[i] = actual

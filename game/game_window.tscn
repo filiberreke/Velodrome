@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://video/game_window.gd" id="1"]
+[ext_resource type="PackedScene" path="res://main.tscn" id="2"]
+
+[node name="GameWindow" type="SubViewportContainer"]
+stretch = true
+script = ExtResource("1")
+
+[node name="GameViewport" type="SubViewport" parent="."]
+handle_input_locally = false
+size = Vector2i(1920, 1080)
+render_target_update_mode = 4
+audio_listener_enable_2d = true
+audio_listener_enable_3d = true
+
+[node name="Velodrome250" parent="GameViewport" instance=ExtResource("2")]

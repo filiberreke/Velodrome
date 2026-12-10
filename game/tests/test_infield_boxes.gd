@@ -42,7 +42,10 @@ func run_test() -> void:
 	# National PNGs override a configured kit, matching PlayerAppearance.
 	check(Countries.from_kit({"skinsuit_png":"res://assets/riders/national_kits/italy/skinsuit.png","country_kit":"germany"})=="italy","Read actual selected national texture")
 	check(Countries.from_kit({"skinsuit_png":"user://my_france_logo.png"}).is_empty(),"Never infer nationality from arbitrary custom filenames")
-	game.player_appearance.suit_id = "new_zealand"
+	var avatar := game.get_player_appearance_base()
+	avatar.country = "new_zealand"
+	avatar.country_kit = "new_zealand"
+	check(game.player_appearance.save_profile(avatar) == OK, "Save the player's updated nationality and kit")
 	game.apply_player_appearance()
 	await process_frame
 	check("new_zealand" in row.assigned_countries,"Live outfit change updates player's cabin without a race reset")

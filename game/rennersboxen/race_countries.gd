@@ -1,7 +1,7 @@
 extends RefCounted
 ## Resolve national kit IDs and explicit race country metadata, never jersey colours/names.
 const Box = preload("res://rennersboxen/rider_box.gd")
-const CODES := {"BEL":"belgium","NED":"netherlands","FRA":"france","ITA":"italy","GER":"germany","GBR":"great_britain","DEN":"denmark","AUS":"australia","NZL":"new_zealand","POR":"portugal","USA":"united_states","JAP":"Japan","ESP":"spain","SUI":"switzerland","POL":"poland","CHN":"china","CZE":"czechia","AUT":"austria","KAZ":"kazakhstan","MEX":"mexico","ARG":"argentina","TUR":"turkey","VEN":"venezuela","IRL":"ireland","COL":"colombia"}
+const CODES := {"BEL":"belgium","NED":"netherlands","FRA":"france","ITA":"italy","GER":"germany","GBR":"great_britain","DEN":"denmark","AUS":"australia","NZL":"new_zealand","POR":"portugal","USA":"united_states","JAP":"japan","ESP":"spain","SUI":"switzerland","POL":"poland","CHN":"china","CZE":"czechia","AUT":"austria","KAZ":"kazakhstan","MEX":"mexico","ARG":"argentina","TUR":"turkey","VEN":"venezuela","IRL":"ireland","COL":"colombia"}
 
 static func valid_country(value: String) -> String:
 	var id := value.strip_edges().to_lower()
@@ -19,35 +19,23 @@ static func from_kit(config: Dictionary) -> String:
 	return valid_country(String(config.get("country_kit","")))
 
 static func configured_country(game: Node, index: int) -> String:
-	var omnium = game.get("omnium_race")
-	if omnium != null and omnium.enabled():
-		var identities: Array = game.get("rider_identities")
-		if index < identities.size(): return valid_country(String(identities[index].get("country", "")))
+	var identities: Array = game.get("rider_identities")
+	if index < identities.size():
+		var identity := valid_country(String(identities[index].get("country", "")))
+		if not identity.is_empty(): return identity
 	var kits: Array = game.get("rider_kits")
-	if int(game.get("race_mode")) in [4,5] and index < kits.size():
+	if index > 0 and index < kits.size():
 		var selected := from_kit(kits[index])
 		if not selected.is_empty(): return selected
-	var section := "player" if index==0 else "rider_%02d" % index
-	var kit: Dictionary = {}
-	if bool(game.get("rider_config_ready")):
-		var config: ConfigFile = game.get("rider_config")
-		for key in ["country","country_kit","skinsuit_png"]:
-			kit[key] = config.get_value(section,key,"")
-	if index==0:
-		var appearance: RefCounted = game.get("player_appearance")
-		# The selected player outfit takes priority over personal config defaults.
-		var resolved: Dictionary = appearance.resolve(game.call("get_player_appearance_base"))
-		var selected := from_kit(resolved)
-		if not selected.is_empty():return selected
-	# For an AI, prefer explicit nationality, then the actually applied visual kit.
-	var explicit := valid_country(String(kit.get("country","")))
-	if not explicit.is_empty():return explicit
+	if index == 0:
+		var selected := from_kit(game.call("get_player_appearance_base"))
+		if not selected.is_empty(): return selected
 	var bikes: Array = game.get("bikes")
 	if index<bikes.size() and is_instance_valid(bikes[index]) and bikes[index].get_child_count()>0:
 		var visual: Node = bikes[index].get_child(0)
 		var actual := from_kit({"skinsuit_png":visual.get("skinsuit_png"),"country_kit":visual.get("country_kit")})
 		if not actual.is_empty():return actual
-	return from_kit(kit)
+	return ""
 
 static func roster(game: Node) -> Dictionary:
 	var player := configured_country(game,0)

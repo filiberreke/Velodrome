@@ -19,7 +19,8 @@ func run_test() -> void:
 	check(ui.map.get_global_rect().has_point(ui.lap_label.get_global_rect().get_center()), "Lap counter stays within map")
 	check(ui.bottom_bar.find_child("HudShortcuts", true, false) != null, "Keyboard shortcuts are in bottom bar")
 	var shortcuts = ui.bottom_bar.find_child("HudShortcuts", true, false)
-	check(shortcuts.get_child(0).text == "ESC · Pauze" and shortcuts.get_child(1).text == "F10 - Instellingen", "F10 appears below ESC")
+	# Labels retain translation keys; Godot translates them when drawing.
+	check(shortcuts.get_child(0).text == "RACE_HUD_ESC_PAUSE" and shortcuts.get_child(1).text == "RACE_HUD_F10_SETTINGS", "F10 appears below ESC")
 	var cues = ui.signals
 	cues.set_process(false)
 	for value in ["3","2","1","START!"]:

@@ -4,11 +4,11 @@ const PATH := "user://ride_button_mapping.json"
 const VERSION := 1
 const BUTTONS := ["UP", "DOWN", "LEFT", "RIGHT", "A", "B", "Y", "Z", "SHIFT_UP_LEFT", "SHIFT_DOWN_LEFT", "SHIFT_UP_RIGHT", "SHIFT_DOWN_RIGHT", "POWER_LEFT", "POWER_RIGHT", "ONOFF_LEFT", "ONOFF_RIGHT"]
 const ACTIONS := {
-	"menu": {"up":"Omhoog", "down":"Omlaag", "left":"Links", "right":"Rechts", "accept":"Bevestigen", "back":"Terug", "settings":"Instellingen / sluiten"},
-	"race": {"camera_previous":"Vorige camera", "camera_next":"Volgende camera", "look_back":"Achteruitkijken", "rider_info":"Naam / wattage / energie", "pause":"Pauze"},
-	"arcade": {"special_left":"Speciale actie links (toekomstig)", "special_right":"Speciale actie rechts (toekomstig)"}
+	"menu": {"up":"INPUT_UP", "down":"INPUT_DOWN", "left":"INPUT_LEFT", "right":"INPUT_RIGHT", "accept":"CONTROLLER_SETTINGS_CONFIRM", "back":"COMMON_BACK", "settings":"INPUT_SETTINGS_CLOSE"},
+	"race": {"camera_previous":"INPUT_PREVIOUS_CAMERA", "camera_next":"INPUT_NEXT_CAMERA", "look_back":"INPUT_LOOK_BACK", "rider_info":"INPUT_RIDER_INFO", "pause":"INPUT_PAUSE", "video_capture":"VIDEO_ACTION"},
+	"arcade": {"special_left":"INPUT_SPECIAL_LEFT", "special_right":"INPUT_SPECIAL_RIGHT"}
 }
-const KEYS := {"up":"UP", "down":"DOWN", "left":"LEFT", "right":"RIGHT", "accept":"A", "back":"B", "settings":"Z", "camera_previous":"UP", "camera_next":"DOWN", "look_back":"B", "rider_info":"Y", "pause":"Z"}
+const KEYS := {"up":"UP", "down":"DOWN", "left":"LEFT", "right":"RIGHT", "accept":"A", "back":"B", "settings":"Z", "camera_previous":"UP", "camera_next":"DOWN", "look_back":"B", "rider_info":"Y", "pause":"Z", "video_capture":"VIDEO_CAPTURE"}
 var profiles: Dictionary = defaults()
 var status := ""
 var customized := false
@@ -23,7 +23,7 @@ static func defaults() -> Dictionary:
 	var result := {"menu":{}, "race":{}, "arcade":{}}
 	for context in result:
 		for action in ACTIONS[context]:
-			result[context][action] = {"button": KEYS.get(action, ""), "trigger":"hold" if action == "look_back" else "press"}
+			result[context][action] = {"button": "" if action == "video_capture" else KEYS.get(action, ""), "trigger":"hold" if action == "look_back" else "press"}
 	return result
 
 func validate(data: Variant) -> String:
@@ -38,7 +38,7 @@ func validate(data: Variant) -> String:
 			var trigger: Variant = binding.get("trigger")
 			if not button is String or (button != "" and button not in BUTTONS): return "Onbekende fysieke knop"
 			if trigger not in ["press", "release", "hold"] or (trigger == "hold") != (action == "look_back"): return "Ongeldig drukgedrag"
-			if button != "" and used.has(button): return "Conflict: %s is al toegewezen aan %s" % [display(button), ACTIONS[context][used[button]]]
+			if button != "" and used.has(button): return "Conflict: %s is al toegewezen aan %s" % [display(button), TranslationServer.translate(ACTIONS[context][used[button]])]
 			used[button] = action
 	return ""
 
@@ -82,6 +82,10 @@ func load_settings(path: String = PATH, legacy_path: String = "") -> void:
 		var parser := JSON.new()
 		var parsed := parser.parse(FileAccess.get_file_as_string(path))
 		var data: Variant = parser.data if parsed == OK else null
+		if data is Dictionary and data.get("version") == VERSION and data.get("profiles") is Dictionary:
+			var race: Variant = data.profiles.get("race")
+			if race is Dictionary and not race.has("video_capture"):
+				race["video_capture"] = {"button": "", "trigger": "press"}
 		if data is Dictionary and data.get("version") == VERSION and validate(data.get("profiles")).is_empty():
 			profiles = data.profiles
 			customized = true

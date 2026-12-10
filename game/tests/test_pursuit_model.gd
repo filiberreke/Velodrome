@@ -34,6 +34,20 @@ func run_test() -> void:
 	pursuit.finish_pose(false)
 	check(pursuit.stopped, "Stopping supported")
 
+	game.pursuit_opponent_config = {"profile": 1, "name": "Test achtervolgster", "jersey": {"category": "women", "hair_style": "low_bun", "hair_color": "rood"}}
+	game._configure_peloton()
+	await process_frame
+	var woman = game.bikes[1].get_child(0)
+	check(woman.female and woman.rig_scene.scene_file_path.ends_with("velodrome_pursuit_female.glb"), "Selected female opponent uses the female pursuit model in the game")
+	check(woman.get_visible_hair_style() == "low_bun", "Selected opponent keeps her configured hair style")
+	woman.pedal(0.25, 90.0, 1200.0)
+	check(woman.current_pose == 0 and not woman.standing_active and woman.standing_amount == 0.0, "Female pursuit rider keeps the aero pose at high power")
+	woman.set_victory(true)
+	woman.pedal(0.1, 90.0, 200.0)
+	check(woman.current_pose == 0, "Female pursuit rider keeps cockpit contact after finish")
+	woman.finish_pose(false)
+	check(woman.stopped, "Female pursuit rider can stop")
+
 	game.race_mode = 0
 	game._configure_peloton()
 	await process_frame

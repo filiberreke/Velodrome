@@ -4,7 +4,7 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures += 1; push_error(message)
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
-	root.size = Vector2i(1920,1080)
+	root.size = Vector2i(1280, 720) if "--small" in OS.get_cmdline_user_args() else Vector2i(1920, 1080)
 	var menu = preload("res://race_menu.gd").new()
 	root.add_child(menu)
 	menu.set_process(false)
@@ -28,7 +28,9 @@ func run() -> void:
 	check(not hud.ftp_panel.visible and not hud.step_panel.visible,"Workout hides FTP and ramp-only statistics")
 	check(hud.power_meter.target_visible and hud.power_meter.target == 150.0,"Workout supplies current ERG target to race meter")
 	check(hud.ramp_dial.current_w == 150 and hud.ramp_dial.next_w == 0 and hud.ramp_dial.seconds_left == 20,"Countdown tracks actual block and upcoming free ride")
-	check(hud.profile_graph.samples.size() == 41 and hud.profile_graph.workout_duration == 150,"Workout telemetry and full target profile reach graph")
+	var graph = hud.workout_graph
+	check(graph.samples.size() == 41 and graph.workout_duration == 150 and graph.is_visible_in_tree() and not hud.profile_graph.is_visible_in_tree(),"Workout telemetry and full target profile reach the live analysis graph")
+	check(graph.targets == [Vector4(0, 60, 150, 150), Vector4(90, 150, 100, 240)],"Plan preserves free-ride gap, constant target and ramp")
 	await process_frame
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
@@ -41,6 +43,7 @@ func run() -> void:
 	check(hud.ramp_dial.last_block and hud.ramp_dial.block_duration == 60,"Final ramp block uses its own countdown duration")
 	for i in range(41):
 		page.activity_samples.append({"time_s":float(i),"distance_m":i*8.0,"power_w":180.0 if i < 20 else 240.0,"heart_rate_bpm":140.0+i/2.0,"cadence_rpm":90.0,"game_speed_kmh":35.0})
+	page.activity_distance = 320.0
 	page.test.advance(100.0)
 	page.finish(page.test.reason)
 	check(not hud.visible and menu.menu_margin.visible and page.get_parent() == menu.menu_layout,"Completion restores workout menu")
@@ -48,6 +51,24 @@ func run() -> void:
 	var archive := preload("res://training_store.gd").new()
 	var stored := archive.load_activity(page.selected_activity.id)
 	check(stored.get("samples",[]).size() == 41,"Workout can be read back from history storage")
+	var summary = page.summary
+	check(summary.visible and not page.start_button.visible and not page.edit_button.visible,"Completed workout has a summary and action area")
+	check(summary.values[0].text == "0:00:40" and summary.values[1].text == "0.32 km" and summary.values[2].text == "210 W" and summary.values[3].text == "240 W","Summary shows recorded time, distance, average and peak power")
+	check(summary.actions != null and summary.actions.activity_id == stored.id and summary.actions.export.visible and summary.actions.upload.visible,"FIT and Strava controls use the saved activity")
+	var uploads := root.get_node("ActivityUploads")
+	check(uploads.store.export_fit(stored.id, "user://erg_summary_export.fit") == OK,"Summary activity FIT can be downloaded from the shared store")
+	await process_frame
+	check(root.gui_get_focus_owner() == summary.details,"Controller or keyboard focus starts on the details action")
+	if "--capture" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://erg_summary.png")
+	uploads.set_process(false)
+	summary.actions.upload.pressed.emit()
+	check(uploads.manual.count(stored.id) == 1 and summary.actions.upload.disabled,"Strava action queues this activity and disables repeat submission")
+	menu.bridge_action("A")
+	check(menu.page == 20 and menu.performance_page.section == "rides" and menu.performance_page.detail_measurements and menu.performance_page.detail_id == stored.id,"Confirm opens the exact ride in My Activities")
+	menu.bridge_action("B")
+	check(menu.performance_page.listing.visible,"Returning from details opens the activities list")
 	menu.show_erg_history()
 	menu.erg_history_page._show_activity(stored)
 	check(menu.erg_history_page.detail_graph.samples.size() == 41,"History opens stored samples")
@@ -56,17 +77,23 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://erg_history.png")
 	menu._show_section(14,"Workout",page)
+	summary.workouts.pressed.emit()
+	check(menu.page == 6 and menu.training_page.visible,"Other workouts opens the ERG workout library")
+	page.load_workout({"id":"hud_test","name":"HUD test","blocks":blocks})
+	menu._show_section(14,"Workout",page)
+	check(not summary.visible and page.start_button.visible,"Another workout starts at its preparation screen")
 	page.receive({"type":"telemetry","valid":true,"power_sample_id":1,"power_age_s":0.0,"power_w":180.0},page.now_s())
 	page.trainer.close()
 	page.begin()
 	hud.update_workout(page)
 	hud.stop_test.pressed.emit()
 	check(not page.test.running() and not hud.visible and menu.menu_margin.visible,"HUD stop button ends workout and restores menu")
+	check(summary.visible and summary.actions == null and not summary.details.visible and summary.workouts.visible,"Stopping without measurements gives a result without invalid export or detail actions")
 	var ftp = menu.ftp_page
 	ftp.set_process(false)
 	ftp.test.start(ftp.session_now(ftp.now_s()))
 	hud.update_ftp(ftp)
-	check(hud.ftp_panel.visible and hud.step_panel.visible,"Ramp FTP panel restores after an ERG session")
+	check(hud.ftp_panel.visible and hud.step_panel.visible and hud.graph_panel.visible and not hud.workout_panel.visible,"Ramp FTP panel and original graph restore after an ERG session")
 	ftp.test.stop("Test")
 	ftp.select_test(true)
 	ftp.twenty_warmup = true

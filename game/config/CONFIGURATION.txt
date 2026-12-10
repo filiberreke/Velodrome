@@ -3,10 +3,77 @@ CONFIGURATIE EN VASTE RENNERPROFIELEN
 Persoonlijke bestanden
 ---------------------
 Kopieer riders_config.example.cfg naar riders_config.cfg in deze map.
-De sample is gebaseerd op de aangeleverde 13 renners, met behoud van namen,
-profieltypes, outfits, helmen, vizieren en rugnummers. Alle drie de factoren
-staan voor iedere renner op 1.0. Zonder persoonlijk bestand gebruikt het
-spel de sample; aanvullende AI-slots krijgen vaste standaardidentiteiten.
+Deze gedeelde catalogus dient voor losse wedstrijden en omnium. Het
+voorbeeld bevat de 13 oorspronkelijke renners en de 48 voormalige
+omniumrenners. Zonder persoonlijk bestand gebruikt het spel dit
+voorbeeld. Losse wedstrijden krijgen nog standaardrenners voor lege
+slots. Omnium biedt alleen de renners uit de catalogus aan; meerdere
+renners mogen hetzelfde land hebben, met maximaal één per land per
+startlijst. Willekeurige startlijsten gebruiken standaard 16 deelnemers, of minder
+bij onvoldoende landen (minimaal 8); handmatig zijn 8 tot 24 mogelijk.
+
+Via Service Course > Rennersdatabase bekijk je de actieve catalogus.
+De pagina toont welk CFG-bestand Velodrome heeft geladen. Je kunt zoeken
+op naam, land of renner-ID en filteren op categorie. Klik op een naam of
+bevestig de gekozen rij om die renner te bewerken. De renner-ID blijft
+vast zodat opgeslagen resultaten eraan gekoppeld blijven.
+
+Met Renner toevoegen begin je met een leeg naamveld, basiswaarden voor
+een tijdrijder en een standaardoutfit. Na opslaan krijgt de renner een
+eigen vaste ID. Open een bestaande renner en kies Renner verwijderen om
+die na bevestiging uit de catalogus te halen. Opgeslagen resultaten en
+startlijsten blijven behouden. De gereserveerde IDs staan in [catalog]
+onder retired_rider_ids, zodat standaardrenners die IDs niet overnemen.
+
+De catalogus wordt bij het opstarten geladen en gevalideerd. Opslaan in
+de editor werkt de catalogus in het geheugen bij voor nieuwe startlijsten.
+Gebruik Catalogus herladen na handmatige wijzigingen op schijf. Een
+lopende wedstrijd of opgeslagen omnium behoudt zijn eigen startlijst.
+
+Opslaan vanuit het voorbeeld maakt een persoonlijk bestand aan onder
+user://config/riders_config.cfg. Bij een bestaand persoonlijk bestand
+wordt de vorige versie bewaard als riders_config.cfg.bak. Godot schrijft
+de CFG-opmaak opnieuw en bewaart de overige waarden. Opmerkingen blijven
+beschikbaar in de reservekopie. Bij een externe wijziging tijdens het
+bewerken vraagt de editor om opnieuw te laden.
+
+CFG importeren
+--------------
+Open Service Course > Rennersdatabase > CFG importeren. Kies een
+UTF-8-bestand met de gebruikelijke [rider_01], [rider_02], … secties.
+Elke renner heeft een unieke sectienaam en een naam onder name.
+
+Voorbeeld:
+
+  [rider_01]
+  name="Nieuwe tijdrijder"
+  country="belgium"
+  category="men"
+  profile="tt"
+  cp_factor=1.05
+
+Gebruik dezelfde veldnamen en waardetypen als in riders_config.cfg.
+Onder meer country_kit, skinsuit_png, helmet_png, de vermogensfactoren,
+de lichaamsvormen en records worden ondersteund. Relatieve PNG-paden
+worden opgelost vanaf de map van het gekozen CFG-bestand. Andere secties,
+zoals [player] of [catalog], worden overgeslagen. Herkende rennersecties
+tonen ongebruikte velden zoals id in het overzicht.
+
+Vink de renners aan die je wilt importeren of kies Alles selecteren.
+Een ongeldig optioneel veld krijgt een waarschuwing en wordt leeggelaten.
+Dit geldt ook als hetzelfde helmveld meerdere keren voorkomt. Een
+onleesbare sectie, dubbele sectienaam of sectie zonder eenduidige naam
+kun je niet selecteren. Als een naam al voorkomt, geef de te importeren
+renner een andere naam of kies welke bestaande renner je wilt vervangen.
+Voor naamcontrole tellen hoofdletters en extra spaties niet mee. Dezelfde
+naam kan slechts één keer per import geselecteerd worden.
+
+Vervangen behoudt de bestaande ID en werkt de ingevulde velden bij.
+Velden met een waarschuwing worden ook bij vervangen leeggemaakt. Andere
+velden die je leeg laat, behouden bij vervangen hun bestaande waarde.
+Nieuwe renners krijgen een nieuwe vaste ID en standaardwaarden voor
+velden die je leeg laat. Met Geselecteerde renners importeren wordt de
+volledige selectie in één keer opgeslagen. Annuleren schrijft niets weg.
 
 Strava: kopieer strava_config.example.cfg naar strava_config.cfg in deze map.
 Vul je eigen gegevens in; persoonlijke configs worden niet gecommit.
@@ -18,14 +85,49 @@ de schrijfbare Godot-gebruikersmap, nu onder user://config/.
 
 Migratie
 --------
-De bestaande riders_config.cfg en strava_config.cfg uit de oude hoofdmap
-verhuizen bij het laden automatisch naar config/. Gebruikersinstellingen
-(display_settings.cfg, rider_profile.cfg, player_appearance.cfg) en
-strava_tokens.cfg verhuizen naar user://config/.
-Een bestaand doelbestand wordt nooit overschreven. Bij een alleen-lezen
-installatie blijft het oude bestand als leesfallback beschikbaar. Bij een
-conflict blijven beide bestanden behouden en krijgt het nieuwe pad voorrang.
-De .gitignore sluit persoonlijke bestanden uit en laat *.example.cfg toe.
+De gedeelde loader zoekt riders_config.cfg in deze volgorde: config/
+naast het spel (game/config/ in een broncheckout), user://config/, en
+de oude hoofdmap. Daarna volgt riders_config.example.cfg. Het eerste
+gevonden bestand wint, ook als het configuratiefouten bevat. De loader
+verplaatst geen rennersbestanden. Voor Strava en gebruikersinstellingen
+blijft de bestaande verhuizing naar config/ of user://config/ gelden.
+
+Bestaande catalogi samenvoegen
+-----------------------------
+Gebruik de persoonlijke bestanden die je vroeger gebruikte. Controleer
+ook omnium_mannen_24_riders_config.cfg en omnium_vrouwen_24_riders_config.cfg
+in bovenstaande mappen. Gebruik de meegeleverde oude bestanden uit
+game/config/ alleen als je geen aangepaste omniumroosters had. Gebruik
+voor losse wedstrijden zonder persoonlijk bestand het oude
+riders_config.example.cfg uit je vorige versie (met 13 renners).
+
+Voorbeeld vanuit de hoofdmap van de repo (Bash, Godot 4.7):
+
+  (set -o noclobber; godot --headless --no-header --path game \
+    --script res://tools/migrate_rider_catalog.gd -- \
+    /absoluut/pad/riders_config.cfg \
+    /absoluut/pad/omnium_mannen_24_riders_config.cfg \
+    /absoluut/pad/omnium_vrouwen_24_riders_config.cfg \
+    > riders_config.migrated.cfg)
+
+De converter behoudt secties en CFG-waarden, inclusief [player], IDs,
+landen, categorieën, prestaties, records en uiterlijk. Godot herschrijft
+de opmaak en laat opmerkingen weg. Ontbrekende IDs gebruiken de sectienaam;
+een ontbrekende categorie krijgt men. Een ontbrekend of leeg profiel in
+een oud omniumrooster wordt expliciet tt, zoals de oude loader gebruikte.
+De converter stopt bij dubbele
+secties, sleutels of IDs en meldt conflicterende velden bij dubbele IDs
+tussen bestanden. Controleer de gemelde bronnen en corrigeer kopieën.
+Als je een sectie hernummert, leg eerst haar effectieve ID expliciet vast.
+Controleer ook de afgeleide defaults bij een ander slot (profiel, land,
+naam als die ontbreken). Bewaar pas bij afsluitcode 0 een reservekopie van
+je actieve persoonlijke CFG en plaats dan bewust het gecontroleerde
+resultaat op die locatie. Bash kan bij een fout een leeg uitvoerbestand
+achterlaten. Omnium- en racestanden worden nooit door de converter gelezen
+of geschreven. Oude omnium-CFG's dienen alleen nog als conversiebron.
+Voer de conversie uit als je een oudere persoonlijke catalogus combineert
+met je oude omniumroosters. Zolang die catalogus actief is, kan omnium
+alleen de deelnemers die daar al in staan aanbieden.
 
 Identiteit en fysiologie
 -----------------------
@@ -56,6 +158,13 @@ renner/wedstrijd 0.975..1.025 voor CP, piek en W-prime.
 De AI-slider blijft gevraagd vermogen * percentage / 80 toepassen, voor de
 bestaande fysiologische begrenzing; 80% blijft het referentieniveau.
 
+De sterren op rennerkaarten en in de Rennersdatabase tonen de basissterkte
+van een AI-renner. De score telt 50% CP, 25% sprintvermogen en 25% W′ mee,
+telkens als verhouding ten opzichte van de standaard voor de specialiteit.
+De grenzen voor 2, 3, 4 en 5 sterren liggen op 75%, 87%, 105% en 110%.
+Een standaardprofiel krijgt 3 sterren. Het AI-percentage en de dagvorm
+tellen afzonderlijk mee in de wedstrijd.
+
 Achtervolging gebruikt de geselecteerde identiteit en diens CP, piek en
 W-prime, zonder gelote massakoers-dagvorm. Eerst kies je de afstand; daarna
 kies je met pijlen een AI-profiel of eigen prestatie. Op deze tweede pagina
@@ -69,7 +178,15 @@ Ploegenachtervolging behoudt zijn bestaande treinmodel en nationale teams.
 
 Lichaam en outfit
 -----------------
-De bestaande outfitvelden blijven bruikbaar. Zes optionele vormvelden:
+country bepaalt de nationaliteit. country_kit kiest een outfit uit
+assets/riders/national_kits en mag een ander land zijn. Een geldige
+skinsuit_png krijgt voorrang op het nationale pak. Een geldige helmet_png
+krijgt voorrang op de helm uit country_kit. Ontbreekt het gekozen bestand,
+dan gebruikt het spel de volgende beschikbare optie of het standaardmateriaal.
+Een eigen skinsuit leidt op zichzelf niet tot een nationale helm.
+Vizierkeuze staat los van de outfit.
+
+Zes optionele vormvelden:
   shoulder_width  -> ShoulderWidth
   torso_mass      -> TorsoMass
   hip_width       -> HipWidth
@@ -78,6 +195,52 @@ De bestaande outfitvelden blijven bruikbaar. Zes optionele vormvelden:
   arm_mass        -> ArmMass
 Waarden liggen tussen -1.0 en 1.0; ontbrekende velden behouden het huidige
 profiellichaam. Dit verandert alleen het uiterlijk, niet massa of luchtweerstand.
+
+Spelersprofiel
+--------------
+Open Service Course → Mijn renner. Sleep over de preview of gebruik de
+draaibalk en de drie cameraknoppen om de renner en fiets te bekijken.
+Met pijlen of de Zwift Ride blader je door de velden. Links en rechts
+passen een geselecteerde optie of schuifbalk aan. Gebruik Opslaan om de
+wijzigingen toe te passen, Annuleren om ze weg te doen, of Standaard
+herstellen om een standaardprofiel klaar te zetten. Bevestig dat met
+Opslaan. Gebruik voor eigen outfits een geldig .png-bestand. Een pad
+kan absoluut zijn of beginnen met res:// of user://.
+
+Onder Fiets kun je het frame, de frameaccenten en de ring op het
+schijfwiel kleuren. Kies een kleur uit de lijst of voer een eigen
+hexkleur in, bijvoorbeeld #3459A8. De kleuren worden opgeslagen bij
+het avatarprofiel en meegenomen in de wedstrijdopstelling.
+
+Zie player_appearance.example.cfg voor de velden en standaardwaarden.
+Het avatarprofiel staat in user://config/player_appearance.cfg onder
+[avatar]. De naam uit het oude rider_profile.cfg heeft bij de eerste
+migratie voorrang op [player]. Een oude keuze voor pak, helm of vizier
+in player_appearance.cfg heeft voorrang op het overeenkomstige outfitveld
+uit [player]. Naam, land en categorie uit [rider] worden meegenomen als
+daar een waarde staat. Bij ontbrekend land gebruikt het spel de oude
+outfit om het land af te leiden, met België als standaard. Na migratie
+is [avatar] de bron voor deze waarden. [player] en rider_profile.cfg
+blijven behouden. De oorspronkelijke appearance-CFG blijft beschikbaar
+als .pre-avatar.bak als het spel die bij de migratie uitbreidt.
+Bij verdere opslag blijft de vorige versie bewaard als .bak.
+
+Onder Service Course > Mijn renner > Trainingsprofiel kun je gewicht, FTP
+en maximale hartslag aanpassen. Die waarden staan in rider_profile.cfg.
+Wijzigingen worden toegepast bij Opslaan. De vorige versie van het
+trainingsprofiel wordt bewaard als rider_profile.cfg.bak. Met 0 laat je
+de maximale hartslag leeg. De taalkeuze staat onder Instellingen > Algemeen.
+Lichaamsvormen zijn cosmetisch. Individuele en ploegenachtervolging en
+tijdritten met de achtervolgingsfiets kiezen het achtervolgingsmodel op basis
+van de categorie. Het vrouwelijke model ondersteunt ook het gekozen kapsel.
+
+Een omnium bewaart naam, land, outfit en lichaamsvormen bij het
+bevestigen van de startlijst. Na de start gebruikt elke rit dezelfde
+snapshot. Bij een ouder actief omnium zonder speleroutfit wordt de
+huidige outfit bij de eerstvolgende geldige start eenmalig toegevoegd,
+met behoud van de naam, nationaliteit, tegenstanders en resultaten.
+Met Wedstrijd opnieuw rijden gebruikt ook een losse wedstrijd de avatar
+uit de oorspronkelijke wedstrijdopstelling.
 
 Records
 -------

@@ -60,7 +60,7 @@ func update(game, podium: Node3D) -> void:
 			var source = game.bikes[index].get_child(0)
 			for key in Appearance.KEYS: kit[key] = String(source.get(key))
 		elif index == 0:
-			kit = game.player_appearance.resolve(game.get_player_appearance_base())
+			kit = game.get_player_appearance_base()
 		Appearance.prepare_rider(visual,kit)
 		holder.add_child(visual)
 		var bike := visual.rig_scene.find_child("Bike",true,false) as GeometryInstance3D
@@ -68,7 +68,7 @@ func update(game, podium: Node3D) -> void:
 		standing_pose(visual,place == 0)
 		var name_label := Label3D.new()
 		var caption: String = game._rider_name(index)
-		if game.race_mode == 5: caption = "Jouw ploeg" if index == 0 else "Tegenploeg"
+		if game.race_mode == 5: caption = String(TranslationServer.translate("TEAM_YOUR_TEAM")) if index == 0 else "Tegenploeg"
 		name_label.text = "%d\n%s" % [place+1,caption]
 		name_label.position = Vector3(STEPS[place].x,STEPS[place].y*.50,.468)
 		name_label.font_size = 48
