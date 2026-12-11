@@ -23,7 +23,7 @@
 </div></header><main id="main" class="wrap page">
   <header class="page-head"><h1>Handleiding</h1>
   <p class="lede">Installeren, bedienen en je trainer koppelen.</p>
-  <nav class="toc" aria-label="Op deze pagina"><a href="#installatie">Windows</a><a href="#install-macos">macOS</a><a href="#bediening">Bediening</a><a href="#bridge">Trainer en bridge</a><a href="#compatibiliteit">Compatibiliteit</a><a href="#instellingen">Instellingen en gegevens</a><a href="#strava-setup">Strava</a></nav></header>
+  <nav class="toc" aria-label="Op deze pagina"><a href="#installatie">Windows</a><a href="#install-macos">macOS</a><a href="#bediening">Bediening</a><a href="#bridge">Trainer en bridge</a><a href="#compatibiliteit">Compatibiliteit</a><a href="#instellingen">Instellingen en gegevens</a><a href="#video">Video opnemen</a><a href="#strava-setup">Strava</a></nav></header>
 
   <section class="prose" id="installatie">
     <h2>Installatie op Windows</h2>
@@ -31,8 +31,8 @@
       <li>Download een versie via de <a href="../../nl/downloads/">downloadpagina</a>.</li>
       <li>Pak het zip-bestand volledig uit naar een map waarin je mag schrijven. Houd alle bestanden bij elkaar.</li>
       <li>All-in-one: start <code>Velodrome.exe</code>. Die start de bridge en het spel samen, en stopt de bridge als je het spel sluit. Start <code>VelodromeGame.exe</code> niet rechtstreeks.</li>
-      <li>Alleen het spel: start <code>Start-Velodrome.cmd</code>. Bij de eerste start worden de instellingen aangemaakt, met 24 fictieve renners.</li>
     </ol>
+    <p>Gebruik <code>Start-Velodrome.cmd</code> als je de afzonderlijke Windows-demo van v0.3 hebt gedownload.</p>
   </section>
 
   <section class="prose" id="install-macos">
@@ -77,7 +77,7 @@
 
   <section class="prose" id="instellingen">
     <h2>Instellingen en gegevens</h2>
-    <p>Wijzig de taal via <strong>Instellingen → Algemeen</strong>.</p>
+    <p>Kies Nederlands of Engels via <strong>Instellingen → Algemeen</strong>. Het spel onthoudt je taalkeuze.</p>
     <h3>Mijn renner</h3>
     <p>Open <strong>Service Course → Mijn renner</strong> in het hoofdmenu. Kies je naam, nationaliteit, categorie, outfit, helm en vizier. Onder Fiets pas je de kleur van het frame, de frameaccenten en de ring op het schijfwiel aan. Bij Vrouwen verschijnen de instellingen voor haar. De zes lichaamsvormen wijzigen alleen het uiterlijk.</p>
     <p>Onder <strong>Trainingsprofiel</strong> pas je je gewicht, FTP en maximale hartslag aan. Gebruik 0 als je je maximale hartslag niet wilt invullen.</p>
@@ -87,13 +87,18 @@
     <p>Via <strong>Service Course → Rennersdatabase</strong> bekijk je de virtuele renners. Zoek op naam, land of renner-ID en filter op categorie. Klik op een rennernaam of bevestig de gekozen rij om de renner te bewerken met live 3D-preview. Opslaan werkt de catalogus voor nieuwe startlijsten bij. Gebruik <strong>Catalogus herladen</strong> na een handmatige wijziging buiten het spel.</p>
     <p>Kies <strong>Renner toevoegen</strong> om te beginnen met een leeg naamveld en standaarduitrusting. Open een bestaande renner en kies <strong>Renner verwijderen</strong> om die uit de catalogus te halen. Opgeslagen resultaten en startlijsten blijven behouden.</p>
     <p>Met <strong>CFG importeren</strong> bekijk je de rennersecties uit een extern configuratiebestand. Vink aan welke renners je wilt toevoegen. Een ongeldig optioneel veld krijgt een waarschuwing en wordt leeggelaten. Een onleesbare sectie of een sectie zonder eenduidige naam kun je niet selecteren. Geef bij een dubbele naam de nieuwe renner een andere naam of kies welke bestaande renner je wilt vervangen. Bij vervangen blijft de ID behouden. Pas bij <strong>Geselecteerde renners importeren</strong> wordt de catalogus bijgewerkt. Een CFG-voorbeeld staat in <code>CONFIGURATION.txt</code>.</p>
-    <p>Losse wedstrijden en omnium delen <code>riders_config.cfg</code>. Bij de eerste wijziging aan de voorbeeldcatalogus maakt het spel een persoonlijk bestand aan onder <code>config/</code> in je gebruikersmap. <code>CONFIGURATION.txt</code> bij de Windows-demo of in de bronmap beschrijft de zoekvolgorde en migratie.</p>
+    <p>Losse wedstrijden en omnium delen <code>riders_config.cfg</code>. Bij de eerste wijziging aan de voorbeeldcatalogus maakt het spel een persoonlijk bestand aan onder <code>config/</code> in je gebruikersmap. <code>CONFIGURATION.txt</code> in de broncode beschrijft de zoekvolgorde en migratie.</p>
     <p>Behoud de renner-ID’s als je namen wijzigt, zodat je records gekoppeld blijven. Je records en opgeslagen ritten staan in je gebruikersmap.</p>
     <h3>Windows</h3>
     <pre><code>%APPDATA%\Godot\app_userdata\Velodrome 250 - Sprint Beta\</code></pre>
     <h3>macOS</h3>
     <pre><code>~/Library/Application Support/Godot/app_userdata/Velodrome 250 - Sprint Beta/</code></pre>
     <p>Kies op tragere computers F10 → Beeld → Eenvoudige graphics. Die stand gebruikt minder publiek en een kortere intro, en wordt actief na een herstart.</p>
+  </section>
+
+  <section class="prose" id="video">
+    <h2>Video opnemen</h2>
+    <p>Druk tijdens een wedstrijd of training op <kbd>F3</kbd> of klik op <strong>Opnemen</strong>. Druk opnieuw om te stoppen. Een clip duurt maximaal 60 seconden. In de instellingen kies je de kwaliteit, of je geluid opneemt en waar de MP4-bestanden worden opgeslagen.</p>
   </section>
 
   <section class="prose" id="strava-setup">
@@ -104,6 +109,7 @@
       <li>Gebruik <code>localhost</code> als callbackdomein en <code>http://localhost</code> als redirect-URL. Geef Vélodrome bij je eerste upload in de browser toestemming om activiteiten te uploaden.</li>
       <li>Kopieer de volledige localhost-URL uit de adresbalk en plak die in het koppelvenster van Vélodrome. Kies <strong>Koppel en upload</strong>.</li>
     </ol>
+    <p>Ga na het koppelen naar <strong>Instellingen → Strava</strong> en zet <strong>Automatisch uploaden naar Strava</strong> aan als je voltooide ritten automatisch wilt uploaden.</p>
   </section>
 </main><footer class="foot"><div class="wrap">
   <img src="../../assets/img/piste-o.svg" alt="" width="32" height="32">

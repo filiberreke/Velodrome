@@ -23,7 +23,7 @@
 </div></header><main id="main" class="wrap page">
   <header class="page-head"><h1>Manual</h1>
   <p class="lede">Installing, controls and connecting your trainer.</p>
-  <nav class="toc" aria-label="On this page"><a href="#install">Windows</a><a href="#install-macos">macOS</a><a href="#controls">Controls</a><a href="#bridge">Trainer and bridge</a><a href="#compatibility">Compatibility</a><a href="#data">Settings and data</a><a href="#strava-setup">Strava</a></nav></header>
+  <nav class="toc" aria-label="On this page"><a href="#install">Windows</a><a href="#install-macos">macOS</a><a href="#controls">Controls</a><a href="#bridge">Trainer and bridge</a><a href="#compatibility">Compatibility</a><a href="#data">Settings and data</a><a href="#video">Record video</a><a href="#strava-setup">Strava</a></nav></header>
 
   <section class="prose" id="install">
     <h2>Installing on Windows</h2>
@@ -31,8 +31,8 @@
       <li>Download a build from the <a href="../../en/downloads/">downloads page</a>.</li>
       <li>Extract the whole zip file to a folder you can write to. Keep all files together.</li>
       <li>All-in-one: start <code>Velodrome.exe</code>. It starts the bridge and the game together and stops the bridge when you close the game. Don’t start <code>VelodromeGame.exe</code> directly.</li>
-      <li>Game only: start <code>Start-Velodrome.cmd</code>. The first start creates your settings with 24 fictional riders.</li>
     </ol>
+    <p>If you downloaded the standalone Windows demo from v0.3, use <code>Start-Velodrome.cmd</code>.</p>
   </section>
 
   <section class="prose" id="install-macos">
@@ -77,7 +77,7 @@
 
   <section class="prose" id="data">
     <h2>Settings and data</h2>
-    <p>Change the language under <strong>Settings → General</strong>.</p>
+    <p>Choose Dutch or English under <strong>Settings → General</strong>. The game remembers your choice.</p>
     <h3>My rider</h3>
     <p>Open <strong>Service Course → My rider</strong> from the main menu. Choose your name, nationality, category, kit, helmet and visor. Under Bike, set the colours of the frame, frame accents and disc wheel ring. Hair settings appear when you select Women. The six body shape sliders affect appearance only.</p>
     <p>Under <strong>Training profile</strong>, edit your weight, FTP and maximum heart rate. Use 0 to leave your maximum heart rate unset.</p>
@@ -87,7 +87,7 @@
     <p>Open <strong>Service Course → Rider database</strong> to browse virtual riders, search by name, country or rider ID, and filter by category. Click a rider’s name or confirm the selected row to edit the rider and see the live 3D preview. Saving updates the catalogue for new start lists. Use <strong>Reload catalogue</strong> after editing the file outside the game.</p>
     <p>Use <strong>Add rider</strong> to start with a blank name and default equipment. To remove an existing rider, open their editor and choose <strong>Delete rider</strong>. Saved results and start lists are kept.</p>
     <p>Choose <strong>Import CFG</strong> to review rider sections from an external configuration file. Select the riders you want to add. An invalid optional value shows a warning and is cleared on import. An unreadable section or a section without an unambiguous name cannot be selected. If a name already exists, rename the incoming rider or choose an existing rider to replace. Replacement keeps the existing ID. The catalogue changes when you choose <strong>Import selected riders</strong>. See <code>CONFIGURATION.txt</code> for a CFG example.</p>
-    <p>Standalone races and omnium share <code>riders_config.cfg</code>. The first change to the built-in example creates a personal copy in <code>config/</code> in your user folder. For catalogue locations and migration, see <code>CONFIGURATION.txt</code> in the Windows demo or source tree.</p>
+    <p>Standalone races and omnium share <code>riders_config.cfg</code>. The first change to the built-in example creates a personal copy in <code>config/</code> in your user folder. For catalogue locations and migration, see <code>CONFIGURATION.txt</code> in the source tree.</p>
     <p>Keep the rider IDs when you change names so your records stay linked. Your records and saved rides are stored in your user folder.</p>
     <h3>Windows</h3>
     <pre><code>%APPDATA%\Godot\app_userdata\Velodrome 250 - Sprint Beta\</code></pre>
@@ -96,14 +96,20 @@
     <p>On slower computers, choose F10 → Display → Simple graphics. It uses a smaller crowd and a shorter intro and takes effect after a restart.</p>
   </section>
 
+  <section class="prose" id="video">
+    <h2>Record video</h2>
+    <p>During a race or training session, press <kbd>F3</kbd> or select <strong>Record</strong>. Press it again to stop. Each clip lasts up to 60 seconds. In the settings, choose the quality, whether to record sound, and where to save the MP4 files.</p>
+  </section>
+
   <section class="prose" id="strava-setup">
     <h2>Set up Strava</h2>
     <p>Direct uploads use your own Strava app. Strava requires a subscription to create the app. <a href="https://www.strava.com/settings/api">Open Strava API settings</a>.</p>
     <ol class="steps">
       <li>Enter the client ID and client secret of your own Strava app in <code>strava_config.cfg</code>. On Windows, it is in <code>config/</code> next to the game. On macOS, it is in <code>config/</code> inside the user folder above.</li>
       <li>Use <code>localhost</code> as the callback domain and <code>http://localhost</code> as the redirect URL. On your first upload, allow Vélodrome to upload activities in your browser.</li>
-      <li>Copy the full localhost URL from the address bar and paste it into the Strava dialog in Vélodrome. Choose <strong>Koppel en upload</strong> (Connect and upload).</li>
+      <li>Copy the full localhost URL from the address bar and paste it into the Strava dialog in Vélodrome. Choose <strong>Connect and upload</strong>.</li>
     </ol>
+    <p>After connecting, go to <strong>Settings → Strava</strong> and enable <strong>Automatically upload to Strava</strong> if you want to upload completed rides automatically.</p>
   </section>
 </main><footer class="foot"><div class="wrap">
   <img src="../../assets/img/piste-o.svg" alt="" width="32" height="32">
