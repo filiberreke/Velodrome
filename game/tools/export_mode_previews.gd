@@ -3,7 +3,7 @@ extends SceneTree
 
 const MODES := [
 	"scratch", "points", "elimination", "keirin", "pursuit", "team_pursuit",
-	"time_trial", "madison", "tempo", "free_training", "derny_training", "flying_training",
+	"time_trial", "flying_lap", "madison", "tempo", "free_training", "derny_training", "flying_training",
 ]
 
 
