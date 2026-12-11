@@ -816,6 +816,10 @@ func _begin_dropout(since: float) -> void:
 	if dropout_since < 0.0 and trainer_seen and _riding() and not finished:
 		dropout_since = since
 		if not race_paused and not ride_activity_id.is_empty(): ride_power_held = true
+		if not race_paused and recording_active:
+			# Retain a gap marker even when the trainer recovers within two seconds.
+			ride_records.append({"time_s":_training_seconds(), "distance_m":_training_distance(),
+				"game_speed_kmh":speeds[0] * 3.6, "power_held":true})
 
 func _physics_process(delta: float) -> void:
 	# Change lighting only on mode transitions, not every frame.
@@ -3435,7 +3439,7 @@ func _save_recording(reason: String) -> void:
 			if finish_times[0] >= 0 and finish > float(ride_records[-1].time_s):
 				ride_records.append({"time_s":finish, "distance_m":_training_distance(),
 					"game_speed_kmh":speeds[0] * 3.6, "trainer_speed_kmh":trainer_speed_kmh,
-					"power_w":watts, "cadence_rpm":cadence, "heart_rate_bpm":trainer_heart_rate_bpm,
+					"power_w":watts, "power_held":dropout_since >= 0.0, "cadence_rpm":cadence, "heart_rate_bpm":trainer_heart_rate_bpm,
 					"lane":player_lane + 1, "draft_pct":_draft_drag_reduction(0) * 100.0})
 		recording_active = false
 		ride_completed = true
@@ -3562,6 +3566,7 @@ func _capture_flying_lap_boundary() -> void:
 		return
 	var seconds := _training_seconds()
 	var sample := {"time_s": seconds, "distance_m": _training_distance(), "power_w": watts,
+		"power_held":dropout_since >= 0.0,
 		"trainer_speed_kmh": trainer_speed_kmh, "game_speed_kmh": speeds[0] * 3.6,
 		"cadence_rpm": cadence, "heart_rate_bpm": trainer_heart_rate_bpm, "lane": player_lane + 1, "draft_pct": 0.0}
 	if not ride_records.is_empty() and float(ride_records[-1].time_s) == seconds:

@@ -248,7 +248,7 @@ func _compare_power(curve: Dictionary, windows: HFlowContainer, notes: Array[Lab
 	var previous := {}
 	var stamp := float(entry.get("started_unix", entry.get("ended_unix", 0)))
 	var eligible := false
-	if stamp > 0.0 and Analysis.measured_power(entry):
+	if stamp > 0.0:
 		store.prepare_power_records()
 		eligible = store.power_record_eligible(entry)
 	if eligible:

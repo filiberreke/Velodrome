@@ -8,7 +8,10 @@ var activities := {}
 var projection := {}
 
 static func eligible(entry: Dictionary) -> bool:
-	return entry.get("final", true) and Analysis.measured_power(entry)
+	# A dropout disqualifies its interval, not every measured effort in the ride.
+	# The curve calculation already splits at missing and held samples.
+	return entry.get("final", true) and not entry.get("demo", false) and (
+		Analysis.measured_power(entry) or entry.get("power_source") == "mixed")
 
 func observe(entry: Dictionary, now: float) -> void:
 	var id: String = entry.id
