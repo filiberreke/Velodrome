@@ -25,3 +25,7 @@ export function loopbackClientId(location) {
   const params = new URLSearchParams({ redirect_uri: `${origin}/auth/callback/`, scope: 'atproto' });
   return `http://localhost?${params}`;
 }
+
+export function timelinePath(language) {
+  return language === "en" ? "/en/timeline/" : "/nl/tijdlijn/";
+}

@@ -1,4 +1,4 @@
-import { normalizeHandle, profilePath, safeImageUrl } from './account-helpers.js';
+import { normalizeHandle, profilePath, timelinePath, safeImageUrl } from './account-helpers.js';
 
 const messages = {
   nl: {
@@ -59,6 +59,7 @@ export async function mountAccount({ createClient, document, window, fetchProfil
   }
 
   function loggedOut(message = t.ready) {
+    if (el('timeline')) el('timeline').hidden = true;
     session = undefined;
     generation++;
     el('login').hidden = false;
@@ -81,6 +82,7 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     const did = active.sub;
     error();
     el('login').hidden = true;
+    if (el('timeline')) el('timeline').hidden = false;
     el('profile').hidden = false;
     el('name').textContent = did;
     el('did').textContent = did;
@@ -166,6 +168,25 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     finally { busy(false); }
   });
   el('retry').addEventListener('click', showProfile);
+  const filter = el('ride-filter');
+  const sort = el('ride-sort');
+  function updateTimeline() {
+    const list = el('ride-list');
+    const cards = [...list.querySelectorAll('[data-ride]')];
+    cards.sort((a, b) => sort.value === 'oldest'
+      ? a.dataset.started.localeCompare(b.dataset.started)
+      : b.dataset.started.localeCompare(a.dataset.started));
+    for (const card of cards) {
+      card.hidden = filter.value !== 'all' && card.dataset.kind !== filter.value;
+      list.append(card);
+    }
+  }
+  if (filter && sort) {
+    filter.addEventListener('change', updateTimeline);
+    sort.addEventListener('change', updateTimeline);
+    updateTimeline();
+  }
+
 
   try {
     client = await createClient({
@@ -182,7 +203,7 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     // Exactly one initialization per page load; callbacks are verified by the SDK.
     const result = await client.init();
     if (callback) {
-      const destination = profilePath(result?.state === 'en' || result?.state === 'nl' ? result.state : language);
+      const destination = timelinePath(result?.state === 'en' || result?.state === 'nl' ? result.state : language);
       window.location.replace(destination + (result?.session ? '' : '?login=failed'));
       return;
     }
