@@ -57,3 +57,14 @@ timeline and timeline filters from #64 remain separate follow-up work.
 New users can follow the linked Dutch `/nl/account-aanmaken/` or English
 `/en/create-account/` help page. These explain account creation, handles, other
 providers and the return to OAuth sign-in, and link to Bluesky's official FAQ.
+
+## Mock ride timeline
+
+Successful OAuth callbacks now open `/nl/tijdlijn/` or `/en/timeline/`.
+The signed-in timeline shows four explicitly fictional sample rides with type
+filtering and chronological sorting. It does not fetch, save or publish ride
+records, request additional OAuth permissions, or represent samples as the
+account holder's activities. Signing out or deleting the session hides the feed.
+The profile remains separately accessible, with a link back to the timeline.
+Related issues: #64 (website/profile/timeline), #82 (activity storage/uploads),
+#63 (static bilingual website). Real AT Protocol integration is deferred.

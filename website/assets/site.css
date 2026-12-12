@@ -58,6 +58,26 @@ pre code{background:none;padding:0}
 .account-info{margin:36px 0;max-width:70ch}
 .account-steps{padding-left:24px}
 .account-steps li{padding-left:6px;margin:0 0 16px}
+.timeline-page{max-width:1000px}
+.timeline-page [data-profile] .profile-description,.timeline-page .profile-details,.timeline-page [data-bluesky]{display:none}
+.timeline-page .profile-heading{margin-bottom:16px}
+.timeline-notice{background:var(--warn-bg);border:1px solid var(--wood);border-radius:12px;padding:20px;margin:24px 0}
+.timeline-notice p{margin:8px 0 0}
+.timeline-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:32px 0 20px}
+.timeline-toolbar h2{flex:1;margin:0}
+.timeline-toolbar label{font-size:.9rem}
+.timeline-toolbar select{font:inherit;background:var(--surface);color:var(--text);border:1px solid var(--rule);border-radius:8px;padding:8px}
+.ride-list{display:grid;gap:20px}
+.ride-card{border:1px solid var(--rule);border-left:4px solid var(--blue);border-radius:12px;padding:24px;background:var(--surface)}
+.ride-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.ride-kind{font-size:.85rem;font-weight:700;color:var(--accent)}
+.mock-chip{font-size:.8rem;border:1px solid var(--rule);border-radius:20px;padding:3px 10px;color:var(--sub)}
+.ride-card h3{margin:0 0 24px;font-size:1.55rem}
+.ride-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0}
+.ride-metrics dt{font-size:.8rem;color:var(--sub)}
+.ride-metrics dd{margin:4px 0 0;font-weight:700;font-size:1.5rem}
+.ride-metrics dd span{font-size:.85rem;font-weight:400}
+@media(max-width:600px){.ride-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.timeline-toolbar h2{flex-basis:100%}.ride-card{padding:20px}}
 .profile-heading{display:flex;align-items:center;gap:24px;margin-bottom:24px}
 .profile-heading h2{overflow-wrap:anywhere}
 .profile-heading p{margin-bottom:4px;overflow-wrap:anywhere}
