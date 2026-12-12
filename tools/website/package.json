@@ -1,0 +1,16 @@
+{
+  "name": "velodrome-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild account.js --bundle --format=esm --target=es2022 --minify --outfile=../../website/assets/account.js",
+    "test": "node --test account.test.js"
+  },
+  "dependencies": {
+    "@atproto/oauth-client-browser": "0.6.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jsdom": "31.2.0"
+  }
+}

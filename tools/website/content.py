@@ -4,15 +4,15 @@ from html import escape
 # Teksten voor velodrome.wielerpraat.be. Controleer speelbaarheid in het spelmenu van de huidige versie.
 REPO = "https://github.com/filiberreke/Velodrome"
 RELEASE_API = "https://api.github.com/repos/filiberreke/Velodrome/releases/tags/v0.3"
-PAGES = ["home", "races", "training", "manual", "downloads", "dev"]
+PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help"]
 SLUG = {
-    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling"},
-    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development"},
+    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken"},
+    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account"},
 }
 
 UI = {
     "nl": {
-        "nav": {"home": "Home", "races": "Wedstrijden", "training": "Training", "manual": "Handleiding", "downloads": "Downloads", "dev": "Ontwikkeling"},
+        "nav": {"home": "Home", "races": "Wedstrijden", "training": "Training", "manual": "Handleiding", "downloads": "Downloads", "dev": "Ontwikkeling", "account": "Profiel"},
         "switch": "English", "switch_label": "Read this page in English",
         "skip": "Naar de inhoud", "menu": "Menu",
         "footer": "Vélodrome is een open-sourcespel onder GPLv3, gemaakt met Godot.",
@@ -20,7 +20,7 @@ UI = {
         "site": "Vélodrome",
     },
     "en": {
-        "nav": {"home": "Home", "races": "Races", "training": "Training", "manual": "Manual", "downloads": "Downloads", "dev": "Development"},
+        "nav": {"home": "Home", "races": "Races", "training": "Training", "manual": "Manual", "downloads": "Downloads", "dev": "Development", "account": "Profile"},
         "switch": "Nederlands", "switch_label": "Lees deze pagina in het Nederlands",
         "skip": "Skip to content", "menu": "Menu",
         "footer": "Vélodrome is open-source software under GPLv3, built with Godot.",
@@ -174,9 +174,15 @@ def hero(lang, L, IMG):
 </section>'''
 
 
-def page(lang, key, L, IMG, PREVIEW, VIDEO):
+def page(lang, key, L, IMG, PREVIEW, VIDEO, root=""):
     """Return (title, description, body_html). L(page) -> href, IMG(key, alt, cls) -> <img>."""
     nl = lang == "nl"
+    if key == "account":
+        from account_content import account_page
+        return account_page(lang)
+    if key == "account_help":
+        from account_content import account_help_page
+        return account_help_page(lang, L)
     if key == "home":
         race_list = "".join(race_card(lang, race, PREVIEW, L("races")) for race in RACES[lang])
         title = "Vélodrome – baanwielrennen op 250 meter" if nl else "Vélodrome – track cycling on a 250-metre velodrome"

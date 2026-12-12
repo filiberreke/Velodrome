@@ -47,6 +47,29 @@ pre code{background:none;padding:0}
 .nav a[aria-current="page"]{background:var(--blue);color:#fff;border-color:var(--blue)}
 .lang{flex:none;font-size:.9rem;text-decoration:none;color:var(--text);border:1px solid var(--rule);background:var(--surface);padding:7px 12px;border-radius:9px}
 .lang:hover{background:var(--hover);border-color:var(--accent)}
+.account-page{max-width:900px}
+.account-card{padding:clamp(20px,4vw,36px);border:1px solid var(--rule);border-radius:16px;background:var(--surface);margin:24px 0}
+.account-card form{display:grid;gap:12px;max-width:480px;margin-top:24px}
+.account-card label{font-weight:700}
+.account-card input{width:100%;min-height:48px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px 12px}
+.account-card button{font:inherit;cursor:pointer}
+.account-card button:disabled,.account-card input:disabled{opacity:.6;cursor:wait}
+.account-card .account-note{margin-top:24px;margin-bottom:0}
+.account-info{margin:36px 0;max-width:70ch}
+.account-steps{padding-left:24px}
+.account-steps li{padding-left:6px;margin:0 0 16px}
+.profile-heading{display:flex;align-items:center;gap:24px;margin-bottom:24px}
+.profile-heading h2{overflow-wrap:anywhere}
+.profile-heading p{margin-bottom:4px;overflow-wrap:anywhere}
+.profile-avatar{width:96px;height:96px;flex:none;border-radius:50%;overflow:hidden;background:var(--chip-bg);display:grid;place-items:center;font-size:2rem;font-weight:700}
+.profile-avatar img{width:96px;height:96px;object-fit:cover}
+.profile-description{white-space:pre-wrap;overflow-wrap:anywhere}
+.profile-details{font-size:.9rem}
+.profile-details dt{font-weight:700}
+.profile-details dd{margin:4px 0 24px;overflow-wrap:anywhere}
+[data-error]{padding:16px;border:1px solid var(--wood);border-radius:8px;background:var(--warn-bg)}
+.account-page [hidden]{display:none!important}
+@media(max-width:480px){.profile-heading{align-items:flex-start;gap:16px}.profile-avatar,.profile-avatar img{width:64px;height:64px}}
 @media (max-width:760px){
   .top .wrap{gap:0 12px;min-height:0;padding-top:6px}
   .brand img{height:34px}
