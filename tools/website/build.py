@@ -78,7 +78,7 @@ def render(lang, key, mode, root):
                 f'  <a href="{src}">{html.escape(label)}</a>\n'
                 '</video>')
 
-    title, desc, body = page(lang, key, L, IMG, PREVIEW, VIDEO)
+    title, desc, body = page(lang, key, L, IMG, PREVIEW, VIDEO, root=root)
     if mode == "bundle":
         body = re.sub(r'href="#(nl|en)-(\w+)#[^"]*"', r'href="#\1-\2"', body)
 
@@ -86,6 +86,8 @@ def render(lang, key, mode, root):
     bell = (data_uri(IMG_DIR / "piste-o.svg", "image/svg+xml") if mode == "bundle" else root + "assets/img/piste-o.svg")
     nav_links = []
     for p in PAGES:
+        if p == "account_help":
+            continue
         current = ' aria-current="page"' if p == key else ""
         nav_links.append(f'<a href="{L(p)}"{current}>{ui["nav"][p]}</a>')
     nav = "".join(nav_links)
@@ -113,6 +115,8 @@ def site_page(lang, key):
     og_locale = "nl_BE" if lang == "nl" else "en_GB"
     script_name = {"home": "carousel.js", "downloads": "downloads.js"}.get(key)
     script = f'\n<script src="{root}assets/{script_name}" defer></script>' if script_name else ""
+    if key == "account":
+        script = f'\n<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex">\n<script type="module" src="{root}assets/account.js"></script>'
     return f'''<!doctype html>
 <html lang="{lang}">
 <head>
@@ -126,7 +130,7 @@ def site_page(lang, key):
 <meta property="og:url" content="{url(lang)}"><meta property="og:image" content="{DOMAIN}/assets/img/og.jpg"><meta property="og:locale" content="{og_locale}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#122C50">
-<link rel="icon" href="{root}assets/img/piste-o.svg" type="image/png">
+<link rel="icon" href="{root}assets/img/piste-o.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{root}assets/site.css">{script}
 </head>
 <body>
@@ -180,7 +184,7 @@ def build_site(site):
             directory.mkdir(parents=True, exist_ok=True)
             (directory / "index.html").write_text(site_page(lang, key), encoding="utf-8")
 
-    urls = [f"{DOMAIN}/{lang}/{SLUG[lang][key]}".rstrip("/") + "/" for lang in LANGS for key in PAGES]
+    urls = [f"{DOMAIN}/{lang}/{SLUG[lang][key]}".rstrip("/") + "/" for lang in LANGS for key in PAGES if key != "account"]
     sitemap = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -197,6 +201,14 @@ def build_site(site):
     }
     for name, content in files.items():
         (site / name).write_text(content, encoding="utf-8")
+    # A real directory works on GitHub Pages without SPA rewrites. OAuth response
+    # parameters stay in the fragment and are handled by the browser SDK.
+    callback = site / "auth" / "callback"
+    callback.mkdir(parents=True, exist_ok=True)
+    (callback / "index.html").write_text(site_page("nl", "account"), encoding="utf-8")
+    if site.resolve() != SITE:
+        for name in ("oauth-client-metadata.json", "oauth-web-client-metadata.json"):
+            shutil.copyfile(SITE / name, site / name)
 
 
 def build_preview(output):
@@ -238,13 +250,51 @@ def build_preview(output):
     output.write_text(preview, encoding="utf-8", newline="\n")
 
 
+def build_accounts(site):
+    """Update only account pages and their navigation in the maintained site.
+
+    Existing published pages include editorial updates beyond content.py. Avoid
+    regenerating those bodies when adding the account feature.
+    """
+    for lang in LANGS:
+        for key in ("account", "account_help"):
+            directory = site / lang / SLUG[lang][key]
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "index.html").write_text(site_page(lang, key), encoding="utf-8")
+        for existing in (site / lang).rglob("*.html"):
+            if existing.parent.name in (SLUG[lang]["account"], SLUG[lang]["account_help"]):
+                continue
+            content = existing.read_text(encoding="utf-8")
+            depth = len(existing.parent.relative_to(site).parts)
+            href = "../" * depth + lang + "/" + SLUG[lang]["account"] + "/"
+            link = f'<a href="{href}">{UI[lang]["nav"]["account"]}</a>'
+            def add_account(match):
+                nav = match.group(0)
+                return nav if link in nav else nav.replace("</nav>", link + "</nav>")
+            content = re.sub(r'<nav class="nav"[^>]*>.*?</nav>', add_account, content, flags=re.S)
+            existing.write_text(content, encoding="utf-8")
+    callback = site / "auth" / "callback"
+    callback.mkdir(parents=True, exist_ok=True)
+    (callback / "index.html").write_text(site_page("nl", "account"), encoding="utf-8")
+    sitemap_path = site / "sitemap.xml"
+    sitemap = sitemap_path.read_text(encoding="utf-8")
+    for lang in LANGS:
+        url = f"{DOMAIN}/{lang}/{SLUG[lang]['account_help']}/"
+        if f"<loc>{url}</loc>" not in sitemap:
+            sitemap = sitemap.replace("</urlset>", f"  <url><loc>{url}</loc></url>\n</urlset>")
+    sitemap_path.write_text(sitemap, encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     output = parser.add_mutually_exclusive_group(required=True)
     output.add_argument("--in-place", action="store_true", help="Genereer de HTML in website/.")
+    output.add_argument("--account-only", action="store_true", help="Werk alleen profielpagina’s en menulinks bij; behoud bestaande pagina-inhoud.")
     output.add_argument("--output", type=Path, help="Schrijf site/ en preview.html naar deze map.")
     args = parser.parse_args()
-    if args.in_place:
+    if args.account_only:
+        build_accounts(SITE)
+    elif args.in_place:
         build_site(SITE)
     else:
         build_site(args.output / "site")
