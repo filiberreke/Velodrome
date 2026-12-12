@@ -5,11 +5,12 @@ const GREEN := Color("86f66c")
 const RED := Color("ff343e")
 const MenuStyle := preload("res://menu_theme.gd")
 ## Logo-style tile: the watts in white lettering above a thick zone-coloured bar.
-const BAR_TOP := 62.0
+## The bar sits 8 px lower than before so it no longer touches the big wattage.
+const BAR_TOP := 70.0
 const BAR_HEIGHT := 22.0
 const BAR_INSET := 20.0
-const COMPACT_HEIGHT := 98.0
-const FULL_HEIGHT := 174.0
+const COMPACT_HEIGHT := 106.0
+const FULL_HEIGHT := 182.0
 var watts := 0.0
 var target := -1.0
 var target_visible := false
@@ -45,7 +46,7 @@ func _ready() -> void:
 	value_label = _label(48)
 	value_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	value_label.offset_top = 2.0
-	value_label.offset_bottom = BAR_TOP - 2.0
+	value_label.offset_bottom = BAR_TOP - 10.0
 	value_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	MenuStyle.logo_lettering(value_label, 9, 4)
 	value_label.add_theme_color_override("font_shadow_color", MenuStyle.NAVY)
@@ -53,13 +54,13 @@ func _ready() -> void:
 	target_label = _label(20)
 	limit_label = _label(18)
 	limit_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	limit_label.offset_top = 120.0
-	limit_label.offset_bottom = 144.0
+	limit_label.offset_top = 128.0
+	limit_label.offset_bottom = 152.0
 	limit_label.add_theme_color_override("font_color", Color("ffbc66"))
 	role_label = _label(16)
 	role_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	role_label.offset_top = 144.0
-	role_label.offset_bottom = 168.0
+	role_label.offset_top = 152.0
+	role_label.offset_bottom = 176.0
 	role_label.clip_text = true
 	resized.connect(_layout_target)
 	set_power(0.0)
@@ -100,8 +101,8 @@ func set_power(actual: float, goal: float = -1.0, show_goal: bool = false, role:
 		_layout_target()
 		# Grow the tile only while a target, ceiling or role line needs the room.
 		var lines_bottom := COMPACT_HEIGHT
-		if target_visible: lines_bottom = 126.0
-		if limit_label.visible: lines_bottom = 150.0
+		if target_visible: lines_bottom = 134.0
+		if limit_label.visible: lines_bottom = 158.0
 		if not role_label.text.is_empty(): lines_bottom = FULL_HEIGHT
 		custom_minimum_size.y = lines_bottom
 	queue_redraw()
@@ -109,7 +110,7 @@ func set_power(actual: float, goal: float = -1.0, show_goal: bool = false, role:
 func _layout_target() -> void:
 	if target_label == null: return
 	var label_width := minf(144.0, size.x)
-	target_label.position = Vector2(clampf(_bar_x(target) - label_width * 0.5, 0.0, maxf(0.0, size.x - label_width)), 96.0)
+	target_label.position = Vector2(clampf(_bar_x(target) - label_width * 0.5, 0.0, maxf(0.0, size.x - label_width)), 104.0)
 	target_label.size = Vector2(label_width, 22.0)
 
 func _bar_x(power: float) -> float:

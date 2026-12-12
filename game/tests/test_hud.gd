@@ -171,7 +171,7 @@ func run_test() -> void:
 	game.pursuit_half_crossings = [[], []]
 	game.pursuit_replay = {}
 	game._update_compact_hud(pursuit_order)
-	check(ui.pursuit_names[1].text == "AI" and ui.pursuit_gap_label.text == "", "AI label and no invented pre-lap difference")
+	check(ui.pursuit_names[1].text == game._rider_name(1).left(20) and ui.pursuit_gap_label.text == "", "Opponent's full name and no invented pre-lap difference")
 	check(ui.pursuit_lead_style.bg_color.a < 1.0 and ui.pursuit_trail_style.bg_color.a < 1.0, "Pursuit sides remain translucent in the menu palette")
 	await process_frame
 	await process_frame

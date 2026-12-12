@@ -129,6 +129,7 @@ func _build_menu() -> void:
 	open_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	open_button.pressed.connect(toggle_menu)
 	open_button.add_to_group(&"hud_toolbar")
+	open_button.set_meta(&"hud_x", [-431.0, -200.0])
 	toolbar.add_child(open_button)
 
 	panel_root = ColorRect.new()

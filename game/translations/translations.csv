@@ -1810,3 +1810,9 @@ VIDEO_ERROR_OPEN,Could not open the file or folder.,Openen is mislukt.
 VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "FLYING_LAP_RECEIVER_OUTSIDE","Your rider needs to be on the outside","Je renner moet aan de buitenkant rijden"
 "RACE_ELIMINATION_NEXT_CROSSING","Elimination at the next crossing!","Afvalling bij de volgende doorkomst!"
+"HUD_PURSUIT_LAST_HALF_LAP","LAST HALF LAP","LAATSTE HALVE RONDE"
+"HUD_PURSUIT_EVEN","EVEN","GELIJK"
+"HUD_PURSUIT_AHEAD","AHEAD","VOORSPRONG"
+"HUD_PURSUIT_BEHIND","BEHIND","ACHTERSTAND"
+"HUD_PURSUIT_FRONT","FRONT","KOP"
+"HUD_PURSUIT_CHASER","CHASING","ACHTERVOLGER"

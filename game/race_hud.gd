@@ -3,10 +3,12 @@ var lap_length_m := 250.0
 ## Compact race presentation. Classification and physics remain owned by main.gd.
 const MiniMap := preload("res://minimap.gd")
 const MenuStyle := preload("res://menu_theme.gd")
+const Flags := preload("res://national_flags.gd")
 # HUD text sits on navy logo-style surfaces: white values, sky captions, track-gold accents.
 const INK := Color.WHITE
 const MUTED := MenuStyle.SKY
 const ACCENT := MenuStyle.TRACK_GOLD
+const ICE_TEXT := Color("cfe8f7")
 var pause_hint: Label
 var settings_hint: Label
 var signals: Control
@@ -40,6 +42,14 @@ var pursuit_stats: Array[Label] = []
 var pursuit_lead_style: StyleBoxFlat
 var pursuit_trail_style: StyleBoxFlat
 var pursuit_tie_style: StyleBoxFlat
+var pursuit_flags: Array[TextureRect] = []
+var pursuit_badges: Array[Label] = []
+var pursuit_side_gaps: Array[Label] = []
+var pursuit_side_captions: Array[Label] = []
+var pursuit_rider_rows: Array[HBoxContainer] = []
+var pursuit_lap_label: Label
+var lead_badge_style: StyleBoxFlat
+var chase_badge_style: StyleBoxFlat
 var map: Control
 var rider_rows: Array[Dictionary] = []
 var nearby_others: Label
@@ -564,7 +574,12 @@ func _update_team_laps(data: Dictionary) -> void:
 	shown_team_laps = laps.size()
 
 func _build_bottom() -> void:
-	bottom_bar = panel(self, Control.PRESET_BOTTOM_WIDE, 442, -144, -32, -28)
+	# Only the pursuit uses the bottom bar; it sits above the row of status/settings buttons.
+	bottom_bar = panel(self, Control.PRESET_BOTTOM_WIDE, 442, -212, -32, -96)
+	bottom_bar.hide()
+	var bar_skin: StyleBoxFlat = bottom_bar.get_theme_stylebox("panel").duplicate()
+	bar_skin.set_content_margin_all(12)
+	bottom_bar.add_theme_stylebox_override("panel", bar_skin)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	bottom_bar.add_child(row)
@@ -596,24 +611,34 @@ func _build_bottom() -> void:
 	position_label = text("1/8", 40)
 	position_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	position.add_child(position_label)
-	pursuit_time_label = text("00:00.00", 36)
+	pursuit_time_label = text("00:00.00", 40)
+	MenuStyle.logo_lettering(pursuit_time_label, 9, 4)
 	pursuit_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	position.add_child(pursuit_time_label)
 	pursuit_time_label.hide()
+	# Time trials: the running clock sits in a box under the piste-O, the prediction below it.
+	var solo_box := panel(self, Control.PRESET_TOP_RIGHT, -364, 196, -24, 360)
+	solo_box.name = "SoloClock"
 	solo_bottom = HBoxContainer.new()
-	solo_bottom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	solo_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
-	solo_bottom.add_theme_constant_override("separation", 120)
-	row.add_child(solo_bottom)
-	for title in ["RACE_HUD_ELAPSED_TIME", "RACE_HUD_ESTIMATED_FINISH_TIME"]:
-		var column := VBoxContainer.new()
-		solo_bottom.add_child(column)
-		column.add_child(text(title, 16, MUTED))
-		var value := text("—", 40)
-		column.add_child(value)
-		if title == "RACE_HUD_ELAPSED_TIME": solo_elapsed_label = value
-		else: solo_estimate_label = value
+	solo_box.add_child(solo_bottom)
+	var clock_column := VBoxContainer.new()
+	clock_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clock_column.add_theme_constant_override("separation", 2)
+	solo_bottom.add_child(clock_column)
+	clock_column.add_child(text("RACE_HUD_ELAPSED_TIME", 14, MUTED))
+	solo_elapsed_label = text("—", 54)
+	MenuStyle.logo_lettering(solo_elapsed_label, 10, 5)
+	clock_column.add_child(solo_elapsed_label)
+	var estimate_caption := text("RACE_HUD_ESTIMATED_FINISH_TIME", 14, MUTED)
+	estimate_caption.custom_minimum_size.y = 26
+	estimate_caption.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	clock_column.add_child(estimate_caption)
+	solo_estimate_label = text("—", 30)
+	solo_estimate_label.add_theme_font_override("font", MenuStyle.display())
+	clock_column.add_child(solo_estimate_label)
+	solo_bottom.visibility_changed.connect(func(): solo_box.visible = solo_bottom.visible)
 	solo_bottom.hide()
+	solo_box.hide()
 	var help := VBoxContainer.new()
 	help.name = "HudShortcuts"
 	help.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -623,6 +648,8 @@ func _build_bottom() -> void:
 	settings_hint = text("RACE_HUD_F10_SETTINGS", 17, MUTED)
 	help.add_child(pause_hint)
 	help.add_child(settings_hint)
+	# ESC and F10 are on the button row right below the bar now.
+	help.hide()
 
 func set_keyboard_hints(mapping: RefCounted, profile: String) -> void:
 	pause_hint.text = mapping.caption(profile, "pause") + String(TranslationServer.translate("HUD_PAUSE"))
@@ -704,25 +731,52 @@ func _update_solo(data: Dictionary) -> void:
 		row.delta.text = "%+.3f s" % delta if delta != 0.0 else "0.000 s"
 		row.delta.add_theme_color_override("font_color", Color("7ee2a8") if delta < 0.0 else (Color("ff9a9a") if delta > 0.0 else MUTED))
 
+## Pursuit bar: one box per rider or team with flag and full name. The side in front is
+## logo blue with a gold rim and a KOP badge; the chasing side is dark red.
 func _build_pursuit_bar(row: HBoxContainer) -> void:
 	pursuit_center = HBoxContainer.new()
 	pursuit_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pursuit_center.add_theme_constant_override("separation", 0)
+	pursuit_center.add_theme_constant_override("separation", 12)
 	row.add_child(pursuit_center)
-	pursuit_lead_style = style(Color(MenuStyle.LOGO_BLUE, 0.92), Color.TRANSPARENT)
-	pursuit_trail_style = style(Color(0.72, 0.06, 0.13, 0.80), Color.TRANSPARENT)
-	pursuit_tie_style = style(Color(MenuStyle.SKY, 0.18), Color.TRANSPARENT)
+	pursuit_lead_style = style(Color(MenuStyle.LOGO_BLUE, 0.94), MenuStyle.TRACK_GOLD)
+	pursuit_lead_style.shadow_color = MenuStyle.NAVY
+	pursuit_trail_style = style(Color(0.62, 0.106, 0.196, 0.94), MenuStyle.NAVY)
+	pursuit_trail_style.shadow_color = Color("4a0b17")
+	pursuit_tie_style = style(Color(MenuStyle.SKY, 0.16), MenuStyle.NAVY)
 	for box in [pursuit_lead_style, pursuit_trail_style, pursuit_tie_style]:
-		box.set_content_margin_all(12)
-		box.set_corner_radius_all(8)
+		box.set_content_margin_all(8)
+		box.content_margin_left = 14
+		box.content_margin_right = 14
+		box.set_corner_radius_all(12)
+		box.shadow_offset = Vector2(0, 4)
+	lead_badge_style = style(MenuStyle.TRACK_GOLD, MenuStyle.NAVY)
+	chase_badge_style = style(Color("ffd7dd"), MenuStyle.NAVY)
+	for badge in [lead_badge_style, chase_badge_style]:
+		badge.set_border_width_all(2)
+		badge.set_content_margin_all(1)
+		badge.content_margin_left = 8
+		badge.content_margin_right = 8
+		badge.set_corner_radius_all(7)
+		badge.shadow_size = 0
+		badge.shadow_offset = Vector2.ZERO
 	for i in range(2):
 		if i == 1:
 			var middle := VBoxContainer.new()
-			middle.custom_minimum_size.x = 170
-			middle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			middle.custom_minimum_size.x = 104
+			middle.alignment = BoxContainer.ALIGNMENT_CENTER
+			middle.add_theme_constant_override("separation", 0)
 			pursuit_center.add_child(middle)
-			pursuit_gap_label = text("--", 30)
+			var lap_caption := text(String(TranslationServer.translate("RIDES_LAP")).to_upper(), 13, MUTED)
+			lap_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			middle.add_child(lap_caption)
+			pursuit_lap_label = text("1/1", 30)
+			pursuit_lap_label.add_theme_font_override("font", MenuStyle.display())
+			pursuit_lap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			middle.add_child(pursuit_lap_label)
+			# The signed gap stays available as text; each side shows its own lead or deficit.
+			pursuit_gap_label = text("--", 16, MUTED)
 			pursuit_gap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pursuit_gap_label.hide()
 			middle.add_child(pursuit_gap_label)
 		var shell := PanelContainer.new()
 		shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -733,28 +787,95 @@ func _build_pursuit_bar(row: HBoxContainer) -> void:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 12)
 		shell.add_child(line)
-		var name_label := text("", 25)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_label.clip_text = true
-		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		var lap_time := text("--", 30)
-		var numbers := VBoxContainer.new()
-		numbers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		numbers.add_theme_constant_override("separation", 2)
-		numbers.add_child(lap_time)
-		var details := text("", 16)
-		numbers.add_child(details)
+		var flag := TextureRect.new()
+		flag.custom_minimum_size = Vector2(38, 26)
+		flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(flag)
+		pursuit_flags.append(flag)
+		var identity := VBoxContainer.new()
+		identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		identity.alignment = BoxContainer.ALIGNMENT_CENTER
+		identity.add_theme_constant_override("separation", 2)
+		line.add_child(identity)
+		var heading := HBoxContainer.new()
+		heading.add_theme_constant_override("separation", 8)
+		identity.add_child(heading)
+		var name_label := text("", 22)
+		name_label.add_theme_font_override("font", MenuStyle.display())
+		heading.add_child(name_label)
+		var badge := text("", 12, MenuStyle.NAVY)
+		badge.add_theme_font_override("font", MenuStyle.display())
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.hide()
+		heading.add_child(badge)
+		pursuit_badges.append(badge)
+		var split := HBoxContainer.new()
+		split.add_theme_constant_override("separation", 8)
+		identity.add_child(split)
+		split.add_child(text("HUD_PURSUIT_LAST_HALF_LAP", 12, ICE_TEXT))
+		var lap_time := text("--", 17)
+		lap_time.add_theme_font_override("font", MenuStyle.display())
+		split.add_child(lap_time)
+		var details := text("", 13, ICE_TEXT)
+		details.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		split.add_child(details)
 		pursuit_stats.append(details)
-		if i == 0:
-			line.add_child(name_label)
-			line.add_child(numbers)
-		else:
-			line.add_child(numbers)
-			line.add_child(name_label)
-			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var riders := HBoxContainer.new()
+		riders.add_theme_constant_override("separation", 5)
+		riders.hide()
+		identity.add_child(riders)
+		pursuit_rider_rows.append(riders)
+		var gap_column := VBoxContainer.new()
+		gap_column.alignment = BoxContainer.ALIGNMENT_CENTER
+		gap_column.add_theme_constant_override("separation", 0)
+		gap_column.custom_minimum_size.x = 112
+		line.add_child(gap_column)
+		var gap_caption := text("", 12, ICE_TEXT)
+		gap_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		gap_column.add_child(gap_caption)
+		pursuit_side_captions.append(gap_caption)
+		var gap := text("", 28)
+		gap.add_theme_font_override("font", MenuStyle.display())
+		gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		gap_column.add_child(gap)
+		pursuit_side_gaps.append(gap)
 		pursuit_names.append(name_label)
 		pursuit_laps.append(lap_time)
 	pursuit_center.hide()
+
+## Team pursuit: the riders of each team as small labels; the one on the front is gold.
+func _show_pursuit_riders(teams: Array) -> void:
+	for side in range(2):
+		var row := pursuit_rider_rows[side]
+		var riders: Array = teams[side] if side < teams.size() else []
+		row.visible = not riders.is_empty()
+		var signature := str(riders)
+		if row.get_meta(&"signature", "") == signature: continue
+		row.set_meta(&"signature", signature)
+		for child in row.get_children():
+			row.remove_child(child)
+			child.queue_free()
+		for rider in riders:
+			var front := bool(rider.get("front", false))
+			var pill := text(short_name(str(rider.get("name", ""))), 13, MenuStyle.NAVY if front else INK)
+			pill.add_theme_font_override("font", MenuStyle.display())
+			var skin := style(MenuStyle.TRACK_GOLD if front else Color(1, 1, 1, 0.18), Color.TRANSPARENT)
+			skin.set_content_margin_all(1)
+			skin.content_margin_left = 7
+			skin.content_margin_right = 7
+			skin.set_corner_radius_all(6)
+			pill.add_theme_stylebox_override("normal", skin)
+			if bool(rider.get("out", false)): pill.modulate.a = 0.45
+			row.add_child(pill)
+
+## "Lucía Navarro" -> "L. Navarro"; short or single names stay as they are.
+static func short_name(full: String) -> String:
+	var parts := full.strip_edges().split(" ", false)
+	if parts.size() < 2 or full.strip_edges().length() <= 12: return full.strip_edges()
+	return "%s. %s" % [parts[0].left(1), parts[parts.size() - 1]]
 
 static func precise_clock(seconds: float) -> String:
 	var ticks := maxi(0, int(floor(seconds * 100.0 + 0.00001)))
@@ -770,6 +891,13 @@ func _update_pursuit_bar(data: Dictionary) -> void:
 	if not active:
 		return
 	pursuit_time_label.text = precise_clock(float(data["seconds"]))
+	pursuit_lap_label.text = "%d/%d" % [int(data.get("lap", 1)), int(data.get("laps", 1))]
+	var countries: Array = data.get("pursuit_countries", ["", ""])
+	for i in range(2):
+		var country := str(countries[i]) if i < countries.size() else ""
+		pursuit_flags[i].texture = Flags.texture(country) if not country.is_empty() else null
+		pursuit_flags[i].visible = pursuit_flags[i].texture != null
+	_show_pursuit_riders(data.get("pursuit_riders", [[], []]))
 	pursuit_names[0].text = str(data.get("pursuit_player", data["names"][0]))
 	pursuit_names[1].text = str(data.get("pursuit_opponent", "AI")).left(20)
 	pursuit_names[1].tooltip_text = pursuit_names[1].text
@@ -783,12 +911,23 @@ func _update_pursuit_bar(data: Dictionary) -> void:
 	if live != null:
 		var gap: float = float(live)
 		pursuit_gap_label.text = "0.00 s" if absf(gap) < 0.005 else "%s%.2f s" % ["+" if gap > 0.0 else "-", absf(gap)]
+	# Each side shows the same gap from its own point of view: lead in gold, deficit in white.
+	for i in range(2):
+		var own: float = 0.0 if live == null else float(live) * (1.0 if i == 0 else -1.0)
+		var shown := live != null
+		pursuit_side_gaps[i].text = ("%.2f s" % absf(own)) if shown else ""
+		pursuit_side_captions[i].text = "" if not shown else ("HUD_PURSUIT_EVEN" if absf(own) < 0.005 else ("HUD_PURSUIT_AHEAD" if own > 0.0 else "HUD_PURSUIT_BEHIND"))
+		pursuit_side_gaps[i].add_theme_color_override("font_color", ACCENT if shown and own >= 0.005 else INK)
 	# Race leadership uses equal-distance elapsed times, not a single fast lap.
 	var delta: float = float(data.get("pursuit_split_delta", 0.0))
 	var tied := absf(delta) < 0.005
 	for i in range(2):
 		var leads := (delta < 0.0) if i == 0 else (delta > 0.0)
 		pursuit_sides[i].add_theme_stylebox_override("panel", pursuit_tie_style if tied else (pursuit_lead_style if leads else pursuit_trail_style))
+		pursuit_badges[i].visible = not tied
+		pursuit_badges[i].text = "HUD_PURSUIT_FRONT" if leads else "HUD_PURSUIT_CHASER"
+		pursuit_badges[i].add_theme_color_override("font_color", MenuStyle.NAVY if leads else Color("4a0b17"))
+		pursuit_badges[i].add_theme_stylebox_override("normal", lead_badge_style if leads else chase_badge_style)
 		var ink := INK
 		pursuit_names[i].add_theme_color_override("font_color", ink)
 		pursuit_laps[i].add_theme_color_override("font_color", ink)
@@ -924,9 +1063,7 @@ func update_race(data: Dictionary) -> void:
 	var bunch_race := not bool(data.get("pursuit", false)) and not bool(data.get("solo_time_trial", false))
 	card_header.visible = bunch_race
 	card_time_label.get_parent().visible = bunch_race
-	if bottom_bar.visible == bunch_race:
-		bottom_bar.visible = not bunch_race
-		_place_toolbar()
+	bottom_bar.visible = bool(data.get("pursuit", false))
 	peloton_label.text = str(data.get("peloton_gap", ""))
 	peloton_label.visible = not peloton_label.text.is_empty()
 	_update_eliminated(data)
@@ -959,27 +1096,35 @@ func update_race(data: Dictionary) -> void:
 ## bottom right (above the bottom bar when it is shown); they return when every HUD hides.
 func _place_toolbar() -> void:
 	if not is_inside_tree(): return
-	var lift := -1.0
+	var active := false
 	for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
-		if hud is Control and hud.is_visible_in_tree():
-			lift = maxf(lift, (-hud.bottom_bar.offset_top - 12.0) if hud.bottom_bar.visible else 0.0)
+		if hud is Control and hud.is_visible_in_tree(): active = true
 	for item in get_tree().get_nodes_in_group(&"hud_toolbar"):
 		var control := item as Control
 		if control == null: continue
 		if not control.has_meta(&"menu_offsets"):
-			control.set_meta(&"menu_offsets", [control.anchor_top, control.anchor_bottom, control.offset_top, control.offset_bottom])
+			control.set_meta(&"menu_offsets", [control.anchor_top, control.anchor_bottom, control.offset_top, control.offset_bottom, control.offset_left, control.offset_right])
 		var home: Array = control.get_meta(&"menu_offsets")
-		if lift < 0.0:
+		control.set_meta(&"hud_active", active)
+		if not active:
 			control.anchor_top = home[0]
 			control.anchor_bottom = home[1]
 			control.offset_top = home[2]
 			control.offset_bottom = home[3]
+			control.offset_left = home[4]
+			control.offset_right = home[5]
 		else:
-			var height: float = float(home[3]) - float(home[2])
+			# A button can ask for the row height (Record is 44 px tall in the menus, 52 here).
+			var height: float = float(control.get_meta(&"hud_height", float(home[3]) - float(home[2])))
 			control.anchor_top = 1.0
 			control.anchor_bottom = 1.0
-			control.offset_bottom = -24.0 - lift
-			control.offset_top = control.offset_bottom - height
+			control.offset_bottom = -24.0
+			control.offset_top = -24.0 - height
+			# Buttons may name their own x position in the race row (room for Record).
+			var x: Array = control.get_meta(&"hud_x", [home[4], home[5]])
+			control.offset_left = x[0]
+			control.offset_right = x[1]
+		if control.has_method("refresh_hud_layout"): control.refresh_hud_layout()
 
 static func closest_race_ids(order: Array[int], positions: Array) -> Array[int]:
 	var close: Array[int] = order.duplicate()
