@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Je profiel – Vélodrome</title>
+<meta name="description" content="Meld je aan met je AT Protocol-account en bekijk je profiel.">
+<link rel="canonical" href="https://velodrome.wielerpraat.be/nl/profiel/"><link rel="alternate" hreflang="nl" href="https://velodrome.wielerpraat.be/nl/profiel/"><link rel="alternate" hreflang="en" href="https://velodrome.wielerpraat.be/en/profile/"><link rel="alternate" hreflang="x-default" href="https://velodrome.wielerpraat.be/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Vélodrome">
+<meta property="og:title" content="Je profiel – Vélodrome"><meta property="og:description" content="Meld je aan met je AT Protocol-account en bekijk je profiel.">
+<meta property="og:url" content="https://velodrome.wielerpraat.be/nl/profiel/"><meta property="og:image" content="https://velodrome.wielerpraat.be/assets/img/og.jpg"><meta property="og:locale" content="nl_BE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#122C50">
+<link rel="icon" href="../../assets/img/piste-o.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<script type="module" src="../../assets/account.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Naar de inhoud</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../../nl/"><img src="../../assets/img/wordmark-sm.png" alt="Vélodrome" width="216" height="42"></a>
+  <nav class="nav" aria-label="Menu"><a href="../../nl/">Home</a><a href="../../nl/wedstrijden/">Wedstrijden</a><a href="../../nl/training/">Training</a><a href="../../nl/handleiding/">Handleiding</a><a href="../../nl/downloads/">Downloads</a><a href="../../nl/ontwikkeling/">Ontwikkeling</a><a href="../../nl/profiel/" aria-current="page">Profiel</a></nav>
+  <a class="lang" href="../../en/profile/" hreflang="en" lang="en" data-lang="en" aria-label="Read this page in English">English</a>
+</div></header><main class="wrap page account-page" id="main" data-account>
+  <header class="pagehead"><p class="eyebrow">VÉLODROME · AT PROTOCOL</p>
+    <h1>Je profiel</h1>
+    <p class="lede">Meld je aan met je AT Protocol-account en bekijk je profiel.</p>
+  </header>
+  <p data-status role="status" aria-live="polite">Je sessie wordt gecontroleerd…</p>
+  <p data-error role="alert" hidden></p>
+  <section class="account-card" data-login hidden aria-labelledby="login-title">
+    <h2 id="login-title">Welkom op de piste</h2>
+    <p>Gebruik je Bluesky-account of een ander AT Protocol-account.</p>
+    <form data-login-form>
+      <label for="account-handle">Je handle</label>
+      <input id="account-handle" name="handle" type="text" placeholder="renner.bsky.social" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="253" aria-describedby="handle-help" disabled>
+      <p class="meta" id="handle-help">Bijvoorbeeld renner.bsky.social of je eigen domeinnaam.</p>
+      <button class="btn primary" type="submit" data-signin disabled>Aanmelden met AT Protocol</button>
+    </form>
+    <p class="meta account-note">Je meldt je aan bij je eigen provider. Vélodrome vraagt hier nooit je wachtwoord en vraagt geen toestemming om berichten of ritten te plaatsen.</p>
+    <p class="account-note"><a href="/nl/account-aanmaken/">Nog geen account? Zo maak je er een aan</a></p>
+  </section>
+  <section class="account-card" data-profile hidden aria-labelledby="profile-name">
+    <div class="profile-heading">
+      <div class="profile-avatar"><span data-avatar-placeholder aria-hidden="true">V</span><img data-avatar width="96" height="96" alt="" referrerpolicy="no-referrer" hidden></div>
+      <div><p class="eyebrow">Aangemeld</p><h2 id="profile-name" data-name></h2><p data-handle></p></div>
+    </div>
+    <p class="profile-description" data-description></p>
+    <p class="meta" data-profile-note></p>
+    <dl class="profile-details"><dt>Account-ID</dt><dd data-did></dd></dl>
+    <div class="actions">
+      <a class="btn" data-bluesky target="_blank" rel="noopener noreferrer" hidden>Bekijk op Bluesky</a>
+      <button class="btn" type="button" data-retry hidden>Profiel opnieuw laden</button>
+      <button class="btn" type="button" data-signout>Afmelden</button>
+    </div>
+  </section>
+  <aside class="account-info">
+    <h2>Jouw account, jouw gegevens</h2>
+    <p>Je sessie wordt in deze browser bewaard. Je openbare Bluesky-profiel levert je naam, foto en bio. Zonder Bluesky-profiel tonen we je account-ID.</p>
+    <p class="meta">Bluesky verzorgt het opzoeken van je handle en openbare profielgegevens. Daarbij ontvangt Bluesky je IP-adres en de opgevraagde handle of account-ID.</p>
+  </aside>
+  <noscript><p>Schakel JavaScript in om je aan te melden en je profiel te bekijken.</p></noscript>
+</main><footer class="foot"><div class="wrap">
+  <img src="../../assets/img/piste-o.svg" alt="" width="32" height="32">
+  <p>Vélodrome is een open-sourcespel onder GPLv3, gemaakt met Godot.</p>
+  <a href="https://github.com/filiberreke/Velodrome">Broncode op GitHub</a>
+</div></footer>
+<script>document.addEventListener("click",function(e){var a=e.target.closest("[data-lang]");if(a)try{localStorage.setItem("velodrome-lang",a.dataset.lang)}catch(_){}});</script>
+</body>
+</html>
