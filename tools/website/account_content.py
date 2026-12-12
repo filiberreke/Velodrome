@@ -1,4 +1,4 @@
-def account_page(lang):
+def account_page(lang, timeline=False):
     nl = lang == "nl"
     title = "Je profiel – Vélodrome" if nl else "Your profile – Vélodrome"
     desc = ("Meld je aan met je AT Protocol-account en bekijk je profiel." if nl else
@@ -43,7 +43,52 @@ def account_page(lang):
   </aside>
   <noscript><p>{"Schakel JavaScript in om je aan te melden en je profiel te bekijken." if nl else "Enable JavaScript to sign in and view your profile."}</p></noscript>
 </main>'''
+    route = '/nl/tijdlijn/' if nl else '/en/timeline/'
+    label = 'Naar je tijdlijn' if nl else 'Go to your timeline'
+    if timeline:
+        title = 'Je tijdlijn – Vélodrome' if nl else 'Your timeline – Vélodrome'
+        heading = 'Je tijdlijn' if nl else 'Your timeline'
+        lede = 'Je ritten op de piste, op één plek. Voorlopig met voorbeeldritten.' if nl else 'Your track rides, all in one place. Currently showing sample rides.'
+        body = body.replace('<h1>Je profiel</h1>' if nl else '<h1>Your profile</h1>', f'<h1>{heading}</h1>')
+        body = body.replace(desc, lede)
+        desc = lede
+        body = body.replace('account-page" id=', 'account-page timeline-page" id=')
+        route = '/nl/profiel/' if nl else '/en/profile/'
+        label = 'Je profiel' if nl else 'Your profile'
+        body = body.replace('  <aside class="account-info">', mock_timeline(lang) + '  <aside class="account-info">')
+    body = body.replace('<button class="btn" type="button" data-signout>', f'<a class="btn" href="{route}">{label}</a><button class="btn" type="button" data-signout>')
     return title, desc, body
+
+
+def mock_timeline(lang):
+    nl = lang == "nl"
+    rides = [
+        ("2026-12-11T18:30:00+01:00", "11 dec · 18:30", "training", "ERG · Sweet spot", "Gent", "45:00", "24,8", "212", "142"),
+        ("2026-12-10T19:00:00+01:00", "10 dec · 19:00", "race", "Puntenkoers" if nl else "Points race", "Roubaix", "32:18", "25,0", "238", "158"),
+        ("2026-12-09T17:15:00+01:00", "9 dec · 17:15", "training", "Vrije training" if nl else "Free ride", "Gent", "38:42", "22,6", "186", "134"),
+        ("2026-12-07T10:00:00+01:00", "7 dec · 10:00", "race", "Scratch", "Roubaix", "14:36", "10,0", "264", "165"),
+    ]
+    cards = []
+    for started, date, kind, title, venue, duration, distance, power, heart in rides:
+        metrics = [("Afstand" if nl else "Distance", distance if nl else distance.replace(',', '.'), "km"),
+                   ("Duur" if nl else "Duration", duration, ""),
+                   ("Gem. vermogen" if nl else "Avg. power", power, "W"),
+                   ("Gem. hartslag" if nl else "Avg. heart rate", heart, "bpm")]
+        stats = ''.join(f'<div><dt>{label}</dt><dd>{value} <span>{unit}</span></dd></div>' for label, value, unit in metrics)
+        category = ("Wedstrijd" if nl else "Race") if kind == "race" else "Training"
+        cards.append(f'''<article class="ride-card" data-ride data-kind="{kind}" data-started="{started}">
+          <div class="ride-card-top"><span class="ride-kind">{category}</span><span class="mock-chip">{"Voorbeeldrit" if nl else "Sample ride"}</span></div>
+          <p class="meta"><time datetime="{started}">{date}</time> · {venue}</p>
+          <h3>{title}</h3><dl class="ride-metrics">{stats}</dl>
+        </article>''')
+    return f'''<section data-timeline hidden aria-labelledby="rides-title">
+      <div class="timeline-notice"><strong>{"Voorbeeldtijdlijn" if nl else "Sample timeline"}</strong>
+      <p>{"Deze vier ritten zijn fictief en horen niet bij je account. Ritten opslaan en ophalen via AT Protocol is nog niet beschikbaar." if nl else "These four rides are fictional and do not belong to your account. Saving and loading rides through AT Protocol is not available yet."}</p></div>
+      <div class="timeline-toolbar"><h2 id="rides-title">{"Ritten" if nl else "Rides"}</h2>
+        <label>{"Toon" if nl else "Show"} <select data-ride-filter><option value="all">{"Alle ritten" if nl else "All rides"}</option><option value="race">{"Wedstrijden" if nl else "Races"}</option><option value="training">Training</option></select></label>
+        <label>{"Volgorde" if nl else "Order"} <select data-ride-sort><option value="newest">{"Nieuwste eerst" if nl else "Newest first"}</option><option value="oldest">{"Oudste eerst" if nl else "Oldest first"}</option></select></label>
+      </div><div class="ride-list" data-ride-list>{''.join(cards)}</div>
+    </section>'''
 
 
 def account_help_page(lang, L):
@@ -65,7 +110,7 @@ def account_help_page(lang, L):
       <li>{'Kies je gebruikersnaam, ook wel <strong>handle</strong> genoemd. Bijvoorbeeld <code>renner.bsky.social</code>. Bewaar je volledige handle.' if nl else 'Choose your username, also called a <strong>handle</strong>. For example <code>rider.bsky.social</code>. Keep your full handle handy.'}</li>
       <li>{"Rond de registratie af. Je kunt bij Bluesky ook je weergavenaam, profielfoto en bio instellen." if nl else "Complete registration. You can also set your display name, profile photo and bio on Bluesky."}</li>
       <li>{f'Ga terug naar <a href="{L("account")}">je profiel bij Vélodrome</a>, vul je volledige handle in en kies <strong>Aanmelden met AT Protocol</strong>.' if nl else f'Return to <a href="{L("account")}">your Vélodrome profile</a>, enter your full handle and choose <strong>Sign in with AT Protocol</strong>.'}</li>
-      <li>{"Je wordt doorgestuurd naar je provider. Meld je daar aan en bevestig dat Vélodrome je identiteit mag gebruiken. Daarna kom je terug op je profiel." if nl else "You will be redirected to your provider. Sign in there and confirm that Vélodrome may use your identity. You will then return to your profile."}</li>
+      <li>{"Je wordt doorgestuurd naar je provider. Meld je daar aan en bevestig dat Vélodrome je identiteit mag gebruiken. Daarna kom je op je tijdlijn." if nl else "You will be redirected to your provider. Sign in there and confirm that Vélodrome may use your identity. You will then arrive on your timeline."}</li>
     </ol>
     <div class="actions"><a class="btn primary" href="https://bsky.app/" target="_blank" rel="noopener noreferrer">{"Account maken bij Bluesky ↗" if nl else "Create an account on Bluesky ↗"}</a><a class="btn" href="{L('account')}">{"Terug naar aanmelden" if nl else "Back to sign-in"}</a></div>
   </section>

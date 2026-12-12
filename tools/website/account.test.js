@@ -50,8 +50,8 @@ test('website identity-only OAuth client remains separate from the native game',
 const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-function fixture({ result, profile = { did, handle: 'rider.bsky.social', displayName: 'Track Rider', description: 'On the track' }, fetchProfile, initError, createError, revokeError, callback = false } = {}) {
-  const html = readFileSync(new URL('../../website/en/profile/index.html', import.meta.url), 'utf8');
+function fixture({ result, profile = { did, handle: 'rider.bsky.social', displayName: 'Track Rider', description: 'On the track' }, fetchProfile, initError, createError, revokeError, callback = false, timeline = false } = {}) {
+  const html = readFileSync(new URL(timeline ? '../../website/en/timeline/index.html' : '../../website/en/profile/index.html', import.meta.url), 'utf8');
   const dom = new JSDOM(html, { url: 'https://velodrome.wielerpraat.be/en/profile/' });
   const document = dom.window.document;
   const window = {
@@ -180,7 +180,7 @@ test('callbacks are consumed once and return to a fixed localized profile route'
     const app = fixture({ callback: true, result: { session: { sub: did }, state } });
     await app.start();
     assert.equal(app.calls.init, 1);
-    assert.equal(app.calls.redirect, state === 'nl' ? '/nl/profiel/' : '/en/profile/');
+    assert.equal(app.calls.redirect, state === 'nl' ? '/nl/tijdlijn/' : '/en/timeline/');
   }
   const failed = fixture({ callback: true, initError: new Error('invalid state') });
   await failed.start();
@@ -195,4 +195,24 @@ test('sign-out failures leave the login form usable and report the incomplete re
   assert.equal(app.el('signin').disabled, false);
   assert.equal(app.el('profile').hidden, true);
   assert.match(app.el('error').textContent, /could not be fully confirmed/);
+});
+
+
+test('timeline displays labeled mock rides only after restoring a session', async () => {
+  const signedOut = fixture({ timeline: true });
+  await signedOut.start();
+  assert.equal(signedOut.el('timeline').hidden, true);
+  const app = fixture({ timeline: true, result: { session: { sub: did } } });
+  await app.start();
+  assert.equal(app.el('timeline').hidden, false);
+  assert.equal(app.document.querySelectorAll('[data-ride]').length, 4);
+  assert.match(app.el('timeline').textContent, /fictional and do not belong to your account/);
+  app.el('ride-filter').value = 'race';
+  app.el('ride-filter').dispatchEvent(new app.document.defaultView.Event('change'));
+  assert.equal(app.document.querySelectorAll('[data-ride]:not([hidden])').length, 2);
+  app.el('ride-sort').value = 'oldest';
+  app.el('ride-sort').dispatchEvent(new app.document.defaultView.Event('change'));
+  assert.equal(app.el('ride-list').firstElementChild.dataset.started, '2026-12-07T10:00:00+01:00');
+  app.calls.hooks.onSessionDeleted(did);
+  assert.equal(app.el('timeline').hidden, true);
 });

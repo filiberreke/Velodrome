@@ -4,10 +4,10 @@ from html import escape
 # Teksten voor velodrome.wielerpraat.be. Controleer speelbaarheid in het spelmenu van de huidige versie.
 REPO = "https://github.com/filiberreke/Velodrome"
 RELEASE_API = "https://api.github.com/repos/filiberreke/Velodrome/releases/tags/v0.3"
-PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help"]
+PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help", "timeline"]
 SLUG = {
-    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken"},
-    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account"},
+    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken", "timeline": "tijdlijn"},
+    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account", "timeline": "timeline"},
 }
 
 UI = {
@@ -177,6 +177,9 @@ def hero(lang, L, IMG):
 def page(lang, key, L, IMG, PREVIEW, VIDEO, root=""):
     """Return (title, description, body_html). L(page) -> href, IMG(key, alt, cls) -> <img>."""
     nl = lang == "nl"
+    if key == "timeline":
+        from account_content import account_page
+        return account_page(lang, timeline=True)
     if key == "account":
         from account_content import account_page
         return account_page(lang)
