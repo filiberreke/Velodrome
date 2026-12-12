@@ -4,15 +4,15 @@ from html import escape
 # Teksten voor velodrome.wielerpraat.be. Controleer speelbaarheid in het spelmenu van de huidige versie.
 REPO = "https://github.com/filiberreke/Velodrome"
 RELEASE_API = "https://api.github.com/repos/filiberreke/Velodrome/releases/tags/v0.3"
-PAGES = ["home", "races", "training", "manual", "downloads", "dev"]
+PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help", "timeline"]
 SLUG = {
-    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling"},
-    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development"},
+    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken", "timeline": "tijdlijn"},
+    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account", "timeline": "timeline"},
 }
 
 UI = {
     "nl": {
-        "nav": {"home": "Home", "races": "Wedstrijden", "training": "Training", "manual": "Handleiding", "downloads": "Downloads", "dev": "Ontwikkeling"},
+        "nav": {"home": "Home", "races": "Wedstrijden", "training": "Training", "manual": "Handleiding", "downloads": "Downloads", "dev": "Ontwikkeling", "account": "Profiel"},
         "switch": "English", "switch_label": "Read this page in English",
         "skip": "Naar de inhoud", "menu": "Menu",
         "footer": "Vélodrome is een open-sourcespel onder GPLv3, gemaakt met Godot.",
@@ -20,7 +20,7 @@ UI = {
         "site": "Vélodrome",
     },
     "en": {
-        "nav": {"home": "Home", "races": "Races", "training": "Training", "manual": "Manual", "downloads": "Downloads", "dev": "Development"},
+        "nav": {"home": "Home", "races": "Races", "training": "Training", "manual": "Manual", "downloads": "Downloads", "dev": "Development", "account": "Profile"},
         "switch": "Nederlands", "switch_label": "Lees deze pagina in het Nederlands",
         "skip": "Skip to content", "menu": "Menu",
         "footer": "Vélodrome is open-source software under GPLv3, built with Godot.",
@@ -39,6 +39,7 @@ RACES = {
   ("pursuit", "Achtervolging", "Jij, je tegenstander en de klok.", "Twee renners starten aan weerszijden van de piste. Jaag op de beste tijd of haal je tegenstander in. Je rijdt tegen een virtuele tegenstander of tegen een eigen opgeslagen rit. Geen slipstream.", "1 of 4 km"),
   ("team_pursuit", "Ploegenachtervolging", "Samen op jacht naar de snelste tijd.", "Rijd met twee of drie virtuele ploegmaats. Stuur op kop naar rechts voor een kopwissel en volg daarna het wattagedoel. Weerstand handmatig of met ERG.", "1 of 4 km"),
   ("time_trial", "Tijdrit", "Jij tegen de klok.", "500 m of 1 km met staande of vliegende start, met een vergelijking om de 125 meter tegen je vorige rit of je persoonlijk record.", "500 m of 1 km"),
+  ("flying_lap", "Baanronde", "Eén ronde met vliegende start.", "Versnel over 500 meter en sprint één ronde tegen de klok. Rijd solo of laat je door een gangmaker op snelheid brengen met een Madison-handwissel. Het spel houdt aparte baanronderecords bij.", ""),
   ("tempo", "Temporace", "Houd het tempo hoog.", "Vanaf ronde vijf krijgt de eerste renner bij elke doorkomst één punt. Een ronde winnen levert 20 punten op. Een ronde verliezen kost 20 punten.", ""),
   ("omnium", "Omnium", "Vier wedstrijden, één klassement.", "Rijd achtereenvolgens scratch, temporace, afvalling en puntenkoers. Je resultaten bepalen samen het eindklassement.", ""),
  ],
@@ -50,6 +51,7 @@ RACES = {
   ("pursuit", "Individual pursuit", "You, your opponent and the clock.", "Two riders start on opposite sides of the track. Chase the best time or catch your opponent. Race a virtual opponent or one of your own saved rides. No drafting.", "1 or 4 km"),
   ("team_pursuit", "Team pursuit", "Chasing the fastest time together.", "Ride with two or three virtual teammates. Steer right at the front to swap turns, then follow the power target. Manual resistance or ERG.", "1 or 4 km"),
   ("time_trial", "Time trial", "You against the clock.", "500 m or 1 km from a standing or flying start, compared every 125 metres with your last ride or your personal best.", "500 m or 1 km"),
+  ("flying_lap", "Flying lap", "One timed lap from a flying start.", "Build speed over 500 metres, then sprint one timed lap. Ride solo or take a Madison hand-sling from a lead-out rider. The game keeps separate flying lap records.", ""),
   ("tempo", "Tempo race", "Keep the pace high.", "From lap five, the first rider across the line each lap earns one point. Gaining a lap earns 20 points. Losing a lap costs 20 points.", ""),
   ("omnium", "Omnium", "Four races, one overall classification.", "Ride the scratch, tempo race, elimination and points race in order. Your results across the four events decide the overall standings.", ""),
  ],
@@ -83,6 +85,7 @@ PREVIEW_ALT = {
     "pursuit": ('Twee renners op tegenoverliggende rechte stukken', 'Two riders on opposite straights'),
     "team_pursuit": ('Twee ploegen op tegenoverliggende rechte stukken', 'Two teams on opposite straights'),
     "time_trial": ('Eén renner op de piste', 'One rider on the track'),
+    "flying_lap": ('Een renner sprint voorbij de tijdmeetlijn', 'A rider sprints past the timing line'),
     "madison": ("Twee duo's in ploegkleuren", 'Two pairs of riders in team colours'),
     "tempo": ('Eén renner voor het peloton', 'One rider ahead of the bunch'),
     "omnium": ('Peloton in de puntenkoers van het omnium', 'The bunch in the omnium points race'),
@@ -171,9 +174,18 @@ def hero(lang, L, IMG):
 </section>'''
 
 
-def page(lang, key, L, IMG, PREVIEW, VIDEO):
+def page(lang, key, L, IMG, PREVIEW, VIDEO, root=""):
     """Return (title, description, body_html). L(page) -> href, IMG(key, alt, cls) -> <img>."""
     nl = lang == "nl"
+    if key == "timeline":
+        from account_content import account_page
+        return account_page(lang, timeline=True)
+    if key == "account":
+        from account_content import account_page
+        return account_page(lang)
+    if key == "account_help":
+        from account_content import account_help_page
+        return account_help_page(lang, L)
     if key == "home":
         race_list = "".join(race_card(lang, race, PREVIEW, L("races")) for race in RACES[lang])
         title = "Vélodrome – baanwielrennen op 250 meter" if nl else "Vélodrome – track cycling on a 250-metre velodrome"
