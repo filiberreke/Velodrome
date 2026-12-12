@@ -3004,13 +3004,7 @@ func _build_hud() -> void:
 	var shell := PanelContainer.new()
 	shell.custom_minimum_size = Vector2(1320, 0)
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var shell_style := StyleBoxFlat.new()
-	shell_style.bg_color = MenuSkin.IVORY
-	shell_style.border_color = MenuSkin.WOOD
-	shell_style.set_border_width_all(0)
-	shell_style.border_width_top = 5
-	shell_style.set_corner_radius_all(22)
-	shell_style.set_content_margin_all(26)
+	var shell_style := MenuSkin.sheet(26)
 	shell.add_theme_stylebox_override("panel", shell_style)
 	results_body.add_child(shell)
 	video_results = VideoList.new()
@@ -3027,7 +3021,7 @@ func _build_hud() -> void:
 	var heading_stack := VBoxContainer.new()
 	title_row.add_child(heading_stack)
 	finish_heading = Label.new()
-	finish_heading.add_theme_font_override("font", MenuSkin.heading())
+	finish_heading.add_theme_font_override("font", MenuSkin.display())
 	finish_heading.add_theme_font_size_override("font_size", 36)
 	finish_heading.add_theme_color_override("font_color", MenuSkin.INK)
 	heading_stack.add_child(finish_heading)

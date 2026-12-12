@@ -90,8 +90,8 @@ func run_test() -> void:
 			game.time_trial_reference_kind = kind
 			game.time_trial_reference = {"splits": [12.2, 19.6]}
 			game._update_hud()
-			check(ui.solo_rows[1].delta.text == "-1.200 s" and ui.solo_rows[1].delta.get_theme_color("font_color") == Color("27734a"), "Faster is negative and green for " + kind)
-			check(ui.solo_rows[0].delta.text == "+1.600 s" and ui.solo_rows[0].delta.get_theme_color("font_color") == Color("af3843"), "Slower is positive and red for " + kind)
+			check(ui.solo_rows[1].delta.text == "-1.200 s" and ui.solo_rows[1].delta.get_theme_color("font_color") == Color("7ee2a8"), "Faster is negative and green for " + kind)
+			check(ui.solo_rows[0].delta.text == "+1.600 s" and ui.solo_rows[0].delta.get_theme_color("font_color") == Color("ff9a9a"), "Slower is positive and red for " + kind)
 		game.time_trial_reference = {}
 		game.speeds[0] = 0.0
 		game._update_hud()

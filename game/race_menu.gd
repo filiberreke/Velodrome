@@ -167,7 +167,7 @@ func _ready() -> void:
 	var tint := ColorRect.new()
 	menu_tint = tint
 	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tint.color = Color(0.07, 0.16, 0.27, 0.12)
+	tint.color = Color(MenuStyle.NAVY, 0.45)
 	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tint)
 	var margin := MarginContainer.new()
@@ -197,10 +197,7 @@ func _ready() -> void:
 	var shell := PanelContainer.new()
 	shell.name = "IvoryMenuSheet"
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var paper := MenuStyle.panel(MenuStyle.IVORY, MenuStyle.LINE, 26, 20)
-	paper.border_color = MenuStyle.WOOD
-	paper.border_width_top = 5
-	shell.add_theme_stylebox_override("panel", paper)
+	shell.add_theme_stylebox_override("panel", MenuStyle.sheet(26))
 	outer.add_child(shell)
 	var layout := VBoxContainer.new()
 	menu_layout = layout
@@ -210,8 +207,8 @@ func _ready() -> void:
 	page_header = title_row
 	title_row.add_theme_constant_override("separation", 20)
 	layout.add_child(title_row)
-	page_title = label("RACE_MENU_CHOOSE_YOUR_RACE", 44)
-	page_title.add_theme_font_override("font", MenuStyle.heading())
+	page_title = label("RACE_MENU_CHOOSE_YOUR_RACE", 44, MenuStyle.NAVY)
+	page_title.add_theme_font_override("font", MenuStyle.display())
 	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(page_title)
 	breadcrumb = label("", 18, MUTED)
@@ -238,9 +235,6 @@ func _ready() -> void:
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		card.tooltip_text = MODES[i]["hint"]
-		card.add_theme_stylebox_override("normal", MenuStyle.panel(MenuStyle.PAPER, MenuStyle.LINE, 0, 12))
-		card.add_theme_stylebox_override("hover", MenuStyle.panel(MenuStyle.PALE, MenuStyle.BLUE, 0, 12))
-		card.add_theme_stylebox_override("pressed", MenuStyle.panel(MenuStyle.PALE, MenuStyle.BLUE, 0, 12))
 		gallery_grid.add_child(card)
 		cards[i] = card
 		var content := VBoxContainer.new()
@@ -261,11 +255,12 @@ func _ready() -> void:
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(art)
 		var mode_title := label("RACE_TEAM_PURSUIT_TILE" if i == 2 else MODES[i]["title"], 26)
-		mode_title.add_theme_font_override("font", MenuStyle.heading())
+		mode_title.add_theme_font_override("font", MenuStyle.display())
 		mode_title.custom_minimum_size.y = 62
 		mode_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		mode_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content.add_child(mode_title)
+		_logo_tile(card, mode_title)
 		var status := label("MENU_PLAY" if i in PLAYABLE else "MENU_COMING_SOON", 13, MUTED)
 		status.name = "Status"
 		status.position = Vector2(20, 18)
@@ -304,8 +299,6 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	LocalizedText.bind(button, &"tooltip_text", func(): return tr(caption) if description.is_empty() else "%s · %s" % [tr(caption), tr(description)])
-	for state in ["normal", "hover", "pressed"]:
-		button.add_theme_stylebox_override(state, MenuStyle.panel(MenuStyle.PAPER if state == "normal" else MenuStyle.PALE, MenuStyle.LINE if state == "normal" else ACCENT, 0, 12))
 	parent.add_child(button)
 	var content := HBoxContainer.new()
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -322,12 +315,13 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(copy)
 	var title := label(caption, 34)
-	title.add_theme_font_override("font", MenuStyle.heading())
+	title.add_theme_font_override("font", MenuStyle.display())
 	copy.add_child(title)
 	var detail := label(description, 19, MUTED)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.visible = not description.is_empty()
 	copy.add_child(detail)
+	_logo_tile(button, title, detail)
 	var images := HBoxContainer.new()
 	images.name = "Afbeeldingen"
 	images.add_theme_constant_override("separation", 10)
@@ -372,6 +366,50 @@ func _personal_hub_tile(parent: Container, caption: String, description: String,
 		images.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	images.add_child(art)
 	return tile
+
+## Main menu in the logo style: a see-through navy sheet with the white outlined title.
+## The other pages keep the light sheet so their forms stay readable.
+func _apply_logo_hub_style() -> void:
+	var sheet := menu_layout.get_parent() as PanelContainer
+	var original_sheet := sheet.get_theme_stylebox("panel")
+	var hub_sheet := MenuStyle.panel(Color(MenuStyle.NAVY, 0.55), MenuStyle.NAVY, 26, 20)
+	hub_sheet.set_border_width_all(3)
+	# A separate title label: swapping the font of page_title in place trips the text server.
+	var hub_title := label("MENU_WELCOME_TO_VELODROME", 48, Color.WHITE)
+	hub_title.name = "HubTitle"
+	hub_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuStyle.logo_lettering(hub_title, 12, 6)
+	page_header.add_child(hub_title)
+	page_header.move_child(hub_title, page_title.get_index())
+	hub_title.hide()
+	hub_page.visibility_changed.connect(func():
+		var active := hub_page.visible
+		sheet.add_theme_stylebox_override("panel", hub_sheet if active else original_sheet)
+		hub_title.visible = active
+		page_title.visible = not active
+		footer_label.add_theme_color_override("font_color", MenuStyle.ICE if active else MUTED))
+
+## Chunky tile in the logo style: navy rim with a blue drop; blue with a gold rim when selected.
+func _logo_tile(tile: Button, title: Label, detail: Label = null) -> void:
+	tile.add_theme_stylebox_override("normal", MenuStyle.logo_card())
+	var lit := MenuStyle.logo_card(MenuStyle.LOGO_BLUE, MenuStyle.TRACK_GOLD, 4, MenuStyle.NAVY)
+	for state in ["hover", "pressed", "focus"]: tile.add_theme_stylebox_override(state, lit)
+	tile.add_theme_stylebox_override("disabled", MenuStyle.logo_card(MenuStyle.IVORY, MenuStyle.LINE, 3, MenuStyle.LINE))
+	title.add_theme_font_override("font", MenuStyle.display())
+	tile.set_meta(&"logo_title", title)
+	if detail != null: tile.set_meta(&"logo_detail", detail)
+	for event in [tile.focus_entered, tile.focus_exited, tile.mouse_entered, tile.mouse_exited]:
+		event.connect(_paint_logo_tile.bind(tile), CONNECT_DEFERRED)
+	_paint_logo_tile(tile)
+
+## Light tiles get navy text; the selected (blue) tile gets white text.
+func _paint_logo_tile(tile: Button) -> void:
+	if not is_instance_valid(tile) or tile.is_queued_for_deletion(): return
+	var lit_up := not tile.disabled and (tile.has_focus() or tile.is_hovered() or tile.button_pressed)
+	var title := tile.get_meta(&"logo_title") as Label if tile.has_meta(&"logo_title") else null
+	var detail := tile.get_meta(&"logo_detail") as Label if tile.has_meta(&"logo_detail") else null
+	if is_instance_valid(title): title.add_theme_color_override("font_color", Color.WHITE if lit_up else MenuStyle.NAVY)
+	if is_instance_valid(detail): detail.add_theme_color_override("font_color", MenuStyle.ICE if lit_up else MenuStyle.SLATE)
 
 func _build_configuration(layout: VBoxContainer) -> void:
 	if avatar_game == null: return
@@ -448,8 +486,8 @@ func _build_performance(layout: VBoxContainer) -> void:
 	performance_page.visibility_changed.connect(func():
 		var active := performance_page.visible
 		sheet.add_theme_stylebox_override("panel", analytics_sheet if active else original_sheet)
-		page_title.add_theme_font_override("font", analytics.strong() if active else MenuStyle.heading())
-		page_title.add_theme_color_override("font_color", analytics.INK if active else INK)
+		page_title.add_theme_font_override("font", analytics.strong() if active else MenuStyle.display())
+		page_title.add_theme_color_override("font_color", analytics.INK if active else MenuStyle.NAVY)
 		footer_label.add_theme_color_override("font_color", analytics.MUTED if active else MUTED))
 
 func show_performance() -> void:
@@ -513,6 +551,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 				var title: Label = tile.get_child(0).get_child(0).get_child(0)
 				title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				title.add_theme_font_size_override("font_size", 30)
+	_apply_logo_hub_style()
 	races_back = _hub_button(choice_page, "RACE_MENU_MAIN_MENU", show_hub)
 	races_back.reparent(page_header)
 	page_header.move_child(races_back, 0)
@@ -543,7 +582,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 	custom_header.add_theme_constant_override("separation", 18)
 	workout_sections.add_child(custom_header)
 	var custom_title := label("MENU_CUSTOM_WORKOUTS", 27)
-	custom_title.add_theme_font_override("font", MenuStyle.heading())
+	custom_title.add_theme_font_override("font", MenuStyle.display())
 	custom_header.add_child(custom_title)
 	var divider := HSeparator.new()
 	divider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -948,7 +987,6 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.tooltip_text = caption
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for state in ["normal","hover","pressed"]: button.add_theme_stylebox_override(state,MenuStyle.panel(MenuStyle.PAPER if state == "normal" else MenuStyle.PALE,MenuStyle.LINE if state == "normal" else MenuStyle.BLUE,0,12))
 	(workout_grid if destination == null else destination).add_child(button)
 	var content := VBoxContainer.new()
 	button.add_child(content)
@@ -962,7 +1000,7 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	content.add_child(art)
 	var title := label(caption,26)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_override("font",MenuStyle.heading())
+	title.add_theme_font_override("font",MenuStyle.display())
 	content.add_child(title)
 	if not badge_text.is_empty():
 		var badge := label(badge_text, 13, MenuStyle.BLUE)
@@ -972,6 +1010,7 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	var detail := label(description,18,MUTED)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(detail)
+	_logo_tile(button, title, detail)
 	button.pressed.connect(action)
 	return button
 func refresh_workout_tiles() -> void:

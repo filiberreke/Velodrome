@@ -105,7 +105,7 @@ func _motor_tile(button: Button, caption: String, artwork: Control, stats: Strin
 	button.add_child(content)
 	var heading := Label.new()
 	heading.text = caption
-	heading.add_theme_font_override("font", style.heading())
+	heading.add_theme_font_override("font", style.display())
 	heading.add_theme_font_size_override("font_size", 22)
 	heading.add_theme_color_override("font_color", style.BLUE if selected else style.MUTED)
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE

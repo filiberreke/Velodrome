@@ -3,9 +3,10 @@ var lap_length_m := 250.0
 ## Compact race presentation. Classification and physics remain owned by main.gd.
 const MiniMap := preload("res://minimap.gd")
 const MenuStyle := preload("res://menu_theme.gd")
-const INK := MenuStyle.INK
-const MUTED := MenuStyle.MUTED
-const ACCENT := MenuStyle.BLUE
+# HUD text sits on navy logo-style surfaces: white values, sky captions, track-gold accents.
+const INK := Color.WHITE
+const MUTED := MenuStyle.SKY
+const ACCENT := MenuStyle.TRACK_GOLD
 var pause_hint: Label
 var settings_hint: Label
 var signals: Control
@@ -71,14 +72,27 @@ var solo_rows: Array[Dictionary] = []
 var solo_bottom: HBoxContainer
 var solo_elapsed_label: Label
 var solo_estimate_label: Label
+var metric_tiles: Array[PanelContainer] = []
+var gear_tile: PanelContainer
+var energy_tile: PanelContainer
+var card_header: HBoxContainer
+var card_clock: HBoxContainer
+var card_position_label: Label
+var card_gap_caption: Label
+var card_gap_label: Label
+var card_time_label: Label
 
-static func style(fill: Color = Color(0.9608, 0.9451, 0.9059, 0.75), border: Color = Color(0.8235, 0.8510, 0.8745, 0.65)) -> StyleBoxFlat:
+static func style(fill: Color = Color(MenuStyle.NAVY, 0.82), border: Color = MenuStyle.NAVY) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = border
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(12)
-	box.set_content_margin_all(22)
+	box.set_border_width_all(3 if border.a > 0.0 else 0)
+	box.set_corner_radius_all(16)
+	box.set_content_margin_all(18)
+	if border.a > 0.0:
+		box.shadow_color = MenuStyle.LOGO_BLUE
+		box.shadow_size = 1
+		box.shadow_offset = Vector2(0, 5)
 	return box
 
 func text(value: String, font_size: int, color: Color = INK) -> Label:
@@ -87,7 +101,7 @@ func text(value: String, font_size: int, color: Color = INK) -> Label:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	node.add_theme_font_size_override("font_size", font_size)
 	if value in ["RACE_HUD_AROUND_YOU", "HUD_LAP_TIMES", "HUD_HALF_LAP_TIMES", "RACE_HUD_STANDINGS_POINTS"]:
-		node.add_theme_font_override("font", MenuStyle.heading())
+		node.add_theme_font_override("font", MenuStyle.display())
 	node.add_theme_color_override("font_color", color)
 	return node
 
@@ -114,17 +128,19 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_stack = VBoxContainer.new()
 	left_stack.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	left_stack.offset_left = 32
-	left_stack.offset_top = 150
-	left_stack.offset_right = 410
+	left_stack.offset_left = 24
+	left_stack.offset_top = 104
+	left_stack.offset_right = 384
 	left_stack.offset_bottom = 916
 	left_stack.add_theme_constant_override("separation", 16)
 	add_child(left_stack)
 	_build_power()
 	row_normal = style(Color.TRANSPARENT, Color.TRANSPARENT)
 	row_normal.set_content_margin_all(8)
-	row_player = style(MenuStyle.BLUE, Color.TRANSPARENT)
-	row_player.set_content_margin_all(8)
+	row_player = style(MenuStyle.TRACK_GOLD, MenuStyle.NAVY)
+	row_player.set_content_margin_all(6)
+	row_player.set_corner_radius_all(10)
+	row_player.shadow_offset = Vector2(0, 3)
 	_build_nearby()
 	_build_eliminated()
 	points_panel = StandingsPanel.new()
@@ -133,14 +149,9 @@ func _ready() -> void:
 	_build_team_laps()
 	_build_solo_checkpoints()
 	_build_bottom()
-	for surface in [power_panel, bottom_bar]:
-		var paper: StyleBoxFlat = surface.get_theme_stylebox("panel").duplicate()
-		paper.border_color = MenuStyle.WOOD
-		paper.border_width_top = 3
-		surface.add_theme_stylebox_override("panel", paper)
 	_build_developer()
 	status_panel = panel(self, Control.PRESET_CENTER_TOP, -410, 80, 410, 142)
-	status_panel.add_theme_stylebox_override("panel", style(Color(0.9608, 0.9451, 0.9059, 0.75), MenuStyle.WOOD))
+	status_panel.add_theme_stylebox_override("panel", style(Color(MenuStyle.NAVY, 0.88), MenuStyle.TRACK_GOLD))
 	status_label = text("", 22, INK)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -155,39 +166,102 @@ func _ready() -> void:
 	add_child(madison_exchange)
 	madison_exchange.hide()
 	move_child(developer_panel, -1)
+	add_to_group(&"race_hud_layouts")
+	visibility_changed.connect(_place_toolbar)
+	tree_exiting.connect(func():
+		visible = false
+		_place_toolbar())
 
 func _build_power_meter() -> void:
 	power_meter = preload("res://power_meter.gd").new()
 	add_child(power_meter)
-	power_meter.anchor_left = 0.0
-	power_meter.anchor_right = 1.0
-	power_meter.offset_left = 442.0
-	power_meter.offset_right = -442.0
-	power_meter.offset_top = 96.0
-	power_meter.offset_bottom = 242.0
+	power_meter.anchor_left = 0.5
+	power_meter.anchor_right = 0.5
+	power_meter.offset_left = -220.0
+	power_meter.offset_right = 220.0
+	power_meter.offset_top = 14.0
+	power_meter.offset_bottom = 110.0
 	power_label = power_meter.value_label
 
+const HEART_ICON := '<path d="M24 41 C10 32 5 24 5 17 C5 11 9.5 7 15 7 C19 7 22 9.5 24 13 C26 9.5 29 7 33 7 C38.5 7 43 11 43 17 C43 24 38 32 24 41 Z" fill="#dc140c" stroke="#6ecbf4" stroke-width="3.5" stroke-linejoin="round"/>'
+const CRANK_ICON := '<circle cx="21" cy="21" r="16" fill="none" stroke="#6ecbf4" stroke-width="5.5" stroke-dasharray="4.2 4.2"/><circle cx="21" cy="21" r="13" fill="#6ecbf4"/><circle cx="21" cy="21" r="6" fill="#0a1b49"/><path d="M21 21 L37 37" stroke="#ffd064" stroke-width="6" stroke-linecap="round"/>'
+const CASSETTE_ICON := '<g stroke="#0a1b49" stroke-width="2"><rect x="6" y="5" width="8" height="38" rx="3" fill="#6ecbf4"/><rect x="15" y="9" width="8" height="30" rx="3" fill="#6ecbf4"/><rect x="24" y="13" width="8" height="22" rx="3" fill="#6ecbf4"/><rect x="33" y="17" width="8" height="14" rx="3" fill="#ffd064"/></g>'
+const ENERGY_ICON := '<path d="M27 4 L10 27 H22 L19 44 L38 19 H26 Z" fill="#ffd064" stroke="#6ecbf4" stroke-width="3" stroke-linejoin="round"/>'
+
+static func hud_icon(svg: String) -> ImageTexture:
+	var image := Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">%s</svg>' % svg)
+	return ImageTexture.create_from_image(image)
+
+## Left card: values that come from the game (position, bunch, time, speed, slipstream).
+## Physical trainer values sit in the top bar around the power meter.
 func _build_power() -> void:
 	power_panel = panel(left_stack, Control.PRESET_TOP_LEFT, 0, 0, 0, 0)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	power_panel.add_child(column)
-	var heading := HBoxContainer.new()
-	column.add_child(heading)
-	var title := text("HUD_SPEED", 16, MUTED)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
+	card_header = HBoxContainer.new()
+	card_header.add_theme_constant_override("separation", 12)
+	column.add_child(card_header)
+	var place := VBoxContainer.new()
+	place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	place.add_theme_constant_override("separation", 0)
+	card_header.add_child(place)
+	place.add_child(text("HUD_POSITION", 14, MUTED))
+	card_position_label = text("1/8", 50)
+	MenuStyle.logo_lettering(card_position_label, 9, 4)
+	place.add_child(card_position_label)
+	var bunch := VBoxContainer.new()
+	bunch.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	bunch.add_theme_constant_override("separation", 6)
+	card_header.add_child(bunch)
+	card_gap_caption = text("HUD_PELOTON", 14, MUTED)
+	card_gap_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bunch.add_child(card_gap_caption)
+	card_gap_label = text("", 17, MenuStyle.NAVY)
+	card_gap_label.add_theme_font_override("font", MenuStyle.display())
+	card_gap_label.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var chip := style(MenuStyle.TRACK_GOLD, MenuStyle.NAVY)
+	chip.set_content_margin_all(3)
+	chip.content_margin_left = 10
+	chip.content_margin_right = 10
+	chip.set_corner_radius_all(8)
+	chip.shadow_offset = Vector2(0, 3)
+	card_gap_label.add_theme_stylebox_override("normal", chip)
+	bunch.add_child(card_gap_label)
+	card_header.hide()
+	card_clock = HBoxContainer.new()
+	card_clock.add_theme_constant_override("separation", 16)
+	column.add_child(card_clock)
+	var clock := VBoxContainer.new()
+	clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clock.add_theme_constant_override("separation", 0)
+	card_clock.add_child(clock)
+	clock.add_child(text("HUD_TIME", 14, MUTED))
+	card_time_label = text("00:00.0", 28)
+	card_time_label.add_theme_font_override("font", MenuStyle.display())
+	clock.add_child(card_time_label)
+	clock.hide()
+	var pace := VBoxContainer.new()
+	pace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pace.add_theme_constant_override("separation", 0)
+	card_clock.add_child(pace)
+	pace.add_child(text("HUD_SPEED", 14, MUTED))
 	var speed_row := HBoxContainer.new()
-	column.add_child(speed_row)
-	speed_label = text("0.0", 40)
+	speed_row.add_theme_constant_override("separation", 4)
+	pace.add_child(speed_row)
+	speed_label = text("0.0", 28)
+	speed_label.add_theme_font_override("font", MenuStyle.display())
 	speed_row.add_child(speed_label)
-	var speed_unit := text("COMMON_SPEED_UNIT", 21, ACCENT)
+	var speed_unit := text("COMMON_SPEED_UNIT", 15, MUTED)
 	speed_unit.size_flags_vertical = Control.SIZE_SHRINK_END
 	speed_row.add_child(speed_unit)
-	heart_label = _metric(column, String(TranslationServer.translate("HUD_HEART_RATE")), "— bpm")
-	cadence_label = _metric(column, String(TranslationServer.translate("HUD_CADENCE")), "— rpm")
+	heart_label = _metric_tile(-408.0, -228.0, "HUD_HEART_RATE", "— bpm", HEART_ICON)
+	cadence_label = _metric_tile(228.0, 398.0, "HUD_CADENCE", "— rpm", CRANK_ICON)
 	heart_label.tooltip_text = "RACE_HUD_HEART_RATE_IS_CURRENTLY_A_PLACEHOLDER"
-	gear_label = _metric(column, String(TranslationServer.translate("HUD_GEAR")), "—")
+	gear_label = _metric_tile(406.0, 576.0, "HUD_GEAR", "—", CASSETTE_ICON)
+	gear_tile = metric_tiles[-1]
+	gear_label.add_theme_font_size_override("font_size", 22)
 	gear_label.custom_minimum_size.x = 100
 	gear_label.clip_text = true
 	gear_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -195,53 +269,122 @@ func _build_power() -> void:
 	_build_energy(column)
 	slipstream_heading = HBoxContainer.new()
 	column.add_child(slipstream_heading)
-	var slipstream_caption := text("HUD_SLIPSTREAM", 16, MUTED)
+	var slipstream_caption := text("HUD_SLIPSTREAM", 14, MUTED)
 	slipstream_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slipstream_heading.add_child(slipstream_caption)
-	slipstream_label = text("0%", 18, ACCENT)
+	slipstream_label = text("0%", 17, INK)
+	slipstream_label.add_theme_font_override("font", MenuStyle.display())
 	slipstream_heading.add_child(slipstream_label)
 	slipstream_bar = ProgressBar.new()
-	slipstream_bar.custom_minimum_size.y = 12
+	slipstream_bar.custom_minimum_size.y = 10
 	slipstream_bar.show_percentage = false
 	slipstream_bar.max_value = 69.0
 	slipstream_bar.step = 0.01
-	var track := style(MenuStyle.LINE, Color.TRANSPARENT)
+	var track := style(Color(MenuStyle.SKY, 0.25), Color.TRANSPARENT)
 	track.set_content_margin_all(0)
-	track.set_corner_radius_all(6)
+	track.set_corner_radius_all(5)
 	var fill := style(ACCENT, Color.TRANSPARENT)
 	fill.set_content_margin_all(0)
-	fill.set_corner_radius_all(6)
+	fill.set_corner_radius_all(5)
 	slipstream_bar.add_theme_stylebox_override("background", track)
 	slipstream_bar.add_theme_stylebox_override("fill", fill)
 	column.add_child(slipstream_bar)
 
-func _build_energy(column: VBoxContainer) -> void:
+## A navy tile in the top bar with an icon, a caption and one value.
+func _metric_tile(left: float, right: float, title: String, value: String, icon_svg: String) -> Label:
+	var tile := PanelContainer.new()
+	add_child(tile)
+	tile.anchor_left = 0.5
+	tile.anchor_right = 0.5
+	tile.offset_left = left
+	tile.offset_right = right
+	tile.offset_top = 14.0
+	tile.offset_bottom = 110.0
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var skin := style()
+	skin.set_content_margin_all(10)
+	skin.content_margin_left = 14
+	tile.add_theme_stylebox_override("panel", skin)
+	metric_tiles.append(tile)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	tile.add_child(row)
+	var icon := TextureRect.new()
+	icon.texture = hud_icon(icon_svg)
+	icon.custom_minimum_size = Vector2(30, 30)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 0)
+	row.add_child(column)
+	column.add_child(text(String(TranslationServer.translate(title)), 13, MUTED))
+	var number := text(value, 24)
+	number.add_theme_font_override("font", MenuStyle.display())
+	column.add_child(number)
+	# Hiding the value column (e.g. the gear row under PC control) hides the whole tile.
+	column.visibility_changed.connect(func(): tile.visible = column.visible)
+	return number
+
+func _build_energy(_column: VBoxContainer) -> void:
+	energy_tile = PanelContainer.new()
+	add_child(energy_tile)
+	energy_tile.anchor_left = 0.5
+	energy_tile.anchor_right = 0.5
+	energy_tile.offset_left = 406.0
+	energy_tile.offset_right = 576.0
+	energy_tile.offset_top = 14.0
+	energy_tile.offset_bottom = 110.0
+	energy_tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var skin := style()
+	skin.set_content_margin_all(10)
+	skin.content_margin_left = 14
+	energy_tile.add_theme_stylebox_override("panel", skin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	energy_tile.add_child(row)
+	var icon := TextureRect.new()
+	icon.texture = hud_icon(ENERGY_ICON)
+	icon.custom_minimum_size = Vector2(30, 30)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
 	energy_panel = VBoxContainer.new()
-	energy_panel.add_theme_constant_override("separation", 2)
-	column.add_child(energy_panel)
+	energy_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	energy_panel.alignment = BoxContainer.ALIGNMENT_CENTER
+	energy_panel.add_theme_constant_override("separation", 4)
+	row.add_child(energy_panel)
 	var heading := HBoxContainer.new()
 	energy_panel.add_child(heading)
-	var caption := text("HUD_ENERGY_RESERVE", 16, MUTED)
+	var caption := text("HUD_ENERGY_RESERVE", 13, MUTED)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(caption)
-	energy_label = text("—", 18, ACCENT)
+	energy_label = text("—", 22, INK)
+	energy_label.add_theme_font_override("font", MenuStyle.display())
 	heading.add_child(energy_label)
 	energy_bar = ProgressBar.new()
-	energy_bar.custom_minimum_size.y = 8
+	energy_bar.custom_minimum_size.y = 10
 	energy_bar.max_value = 100.0
 	energy_bar.step = 0.01
 	energy_bar.show_percentage = false
-	var track := style(Color(0.04, 0.06, 0.08, 0.50), Color.TRANSPARENT)
+	var track := style(Color(MenuStyle.SKY, 0.25), Color.TRANSPARENT)
 	track.set_content_margin_all(0)
-	track.set_corner_radius_all(4)
-	var fill := style(ACCENT, Color.TRANSPARENT)
+	track.set_corner_radius_all(5)
+	var fill := style(MenuStyle.SKY, Color.TRANSPARENT)
 	fill.set_content_margin_all(0)
-	fill.set_corner_radius_all(4)
+	fill.set_corner_radius_all(5)
 	energy_bar.add_theme_stylebox_override("background", track)
 	energy_bar.add_theme_stylebox_override("fill", fill)
 	energy_panel.add_child(energy_bar)
 	energy_panel.tooltip_text = "RACE_HUD_AVAILABLE_W_RESERVE_RECOVERS_AT_LOW_INTENSITY"
+	energy_panel.visibility_changed.connect(func(): energy_tile.visible = energy_panel.visible)
 	energy_panel.hide()
+	energy_tile.hide()
 
 func _update_energy(data: Dictionary) -> void:
 	var pc_control := bool(data.get("pc_control", false))
@@ -268,16 +411,21 @@ func _metric(parent_node: VBoxContainer, title: String, value: String) -> Label:
 	return number
 
 func _build_nearby() -> void:
-	map_panel = panel(self, Control.PRESET_TOP_RIGHT, -410, 112, -32, 318)
+	# The miniature track is drawn as the gold piste-O from the logo, without a panel behind it.
+	map_panel = panel(self, Control.PRESET_TOP_RIGHT, -364, 14, -24, 178)
+	var bare := StyleBoxEmpty.new()
+	bare.set_content_margin_all(0)
+	map_panel.add_theme_stylebox_override("panel", bare)
 	map = MiniMap.new()
 	map_panel.add_child(map)
-	map.custom_minimum_size = Vector2(320, 155)
+	map.custom_minimum_size = Vector2(340, 164)
 	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var laps := Control.new()
 	map.add_child(laps)
 	laps.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	laps.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lap_label = text("1/1", 38)
+	lap_label = text("1/1", 30, MenuStyle.NAVY)
+	lap_label.add_theme_font_override("font", MenuStyle.display())
 	lap_label.name = "MinimapLap"
 	lap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -287,7 +435,7 @@ func _build_nearby() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	nearby_panel.add_child(column)
-	column.add_child(text("RACE_HUD_AROUND_YOU", 22, INK))
+	column.add_child(text("RACE_HUD_AROUND_YOU", 20, INK))
 	peloton_label = text("", 17, ACCENT)
 	peloton_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(peloton_label)
@@ -320,7 +468,7 @@ func _build_nearby() -> void:
 	nearby_others.hide()
 
 func _build_eliminated() -> void:
-	eliminated_panel = panel(self, Control.PRESET_TOP_RIGHT, -410, 330, -32, 858)
+	eliminated_panel = panel(self, Control.PRESET_TOP_RIGHT, -364, 196, -24, 724)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	eliminated_panel.add_child(column)
@@ -339,7 +487,7 @@ func _update_eliminated(data: Dictionary) -> void:
 	if not eliminated_panel.visible: return
 	var out: Array = data.get("eliminated", [])
 	eliminated_scroll.custom_minimum_size.y = minf(360.0, out.size() * 30.0)
-	eliminated_panel.offset_bottom = 330.0 + minf(528.0, 100.0 + out.size() * 30.0)
+	eliminated_panel.offset_bottom = 196.0 + minf(528.0, 100.0 + out.size() * 30.0)
 	while eliminated_rows.get_child_count() < out.size():
 		eliminated_rows.add_child(text("", 19))
 	for i in range(eliminated_rows.get_child_count()):
@@ -554,16 +702,16 @@ func _update_solo(data: Dictionary) -> void:
 		var reference_segment := float(reference_splits[split_index]) - (float(reference_splits[split_index - 1]) if split_index > 0 else 0.0)
 		var delta := snappedf(segment - reference_segment, 0.001)
 		row.delta.text = "%+.3f s" % delta if delta != 0.0 else "0.000 s"
-		row.delta.add_theme_color_override("font_color", Color("27734a") if delta < 0.0 else (Color("af3843") if delta > 0.0 else MUTED))
+		row.delta.add_theme_color_override("font_color", Color("7ee2a8") if delta < 0.0 else (Color("ff9a9a") if delta > 0.0 else MUTED))
 
 func _build_pursuit_bar(row: HBoxContainer) -> void:
 	pursuit_center = HBoxContainer.new()
 	pursuit_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pursuit_center.add_theme_constant_override("separation", 0)
 	row.add_child(pursuit_center)
-	pursuit_lead_style = style(Color(0.8784, 0.9294, 0.9608, 0.9), Color.TRANSPARENT)
-	pursuit_trail_style = style(Color(0.72, 0.06, 0.13, 0.55), Color.TRANSPARENT)
-	pursuit_tie_style = style(Color(0.9608, 0.9451, 0.9059, 0.55), Color.TRANSPARENT)
+	pursuit_lead_style = style(Color(MenuStyle.LOGO_BLUE, 0.92), Color.TRANSPARENT)
+	pursuit_trail_style = style(Color(0.72, 0.06, 0.13, 0.80), Color.TRANSPARENT)
+	pursuit_tie_style = style(Color(MenuStyle.SKY, 0.18), Color.TRANSPARENT)
 	for box in [pursuit_lead_style, pursuit_trail_style, pursuit_tie_style]:
 		box.set_content_margin_all(12)
 		box.set_corner_radius_all(8)
@@ -649,7 +797,7 @@ func _update_pursuit_bar(data: Dictionary) -> void:
 func _build_developer() -> void:
 	developer_panel = panel(self, Control.PRESET_CENTER_TOP, -550, 160, 550, 888)
 	developer_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	developer_panel.add_theme_stylebox_override("panel", style(MenuStyle.PAPER, ACCENT))
+	developer_panel.add_theme_stylebox_override("panel", style(Color(MenuStyle.NAVY, 0.94), ACCENT))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 18)
 	developer_panel.add_child(column)
@@ -768,6 +916,17 @@ func update_race(data: Dictionary) -> void:
 	map.set_race_leader(data.get("race_positions", []) if bool(data.get("points_race", false)) else [])
 	map.set_colors(data["colours"])
 	map.set_peloton(data.get("peloton", {}))
+	card_position_label.text = position_label.text
+	card_gap_caption.text = gap_caption.text
+	card_gap_label.text = str(gap_label.text)
+	card_gap_label.visible = not card_gap_label.text.is_empty()
+	card_time_label.text = time_label.text
+	var bunch_race := not bool(data.get("pursuit", false)) and not bool(data.get("solo_time_trial", false))
+	card_header.visible = bunch_race
+	card_time_label.get_parent().visible = bunch_race
+	if bottom_bar.visible == bunch_race:
+		bottom_bar.visible = not bunch_race
+		_place_toolbar()
 	peloton_label.text = str(data.get("peloton_gap", ""))
 	peloton_label.visible = not peloton_label.text.is_empty()
 	_update_eliminated(data)
@@ -794,7 +953,33 @@ func update_race(data: Dictionary) -> void:
 		row["gap"].text = data["gaps"][id]
 		row["shell"].add_theme_stylebox_override("panel", row_player if id == 0 else row_normal)
 		for key in ["rank", "name", "gap"]:
-			row[key].add_theme_color_override("font_color", MenuStyle.PAPER if id == 0 else (INK if key == "name" else MUTED))
+			row[key].add_theme_color_override("font_color", MenuStyle.NAVY if id == 0 else (INK if key == "name" else MUTED))
+
+## While a race HUD is on screen the shared status, settings and exit buttons move to the
+## bottom right (above the bottom bar when it is shown); they return when every HUD hides.
+func _place_toolbar() -> void:
+	if not is_inside_tree(): return
+	var lift := -1.0
+	for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
+		if hud is Control and hud.is_visible_in_tree():
+			lift = maxf(lift, (-hud.bottom_bar.offset_top - 12.0) if hud.bottom_bar.visible else 0.0)
+	for item in get_tree().get_nodes_in_group(&"hud_toolbar"):
+		var control := item as Control
+		if control == null: continue
+		if not control.has_meta(&"menu_offsets"):
+			control.set_meta(&"menu_offsets", [control.anchor_top, control.anchor_bottom, control.offset_top, control.offset_bottom])
+		var home: Array = control.get_meta(&"menu_offsets")
+		if lift < 0.0:
+			control.anchor_top = home[0]
+			control.anchor_bottom = home[1]
+			control.offset_top = home[2]
+			control.offset_bottom = home[3]
+		else:
+			var height: float = float(home[3]) - float(home[2])
+			control.anchor_top = 1.0
+			control.anchor_bottom = 1.0
+			control.offset_bottom = -24.0 - lift
+			control.offset_top = control.offset_bottom - height
 
 static func closest_race_ids(order: Array[int], positions: Array) -> Array[int]:
 	var close: Array[int] = order.duplicate()

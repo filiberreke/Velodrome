@@ -8,9 +8,12 @@ var abbreviations := {}
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_left = -312; offset_right = -32; offset_top = 330; offset_bottom = 360
+	offset_left = -312; offset_right = -24; offset_top = 196; offset_bottom = 226
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_stylebox_override("panel", Style.panel(Color(0.9608, 0.9451, 0.9059, 0.75), Color(0.8235, 0.8510, 0.8745, 0.65), 10, 10))
+	# Navy logo-style surface below the piste-O; light text on dark.
+	add_theme_stylebox_override("panel", Style.logo_card(Color(Style.NAVY, 0.82), Style.NAVY, 3, Style.LOGO_BLUE, 16, 5, 12))
+	theme = Theme.new()
+	theme.set_color("font_color", "Label", Color.WHITE)
 	rows = VBoxContainer.new(); rows.add_theme_constant_override("separation", 2); add_child(rows)
 
 func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
@@ -22,13 +25,13 @@ func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
 	offset_left = -272 if standalone else (-356 if show_race_points else (-354 if show_bonus else -312))
 	last_key = key
 	for child in rows.get_children(): rows.remove_child(child); child.queue_free()
-	var title := Label.new(); title.text = race_title if standalone else String(TranslationServer.translate("OMNIUM_VIRTUAL_OMNIUM")); title.add_theme_font_size_override("font_size", 17); rows.add_child(title)
+	var title := Label.new(); title.text = race_title if standalone else String(TranslationServer.translate("OMNIUM_VIRTUAL_OMNIUM")); title.add_theme_font_size_override("font_size", 18); title.add_theme_font_override("font", Style.display()); rows.add_child(title)
 	if show_race_points:
 		var headings := HBoxContainer.new(); headings.add_theme_constant_override("separation", 5); rows.add_child(headings)
 		for column in [["", 102], [String(TranslationServer.translate("OMNIUM_LAPS")), 85], ["TEMPO", 44], ["OMNIUM", 52]]:
 			var heading := Label.new(); heading.text = String(column[0]); heading.custom_minimum_size.x = int(column[1])
 			heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			heading.add_theme_font_size_override("font_size", 11); headings.add_child(heading)
+			heading.add_theme_font_size_override("font_size", 11); heading.add_theme_color_override("font_color", Style.SKY); headings.add_child(heading)
 	if standalone: abbreviations.clear()
 	if abbreviations.is_empty():
 		var identities: Array = data.duplicate(true)
@@ -55,7 +58,7 @@ func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
 		var short: String = abbreviations[rider.id]
 		name_label.text = short; name_label.tooltip_text = rider.name; name_label.custom_minimum_size.x = 44
 		name_label.add_theme_font_size_override("font_size", 16)
-		if rider.player: name_label.add_theme_color_override("font_color", Style.BLUE)
+		if rider.player: name_label.add_theme_color_override("font_color", Style.TRACK_GOLD)
 		row.add_child(name_label)
 		if not standalone or not show_bonus:
 			var laps := Label.new(); var lap_count: int = int(rider.get("laps", 0))
@@ -72,7 +75,7 @@ func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
 			var bonus := Label.new(); bonus.custom_minimum_size.x = 32
 			bonus.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			var value := int(rider.get("bonus", 0)); bonus.text = "%+d" % value if value != 0 else ""
-			bonus.add_theme_font_size_override("font_size", 16); bonus.add_theme_color_override("font_color", Style.BLUE)
+			bonus.add_theme_font_size_override("font_size", 16); bonus.add_theme_color_override("font_color", Style.TRACK_GOLD)
 			row.add_child(bonus)
 
 		if not standalone or show_bonus:

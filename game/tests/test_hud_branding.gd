@@ -13,7 +13,7 @@ func run_test() -> void:
 	await process_frame
 	await process_frame
 	var skin: StyleBoxFlat = ui.power_panel.get_theme_stylebox("panel")
-	check(is_equal_approx(skin.bg_color.a, 0.75) and skin.bg_color.r > 0.9, "Ivory HUD surfaces have 75 percent opacity")
+	check(is_equal_approx(skin.bg_color.a, 0.82) and skin.bg_color.b < 0.4 and skin.border_color == Color("0a1b49"), "Navy logo-style HUD surfaces are 82 percent opaque")
 	check(ui.power_meter.get_parent() == ui and not ui.power_meter is PanelContainer, "Power bar has no enclosing panel")
 	check(ui.lap_label.get_parent().get_parent() == ui.map, "Lap counter is inside the miniature track")
 	check(ui.map.get_global_rect().has_point(ui.lap_label.get_global_rect().get_center()), "Lap counter stays within map")

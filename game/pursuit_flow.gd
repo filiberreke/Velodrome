@@ -69,7 +69,7 @@ func _ready()->void:
 	var match_row:=HBoxContainer.new();match_row.add_theme_constant_override("separation",48);shell.add_child(match_row)
 	var information:=VBoxContainer.new();information.custom_minimum_size.x=540;information.add_theme_constant_override("separation",18);match_row.add_child(information)
 	match_art=TextureRect.new();match_art.custom_minimum_size=Vector2(540,260);match_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;match_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;information.add_child(match_art)
-	match_title=menu.label("",36);match_title.add_theme_font_override("font",MenuStyle.heading());information.add_child(match_title)
+	match_title=menu.label("",36);match_title.add_theme_font_override("font",MenuStyle.display());information.add_child(match_title)
 	match_description=menu.label("",22,MenuStyle.MUTED);match_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;information.add_child(match_description)
 	distance_options=VBoxContainer.new();distance_options.custom_minimum_size.x=570;distance_options.add_theme_constant_override("separation",14);match_row.add_child(distance_options)
 	distance_options.add_child(menu.label("RACE_MENU_YOUR_RACE",30))

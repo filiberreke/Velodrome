@@ -35,6 +35,7 @@ func setup(owner_game: Node) -> void:
 	exit_button.icon = MenuStyle.icon('<path d="M10 4H4v16h6M14 8l4 4-4 4M8 12h10"/>')
 	exit_button.tooltip_text = "EXIT_GAME"
 	exit_button.pressed.connect(show_quit)
+	exit_button.add_to_group(&"hud_toolbar")
 	backdrop = ColorRect.new()
 	screen.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,7 +45,7 @@ func setup(owner_game: Node) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(560, 0)
-	panel.add_theme_stylebox_override("panel", MenuStyle.panel(MenuStyle.IVORY, MenuStyle.LINE, 32))
+	panel.add_theme_stylebox_override("panel", MenuStyle.sheet(32))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 20)
@@ -52,7 +53,7 @@ func setup(owner_game: Node) -> void:
 	heading = Label.new()
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 30)
-	heading.add_theme_font_override("font", MenuStyle.heading())
+	heading.add_theme_font_override("font", MenuStyle.display())
 	box.add_child(heading)
 	detail = Label.new()
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

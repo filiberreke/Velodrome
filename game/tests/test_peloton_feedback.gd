@@ -88,7 +88,7 @@ func run_tests() -> void:
 	check(points_row.get_child(1).texture != null and points_row.get_child(2).tooltip_text == game._rider_name(2),"Right panel shows a flag and an abbreviated name")
 	check(points_row.get_child(4).text == "50","Race points occupy the final column")
 	await process_frame
-	var expected_right: float = game.race_overlay.size.x - 32.0
+	var expected_right: float = game.race_overlay.size.x - 24.0
 	check(is_equal_approx(standings.position.x + standings.size.x, expected_right),"Standings keeps its right margin")
 	standings.rows.get_child(0).text = "TUSSENSTAND · EEN EXTRA BREDE TESTTITEL"
 	await process_frame

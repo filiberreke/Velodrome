@@ -99,7 +99,7 @@ func _build_ftp() -> void:
 
 func _build_profile() -> void:
 	graph_panel = panel(self, Control.PRESET_BOTTOM_WIDE, 32, -246, -32, -24)
-	graph_panel.add_theme_stylebox_override("panel", style(Color(0.9608, 0.9451, 0.9059, 0.78)))
+	graph_panel.add_theme_stylebox_override("panel", style())
 	var column := VBoxContainer.new()
 	graph_panel.add_child(column)
 	column.add_child(text(String(TranslationServer.translate("FTP_RAMP_HUD_POWER_PROFILE_TARGET_AND_ACTUAL")), 16, ACCENT))

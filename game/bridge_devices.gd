@@ -50,6 +50,7 @@ func _ready() -> void:
 	open_button.offset_top = 48
 	open_button.offset_bottom = 100
 	open_button.pressed.connect(open_page)
+	open_button.add_to_group(&"hud_toolbar")
 	toolbar.add_child(open_button)
 	panel_root = ColorRect.new()
 	panel_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,14 +62,14 @@ func _ready() -> void:
 	panel_root.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(1100, 650)
-	panel.add_theme_stylebox_override("panel", Style.panel(Style.IVORY, Style.LINE, 32))
+	panel.add_theme_stylebox_override("panel", Style.sheet(32))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 22)
 	panel.add_child(box)
 	var title := Label.new()
 	title.text = "DEVICES_DEVICES"
-	title.add_theme_font_override("font", Style.heading())
+	title.add_theme_font_override("font", Style.display())
 	title.add_theme_font_size_override("font_size", 32)
 	var page_header := HBoxContainer.new()
 	page_header.add_theme_constant_override("separation", 20)

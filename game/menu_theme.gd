@@ -54,10 +54,10 @@ static func create() -> Theme:
 		cached.set_color("font_selected_color", kind, Color.WHITE)
 		cached.set_color("font_outline_color", kind, Color.TRANSPARENT)
 	for kind in ["Button", "OptionButton"]:
-		cached.set_stylebox("normal", kind, panel(PAPER, LINE, 12, 9))
-		cached.set_stylebox("hover", kind, panel(PALE, BLUE, 12, 9))
-		cached.set_stylebox("pressed", kind, panel(BLUE, BLUE, 12, 9))
-		cached.set_stylebox("disabled", kind, panel(IVORY, LINE, 12, 9))
+		cached.set_stylebox("normal", kind, logo_card(PAPER, NAVY, 2, LOGO_BLUE, 10, 4, 12))
+		cached.set_stylebox("hover", kind, logo_card(ICE, NAVY, 2, LOGO_BLUE, 10, 4, 12))
+		cached.set_stylebox("pressed", kind, logo_card(LOGO_BLUE, NAVY, 2, NAVY, 10, 2, 12))
+		cached.set_stylebox("disabled", kind, logo_card(IVORY, LINE, 2, LINE, 10, 4, 12))
 		cached.set_stylebox("focus", kind, focus_ring())
 		cached.set_constant("outline_size", kind, 0)
 	cached.set_icon("arrow", "OptionButton", icon('<path d="m7 10 5 5 5-5"/>', Color.WHITE))
@@ -90,9 +90,9 @@ static func create() -> Theme:
 	for kind in ["TabContainer", "TabBar"]:
 		cached.set_stylebox("tab_focus", kind, focus_ring(8))
 		cached.set_color("font_hovered_color", kind, INK)
-		cached.set_stylebox("tab_selected", kind, panel(BLUE, BLUE, 14, 8))
-		cached.set_stylebox("tab_unselected", kind, panel(IVORY, LINE, 14, 8))
-		cached.set_stylebox("tab_hovered", kind, panel(PALE, BLUE, 14, 8))
+		cached.set_stylebox("tab_selected", kind, logo_card(LOGO_BLUE, NAVY, 2, NAVY, 8, 3, 14))
+		cached.set_stylebox("tab_unselected", kind, logo_card(PAPER, NAVY, 2, LOGO_BLUE, 8, 3, 14))
+		cached.set_stylebox("tab_hovered", kind, logo_card(ICE, NAVY, 2, LOGO_BLUE, 8, 3, 14))
 		cached.set_color("font_selected_color", kind, Color.WHITE)
 	for kind in ["HSlider", "VSlider"]:
 		cached.set_stylebox("slider", kind, panel(LINE, Color.TRANSPARENT, 3, 4))
@@ -106,7 +106,7 @@ static func create() -> Theme:
 		for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
 			cached.set_stylebox(state, kind, panel(MUTED, Color.TRANSPARENT, 4, 4))
 	cached.set_stylebox("separator", "HSeparator", panel(LINE, Color.TRANSPARENT, 1, 0))
-	var window_border := panel(IVORY, BLUE, 12, 12)
+	var window_border := panel(IVORY, NAVY, 12, 12)
 	window_border.set_border_width_all(2)
 	window_border.border_width_top = 32
 	window_border.expand_margin_top = 32
@@ -125,7 +125,7 @@ static func create() -> Theme:
 		cached.set_color("font_selected_color", kind, Color.WHITE)
 		for state in ["selected", "selected_focus"]: cached.set_stylebox(state, kind, panel(BLUE, BLUE, 4, 4))
 	cached.set_stylebox("background", "ProgressBar", panel(PALE, Color.TRANSPARENT, 4, 6))
-	cached.set_stylebox("fill", "ProgressBar", panel(BLUE, Color.TRANSPARENT, 4, 6))
+	cached.set_stylebox("fill", "ProgressBar", panel(LOGO_BLUE, Color.TRANSPARENT, 4, 6))
 	return cached
 
 static func catalogue_table(table: Tree) -> void:
@@ -144,10 +144,10 @@ static func catalogue_table(table: Tree) -> void:
 static func primary(button: Button) -> void:
 	button.add_theme_stylebox_override("focus", focus_ring(10))
 	for state in ["normal", "pressed", "hover"]:
-		button.add_theme_stylebox_override(state, panel(BLUE.lightened(.10) if state == "hover" else BLUE, Color.TRANSPARENT, 14, 10))
+		button.add_theme_stylebox_override(state, logo_card(LOGO_BLUE.lightened(.10) if state == "hover" else LOGO_BLUE, NAVY, 3, NAVY, 10, 2 if state == "pressed" else 4, 14))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, Color.WHITE)
-	button.add_theme_stylebox_override("disabled", panel(LINE, Color.TRANSPARENT, 14, 10))
+	button.add_theme_stylebox_override("disabled", logo_card(LINE, LINE, 3, LINE, 10, 4, 14))
 	button.add_theme_color_override("font_disabled_color", MUTED)
 
 static func destructive(button: Button) -> void:
@@ -172,3 +172,50 @@ static func logo() -> TextureRect:
 	node.custom_minimum_size = Vector2(600, 112)
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return node
+
+## Logo style (main menu): navy rims, a blue "extrusion" and track gold, as in the wordmark.
+const NAVY := Color("0a1b49")
+const LOGO_BLUE := Color("0062c5")
+const SKY := Color("6ecbf4")
+const ICE := Color("e3f1f7")
+const TRACK_GOLD := Color("ffd064")
+const SLATE := Color("3a5577")
+const DISPLAY_FONT_PATH := "res://assets/fonts/Saira-BlackItalic.ttf"
+static var cached_display: Font
+
+## Heavy italic display face (Saira Black Italic, OFL). Falls back to the system heading font.
+static func display() -> Font:
+	if cached_display != null: return cached_display
+	if ResourceLoader.exists(DISPLAY_FONT_PATH):
+		cached_display = load(DISPLAY_FONT_PATH)
+	if cached_display == null:
+		var fallback := heading()
+		fallback.font_weight = 900
+		cached_display = fallback
+	return cached_display
+
+## White lettering with a navy outline and a blue drop underneath, like the wordmark.
+static func logo_lettering(text: Label, outline: int = 10, depth: int = 5) -> void:
+	text.begin_bulk_theme_override()
+	text.add_theme_font_override("font", display())
+	text.add_theme_color_override("font_color", Color.WHITE)
+	text.add_theme_color_override("font_outline_color", NAVY)
+	text.add_theme_constant_override("outline_size", outline)
+	text.add_theme_color_override("font_shadow_color", LOGO_BLUE)
+	text.add_theme_constant_override("shadow_offset_x", 0)
+	text.add_theme_constant_override("shadow_offset_y", depth)
+	text.add_theme_constant_override("shadow_outline_size", outline)
+	text.end_bulk_theme_override()
+
+## Chunky card: a thick rim with a solid "extrusion" below it instead of a soft shadow.
+static func logo_card(fill: Color = PAPER, rim: Color = NAVY, rim_width: int = 3, depth: Color = LOGO_BLUE, radius: int = 20, lift: int = 7, padding: int = 0) -> StyleBoxFlat:
+	var skin := panel(fill, rim, padding, radius)
+	skin.set_border_width_all(rim_width)
+	skin.shadow_color = depth
+	skin.shadow_size = 1
+	skin.shadow_offset = Vector2(0, lift)
+	return skin
+
+## Large menu sheet or dialog in the logo style (replaces the ivory sheet with the wood edge).
+static func sheet(padding: int = 26, fill: Color = IVORY) -> StyleBoxFlat:
+	return logo_card(fill, NAVY, 3, LOGO_BLUE, 20, 8, padding)

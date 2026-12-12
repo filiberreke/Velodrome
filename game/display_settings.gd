@@ -128,6 +128,7 @@ func _build_menu() -> void:
 	open_button.offset_bottom = 100
 	open_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	open_button.pressed.connect(toggle_menu)
+	open_button.add_to_group(&"hud_toolbar")
 	toolbar.add_child(open_button)
 
 	panel_root = ColorRect.new()
@@ -155,7 +156,7 @@ func _build_menu() -> void:
 	panel.add_child(outer)
 	var title := Label.new()
 	title.text = "COMMON_SETTINGS"
-	title.add_theme_font_override("font", MenuStyle.heading())
+	title.add_theme_font_override("font", MenuStyle.display())
 	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", MenuStyle.INK)
 	var header := HBoxContainer.new()
