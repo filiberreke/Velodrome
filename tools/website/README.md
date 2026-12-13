@@ -68,3 +68,10 @@ account holder's activities. Signing out or deleting the session hides the feed.
 The profile remains separately accessible, with a link back to the timeline.
 Related issues: #64 (website/profile/timeline), #82 (activity storage/uploads),
 #63 (static bilingual website). Real AT Protocol integration is deferred.
+
+The mock feed now includes optimized venue thumbnails from the existing Godot
+assets (`game/assets/venues/gent-overview.jpg` and `roubaix-overview.png`).
+`timeline_content.py` generates the cards and deterministic illustrative power
+curves. All curves use the same 0–600 W scale and explicitly say sample data;
+they are not derived from real activities. Desktop and mobile card styling uses
+the existing theme variables, including dark mode.
