@@ -13,6 +13,7 @@ var waiting_spots: Array[Vector3] = []
 var entry_points: Array[Vector3] = []
 var slot_approaches: Array[Vector3] = []
 var official: Node3D
+var lap_display: Node3D
 var barrier_pickets: Array[Transform3D] = []
 var barrier_feet: Array[Transform3D] = []
 var rng := RandomNumberGenerator.new()
@@ -20,6 +21,7 @@ var rng := RandomNumberGenerator.new()
 func build(host: Node3D, profile: Resource, route: RefCounted, crowd: RefCounted, density: float) -> void:
 	venue = profile
 	track = route
+	lap_display = preload("res://venues/lap_display.gd").build_at_finish(get_parent(), track.at(0.0, 0.0), track.outward(0.0))
 	gate_distance = venue.transition_m * 0.5 + venue.finish_straight_clearance_m - track.geometry.STRAIGHT * 0.5
 	var inward: Vector3 = -track.outward(gate_distance)
 	var origin: Vector3 = track.at(gate_distance, 0.0)

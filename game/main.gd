@@ -3770,6 +3770,7 @@ func _update_hud() -> void:
 	minimap.set_progress(distances)
 	# camera changes do not alter race state
 	if arena != null:
+		preload("res://venues/lap_display.gd").update(arena.infield.lap_display, self, distances)
 		var board: Label3D = arena.get("board")
 		if race_mode == 4 and board != null:
 			board.text = "ACHTERVOLGING\n%s: %.0f m\n%s: %.0f m" % [_rider_name(0), distances[0], _rider_name(1), distances[1]]
