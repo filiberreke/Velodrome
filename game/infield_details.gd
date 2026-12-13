@@ -12,6 +12,7 @@ const SPONSOR: Texture2D = preload("res://wielerpraat.jpg")
 const LAP := 250.0
 const Layout := preload("res://infield_layout.gd")
 const GLASS_OFFSET := Layout.FENCE_OFFSET
+var lap_display: Node3D
 var supporter_count := 0
 var simple_infield := false
 var crowd_density := 0.60
@@ -501,6 +502,8 @@ func _build_team_pits() -> void:
 		blockers.append([Vector2(box.position.x,box.position.z),4.8])
 
 func _build_finish_zone() -> void:
+	var outward := (_at(0.0, 1.0) - _at(0.0, 0.0)).normalized()
+	lap_display = preload("res://venues/lap_display.gd").build_at_finish(self, _at(0.0, 0.0), outward)
 	var line: Vector3 = _at(0.0, GLASS_OFFSET - 1.0)
 	var inward := (_at(0.0, -2.0) - _at(0.0, 0.0)).normalized()
 	var along := (_at(1.0, -1.0) - _at(-1.0, -1.0)).normalized()    # rider direction
