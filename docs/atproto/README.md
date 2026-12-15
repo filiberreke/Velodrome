@@ -12,7 +12,7 @@ De veldmapping volgt `v0.4` op `b513ea4650c87018828c003e92a33ecf2bf27f9d` en geb
 
 ## Tests uitvoeren
 
-Gebruik Node.js 24 of hoger. De lockfile legt de officiële `@atproto/lex-cli` en `@atproto/lex` vast.
+Gebruik Node.js 24 of hoger met de bijbehorende npm-versie. De lockfile legt de officiële codegenerator `@atproto/lex-builder` en validator `@atproto/lex` vast.
 
 ```sh
 cd tests/atproto

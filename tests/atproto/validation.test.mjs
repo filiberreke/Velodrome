@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { jsonToLex } from '@atproto/lex'
+import { build as buildLexicons } from '@atproto/lex-builder'
 
 const namespace = 'be.wielerpraat.velodrome.'
 const lexicons = path.resolve(import.meta.dirname, '../../lexicons')
@@ -15,6 +15,7 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest()
 const derive = (kind, ...parts) =>
   'v-' + hash(JSON.stringify(['velodrome:v1', kind, ...parts])).toString('hex')
 const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'))
+const nsidPath = (id, extension) => path.join(...id.split('.')) + extension
 const stageOrder = ['scratch', 'tempo', 'elimination', 'points']
 const categoryFields = [
   'discipline', 'powerSource', 'omniumStage', 'venueId', 'geometryVersion', 'eventDistanceMm',
@@ -43,24 +44,28 @@ async function build(t, useTemporaryNamespace) {
   const definitions = new Map()
   for (const file of files) {
     const original = await readJson(path.join(lexicons, file))
-    assert.equal(file, original.id.replaceAll('.', '/') + '.json')
+    assert.equal(file, nsidPath(original.id, '.json'))
     assert.ok(original.id.startsWith(namespace))
     const doc = useTemporaryNamespace ? temporary(original) : original
     assert.ok(!definitions.has(doc.id), doc.id)
     definitions.set(doc.id, doc.defs)
     if (useTemporaryNamespace) {
-      const target = path.join(source, doc.id.replaceAll('.', '/') + '.json')
+      const target = path.join(source, nsidPath(doc.id, '.json'))
       await mkdir(path.dirname(target), { recursive: true })
       await writeFile(target, JSON.stringify(doc))
     }
   }
 
-  execFileSync(path.join(import.meta.dirname, 'node_modules/.bin/lex'), [
-    'build', '--lexicons', source, '--out', generated, '--import-ext', '.ts',
-  ], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await buildLexicons({
+    lexicons: source,
+    out: generated,
+    importExt: '.ts',
+    // Use ESM file URLs so generated imports also resolve with Windows paths.
+    moduleSpecifier: (id) => pathToFileURL(path.join(generated, nsidPath(id, '.defs.ts'))).href,
+  })
   const schemas = new Map()
   for (const id of definitions.keys()) {
-    const { main } = await import(pathToFileURL(path.join(generated, id.replaceAll('.', '/') + '.ts')))
+    const { main } = await import(pathToFileURL(path.join(generated, nsidPath(id, '.ts'))))
     schemas.set(id, main)
   }
   return { schemas, definitions }
