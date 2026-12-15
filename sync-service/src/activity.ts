@@ -1,11 +1,13 @@
 import { constants, lstatSync, openSync, fstatSync, readFileSync, closeSync } from 'node:fs'
 import { mkdir, writeFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
+import { cidForRawHash } from '@atproto/lex'
 import { derive, hash, maxBlobSize, op, validMeasuredRide, type FileKind } from './model.js'
 
+export const rawBlobCid = (bytes: Uint8Array) => cidForRawHash(createHash('sha256').update(bytes).digest())
 export const activityFileId = (id: string, kind: FileKind, bytes: Uint8Array) =>
-  derive('activity.file', id, kind, hash(bytes))
+  derive('file', id, kind, rawBlobCid(bytes).toString())
 
 export const scopedDirectory = (root: string, directory: 'staging' | 'received', did: string) =>
   path.join(root, directory, hash(did))

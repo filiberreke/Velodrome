@@ -29,14 +29,16 @@ static func stable_id(parts: Array) -> String:
 static func ride_id(local_id: String) -> String:
 	return stable_id(["legacy", "activity.ride", local_id])
 
-static func attempt_id(omnium: String, local_id: String) -> String:
-	return local_id if local_id.begins_with("v-") and local_id.length() == 66 else stable_id(["attempt",omnium,local_id])
+static func attempt_id(omnium: String, discipline: String, local_id: String) -> String:
+	return local_id if local_id.begins_with("v-") and local_id.length() == 66 else stable_id(["attempt",omnium,discipline,local_id])
 
 static func date(seconds: Variant) -> String:
-	return Time.get_datetime_string_from_unix_time(int(seconds)) + "Z"
+	var milliseconds := roundi(float(seconds)*1000.0)
+	var base := Time.get_datetime_string_from_unix_time(int(float(milliseconds) / 1000.0))
+	return base + "Z" if milliseconds % 1000 == 0 else base + (".%03dZ" % (milliseconds % 1000))
 
 static func unix(value: Variant) -> int:
-	return Time.get_unix_time_from_datetime_string(str(value).trim_suffix("Z"))
+	return Time.get_unix_time_from_datetime_string(str(value).trim_suffix("Z").get_slice(".",0))
 
 static func eligible(entry: Dictionary) -> bool:
 	var mode := int(entry.get("race_mode", -1))
@@ -74,6 +76,8 @@ static func encode(entry: Dictionary) -> Dictionary:
 		"distanceMm":roundi(float(entry.get("distance_m", 0)) * 1000.0),
 		"powerSource":"physical", "powerProvenance":"measured", "final":true, "stats":{},
 		"trainingHistory":entry.get("training_history", false), "withGps":entry.get("with_gps", false)}
+	var local_start := str(entry.get("started_local", "")).left(64)
+	if not local_start.is_empty(): data.startedLocal = local_start
 	var title := safe_text(entry.get("title", ""))
 	if not title.is_empty(): data.title = title
 	_scale(entry, data.stats, MEASUREMENTS)
@@ -111,7 +115,7 @@ static func encode(entry: Dictionary) -> Dictionary:
 			performance.lapEvents = result.lap_events.map(func(x): return {"elapsedMs":roundi(float(x.seconds)*1000),"delta":int(x.delta)})
 		data.race = {"category":category,"performance":performance}
 		var attempt := str(entry.get("attempt_id", ""))
-		if not attempt.is_empty(): data.race.attemptId = attempt_id(omnium,attempt)
+		if not attempt.is_empty(): data.race.attemptId = attempt_id(data.omniumId,category.discipline,attempt)
 	else:
 		var training := {}
 		_scale(entry,training,TRAINING)
@@ -130,6 +134,7 @@ static func decode(data: Dictionary) -> Dictionary:
 		"duration_s":float(data.durationMs)/1000.0,"distance_m":float(data.distanceMm)/1000.0}
 	_unscale(data.get("stats", {}), entry, MEASUREMENTS)
 	var track: Dictionary = data.get("venue", {})
+	if data.has("startedLocal"): entry.started_local = data.startedLocal
 	if track.has("venueId"): entry.venue_id = track.venueId
 	if track.has("geometryVersion"): entry.geometry_version = int(track.geometryVersion)
 	if track.has("lapLengthMm"): entry.lap_length_m = float(track.lapLengthMm)/1000.0
@@ -179,9 +184,9 @@ static func omnium_snapshot(tournament: Dictionary, shared: Dictionary) -> Dicti
 	var ids := {}
 	for rider in tournament.riders:
 		var key := str(rider.id)
-		ids[key] = stable_id(["participant",local_id,key])
+		ids[key] = stable_id(["participant",data.id,key])
 		var display := safe_text(rider.get("name", key))
-		var row := {"id":ids[key],"legacyRiderId":safe_text(key),"isPlayer":rider.get("is_player",false),
+		var row := {"id":ids[key],"legacyRiderId":key,"isPlayer":rider.get("is_player",false),
 			"displayName":display if not display.is_empty() else key,"country":str(rider.country),"appearance":{}}
 		if rider.get("category") in ["men","women"]: row.category = rider.category
 		var kit: Dictionary = rider.get("jersey", {})
@@ -222,7 +227,7 @@ static func omnium_snapshot(tournament: Dictionary, shared: Dictionary) -> Dicti
 		var stage := {"discipline":str(result.discipline),"standings":[]}
 		var attempt := str(result.get("attempt_id", ""))
 		if not attempt.is_empty():
-			stage.attemptId = attempt_id(local_id,attempt)
+			stage.attemptId = attempt_id(data.id,stage.discipline,attempt)
 			var shared_id := str(shared.get(attempt,result.get("synced_ride_id","")))
 			if not shared_id.is_empty(): stage.rideId = shared_id
 		if int(result.get("finished_unix",0)) > 0: stage.finishedAt = date(result.finished_unix)

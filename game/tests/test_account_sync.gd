@@ -65,6 +65,28 @@ func run_test() -> void:
 	client._select_activity_account()
 	client._remove_activity()
 	check(uploads.store.load_activity(id).is_empty(), "Tombstone removes the local imported ride")
+	var ride := preload("res://atproto_ride.gd").encode({
+		"id":"test-live-private-race","kind":"race","race_mode":0,"started_unix":1797328800,
+		"ended_unix":1797328923,"duration_s":123,"distance_m":2050,"participants":8,"result":{"rank":3},
+		"result_final":true,"venue_id":"gent","geometry_version":1,"lap_length_m":500.0/3.0})
+	var source: String = client._received().path_join(ride.id)
+	check(uploads.store._write_payload(source.path_join("track.fit"),fit),"Stage downloaded measured FIT")
+	check(uploads.store._write_payload(source.path_join("track.samples"),samples),"Stage downloaded measured samples")
+	check(uploads.store._write_payload(source.path_join("ride.json"),JSON.stringify(ride).to_utf8_buffer()),"Stage downloaded measured metadata")
+	client._import_measured()
+	client._import_measured()
+	var measured_id := "atproto-" + str(ride.id)
+	var measured: Dictionary = uploads.store.load_activity(measured_id)
+	check(not measured.is_empty() and measured.venue_id == "gent" and measured.result.rank == 3 and measured.participants == 8,
+		"Imported measured race retains venue and placing")
+	check(not uploads.can_upload(measured),"Private ride import cannot enter the Strava queue")
+	check(uploads.store.all().filter(func(row: Dictionary): return row.id == measured_id).size() == 1,
+		"Repeated import creates one archived ride")
+	check(FileAccess.get_file_as_bytes(uploads.store.path(measured_id,"fit")) == fit,"Keep measured FIT unchanged")
+	check(FileAccess.get_file_as_bytes(uploads.store.path(measured_id,"samples")) == samples,"Keep measured samples unchanged")
+	client.local.set_value("account","did","did:plc:bbbbbbbbbbbbbbbbbbbbbbbb")
+	client._select_activity_account()
+	check(uploads.store.load_activity(measured_id).is_empty(),"Sign-in change hides measured imports")
 	if failures == 0: print("PASS Account & sync")
 	game.free()
 	quit(1 if failures else 0)

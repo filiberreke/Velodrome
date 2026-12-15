@@ -80,7 +80,8 @@ export function validateOperation(key: string, value: unknown): Operation {
         new Set(change.riders.map(rider => rider.country)).size !== ids.size ||
         !change.riders[0]?.isPlayer ||
         change.riders.some(rider => !recordId.test(rider.id) || !rider.legacyRiderId ||
-          rider.id !== derive('participant', change.originId, rider.legacyRiderId)) ||
+          (rider.id !== derive('participant', change.id, rider.legacyRiderId) &&
+            rider.id !== derive('participant', change.originId, rider.legacyRiderId))) ||
         ids.size !== change.riders.length ||
         change.riders.filter(rider => rider.isPlayer).length !== 1 ||
         change.stages.some((stage, index) => stage.discipline !== ['scratch', 'tempo', 'elimination', 'points'][index] ||

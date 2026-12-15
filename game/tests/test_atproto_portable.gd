@@ -40,7 +40,7 @@ func run_test() -> void:
 	result.merge(Venues.metadata("gent"))
 	check(manager.finish_attempt(attempt.id,result,reserves,now+155), "Commit scratch round")
 	var ride_entry := {"id":"test-local-race","kind":"race","race_mode":0,"result_final":true,"final":true,
-		"power_source":"physical","title":"ATProto test, Gent","started_unix":now,"ended_unix":now+155,"duration_s":155.012,
+		"power_source":"physical","title":"ATProto test, Gent","started_unix":now,"ended_unix":now+155.012,"duration_s":155.012,
 		"distance_m":2345.678,"participants":8,"result":{"rank":1,"lap_credit":1,"finish_seconds":155.012},
 		"omnium_id":manager.state.active.id,"attempt_id":attempt.id,"format":"short","difficulty":85,
 		"analysis_references":{"weight_kg":72.5,"ftp_w":250,"hr_max_bpm":190}}
@@ -53,6 +53,7 @@ func run_test() -> void:
 	var encoded := Ride.encode(ride_entry)
 	var snapshot := Ride.omnium_snapshot(manager.state.active,{attempt.id:encoded.id})
 	var received := Ride.decode(encoded)
+	check(str(encoded.endedAt).ends_with(".012Z"),"Keep millisecond precision for absolute times")
 	check(received.venue_id == "gent" and received.result.rank == 1 and received.participants == 8,"Race result and track round trip")
 	check(is_equal_approx(received.distance_m,2345.678) and is_equal_approx(received.duration_s,155.012),"Integer scaling retains precision")
 	var replica := Manager.new()

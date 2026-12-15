@@ -2,11 +2,11 @@ import { Client, parseCid, isLegacyBlobRef, lexToJson, type DidString, type LexM
 import { lexicons, personalspace, SpaceClient, SpaceManager } from '@atproto/lex-space'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
-import { activityFileId, publishLocal, scopedDirectory } from './activity.js'
+import { publishLocal, rawBlobCid, scopedDirectory } from './activity.js'
 import { isDeepStrictEqual } from 'node:util'
 import { main as definition } from './generated/be/wielerpraat/velodrome/temp/space/personal.js'
 import { file, ride, tomb, op, fixtureRide, files, fileKinds, tombstoneId,
-  validateOperation, validMeasuredRide, maxBlobSize, hash, type Operation, type FileKind } from './model.js'
+  validateOperation, validMeasuredRide, maxBlobSize, derive, type Operation, type FileKind } from './model.js'
 import type { Store } from './store.js'
 
 const sameRecord = (left: LexMap, right: LexMap) => isDeepStrictEqual(lexToJson(left), lexToJson(right))
@@ -148,8 +148,8 @@ export class PersonalSpace {
 
   private matchBytes(bytes: Uint8Array, blob: ReturnType<PersonalSpace['measuredFile']>,
     kind: FileKind, id: string, rideId: string) {
-    if (bytes.length !== blob.size || activityFileId(rideId, kind, bytes) !== id ||
-        !Buffer.from(blob.ref.bytes).equals(Buffer.from('01551220' + hash(bytes), 'hex'))) {
+    if (bytes.length !== blob.size || derive('file', rideId, kind, blob.ref.toString()) !== id ||
+        !blob.ref.equals(rawBlobCid(bytes))) {
       throw new Error('BlobIntegrity')
     }
   }
