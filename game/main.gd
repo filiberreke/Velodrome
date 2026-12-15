@@ -3436,6 +3436,10 @@ func _confirm_start() -> void:
 
 # Godot user:// is writable in exported Windows and Linux games.
 # Full real trainer records, including the original measurement times.
+func _recording_csv_number(entry: Dictionary, key: String, format: String) -> String:
+	# Dropout markers have no sensor readings; keep these cells empty.
+	return format % float(entry[key]) if entry.get(key) != null else ""
+
 func _save_recording(reason: String) -> void:
 	if reason in ["finish", "elimination"]:
 		if recording_active and ride_power_mask == 1 and not ride_records.is_empty():
@@ -3472,9 +3476,9 @@ func _save_recording(reason: String) -> void:
 	for entry in ride_records:
 		file.store_csv_line(PackedStringArray([
 			"%.3f" % float(entry["time_s"]), "%.3f" % float(entry["distance_m"]),
-			"%.1f" % float(entry["power_w"]), "%.2f" % float(entry["trainer_speed_kmh"]),
-			"%.2f" % float(entry["game_speed_kmh"]), "%.1f" % float(entry["cadence_rpm"]),
-			str(int(entry["lane"])), "%.2f" % float(entry["draft_pct"]),
+			_recording_csv_number(entry, "power_w", "%.1f"), _recording_csv_number(entry, "trainer_speed_kmh", "%.2f"),
+			_recording_csv_number(entry, "game_speed_kmh", "%.2f"), _recording_csv_number(entry, "cadence_rpm", "%.1f"),
+			str(int(entry["lane"])) if entry.get("lane") != null else "", _recording_csv_number(entry, "draft_pct", "%.2f"),
 			str(entry["heart_rate_bpm"]) if entry.get("heart_rate_bpm") != null else ""
 		]))
 	file.close()
@@ -3531,16 +3535,20 @@ func _export_strava_tcx() -> void:
 		var seconds: float = float(entry["time_s"]) - float(ride_records[0]["time_s"])
 		var time_iso: String = Time.get_datetime_string_from_unix_time(epoch + int(seconds)) + "Z"
 		var metres: float = maxf(0.0, float(entry["distance_m"]) - initial_distance)
-		var rpm: float = float(entry["cadence_rpm"])
-		var power: int = maxi(0, roundi(float(entry["power_w"])))
-		var speed_ms: float = maxf(0.0, float(entry["game_speed_kmh"]) / 3.6)
+		var rpm: float = float(entry.get("cadence_rpm", -1.0))
+		var power: float = float(entry.get("power_w", -1.0))
+		var speed_ms: float = float(entry.get("game_speed_kmh", -1.0)) / 3.6
 		file.store_line('        <Trackpoint><Time>%s</Time><DistanceMeters>%.3f</DistanceMeters>' % [time_iso, metres])
 		var heart_rate: int = preload("res://fit_export.gd").heart_rate_value(entry.get("heart_rate_bpm"))
 		if heart_rate != 255:
 			file.store_line('          <HeartRateBpm><Value>%d</Value></HeartRateBpm>' % heart_rate)
 		if rpm >= 0.0:
 			file.store_line('          <Cadence>%d</Cadence>' % clampi(roundi(rpm), 0, 254))
-		file.store_line('          <Extensions><ns3:TPX><ns3:Speed>%.3f</ns3:Speed><ns3:Watts>%d</ns3:Watts></ns3:TPX></Extensions>' % [speed_ms, power])
+		if speed_ms >= 0.0 or power >= 0.0:
+			file.store_line('          <Extensions><ns3:TPX>')
+			if speed_ms >= 0.0: file.store_line('            <ns3:Speed>%.3f</ns3:Speed>' % speed_ms)
+			if power >= 0.0: file.store_line('            <ns3:Watts>%d</ns3:Watts>' % maxi(0, roundi(power)))
+			file.store_line('          </ns3:TPX></Extensions>')
 		file.store_line('        </Trackpoint>')
 	file.store_line('      </Track></Lap>')
 	file.store_line('    <Notes>Velodrome 250 - virtuele indoorbaan, zonder GPS. Vermogen/cadans gemeten via Wahoo KICKR.</Notes>')
