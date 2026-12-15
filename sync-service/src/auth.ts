@@ -20,17 +20,37 @@ function callbackDirectory() {
   return path.join(parent, 'Velodrome OAuth')
 }
 
-export async function forwardCallback(raw: string) {
-  const url = new URL(raw)
-  if (url.protocol !== nativeScheme + ':' || url.host || url.pathname !== '/callback' || url.hash) return
-  const state = url.searchParams.get('state')
-  if (!state || !validState.test(state)) return
-  const port = Number(await readFile(path.join(callbackDirectory(), state), 'utf8'))
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return
-  await fetch('http://127.0.0.1:' + port + '/oauth/callback', {
+export async function forwardCallback(raw: string, directory = callbackDirectory()) {
+  const url = URL.parse(raw)
+  const state = url?.searchParams.get('state')
+  if (!url || url.protocol !== nativeScheme + ':' || url.host || url.pathname !== '/callback' ||
+      url.hash || !state || !validState.test(state)) throw new Error('CallbackInvalid')
+  const endpoint = await readFile(path.join(directory, state), 'utf8').catch(error => {
+    throw new Error(error.code === 'ENOENT' ? 'CallbackExpired' : 'CallbackUnavailable')
+  })
+  const port = Number(endpoint)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('CallbackUnavailable')
+  const response = await fetch('http://127.0.0.1:' + port + '/oauth/callback', {
     method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: raw,
     signal: AbortSignal.timeout(15_000),
-  }).then(response => response.body?.cancel())
+  }).catch(() => { throw new Error('CallbackUnavailable') })
+  await response.body?.cancel()
+  if (!response.ok) throw new Error('CallbackRejected')
+}
+
+export function hasSyncPermissions(grantedScope: string, did: string): boolean {
+  function canonical(scope: string): string {
+    if (!scope.startsWith('space:')) return scope
+    const [type, query] = scope.split('?', 2)
+    const params = new URLSearchParams(query)
+    if ((params.get('authority') ?? 'self') === 'self') params.set('authority', did)
+    // The provider can resolve self to the DID and reorder repeated parameters.
+    const entries = [...params].sort(([keyA, valueA], [keyB, valueB]) =>
+      keyA.localeCompare(keyB) || valueA.localeCompare(valueB))
+    return type + '?' + new URLSearchParams(entries)
+  }
+  const granted = new Set(grantedScope.split(/\s+/).map(canonical))
+  return metadata.scope.split(/\s+/).every((scope: string) => granted.has(canonical(scope)))
 }
 
 export class Auth {
@@ -125,9 +145,9 @@ export class Auth {
   }
 
   private async requireScope(session: Awaited<ReturnType<NodeOAuthClient['restore']>>) {
-    const granted = new Set((await session.getTokenInfo(false)).scope.split(' '))
-    if (!metadata.scope.split(' ').every((scope: string) => granted.has(scope))) {
-      await this.vault.del(session.did)
+    const { scope } = await session.getTokenInfo(false)
+    if (!hasSyncPermissions(scope, session.did)) {
+      await session.signOut().catch(() => this.vault.del(session.did))
       throw new Error('MissingPermission')
     }
   }

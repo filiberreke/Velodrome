@@ -1696,6 +1696,7 @@ ACTIVITY_UPLOAD_QUEUED,Queued for Strava upload…,Klaar voor upload naar Strava
 "SYNC_PROVIDER","This provider does not support the required ATProto features.","Deze provider ondersteunt de vereiste ATProto-functies niet."
 "SYNC_LIMIT","The provider refused the file because of a storage limit.","De provider weigerde het bestand vanwege een opslaglimiet."
 "SYNC_SIGN_IN_AGAIN","Sign out and sign in again to restore access.","Meld af en meld opnieuw aan om de toegang te herstellen."
+"SYNC_PERMISSION","Your provider did not grant the required access to your Personal Space. Sign in again and check the requested permissions.","Je provider gaf niet alle vereiste rechten voor je privéruimte. Meld opnieuw aan en controleer de gevraagde rechten."
 "SYNC_UNSAFE_SPACE","Sync stopped because the personal Space policy could not be verified.","Synchronisatie gestopt omdat het beleid van de persoonlijke Space niet kon worden geverifieerd."
 "SYNC_SIGN_IN_FAILED","Sign-in failed. Check your handle and try again.","Aanmelden mislukt. Controleer je handle en probeer opnieuw."
 "SYNC_VAULT","Secure credential storage is unavailable.","Beveiligde opslag van aanmeldgegevens is niet beschikbaar."

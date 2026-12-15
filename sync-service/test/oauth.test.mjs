@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import { NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node'
+import { forwardCallback, hasSyncPermissions } from '../dist/auth.js'
+import { localServer } from '../dist/ipc.js'
 
 const clientMetadata = JSON.parse(await readFile(new URL('../oauth-client-metadata.json', import.meta.url), 'utf8'))
 const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
+// The reference OAuth provider resolves authority=self and sorts the collections.
+const issuedScope = 'atproto space:be.wielerpraat.velodrome.temp.space.personal?' +
+  'authority=' + did + '&skey=self&collection=be.wielerpraat.velodrome.temp.activity.file' +
+  '&collection=be.wielerpraat.velodrome.temp.activity.ride&collection=be.wielerpraat.velodrome.temp.sync.operation' +
+  '&collection=be.wielerpraat.velodrome.temp.sync.tombstone&action=read_self&action=create&manage=create blob:application/octet-stream'
 const service = 'https://oauth.test.invalid'
 const provider = {
   issuer: service, authorization_endpoint: service + '/authorize', token_endpoint: service + '/token',
@@ -46,7 +56,7 @@ test('official OAuth SDK uses native public metadata, PKCE S256, PAR and bound D
         assert.equal(createHash('sha256').update(verifier).digest('base64url'), par.get('code_challenge'))
         assert.equal(form.get('code'), 'synthetic-code')
         exchanges++
-        return Response.json({sub: did, scope: clientMetadata.scope, token_type: 'DPoP',
+        return Response.json({sub: did, scope: issuedScope, token_type: 'DPoP',
           access_token: 'synthetic-access', refresh_token: 'synthetic-refresh', expires_in: 600})
       },
     })
@@ -67,7 +77,51 @@ test('official OAuth SDK uses native public metadata, PKCE S256, PAR and bound D
   assert.equal((await client.callback(callback)).session.did, did)
   await assert.rejects(client.callback(callback), /Unknown authorization session/)
   const restored = await oauth().restore(did, false)
-  assert.equal((await restored.getTokenInfo(false)).sub, did)
+  const token = await restored.getTokenInfo(false)
+  assert.equal(token.sub, did)
+  assert.equal(hasSyncPermissions(token.scope, token.sub), true)
   assert.ok(saved.get(did).dpopJwk)
   assert.equal(exchanges, 1)
+})
+
+test('granted permissions must cover the correct Space, account, collections and actions', () => {
+  assert.equal(hasSyncPermissions(clientMetadata.scope, did), true)
+  assert.equal(hasSyncPermissions(issuedScope, did), true)
+  assert.equal(hasSyncPermissions(issuedScope.replace(did, encodeURIComponent(did)), did), true)
+  for (const insufficient of [
+    issuedScope.replace(did, 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'),
+    issuedScope.replace('&action=create', ''),
+    issuedScope.replace('&manage=create', ''),
+    issuedScope.replace('&skey=self', '&skey=other'),
+    issuedScope.replace('&collection=be.wielerpraat.velodrome.temp.activity.file', ''),
+    issuedScope.replace(' blob:application/octet-stream', ''),
+  ]) {
+    assert.equal(hasSyncPermissions(insufficient, did), false)
+  }
+})
+
+test('native callback forwards to the waiting sidecar and reports a rejected or expired callback', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'velodrome-oauth-callback-'))
+  const state = 'synthetic-state-for-a-single-sign-in'
+  const raw = 'be.wielerpraat.velodrome:/callback?' + new URLSearchParams({
+    iss: service, state, code: 'synthetic-code',
+  })
+  let accepted = true
+  const server = localServer('test-token', async () => ({}), async value => {
+    assert.equal(value, raw)
+    return accepted
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(async () => {
+    server.close()
+    await rm(directory, { recursive: true, force: true })
+  })
+  await writeFile(path.join(directory, state), String(server.address().port))
+  await forwardCallback(raw, directory)
+  accepted = false
+  await assert.rejects(forwardCallback(raw, directory), /CallbackRejected/)
+  await rm(path.join(directory, state))
+  await assert.rejects(forwardCallback(raw, directory), /CallbackExpired/)
+  await assert.rejects(forwardCallback(service + '/invalid', directory), /CallbackInvalid/)
 })

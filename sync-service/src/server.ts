@@ -14,7 +14,12 @@ import { sync } from './sync.js'
 
 const [command, root, rendezvous] = process.argv.slice(2)
 if (command === '--callback') {
-  await forwardCallback(root).catch(() => { process.exitCode = 1 })
+  await forwardCallback(root).catch(error => {
+    const code = error instanceof Error ? error.message : ''
+    const known = ['CallbackInvalid', 'CallbackExpired', 'CallbackUnavailable', 'CallbackRejected']
+    console.error('Velodrome OAuth: ' + (known.includes(code) ? code : 'CallbackUnavailable'))
+    process.exitCode = 1
+  })
 } else if (command === '--serve' && root && rendezvous) {
   await serve(root, rendezvous)
 } else {
