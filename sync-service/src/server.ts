@@ -8,7 +8,7 @@ import { Store } from './store.js'
 import { Auth, forwardCallback } from './auth.js'
 import { desktopVault } from './vault.js'
 import { localServer, body, RequestError } from './ipc.js'
-import { completedRide, deletedRide, fileKinds, fixtureRide, op, uuid } from './model.js'
+import { completedRide, deletedRide, fileKinds, fixtureRide, uuid } from './model.js'
 import { rpcError } from './space.js'
 import { sync } from './sync.js'
 
@@ -60,12 +60,13 @@ async function serve(root: string, rendezvous: string) {
     if (request.method === 'GET' && request.url === '/status') {
       const did = account?.did
       const current = account ? store.projection(account.did) : undefined
-      const language = current?.language[0]?.change
+      const language = did ? store.language(did) : undefined
       return {
         account, paused, syncing: !!progress, spaceReady, error: accountError,
         pending: account ? store.pending(account.did).length : 0,
         conflicts: account ? store.conflicts(account.did) : 0,
-        language: language?.$type === op.language.$type ? language.locale : null,
+        language: language?.locale ?? null, languageConflict: language?.conflict ?? null,
+        localLanguageOnly: language?.localOnly ?? false,
         activity: current?.deleted ? 'deleted' : did && fileKinds.every(kind => store.transfer(did,kind)) ? 'ready' : '',
       }
     }
@@ -125,9 +126,21 @@ async function serve(root: string, rendezvous: string) {
       return
     }
     if (request.url === '/sync' && !paused) { run(true); return }
+    if (request.url === '/language-conflict') {
+      if (paused || progress) throw new RequestError(409, 'SyncBusy')
+      if (typeof data.version !== 'string' || typeof data.id !== 'string' || !uuid.test(data.id) ||
+          (data.choice !== 'local' && data.choice !== 'share' && data.choice !== 'space')) {
+        throw new RequestError(400, 'InvalidRequest')
+      }
+      if (!store.resolveLanguage(did, data.version, data.choice, data.id)) {
+        throw new RequestError(409, 'ConflictChanged')
+      }
+      if (data.choice === 'share') run(true)
+      return { accepted: true }
+    }
     if (request.url === '/change' && typeof data.id === 'string' && uuid.test(data.id)) {
       if (data.locale === 'en' || data.locale === 'nl') {
-        store.append(did, op.language.$build({ locale: data.locale }), data.id)
+        store.stageLanguage(did, data.locale, data.id, data.share === true)
       } else if (data.activity === 'create') {
         store.append(did, completedRide, data.id)
       } else if (data.activity === 'delete') {

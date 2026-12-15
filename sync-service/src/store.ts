@@ -2,13 +2,20 @@ import { currentDatetimeString } from '@atproto/lex'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { group, op, validateOperation, type Change, type Operation, type FileKind } from './model.js'
+import { group, hash, op, validateOperation, type Change, type Operation, type FileKind } from './model.js'
 
 type Head = { rev: string, state: Uint8Array }
 type Group = ReturnType<typeof group>
 type Account = { did: string, handle: string, auto: number, lastSync?: string }
 type Row = { body: string }
 type Projection = { language: Operation[], ride: Operation[], deleted: boolean }
+type Language = 'en' | 'nl'
+export type LanguageChoice = 'local' | 'share' | 'space'
+
+function localeOf(operation?: Operation): Language | undefined {
+  const change = operation?.change
+  return change?.$type === op.language.$type ? change.locale : undefined
+}
 
 export class Store {
   readonly db: DatabaseSync
@@ -97,26 +104,80 @@ export class Store {
     return (this.db.prepare('SELECT count(*) AS count FROM conflicts WHERE did=?').get(did) as { count: number }).count
   }
 
-  append(did: string, change: Change, requestId: string): void {
+  language(did: string) {
+    const heads = this.heads(did, 'language')
+    const localOnly = this.setting('language:local:' + did)
+    if (localOnly) return { locale: localOnly, localOnly: true }
+    const local = localeOf(heads.find(row => row.installation === this.installation))
+    const space = localeOf(heads.find(row => row.installation !== this.installation && localeOf(row) !== local))
+    if (!local || !space) return { locale: localeOf(heads[0]), localOnly: false }
+    const version = hash(heads.map(row => row.id).sort().join(','))
+    if (this.setting('language:accepted:' + did) === version) return { locale: space, localOnly: false }
+    return { locale: local, localOnly: false, conflict: { version, local, space } }
+  }
+
+  stageLanguage(did: string, value: Language, requestId: string, share = false): void {
     this.transaction(() => {
-      const previous = this.db.prepare('SELECT body FROM operations WHERE did=? AND id=?').get(did, requestId) as Row | undefined
-      if (previous) {
-        if (!isDeepStrictEqual(JSON.parse(previous.body).change, change)) throw new Error('OperationCollision')
+      if (this.setting('language:request:' + did) === requestId) return
+      this.set('language:request:' + did, requestId)
+      const state = this.language(did)
+      if (state.localOnly && !share) {
+        this.set('language:local:' + did, value)
         return
       }
-      const field = group(change)
-      const heads = this.heads(did, field)
-      if (field === 'ride' && this.setting('deleted:' + did) === '1' || heads.some(row => row.change.$type === op.deletedRide.$type) ||
-          heads.length === 1 && isDeepStrictEqual(heads[0].change, change)) return
-      const { seq, clock } = this.db.prepare(`SELECT
-        coalesce(max(CASE WHEN installation=? THEN seq END),0) AS seq,
-        coalesce(max(lamport),0) AS clock FROM operations WHERE did=?`)
-        .get(this.installation, did) as {seq: number, clock: number}
-      const record = op.main.$build({ id: requestId, installation: this.installation,
-        sequence: seq + 1, lamport: clock + 1, parents: heads.map(row => row.id).sort(),
-        change, createdAt: currentDatetimeString() })
-      this.ingest(did, [record], true)
+      if (!share && !state.conflict && state.locale === value) return
+      this.set('language:local:' + did, '')
+      this.set('language:accepted:' + did, '')
+      const parents = state.conflict ? this.heads(did, 'language').filter(row => row.installation === this.installation) : undefined
+      this.appendChange(did, op.language.$build({ locale: value }), requestId, parents)
     })
+  }
+
+  resolveLanguage(did: string, version: string, choice: LanguageChoice, requestId: string): boolean {
+    return this.transaction(() => {
+      const conflict = this.language(did).conflict
+      if (!conflict || conflict.version !== version) return false
+      if (choice === 'share') {
+        this.appendChange(did, op.language.$build({ locale: conflict.local }), requestId)
+        return true
+      }
+      // Retain identities for a later acknowledgement after an ambiguous write.
+      for (const row of this.pending(did)) {
+        if (group(row.change) === 'language') this.db.prepare('UPDATE operations SET pending=-1 WHERE did=? AND id=?').run(did, row.id)
+      }
+      this.rebuild(did)
+      if (choice === 'local') this.set('language:local:' + did, conflict.local)
+      else {
+        this.set('language:backup:' + did, conflict.local)
+        const remaining = this.heads(did, 'language')
+        this.set('language:accepted:' + did, hash(remaining.map(row => row.id).sort().join(',')))
+      }
+      return true
+    })
+  }
+
+  append(did: string, change: Change, requestId: string): void {
+    this.transaction(() => this.appendChange(did, change, requestId))
+  }
+
+  private appendChange(did: string, change: Change, requestId: string, parents?: Operation[]): void {
+    const previous = this.db.prepare('SELECT body FROM operations WHERE did=? AND id=?').get(did, requestId) as Row | undefined
+    if (previous) {
+      if (!isDeepStrictEqual(JSON.parse(previous.body).change, change)) throw new Error('OperationCollision')
+      return
+    }
+    const field = group(change)
+    const heads = parents ?? this.heads(did, field)
+    if (field === 'ride' && this.setting('deleted:' + did) === '1' || heads.some(row => row.change.$type === op.deletedRide.$type) ||
+        heads.length === 1 && isDeepStrictEqual(heads[0].change, change)) return
+    const { seq, clock } = this.db.prepare(`SELECT
+      coalesce(max(CASE WHEN installation=? THEN seq END),0) AS seq,
+      coalesce(max(lamport),0) AS clock FROM operations WHERE did=?`)
+      .get(this.installation, did) as {seq: number, clock: number}
+    const record = op.main.$build({ id: requestId, installation: this.installation,
+      sequence: seq + 1, lamport: clock + 1, parents: heads.map(row => row.id).sort(),
+      change, createdAt: currentDatetimeString() })
+    this.ingest(did, [record], true)
   }
 
   ingest(did: string, records: Operation[], pending = false): void {
@@ -137,7 +198,7 @@ export class Store {
   }
 
   private rebuild(did: string): void {
-    const operations = (this.db.prepare('SELECT body FROM operations WHERE did=? ORDER BY lamport,id')
+    const operations = (this.db.prepare('SELECT body FROM operations WHERE did=? AND pending>=0 ORDER BY lamport,id')
       .all(did) as Row[]).map(row => JSON.parse(row.body) as Operation)
     const byId = new Map(operations.map(row => [row.id, row]))
     const integrated = new Set<string>()

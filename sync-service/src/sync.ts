@@ -1,4 +1,4 @@
-import { completedRide, fileKinds } from './model.js'
+import { completedRide, fileKinds, op } from './model.js'
 import type { Store } from './store.js'
 
 export interface SyncSpace {
@@ -17,6 +17,7 @@ export async function sync(store: Store, space: SyncSpace, signal: AbortSignal,
   await space.pull(store, signal)
   for (const operation of store.pending(did)) {
     signal.throwIfAborted()
+    if (operation.change.$type === op.language.$type && store.language(did).conflict) continue
     await space.push(operation, store.projection(did).deleted, signal)
     signal.throwIfAborted()
     store.acknowledge(did, operation.id)

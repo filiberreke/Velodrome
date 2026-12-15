@@ -63,6 +63,7 @@ func set_gameplay(active: bool) -> void:
 	wait_until = 0
 	if port != 0:
 		_send_pause(active)
+	changed.emit()
 
 func _send_pause(active: bool) -> void:
 	pause_revision += 1
@@ -153,6 +154,9 @@ func action(route: String, fields: Dictionary = {}) -> Dictionary:
 	var result := await _request(route, payload)
 	wait_until = 0
 	return result
+
+func resolve_language_conflict(version: String, choice: String) -> Dictionary:
+	return await action("/language-conflict", {"version": version, "choice": choice, "id": _operation_id()})
 
 func _operation_id() -> String:
 	var bytes := Crypto.new().generate_random_bytes(16)

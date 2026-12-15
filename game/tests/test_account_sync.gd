@@ -22,6 +22,13 @@ func run_test() -> void:
 	cloud.pressed.emit()
 	check(settings.panel_root.visible and settings.appearance_tabs.get_current_tab_control() == settings.sync_page,
 		"Cloud opens Account & sync directly under Settings")
+	client.status["languageConflict"] = {"local": "nl", "space": "en", "version": "test-version"}
+	var account_page: Control = settings.sync_page
+	account_page._show_conflict()
+	check(account_page.conflict_dialog.visible and account_page.conflict_dialog.dialog_text.contains("Nederlands")
+		and account_page.conflict_dialog.dialog_text.contains("English"), "Conflict popup shows both language versions")
+	account_page.conflict_dialog.hide()
+	client.status.erase("languageConflict")
 	if client.platform_available:
 		for i in range(120):
 			if client.port > 0 and not client.status.is_empty(): break

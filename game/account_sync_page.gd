@@ -7,6 +7,11 @@ var sign_out: Button
 var auto: CheckButton
 var manual: Button
 var language: Button
+var resolve_conflict: Button
+var conflict_dialog: ConfirmationDialog
+var shown_conflict := ""
+var presented_conflict := ""
+var resolving_conflict := false
 var create_ride: Button
 var delete_ride: Button
 var export_fit: Button
@@ -47,7 +52,17 @@ func _ready() -> void:
 	sync_row.add_child(auto)
 	manual = _button(sync_row, "SYNC_NOW", func(): sync_client.action("/sync"))
 	language = _button(sync_row, "SYNC_SEND_LANGUAGE",
-		func(): sync_client.queue_change({"locale": TranslationServer.get_locale()}))
+		func(): sync_client.queue_change({"locale": TranslationServer.get_locale(), "share": true}))
+	resolve_conflict = _button(self, "SYNC_CONFLICT_OPEN", _show_conflict)
+	conflict_dialog = ConfirmationDialog.new()
+	conflict_dialog.title = "SYNC_CONFLICT_TITLE"
+	conflict_dialog.cancel_button_text = "SYNC_CONFLICT_LATER"
+	conflict_dialog.get_ok_button().hide()
+	conflict_dialog.add_button("SYNC_CONFLICT_LOCAL", true, "local")
+	conflict_dialog.add_button("SYNC_CONFLICT_SHARE", true, "share")
+	conflict_dialog.add_button("SYNC_CONFLICT_SPACE", true, "space")
+	conflict_dialog.custom_action.connect(_choose_conflict)
+	sync_client.add_child(conflict_dialog)
 	detail = _label()
 	activity_label = _label()
 	var activity_row := HBoxContainer.new()
@@ -59,6 +74,9 @@ func _ready() -> void:
 	sync_client.changed.connect(refresh)
 	refresh()
 
+func _exit_tree() -> void:
+	if is_instance_valid(conflict_dialog): conflict_dialog.queue_free()
+
 func _label() -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", 22)
@@ -67,7 +85,7 @@ func _label() -> Label:
 	add_child(label)
 	return label
 
-func _button(row: HBoxContainer, key: String, action: Callable) -> Button:
+func _button(row: Control, key: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = key
 	button.custom_minimum_size.y = 48
@@ -107,6 +125,16 @@ func refresh() -> void:
 	auto.set_pressed_no_signal(connected and bool(account.get("auto", false)))
 	manual.disabled = not transport or not connected or state.get("syncing", false)
 	language.disabled = not transport or not connected
+	var conflict: Variant = state.get("languageConflict")
+	var can_resolve: bool = transport and connected and not state.get("syncing", false) and conflict is Dictionary
+	resolve_conflict.visible = transport and connected and conflict is Dictionary
+	resolve_conflict.disabled = not can_resolve
+	language.disabled = language.disabled or conflict is Dictionary
+	if not transport or not connected or not conflict is Dictionary:
+		conflict_dialog.hide()
+		if not conflict is Dictionary: shown_conflict = ""
+	elif can_resolve and str(conflict.get("version", "")) != shown_conflict:
+		_show_conflict()
 	var ride_state := str(state.get("activity", ""))
 	create_ride.disabled = not transport or not connected or not ride_state.is_empty()
 	delete_ride.disabled = not transport or not connected or ride_state == "deleted"
@@ -127,11 +155,42 @@ func refresh() -> void:
 		messages.append(tr("SYNC_LAST_RUN") % (tr("SYNC_NEVER") if last in ["", "<null>"] else last))
 		var local_pending: Array = sync_client.local.get_value("outbox", sync_client.did(), [])
 		messages.append(tr("SYNC_PENDING") % (int(state.get("pending", 0)) + local_pending.size()))
-	if state.get("conflicts", 0) > 0:
+	if conflict is Dictionary:
 		messages.append(tr("SYNC_CONFLICT"))
+	elif state.get("localLanguageOnly", false):
+		messages.append(tr("SYNC_LANGUAGE_LOCAL"))
 	if state.get("syncing", false): messages.append(tr("SYNC_WORKING"))
 	if not error.is_empty(): messages.append(tr(_error_text(error)))
 	detail.text = "\n".join(messages)
+
+func _show_conflict() -> void:
+	var conflict: Variant = sync_client.status.get("languageConflict")
+	if not conflict is Dictionary: return
+	presented_conflict = str(conflict.get("version", ""))
+	if presented_conflict.is_empty(): return
+	shown_conflict = presented_conflict
+	conflict_dialog.dialog_text = tr("SYNC_CONFLICT_VALUES") % [
+		_language_name(str(conflict.get("local", ""))),
+		_language_name(str(conflict.get("space", ""))),
+	]
+	conflict_dialog.popup_centered()
+	conflict_dialog.get_cancel_button().grab_focus()
+
+func _choose_conflict(choice: StringName) -> void:
+	if resolving_conflict: return
+	resolving_conflict = true
+	var version := presented_conflict
+	var result: Dictionary = await sync_client.resolve_language_conflict(version, String(choice))
+	resolving_conflict = false
+	if version != presented_conflict or not conflict_dialog.visible: return
+	if result.get("accepted", false):
+		conflict_dialog.hide()
+	else:
+		var error := "SYNC_WORKING" if result.get("error", "") == "SyncBusy" else "SYNC_CONFLICT_RETRY"
+		conflict_dialog.dialog_text += "\n" + tr(error)
+
+func _language_name(locale: String) -> String:
+	return "Nederlands" if locale == "nl" else "English"
 
 func _error_text(error: String) -> String:
 	match error:

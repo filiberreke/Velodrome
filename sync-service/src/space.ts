@@ -15,9 +15,9 @@ export class PersonalSpace {
   private readonly manager
   readonly did: DidString
 
-  constructor(private readonly client: Client) {
+  constructor(private readonly client: Client, options: SpaceClient.Options = {}) {
     this.did = client.assertDid
-    this.space = SpaceClient.openSpace(definition, { authority: this.did }, { agent: client.agent })
+    this.space = SpaceClient.openSpace(definition, { authority: this.did }, { ...options, agent: client.agent })
     this.manager = new SpaceManager(this.space.agent, this.space.ref)
   }
 
