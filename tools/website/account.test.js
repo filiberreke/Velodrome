@@ -4,6 +4,9 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { normalizeHandle, profilePath, safeImageUrl, loopbackClientId } from './account-helpers.js';
 import { mountAccount } from './account-view.js';
+import { fetchPrivateRides, readableSpaces } from './ride-data.js';
+
+const webMetadata = JSON.parse(readFileSync(new URL('../../website/oauth-web-client-metadata.json', import.meta.url)));
 
 test('accepts custom handles and normalizes pasted @handles', () => {
   assert.equal(normalizeHandle(' @Rider.Bsky.Social '), 'rider.bsky.social');
@@ -32,14 +35,31 @@ test('development clients use the AT Protocol loopback convention', () => {
   assert.equal(id.origin, 'http://localhost');
   assert.equal(id.searchParams.get('redirect_uri'), 'http://127.0.0.1:8000/auth/callback/');
   assert.equal(id.searchParams.get('scope'), 'atproto');
+  const ridesClient = new URL(loopbackClientId(new URL('http://127.0.0.1:8000/en/timeline/'), webMetadata.scope));
+  assert.equal(ridesClient.searchParams.get('scope'), webMetadata.scope);
   assert.equal(loopbackClientId(new URL('https://preview.example')), null);
 });
 
-test('website identity-only OAuth client remains separate from the native game', () => {
-  const web = JSON.parse(readFileSync(new URL('../../website/oauth-web-client-metadata.json', import.meta.url)));
+test('website OAuth client grants only reads of the account owner’s Velodrome Spaces', () => {
+  const web = webMetadata;
   const game = JSON.parse(readFileSync(new URL('../../website/oauth-client-metadata.json', import.meta.url)));
   assert.equal(web.application_type, 'web');
-  assert.equal(web.scope, 'atproto');
+  const [identity, ...scopes] = web.scope.split(' ');
+  assert.equal(identity, 'atproto');
+  assert.deepEqual(scopes.map((value) => value.split('?')[0]), [
+    'space:be.wielerpraat.velodrome.space.personal',
+    'space:be.wielerpraat.velodrome.temp.space.personal',
+  ]);
+  for (const scope of scopes) {
+    const [spaceType, query] = scope.split('?');
+    const params = new URLSearchParams(query);
+    assert.deepEqual(params.getAll('action'), ['read_self']);
+    assert.equal(params.get('authority'), 'self');
+    assert.equal(params.get('skey'), 'self');
+    assert.equal(params.has('manage'), false);
+    const ns = spaceType.slice('space:'.length, -'.space.personal'.length);
+    assert.deepEqual(params.getAll('collection'), [ns + '.activity.ride', ns + '.sync.tombstone']);
+  }
   assert.equal(web.token_endpoint_auth_method, 'none');
   assert.equal(web.dpop_bound_access_tokens, true);
   assert.deepEqual(web.redirect_uris, ['https://velodrome.wielerpraat.be/auth/callback/']);
@@ -70,7 +90,7 @@ function fixture({ result, profile = { did, handle: 'rider.bsky.social', display
     async revoke(sub) { calls.revoke.push(sub); if (revokeError) throw revokeError; },
   };
   const start = () => mountAccount({
-    document, window,
+    document, window, rideScope: webMetadata.scope,
     async createClient(hooks) { calls.hooks = hooks; if (createError) throw createError; return client; },
     fetchProfile: fetchProfile || (async () => ({ ok: true, json: async () => profile })),
   });
@@ -198,11 +218,11 @@ test('sign-out failures leave the login form usable and report the incomplete re
 });
 
 
-test('timeline displays labeled mock rides only after restoring a session', async () => {
+test('timeline displays labeled mock rides after confirming the Personal Space has no rides', async () => {
   const signedOut = fixture({ timeline: true });
   await signedOut.start();
   assert.equal(signedOut.el('timeline').hidden, true);
-  const app = fixture({ timeline: true, result: { session: { sub: did } } });
+  const app = fixture({ timeline: true, result: { session: spaceSession() } });
   await app.start();
   assert.equal(app.el('timeline').hidden, false);
   assert.equal(app.document.querySelectorAll('[data-ride]').length, 4);
@@ -215,4 +235,151 @@ test('timeline displays labeled mock rides only after restoring a session', asyn
   assert.equal(app.el('ride-list').firstElementChild.dataset.started, '2026-12-07T10:00:00+01:00');
   app.calls.hooks.onSessionDeleted(did);
   assert.equal(app.el('timeline').hidden, true);
+});
+
+const ns = 'be.wielerpraat.velodrome.temp';
+const rideType = ns + '.activity.ride';
+const tombType = ns + '.sync.tombstone';
+const id = (character) => 'v-' + character.repeat(64);
+const makeRide = (key, fields) => ({
+  collection: rideType, rkey: id(key),
+  value: { $type: rideType, id: id(key), kind: 'freeRide', final: true, ...fields },
+});
+const returnError = (error, status = 400) => Response.json({ error }, { status });
+const makeTombstone = (key) => ({
+  collection: tombType, rkey: id('f'),
+  value: { $type: tombType, id: id('f'), collection: rideType, recordKey: id(key) },
+});
+
+function spaceSession({ rides = [], nextPage = [], tombstones = [], response, observe = () => {} } = {}) {
+  return {
+    sub: did,
+    async getTokenInfo() { return { scope: webMetadata.scope }; },
+    async fetchHandler(path, options) {
+      observe(path, options);
+      assert.match(path, /^\/xrpc\/com\.atproto\.space\.(getSpace|listRecords)\?/);
+      assert.equal(options.cache, 'no-store');
+      const { pathname, searchParams } = new URL(path, 'https://pds.example');
+      const space = searchParams.get('space');
+      if (space !== `at:space/${did}/${ns}.space.personal/self`) {
+        assert.equal(space, `at:space/${did}/be.wielerpraat.velodrome.space.personal/self`);
+        return returnError('SpaceNotFound');
+      }
+      if (response) return response(pathname);
+      if (pathname.endsWith('.getSpace')) return Response.json({ space, policy: { $type: 'com.atproto.personalspace.policy' } });
+      assert.equal(searchParams.get('repo'), did);
+      if (searchParams.get('collection') === tombType) return Response.json({ records: tombstones });
+      assert.equal(searchParams.get('collection'), rideType);
+      if (searchParams.has('cursor')) {
+        assert.equal(searchParams.get('cursor'), 'page-two');
+        return Response.json({ records: nextPage });
+      }
+      return Response.json({ records: rides, ...(nextPage.length ? { cursor: 'page-two' } : {}) });
+    },
+  };
+}
+
+test('real private rides replace sample cards and charts, including rides from a later page', async () => {
+  const session = spaceSession({
+    rides: [
+      makeRide('a', { title: '<img src=x onerror=alert(1)>', startedAt: '2026-12-03T10:00:00Z', powerProvenance: 'measured',
+        kind: 'race', distanceMm: 12500000, durationMs: 125000, venue: { venueId: 'gent' },
+        stats: { averagePowerMilliwatts: 237000, averageHeartRateMilliBpm: 142000 } }),
+      makeRide('b', { title: 'Deleted ride' }),
+      makeRide('c', { title: 'Unfinished ride', final: false }),
+    ],
+    nextPage: [makeRide('d', { title: 'Second page', startedAt: '2026-12-04T10:00:00Z' })],
+    tombstones: [makeTombstone('b')],
+  });
+  const app = fixture({ timeline: true, result: { session } });
+  await app.start();
+  const list = app.el('ride-list');
+  assert.deepEqual([...list.querySelectorAll('h3')].map((title) => title.textContent), [
+    'Second page', '<img src=x onerror=alert(1)>',
+  ]);
+  assert.equal(list.querySelectorAll('img').length, 2);
+  assert.equal(list.querySelectorAll('h3 img, .ride-chart').length, 0);
+  assert.match(list.textContent, /12\.5 km/);
+  assert.match(list.textContent, /2:05/);
+  assert.match(list.textContent, /237 W/);
+  assert.match(list.textContent, /142 bpm/);
+  assert.equal(app.el('ride-sample-notice').hidden, true);
+  app.el('ride-filter').value = 'race';
+  app.el('ride-filter').dispatchEvent(new app.document.defaultView.Event('change'));
+  assert.equal(list.querySelectorAll('[data-ride]:not([hidden])').length, 1);
+  app.el('signout').click();
+  await tick();
+  assert.equal(list.children.length, 0);
+});
+
+test('identity-only sessions can grant ride access without signing out, and errors do not show samples', async () => {
+  const app = fixture({ timeline: true, result: { session: {
+    sub: did,
+    async getTokenInfo() { return { scope: 'atproto' }; },
+    async fetchHandler() { assert.fail('requested private data without permission'); },
+  } } });
+  await app.start();
+  assert.equal(app.el('ride-list').children.length, 0);
+  assert.equal(app.el('ride-access').hidden, false);
+  app.el('ride-access').click();
+  await tick();
+  assert.deepEqual(app.calls.signin, [{ handle: did, options: { scope: webMetadata.scope, state: 'en', ui_locales: 'en' } }]);
+  assert.deepEqual(app.calls.revoke, []);
+  const unsupported = fixture({ timeline: true, result: { session: spaceSession({ response: () => returnError('MethodNotFound', 404) }) } });
+  await unsupported.start();
+  assert.match(unsupported.el('ride-status').textContent, /does not yet support/);
+  assert.equal(unsupported.el('ride-list').children.length, 0);
+  const unverified = fixture({ timeline: true, result: { session: spaceSession({ response: () =>
+    Response.json({ space: `at:space/${did}/${ns}.space.personal/self`, policy: { $type: 'com.atproto.memberspace.policy' } }),
+  }) } });
+  await unverified.start();
+  assert.match(unverified.el('ride-status').textContent, /access policy/);
+  assert.equal(unverified.el('ride-list').children.length, 0);
+});
+
+test('refresh replaces the sample timeline after a game sync and hides tombstoned rides', async () => {
+  const rides = [];
+  const tombstones = [];
+  const app = fixture({ timeline: true, result: { session: spaceSession({ rides, tombstones }) } });
+  await app.start();
+  assert.equal(app.el('ride-list').children.length, 4);
+  rides.push(makeRide('a', { title: 'Synced from the game' }));
+  app.el('ride-refresh').click();
+  await tick();
+  assert.equal(app.el('ride-list').children.length, 1);
+  assert.match(app.el('ride-list').textContent, /Synced from the game/);
+  tombstones.push(makeTombstone('a'));
+  app.el('ride-refresh').click();
+  await tick();
+  assert.equal(app.el('ride-list').children.length, 4);
+  assert.doesNotMatch(app.el('ride-list').textContent, /Synced from the game/);
+});
+
+test('session revocation clears the feed and prevents late ride responses from restoring it', async () => {
+  let release;
+  const session = spaceSession({
+    response: () => new Promise((resolve) => { release = resolve; }),
+  });
+  const app = fixture({ timeline: true, result: { session } });
+  const started = app.start();
+  await tick();
+  app.calls.hooks.onSessionDeleted(did);
+  release(returnError('SpaceNotFound'));
+  await started;
+  assert.equal(app.el('timeline').hidden, true);
+  assert.equal(app.el('ride-list').children.length, 0);
+});
+
+test('ride access grants are matched by the account and do not depend on parameter order', async () => {
+  const scope = `atproto space:${ns}.space.personal?action=read_self&skey=self&authority=${did}`;
+  assert.deepEqual(readableSpaces(scope, did), [ns]);
+  assert.deepEqual(readableSpaces(scope, 'did:plc:other'), []);
+  assert.deepEqual(readableSpaces(scope.replace('read_self', 'create'), did), []);
+  let found = false;
+  const session = spaceSession({ observe(path) {
+    if (path.includes('listRecords')) found = true;
+  } });
+  session.getTokenInfo = async () => ({ scope });
+  assert.deepEqual(await fetchPrivateRides(session, AbortSignal.timeout(1000)), []);
+  assert.equal(found, true);
 });

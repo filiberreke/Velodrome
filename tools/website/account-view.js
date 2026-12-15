@@ -1,4 +1,5 @@
 import { normalizeHandle, profilePath, timelinePath, safeImageUrl } from './account-helpers.js';
+import { mountTimeline } from './ride-timeline.js';
 
 const messages = {
   nl: {
@@ -35,7 +36,7 @@ const messages = {
 
 // The OAuth SDK owns identity verification, PKCE, DPoP, token storage and refresh.
 // Public profile fields never determine whether a visitor is signed in.
-export async function mountAccount({ createClient, document, window, fetchProfile = window.fetch.bind(window) }) {
+export async function mountAccount({ createClient, document, window, rideScope = 'atproto', fetchProfile = window.fetch.bind(window) }) {
   const root = document.querySelector('[data-account]');
   if (!root) return;
   const callback = window.location.pathname === '/auth/callback/';
@@ -50,6 +51,15 @@ export async function mountAccount({ createClient, document, window, fetchProfil
   let client;
   let session;
   let generation = 0;
+  const timeline = el('timeline') && mountTimeline(el('timeline'), language, async (active) => {
+    try { await authorize(active.sub, rideScope); }
+    catch { if (session === active) error(t.login); }
+  });
+
+  async function authorize(handle, scope) {
+    try { window.localStorage.setItem('velodrome-lang', language); } catch {}
+    await client.signInRedirect(handle, { scope, state: language, ui_locales: language });
+  }
 
   function busy(value) {
     root.querySelector('#account-handle').disabled = value || !client;
@@ -59,7 +69,7 @@ export async function mountAccount({ createClient, document, window, fetchProfil
   }
 
   function loggedOut(message = t.ready) {
-    if (el('timeline')) el('timeline').hidden = true;
+    timeline?.clear();
     session = undefined;
     generation++;
     el('login').hidden = false;
@@ -82,7 +92,6 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     const did = active.sub;
     error();
     el('login').hidden = true;
-    if (el('timeline')) el('timeline').hidden = false;
     el('profile').hidden = false;
     el('name').textContent = did;
     el('did').textContent = did;
@@ -149,8 +158,7 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     busy(true);
     status(t.redirect);
     try {
-      try { window.localStorage.setItem('velodrome-lang', language); } catch {}
-      await client.signInRedirect(handle, { scope: 'atproto', state: language, ui_locales: language });
+      await authorize(handle, timeline ? rideScope : 'atproto');
     } catch {
       busy(false);
       status(t.ready);
@@ -168,25 +176,6 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     finally { busy(false); }
   });
   el('retry').addEventListener('click', showProfile);
-  const filter = el('ride-filter');
-  const sort = el('ride-sort');
-  function updateTimeline() {
-    const list = el('ride-list');
-    const cards = [...list.querySelectorAll('[data-ride]')];
-    cards.sort((a, b) => sort.value === 'oldest'
-      ? a.dataset.started.localeCompare(b.dataset.started)
-      : b.dataset.started.localeCompare(a.dataset.started));
-    for (const card of cards) {
-      card.hidden = filter.value !== 'all' && card.dataset.kind !== filter.value;
-      list.append(card);
-    }
-  }
-  if (filter && sort) {
-    filter.addEventListener('change', updateTimeline);
-    sort.addEventListener('change', updateTimeline);
-    updateTimeline();
-  }
-
 
   try {
     client = await createClient({
@@ -210,7 +199,7 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     if (result?.session) {
       session = result.session;
       busy(false);
-      await showProfile();
+      await Promise.all([showProfile(), timeline?.load(session)]);
     } else {
       loggedOut();
       if (new URL(window.location.href).searchParams.get('login') === 'failed') error(t.login);

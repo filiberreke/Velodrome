@@ -39,7 +39,7 @@ def mock_power_chart(duration, average, pattern, nl, chart_id):
     </figure>'''
 
 
-def mock_timeline(lang):
+def ride_timeline(lang):
     nl = lang == "nl"
     rides = [
         ("2026-12-11T18:30:00+01:00", "11 dec · 18:30", "training", "ERG · Sweet spot", "Gent", "45:00", "24,8", "212", "142"),
@@ -67,10 +67,28 @@ def mock_timeline(lang):
           <dl class="ride-metrics">{stats}</dl>{chart}
         </article>''')
     return f'''<section data-timeline hidden aria-labelledby="rides-title">
-      <div class="timeline-notice"><strong>{"Voorbeeldtijdlijn" if nl else "Sample timeline"}</strong>
-      <p>{"Deze vier ritten zijn fictief en horen niet bij je account. Ritten opslaan en ophalen via AT Protocol is nog niet beschikbaar." if nl else "These four rides are fictional and do not belong to your account. Saving and loading rides through AT Protocol is not available yet."}</p></div>
       <div class="timeline-toolbar"><h2 id="rides-title">{"Ritten" if nl else "Rides"}</h2>
+        <button class="btn" type="button" data-ride-refresh>{"Ritten vernieuwen" if nl else "Refresh rides"}</button>
+      </div>
+      <p data-ride-status role="status" aria-live="polite"></p>
+      <button class="btn primary" type="button" data-ride-access hidden>{"Leestoegang geven" if nl else "Grant read access"}</button>
+      <div class="timeline-notice" data-ride-sample-notice hidden><strong>{"Voorbeeldtijdlijn" if nl else "Sample timeline"}</strong>
+      <p>{"Deze vier ritten zijn fictief en horen niet bij je account." if nl else "These four rides are fictional and do not belong to your account."}</p></div>
+      <div class="timeline-toolbar" data-ride-toolbar hidden>
         <label>{"Toon" if nl else "Show"} <select data-ride-filter><option value="all">{"Alle ritten" if nl else "All rides"}</option><option value="race">{"Wedstrijden" if nl else "Races"}</option><option value="training">Training</option></select></label>
         <label>{"Volgorde" if nl else "Order"} <select data-ride-sort><option value="newest">{"Nieuwste eerst" if nl else "Newest first"}</option><option value="oldest">{"Oudste eerst" if nl else "Oldest first"}</option></select></label>
-      </div><div class="ride-list" data-ride-list>{''.join(cards)}</div>
+      </div>
+      <p data-ride-filter-empty role="status" hidden></p>
+      <div class="ride-list" data-ride-list></div>
+      <template data-ride-samples>{''.join(cards)}</template>
+      <template data-ride-template>
+        <article class="ride-card" data-ride>
+          <div class="ride-card-top"><span class="ride-kind" data-card-kind></span></div>
+          <div class="ride-heading"><div class="ride-title"><p class="meta"><time></time></p>
+            <h3></h3><p class="ride-location" hidden></p></div>
+            <img class="ride-venue" width="640" height="360" loading="lazy" decoding="async" alt="" hidden>
+          </div>
+          <dl class="ride-metrics"></dl>
+        </article>
+      </template>
     </section>'''

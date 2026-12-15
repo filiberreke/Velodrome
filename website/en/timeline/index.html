@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Your timeline – Vélodrome</title>
-<meta name="description" content="Your track rides, all in one place. Currently showing sample rides.">
+<meta name="description" content="View the rides from your Vélodrome Personal Space.">
 <link rel="canonical" href="https://velodrome.wielerpraat.be/en/timeline/"><link rel="alternate" hreflang="nl" href="https://velodrome.wielerpraat.be/nl/tijdlijn/"><link rel="alternate" hreflang="en" href="https://velodrome.wielerpraat.be/en/timeline/"><link rel="alternate" hreflang="x-default" href="https://velodrome.wielerpraat.be/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Vélodrome">
-<meta property="og:title" content="Your timeline – Vélodrome"><meta property="og:description" content="Your track rides, all in one place. Currently showing sample rides.">
+<meta property="og:title" content="Your timeline – Vélodrome"><meta property="og:description" content="View the rides from your Vélodrome Personal Space.">
 <meta property="og:url" content="https://velodrome.wielerpraat.be/en/timeline/"><meta property="og:image" content="https://velodrome.wielerpraat.be/assets/img/og.jpg"><meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#122C50">
@@ -26,7 +26,7 @@
 </div></header><main class="wrap page account-page timeline-page" id="main" data-account>
   <header class="pagehead"><p class="eyebrow">VÉLODROME · AT PROTOCOL</p>
     <h1>Your timeline</h1>
-    <p class="lede">Your track rides, all in one place. Currently showing sample rides.</p>
+    <p class="lede">View the rides from your Vélodrome Personal Space.</p>
   </header>
   <p data-status role="status" aria-live="polite">Checking your session…</p>
   <p data-error role="alert" hidden></p>
@@ -39,7 +39,7 @@
       <p class="meta" id="handle-help">For example rider.bsky.social or your own domain name.</p>
       <button class="btn primary" type="submit" data-signin disabled>Sign in with AT Protocol</button>
     </form>
-    <p class="meta account-note">You sign in with your own provider. Vélodrome never asks for your password here and does not request permission to publish posts or rides.</p>
+    <p class="meta account-note">Your timeline requires read access to your own Vélodrome Personal Space. You sign in with your own provider. Vélodrome never asks for your password here and does not request permission to publish posts or rides.</p>
     <p class="account-note"><a href="/en/create-account/">No account yet? Here’s how to create one</a></p>
   </section>
   <section class="account-card" data-profile hidden aria-labelledby="profile-name">
@@ -57,12 +57,20 @@
     </div>
   </section>
 <section data-timeline hidden aria-labelledby="rides-title">
-      <div class="timeline-notice"><strong>Sample timeline</strong>
-      <p>These four rides are fictional and do not belong to your account. Saving and loading rides through AT Protocol is not available yet.</p></div>
       <div class="timeline-toolbar"><h2 id="rides-title">Rides</h2>
+        <button class="btn" type="button" data-ride-refresh>Refresh rides</button>
+      </div>
+      <p data-ride-status role="status" aria-live="polite"></p>
+      <button class="btn primary" type="button" data-ride-access hidden>Grant read access</button>
+      <div class="timeline-notice" data-ride-sample-notice hidden><strong>Sample timeline</strong>
+      <p>These four rides are fictional and do not belong to your account.</p></div>
+      <div class="timeline-toolbar" data-ride-toolbar hidden>
         <label>Show <select data-ride-filter><option value="all">All rides</option><option value="race">Races</option><option value="training">Training</option></select></label>
         <label>Order <select data-ride-sort><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-      </div><div class="ride-list" data-ride-list><article class="ride-card" data-ride data-kind="training" data-started="2026-12-11T18:30:00+01:00">
+      </div>
+      <p data-ride-filter-empty role="status" hidden></p>
+      <div class="ride-list" data-ride-list></div>
+      <template data-ride-samples><article class="ride-card" data-ride data-kind="training" data-started="2026-12-11T18:30:00+01:00">
           <div class="ride-card-top"><span class="ride-kind">Training</span><span class="mock-chip">Sample ride</span></div>
           <div class="ride-heading"><div class="ride-title"><p class="meta"><time datetime="2026-12-11T18:30:00+01:00">11 dec · 18:30</time></p><h3>ERG · Sweet spot</h3>
             <p class="ride-location"><span aria-hidden="true">↗</span> Gent <span>· Indoor</span></p></div>
@@ -130,7 +138,17 @@
         <g class="chart-labels"><text x="40" y="158">0 min</text><text x="320" y="158" text-anchor="middle">7 min</text><text x="600" y="158" text-anchor="end">15 min</text></g>
       </svg>
     </figure>
-        </article></div>
+        </article></template>
+      <template data-ride-template>
+        <article class="ride-card" data-ride>
+          <div class="ride-card-top"><span class="ride-kind" data-card-kind></span></div>
+          <div class="ride-heading"><div class="ride-title"><p class="meta"><time></time></p>
+            <h3></h3><p class="ride-location" hidden></p></div>
+            <img class="ride-venue" width="640" height="360" loading="lazy" decoding="async" alt="" hidden>
+          </div>
+          <dl class="ride-metrics"></dl>
+        </article>
+      </template>
     </section>  <aside class="account-info">
     <h2>Your account, your data</h2>
     <p>Your session is saved in this browser. Your public Bluesky profile provides your name, photo and bio. If you have no Bluesky profile, we show your account ID.</p>

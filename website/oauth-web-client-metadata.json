@@ -8,5 +8,5 @@
   "response_types": ["code"],
   "token_endpoint_auth_method": "none",
   "dpop_bound_access_tokens": true,
-  "scope": "atproto"
+  "scope": "atproto space:be.wielerpraat.velodrome.space.personal?authority=self&skey=self&collection=be.wielerpraat.velodrome.activity.ride&collection=be.wielerpraat.velodrome.sync.tombstone&action=read_self space:be.wielerpraat.velodrome.temp.space.personal?authority=self&skey=self&collection=be.wielerpraat.velodrome.temp.activity.ride&collection=be.wielerpraat.velodrome.temp.sync.tombstone&action=read_self"
 }

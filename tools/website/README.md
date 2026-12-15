@@ -2,8 +2,9 @@
 
 The website remains a static GitHub Pages site. Its separate web OAuth client
 uses the official `@atproto/oauth-client-browser` SDK for discovery, PKCE, DPoP,
-callback verification, IndexedDB session storage and token refresh. Only the
-`atproto` identity scope is requested. Profile details come from the public
+callback verification, IndexedDB session storage and token refresh. The
+profile sign-in requests `atproto` for identity. The timeline additionally
+requests read access to the rider’s own Vélodrome Spaces. Profile details come from the public
 Bluesky AppView; a missing profile does not prevent an AT Protocol account from
 signing in. Names and bios are rendered as text, never HTML.
 
@@ -51,27 +52,33 @@ switch and sign-out using an account in a browser.
 
 The profile displays the signed-in user's public Bluesky identity, with the DID
 as fallback for accounts without a Bluesky profile. It does not expose a public
-Velodrome player directory. Game profile links, training uploads, a shared ride
-timeline and timeline filters from #64 remain separate follow-up work.
+Velodrome player directory. Game profile links, real training uploads and a
+public ride timeline remain separate follow-up work.
 
 New users can follow the linked Dutch `/nl/account-aanmaken/` or English
 `/en/create-account/` help page. These explain account creation, handles, other
 providers and the return to OAuth sign-in, and link to Bluesky's official FAQ.
 
-## Mock ride timeline
+## Private ride timeline
 
-Successful OAuth callbacks now open `/nl/tijdlijn/` or `/en/timeline/`.
-The signed-in timeline shows four explicitly fictional sample rides with type
-filtering and chronological sorting. It does not fetch, save or publish ride
-records, request additional OAuth permissions, or represent samples as the
-account holder's activities. Signing out or deleting the session hides the feed.
-The profile remains separately accessible, with a link back to the timeline.
-Related issues: #64 (website/profile/timeline), #82 (activity storage/uploads),
-#63 (static bilingual website). Real AT Protocol integration is deferred.
+Successful OAuth callbacks open `/nl/tijdlijn/` or `/en/timeline/`. On the
+timeline, grant read access if the website session predates this feature. The
+website checks the personal policy and reads completed `activity.ride` records
+and their `sync.tombstone` markers from the signed-in DID’s own PDS. It supports
+the temporary namespace used by the game’s sync prototype and the definitive
+namespace. A verified empty timeline shows labeled examples. Missing consent or
+a provider error has its own message. Sign-out removes ride data from the DOM.
 
-The mock feed now includes optimized venue thumbnails from the existing Godot
-assets (`game/assets/venues/gent-overview.jpg` and `roubaix-overview.png`).
-`timeline_content.py` generates the cards and deterministic illustrative power
-curves. All curves use the same 0–600 W scale and explicitly say sample data;
-they are not derived from real activities. Desktop and mobile card styling uses
-the existing theme variables, including dark mode.
+The browser renders summary metrics without downloading the original ride
+files. Illustrative power curves are only present on the fictional sample
+cards. The website requests the `read_self` Space permission and only accesses
+the ride and tombstone collections. It uses no write or blob scopes. ATProto
+applies `read_self` to the account’s repo within the specified Space.
+
+To test together with the desktop game, run the game from
+`feature/atproto-sync`, sync a synthetic test ride, and sign in to the website
+with the same test account. Open the timeline and select **Refresh rides**
+after writing or deleting the test ride in the game. The ride should replace
+the examples and disappear again after its tombstone has synced. Use a provider
+that supports ATProto Spaces. The production web metadata must be deployed
+alongside the website, or use the loopback client for local development.
