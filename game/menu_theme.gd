@@ -207,6 +207,47 @@ static func logo_lettering(text: Label, outline: int = 10, depth: int = 5) -> vo
 	text.add_theme_constant_override("shadow_outline_size", outline)
 	text.end_bulk_theme_override()
 
+## Makes a translucent card really see-through. Godot also paints a StyleBoxFlat shadow
+## behind the fill, so a see-through card with the blue extrusion looked solid. The
+## extrusion is kept as a separate band that card_depth() draws behind the panel.
+static func see_through(skin: StyleBoxFlat, depth: Color = LOGO_BLUE, lift: int = 5) -> StyleBoxFlat:
+	skin.shadow_size = 0
+	skin.shadow_offset = Vector2.ZERO
+	skin.shadow_color = Color.TRANSPARENT
+	var band := StyleBoxFlat.new()
+	band.draw_center = false
+	band.border_color = depth
+	band.border_width_bottom = lift + skin.border_width_bottom
+	band.corner_radius_top_left = skin.corner_radius_top_left
+	band.corner_radius_top_right = skin.corner_radius_top_right
+	band.corner_radius_bottom_left = skin.corner_radius_bottom_left
+	band.corner_radius_bottom_right = skin.corner_radius_bottom_right
+	band.corner_detail = skin.corner_detail
+	skin.set_meta(&"card_depth", band)
+	skin.set_meta(&"card_lift", lift)
+	return skin
+
+## Adds the extrusion band behind a panel. It follows the panel's current "panel" style,
+## so a panel that switches between solid and see-through styles keeps the right look.
+static func card_depth(panel: Control) -> void:
+	if panel.has_meta(&"card_depth_layer"): return
+	var layer := Control.new()
+	layer.name = "CardDepth"
+	layer.show_behind_parent = true
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.set_meta(&"card_depth_layer", layer)
+	# Internal, so it is not counted as a child. A container may still move it, so the
+	# band is drawn relative to the panel, not the layer.
+	panel.add_child(layer, false, Node.INTERNAL_MODE_FRONT)
+	layer.draw.connect(func(): _paint_card_depth(layer, panel))
+	panel.draw.connect(layer.queue_redraw)
+
+static func _paint_card_depth(layer: Control, panel: Control) -> void:
+	var skin := panel.get_theme_stylebox(&"panel")
+	if skin == null or not skin.has_meta(&"card_depth"): return
+	var lift := float(skin.get_meta(&"card_lift", 5))
+	(skin.get_meta(&"card_depth") as StyleBox).draw(layer.get_canvas_item(), Rect2(Vector2(0.0, lift) - layer.position, panel.size))
+
 ## Chunky card: a thick rim with a solid "extrusion" below it instead of a soft shadow.
 static func logo_card(fill: Color = PAPER, rim: Color = NAVY, rim_width: int = 3, depth: Color = LOGO_BLUE, radius: int = 20, lift: int = 7, padding: int = 0) -> StyleBoxFlat:
 	var skin := panel(fill, rim, padding, radius)

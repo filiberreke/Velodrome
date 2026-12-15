@@ -99,11 +99,22 @@ static func style(fill: Color = Color(MenuStyle.NAVY, 0.82), border: Color = Men
 	box.set_border_width_all(3 if border.a > 0.0 else 0)
 	box.set_corner_radius_all(16)
 	box.set_content_margin_all(18)
-	if border.a > 0.0:
+	if border.a > 0.0 and fill.a < 0.9:
+		MenuStyle.see_through(box)
+	elif border.a > 0.0:
 		box.shadow_color = MenuStyle.LOGO_BLUE
 		box.shadow_size = 1
 		box.shadow_offset = Vector2(0, 5)
 	return box
+
+## Gives every card in this HUD its extrusion band (see MenuStyle.see_through).
+func _add_card_depths() -> void:
+	for node in find_children("*", "Control", true, false):
+		var item := node as Control
+		if item.has_theme_stylebox_override("panel"):
+			var skin := item.get_theme_stylebox("panel") as StyleBoxFlat
+			if skin != null and skin.border_width_bottom > 0:
+				MenuStyle.card_depth(item)
 
 func text(value: String, font_size: int, color: Color = INK) -> Label:
 	var node := Label.new()
@@ -125,6 +136,7 @@ func panel(parent_node: Node, position_preset: int, left: float, top: float, rig
 	node.offset_bottom = bottom
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	node.add_theme_stylebox_override("panel", style())
+	MenuStyle.card_depth(node)
 	return node
 
 func _ready() -> void:
@@ -177,6 +189,7 @@ func _ready() -> void:
 	madison_exchange.hide()
 	move_child(developer_panel, -1)
 	add_to_group(&"race_hud_layouts")
+	_add_card_depths()
 	visibility_changed.connect(_place_toolbar)
 	tree_exiting.connect(func():
 		visible = false

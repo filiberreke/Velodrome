@@ -8,10 +8,11 @@ var abbreviations := {}
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_left = -312; offset_right = -24; offset_top = 196; offset_bottom = 226
+	offset_left = -304; offset_right = -24; offset_top = 196; offset_bottom = 226
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Navy logo-style surface below the piste-O; light text on dark.
-	add_theme_stylebox_override("panel", Style.logo_card(Color(Style.NAVY, 0.82), Style.NAVY, 3, Style.LOGO_BLUE, 16, 5, 12))
+	add_theme_stylebox_override("panel", Style.see_through(Style.logo_card(Color(Style.NAVY, 0.82), Style.NAVY, 3, Style.LOGO_BLUE, 16, 5, 12)))
+	Style.card_depth(self)
 	theme = Theme.new()
 	theme.set_color("font_color", "Label", Color.WHITE)
 	rows = VBoxContainer.new(); rows.add_theme_constant_override("separation", 2); add_child(rows)
@@ -22,7 +23,7 @@ func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
 	if key == last_key or rows == null: return
 	var show_bonus := not data.is_empty() and data[0].has("bonus")
 	var show_race_points := not data.is_empty() and data[0].has("race_points")
-	offset_left = -272 if standalone else (-356 if show_race_points else (-354 if show_bonus else -312))
+	offset_left = -264 if standalone else (-348 if show_race_points else (-346 if show_bonus else -304))
 	last_key = key
 	for child in rows.get_children(): rows.remove_child(child); child.queue_free()
 	var title := Label.new(); title.text = race_title if standalone else String(TranslationServer.translate("OMNIUM_VIRTUAL_OMNIUM")); title.add_theme_font_size_override("font_size", 18); title.add_theme_font_override("font", Style.display()); rows.add_child(title)
