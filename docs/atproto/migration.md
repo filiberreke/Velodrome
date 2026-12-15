@@ -45,6 +45,20 @@ De categoriearray voor `resetRace` heeft deze vaste volgorde: `discipline, power
 | Resets, verwijdermarkeringen en retired IDs | Voeg feiten samen via setunie, behoud maximale powercutoff plus expliciete ID-uitsluitingen. Filter oudere records bij herberekening. Verwijdermarkeringen winnen over vertraagde writes voor dezelfde sleutel. Behoud tombstones en retired IDs zolang een oude replica kan terugkeren. |
 | Onbekende velden | Lezen kan met ATProto-uitbreidingen, maar uitgaande Velodrome-records worden opgebouwd uit gedeclareerde velden. Een oudere client die een nieuw veld niet kan interpreteren, bewaart de nieuwere payload lokaal en stelt de update uit zodat het veld bewaard blijft. |
 
+### Keuze bij een synchronisatieconflict
+
+Vergelijk de versie op dit apparaat en de versie in de persoonlijke Space met hun gemeenschappelijke basis. Voeg onafhankelijke wijzigingen samen waar de regels in de tabel dat toelaten. Als beide versies hetzelfde veld of dezelfde samenhangende groep anders wijzigen, toon dan de twee waarden naast elkaar in een popup. De keuze geldt voor het getoonde conflict.
+
+| Knop | Gevolg |
+| --- | --- |
+| **Alleen op dit apparaat behouden** | Houd de lokale waarde actief en bewaar de keuze ook na herstart. Deze wijziging blijft buiten automatische uploads en inkomende synchronisatie respecteert de lokale waarde. De gebruiker kan ze later alsnog expliciet synchroniseren. |
+| **Ook naar mijn privéruimte schrijven** | Houd de lokale waarde actief en schrijf die naar de persoonlijke Space, met behoud van onafhankelijke wijzigingen uit de Space. Lees de betreffende versie direct vóór de schrijfoperatie opnieuw. Als die sinds de keuze is gewijzigd, toon het bijgewerkte conflict. Houd de lokale versie en de nog te bevestigen wijziging bij zolang de schrijfoperatie niet is geverifieerd. |
+| **Versie uit mijn privéruimte gebruiken** | Bewaar de vervangen lokale waarde in een herstelkopie. Pas de getoonde waarde uit de Space lokaal toe en verwijder de bijbehorende wachtende upload. |
+
+Sluiten of uitstellen laat het conflict open en de lokale waarde actief. Een volgende automatische synchronisatie bewaart beide versies totdat de gebruiker kiest. De popup handelt gedetecteerde conflicten af. De beperking voor een write tussen teruglezen en wegschrijven staat in [Private Spaces, blobs en fase 3](privacy.md#conditionele-writes-en-herstel).
+
+### Verwijderingen
+
 Verwijderingen zijn expliciet. Het ontbreken van een lokaal bestand geldt pas als intentie na een succesvolle inventarisvergelijking, met een bewezen verwijderactie. Schrijf de tombstone vóór of atomair samen met de delete in dezelfde Space-repo. Een remote tombstone verbergt onmiddellijk een achtergebleven inhoudsrecord. Cascadeer expliciete ritverwijdering naar bestands- en exportrecords en gekoppelde race-uitslag. Historische omniumresultaten bewaren hun inline deelnemers en standen. Vervanging van een profiel- of settingssingleton is een gewone write, ook voor herstel naar defaults. Deze singletons krijgen geen permanente tombstone omdat hun sleutel gereserveerd blijft.
 
 Kopieer bij wijzigingen van een afbeelding nieuwe bytes naar een nieuw asset-ID en controleer verwijzingen vóór verwijdering van het oude asset. Bewaar custom assets die nog in een omnium voorkomen. Bij expliciete verwijdering om privacyredenen heeft wissen voorrang en gebruikt een oude snapshot de aanwezige ingebouwde terugval. Behoud de rest van de snapshot. Het verwijderen van een lokaal exportbewijs verwijdert geen eerdere gegevensoverdracht aan Strava. [Blob Lifecycle](https://atproto.com/specs/blob)

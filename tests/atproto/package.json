@@ -7,6 +7,6 @@
   "scripts": { "test": "node --test --test-isolation=none validation.test.mjs" },
   "devDependencies": {
     "@atproto/lex": "0.8.1",
-    "@atproto/lex-cli": "0.10.23"
+    "@atproto/lex-builder": "0.1.24"
   }
 }
