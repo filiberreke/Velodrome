@@ -1,4 +1,6 @@
 import { fetchPrivateRides } from './ride-data.js';
+import { eligibleForPublicRide, hasSharingGrant, listPublicRides, matchingPublicRides,
+  newPublicRecordKey, projectPublicRide, publishPublicRide, removePublicRide } from './public-ride.js';
 
 const labels = {
   nl: {
@@ -10,6 +12,11 @@ const labels = {
     unavailable: 'Je ritten konden niet worden opgehaald. Probeer opnieuw.',
     race: 'Wedstrijd', training: 'Training', distance: 'Afstand', duration: 'Duur',
     power: 'Gem. vermogen', heart: 'Gem. hartslag', unknownDate: 'Datum onbekend',
+    position: 'Klassering', participants: 'Deelnemers', finish: 'Finishtijd', share: 'Deel openbaar', shared: 'Openbaar gedeeld',
+    permission: 'Sta openbaar delen toe', publicRides: 'Je openbare ritten', remove: 'Verwijder openbare rit',
+    publicError: 'De openbare ritten konden niet worden bijgewerkt. Vernieuw de lijst en probeer opnieuw.',
+    approve: 'Iedereen kan deze gegevens zien en bewaren. Wil je deze samenvatting openbaar delen?',
+    revoke: 'Wil je deze openbare rit verwijderen? Kopieën die anderen al bewaarden, blijven bij hen.',
     simulated: 'Gem. gesimuleerd vermogen', mixed: 'Gem. gemengd vermogen', unknown: 'Gem. vermogen (bron onbekend)',
   },
   en: {
@@ -21,6 +28,11 @@ const labels = {
     unavailable: 'Your rides could not be loaded. Try again.',
     race: 'Race', training: 'Training', distance: 'Distance', duration: 'Duration',
     power: 'Avg. power', heart: 'Avg. heart rate', unknownDate: 'Unknown date',
+    position: 'Placing', participants: 'Participants', finish: 'Finish time', share: 'Share publicly', shared: 'Shared publicly',
+    permission: 'Allow public sharing', publicRides: 'Your public rides', remove: 'Remove public ride',
+    publicError: 'The public rides could not be updated. Refresh the list and try again.',
+    approve: 'Anyone can see and keep these details. Publish this summary?',
+    revoke: 'Remove this public ride? Copies already saved by others will stay with them.',
     simulated: 'Avg. simulated power', mixed: 'Avg. mixed power', unknown: 'Avg. power (source unknown)',
   },
 };
@@ -39,7 +51,7 @@ function duration(milliseconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 }
 
-export function mountTimeline(root, language, authorize) {
+export function mountTimeline(root, language, authorize, publicSharing = false) {
   const document = root.ownerDocument;
   const el = (name) => root.querySelector(`[data-${name}]`);
   const list = el('ride-list');
@@ -57,6 +69,14 @@ export function mountTimeline(root, language, authorize) {
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
   const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
   const integer = new Intl.NumberFormat(language, { maximumFractionDigits: 0 });
+  const precise = new Intl.NumberFormat(language, {maximumFractionDigits: 3});
+  const publicSection = document.createElement('section');
+  publicSection.hidden = true;
+  root.append(publicSection);
+  const publicStatus = document.createElement('p');
+  publicStatus.role = 'status';
+  root.append(publicStatus);
+  const browser = document.defaultView;
   let active;
   let controller;
 
@@ -79,7 +99,7 @@ export function mountTimeline(root, language, authorize) {
     noMatches.textContent = t.filtered;
   }
 
-  function renderRide(ride) {
+  function renderRide(ride, shared, canPublish) {
     const card = template.content.firstElementChild.cloneNode(true);
     const category = ride.kind === 'race' ? 'race' : 'training';
     const started = [ride.startedAt, ride.endedAt].find((value) => typeof value === 'string' && Number.isFinite(Date.parse(value)));
@@ -115,6 +135,8 @@ export function mountTimeline(root, language, authorize) {
       [t.duration, ride.durationMs, duration, ''],
       [powerLabel, stats?.averagePowerMilliwatts, (v) => integer.format(v / 1000), 'W'],
       [t.heart, stats?.averageHeartRateMilliBpm, (v) => integer.format(v / 1000), 'bpm'],
+      [t.position, ride.race?.performance?.rank, (v) => integer.format(v), ''],
+      [t.participants, ride.race?.category?.participants, (v) => integer.format(v), ''],
     ]) {
       if (!Number.isSafeInteger(value) || value < 0) continue;
       const row = document.createElement('div');
@@ -129,7 +151,103 @@ export function mountTimeline(root, language, authorize) {
       metrics.append(row);
     }
     metrics.hidden = !metrics.children.length;
+    if (canPublish && eligibleForPublicRide(ride)) {
+      const projection = projectPublicRide(ride);
+      const exported = matchingPublicRides(shared, projection).length > 0;
+      const button = actionButton(exported ? t.shared : t.share, () => share(ride, button));
+      button.disabled = exported;
+      card.append(button);
+    }
     return card;
+  }
+
+  function actionButton(label, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', action);
+    return button;
+  }
+
+  function preview(record) {
+    return [record.title, record.startedAt.slice(0, 10), record.location,
+      record.distance && t.distance + ' ' + precise.format(Number(record.distance)) + ' m',
+      record.elapsedTime && t.duration + ' ' + duration(record.elapsedTime * 1000),
+      record.officialTimeMs && t.finish + ' ' + precise.format(record.officialTimeMs / 1000) + ' s',
+      record.metrics?.avgPower && t.power + ' ' + record.metrics.avgPower + ' W'].filter(Boolean).join(' · ');
+  }
+
+  async function share(ride, button) {
+    const session = active;
+    const source = controller;
+    if (!session || !source) return;
+    const projection = projectPublicRide(ride);
+    if (!browser.confirm(t.approve + '\n\n' + preview(projection))) return;
+    button.disabled = true;
+    const signal = AbortSignal.any([source.signal, AbortSignal.timeout(15000)]);
+    try {
+      // Re-read the owner’s public repo immediately before publishing.
+      const current = await listPublicRides(session, signal);
+      if (!matchingPublicRides(current, projection).length) {
+        const storageKey = 'velodrome-public-ride/' + session.sub + '/' + ride.id;
+        const key = browser.localStorage.getItem(storageKey) ?? newPublicRecordKey();
+        browser.localStorage.setItem(storageKey, key);
+        await publishPublicRide(session, projection, key, signal);
+      }
+      if (!source.signal.aborted && active === session) await load(session);
+    } catch {
+      if (!source.signal.aborted && active === session) {
+        publicStatus.textContent = t.publicError;
+        button.disabled = false;
+      }
+    }
+  }
+
+  function publicControls(session, records, enabled, hasEligible) {
+    publicSection.replaceChildren();
+    publicSection.hidden = !enabled && !hasEligible;
+    if (!enabled) {
+      if (hasEligible) publicSection.append(actionButton(t.permission, () => authorize(session, true)));
+      return;
+    }
+    if (!records.length) {
+      publicSection.hidden = true;
+      return;
+    }
+    const heading = document.createElement('h3');
+    heading.textContent = t.publicRides;
+    const rows = document.createElement('ul');
+    publicSection.append(heading, rows);
+    for (const entry of records) {
+      const row = document.createElement('li');
+      const detail = document.createElement('p');
+      detail.textContent = preview(entry.value);
+      const button = actionButton(t.remove, async () => {
+        const source = controller;
+        if (!source || active !== session || !browser.confirm(t.revoke)) return;
+        button.disabled = true;
+        try {
+          await removePublicRide(session, entry, AbortSignal.any([source.signal, AbortSignal.timeout(15000)]));
+          // Retire the local TID reservation, if this browser published the ride.
+          try {
+            const storage = browser.localStorage;
+            const prefix = 'velodrome-public-ride/' + session.sub + '/';
+            for (let i = storage.length - 1; i >= 0; i--) {
+              const key = storage.key(i);
+              if (key?.startsWith(prefix) && storage.getItem(key) === entry.key) storage.removeItem(key);
+            }
+          } catch {}
+          if (!source.signal.aborted && active === session) await load(session);
+        } catch {
+          if (!source.signal.aborted && active === session) {
+            publicStatus.textContent = t.publicError;
+            button.disabled = false;
+          }
+        }
+      });
+      row.append(detail, button);
+      rows.append(row);
+    }
   }
 
   async function load(session) {
@@ -145,23 +263,39 @@ export function mountTimeline(root, language, authorize) {
     refresh.disabled = true;
     noMatches.hidden = true;
     status.textContent = t.loading;
-    try {
-      const rides = await fetchPrivateRides(session, AbortSignal.any([request.signal, AbortSignal.timeout(15000)]));
-      if (request.signal.aborted) return;
-      if (rides.length) list.replaceChildren(...rides.map(renderRide));
+    publicSection.hidden = true;
+    publicSection.replaceChildren();
+    publicStatus.textContent = '';
+    const privateRides = fetchPrivateRides(session, AbortSignal.any([request.signal, AbortSignal.timeout(15000)]));
+    const exports = publicSharing ? (async () => {
+      const info = await session.getTokenInfo();
+      if (!hasSharingGrant(info.scope)) return {enabled:false, shared:[]};
+      const shared = await listPublicRides(session, AbortSignal.any([request.signal, AbortSignal.timeout(15000)]));
+      return {enabled:true, shared};
+    })() : Promise.resolve({enabled:false, shared:[]});
+    const [privateResult, publicResult] = await Promise.allSettled([privateRides,exports]);
+    if (request.signal.aborted) return;
+    if (publicSharing && publicResult.status === 'fulfilled') {
+      const eligible = privateResult.status === 'fulfilled' && privateResult.value.some(eligibleForPublicRide);
+      publicControls(session, publicResult.value.shared, publicResult.value.enabled, eligible);
+    } else if (publicResult.status === 'rejected') {
+      publicStatus.textContent = t.publicError;
+    }
+    if (privateResult.status === 'fulfilled') {
+      const rides = privateResult.value;
+      const {shared, enabled} = publicResult.value ?? {shared:[], enabled:false};
+      if (rides.length) list.replaceChildren(...rides.map((ride) => renderRide(ride, shared, enabled)));
       else list.replaceChildren(sample.content.cloneNode(true));
       status.textContent = rides.length ? '' : t.empty;
       sampleNotice.hidden = Boolean(rides.length);
       toolbar.hidden = false;
       update();
-    } catch (error) {
-      if (request.signal.aborted) return;
-      const code = error?.message;
+    } else {
+      const code = privateResult.reason?.message;
       status.textContent = ['ride_permission', 'spaces_unsupported', 'unsafe_space'].includes(code) ? t[code] : t.unavailable;
-      access.hidden = error?.message !== 'ride_permission';
-    } finally {
-      if (!request.signal.aborted) refresh.disabled = false;
+      access.hidden = code !== 'ride_permission';
     }
+    refresh.disabled = false;
   }
 
   filter.addEventListener('change', update);
@@ -175,6 +309,9 @@ export function mountTimeline(root, language, authorize) {
       controller?.abort();
       active = undefined;
       list.replaceChildren();
+      publicSection.hidden = true;
+      publicSection.replaceChildren();
+      publicStatus.textContent = '';
       root.hidden = true;
     },
   };

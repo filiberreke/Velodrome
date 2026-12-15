@@ -72,8 +72,9 @@ a provider error has its own message. Sign-out removes ride data from the DOM.
 The browser renders summary metrics without downloading the original ride
 files. Illustrative power curves are only present on the fictional sample
 cards. The website requests the `read_self` Space permission and only accesses
-the ride and tombstone collections. It uses no write or blob scopes. ATProto
-applies `read_self` to the account’s repo within the specified Space.
+the ride and tombstone collections. ATProto applies `read_self` to the
+account’s repo within the specified Space. Public sharing uses the separate
+grant below.
 
 To test together with the desktop game, run the game from
 `feature/atproto-sync`, sync a synthetic test ride, and sign in to the website
@@ -82,3 +83,32 @@ after writing or deleting the test ride in the game. The ride should replace
 the examples and disappear again after its tombstone has synced. Use a provider
 that supports ATProto Spaces. The production web metadata must be deployed
 alongside the website, or use the loopback client for local development.
+
+
+## Voluntary public sharing
+
+On the timeline, **Allow public sharing** requests create and delete access
+for the standard `space.for-my.activity` collection. An ordinary sign-in
+requests the identity and private ride read scopes. After the optional consent
+round-trip, **Share publicly** shows the projection for a final ride recorded
+using measured watts. Cancelling leaves the public repo unchanged. The owner
+can delete a public export from the same timeline independently of the original
+private record. The delete is conditional on the last read CID.
+
+The browser publishes a day-precision projection in the player's public repo.
+It sends the virtual track discipline, a generic title, known venue, distance,
+duration, recorded average power and any official finish time. It omits the
+private ID, exact starting time, heart-rate data, private files and their CIDs,
+profiles, and tournament IDs. The browser checks the owner’s public records
+for an equivalent projection before creating a record, and reserves a TID
+locally so a retry can recover a lost response. Identical public projections
+are treated as one share. Managed exports carry `createdWith.clientId` set to
+the website's metadata URL. A future community timeline can index that marker
+in `space.for-my.activity` from public repo events and process deletions using
+the same AT-URI. The app ID is self-declared and is for attribution only.
+
+The website deployment must serve the updated web OAuth metadata. The desktop
+metadata and private Space policies stay unchanged. Local browser tests
+simulate the extra permission round-trip and public write recovery. Live
+publication requires a provider that resolves `space.for-my.activity` and
+supports collection-scoped OAuth. [Shared Lexicon](https://www.for-my.space/docs/lexicon)

@@ -5,6 +5,8 @@ import { JSDOM } from 'jsdom';
 import { normalizeHandle, profilePath, safeImageUrl, loopbackClientId } from './account-helpers.js';
 import { mountAccount } from './account-view.js';
 import { fetchPrivateRides, readableSpaces } from './ride-data.js';
+import { eligibleForPublicRide, hasSharingGrant, listPublicRides, matchingPublicRides, newPublicRecordKey,
+  projectPublicRide, publishPublicRide, removePublicRide, sharingGrant } from './public-ride.js';
 
 const webMetadata = JSON.parse(readFileSync(new URL('../../website/oauth-web-client-metadata.json', import.meta.url)));
 
@@ -40,11 +42,14 @@ test('development clients use the AT Protocol loopback convention', () => {
   assert.equal(loopbackClientId(new URL('https://preview.example')), null);
 });
 
-test('website OAuth client grants only reads of the account owner’s Velodrome Spaces', () => {
+test('website declares private read scopes plus a separate public ride grant', () => {
   const web = webMetadata;
   const game = JSON.parse(readFileSync(new URL('../../website/oauth-client-metadata.json', import.meta.url)));
   assert.equal(web.application_type, 'web');
-  const [identity, ...scopes] = web.scope.split(' ');
+  const [identity, ...grants] = web.scope.split(' ');
+  const scopes = grants.filter((scope) => scope !== sharingGrant);
+  assert.ok(hasSharingGrant(web.scope));
+  assert.equal(grants.length - scopes.length, 1);
   assert.equal(identity, 'atproto');
   assert.deepEqual(scopes.map((value) => value.split('?')[0]), [
     'space:be.wielerpraat.velodrome.space.personal',
@@ -70,7 +75,7 @@ test('website OAuth client grants only reads of the account owner’s Velodrome 
 const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-function fixture({ result, profile = { did, handle: 'rider.bsky.social', displayName: 'Track Rider', description: 'On the track' }, fetchProfile, initError, createError, revokeError, callback = false, timeline = false } = {}) {
+function fixture({ result, profile = { did, handle: 'rider.bsky.social', displayName: 'Track Rider', description: 'On the track' }, fetchProfile, initError, createError, revokeError, callback = false, timeline = false, publicSharing = false } = {}) {
   const html = readFileSync(new URL(timeline ? '../../website/en/timeline/index.html' : '../../website/en/profile/index.html', import.meta.url), 'utf8');
   const dom = new JSDOM(html, { url: 'https://velodrome.wielerpraat.be/en/profile/' });
   const document = dom.window.document;
@@ -90,7 +95,9 @@ function fixture({ result, profile = { did, handle: 'rider.bsky.social', display
     async revoke(sub) { calls.revoke.push(sub); if (revokeError) throw revokeError; },
   };
   const start = () => mountAccount({
-    document, window, rideScope: webMetadata.scope,
+    document, window,
+    rideScope: publicSharing ? webMetadata.scope.split(' ').filter((scope) => scope !== sharingGrant).join(' ') : webMetadata.scope,
+    publicScope: publicSharing ? webMetadata.scope : undefined,
     async createClient(hooks) { calls.hooks = hooks; if (createError) throw createError; return client; },
     fetchProfile: fetchProfile || (async () => ({ ok: true, json: async () => profile })),
   });
@@ -284,7 +291,8 @@ test('real private rides replace sample cards and charts, including rides from a
     rides: [
       makeRide('a', { title: '<img src=x onerror=alert(1)>', startedAt: '2026-12-03T10:00:00Z', powerProvenance: 'measured',
         kind: 'race', distanceMm: 12500000, durationMs: 125000, venue: { venueId: 'gent' },
-        stats: { averagePowerMilliwatts: 237000, averageHeartRateMilliBpm: 142000 } }),
+        stats: { averagePowerMilliwatts: 237000, averageHeartRateMilliBpm: 142000 },
+        race: {category:{participants:8},performance:{rank:1}} }),
       makeRide('b', { title: 'Deleted ride' }),
       makeRide('c', { title: 'Unfinished ride', final: false }),
     ],
@@ -303,6 +311,7 @@ test('real private rides replace sample cards and charts, including rides from a
   assert.match(list.textContent, /2:05/);
   assert.match(list.textContent, /237 W/);
   assert.match(list.textContent, /142 bpm/);
+  assert.match(list.textContent, /Placing1Participants8/);
   assert.equal(app.el('ride-sample-notice').hidden, true);
   app.el('ride-filter').value = 'race';
   app.el('ride-filter').dispatchEvent(new app.document.defaultView.Event('change'));
@@ -382,4 +391,107 @@ test('ride access grants are matched by the account and do not depend on paramet
   session.getTokenInfo = async () => ({ scope });
   assert.deepEqual(await fetchPrivateRides(session, AbortSignal.timeout(1000)), []);
   assert.equal(found, true);
+});
+
+test('public projection publishes a measured ride summary without private fields', () => {
+  const ride = {$type:'be.wielerpraat.velodrome.temp.activity.ride', id:'v-' + 'a'.repeat(64), final:true,
+    powerSource:'physical', powerProvenance:'measured', startedAt:'2026-12-14T23:59:59Z',
+    startedLocal:'2026-12-15 00:59:59', durationMs:33123, distanceMm:432599, kind:'race',
+    title:'Private notes', description:'private description', playerName:'private rider',
+    omniumId:'private omnium', venue:{venueId:'gent'}, stats:{averagePowerMilliwatts:204700, averageHeartRateMilliBpm:145000},
+    analysisReferences:{weightGrams:78000}, race:{performance:{finishMs:32110, rank:2}}};
+  const projected = projectPublicRide(ride, new Date('2026-12-15T12:06:52Z'));
+  assert.deepEqual(projected, {$type:'space.for-my.activity', sport:'ride', discipline:'track', environment:'virtual',
+    startedAt:'2026-12-15T12:00:00.000Z', startedAtPrecision:'day', createdAt:'2026-12-15T12:06:52.000Z',
+    createdWith:{clientId:webMetadata.client_id}, title:'Vélodrome · Track race', location:'Gent',
+    distance:'432.599', elapsedTime:33, officialTimeMs:32110, metrics:{avgPower:205}});
+  assert.equal(eligibleForPublicRide({...ride, trainerVirtual:true}), false);
+  assert.throws(() => projectPublicRide({...ride, powerProvenance:'simulated'}), /ineligible_ride/);
+  assert.throws(() => projectPublicRide({...ride, demo:true}), /ineligible_ride/);
+  assert.throws(() => projectPublicRide({...ride, powerSource:'mixed'}), /ineligible_ride/);
+  assert.equal(hasSharingGrant('atproto repo:space.for-my.activity?action=create'), false);
+  assert.equal(hasSharingGrant('atproto repo:space.for-my.activity?action=delete&action=create'), true);
+});
+
+test('public export recovers a lost write response and conditionally deletes only its record', async () => {
+  const signal = AbortSignal.timeout(1000);
+  const key = newPublicRecordKey(Date.parse('2026-12-15'), 123);
+  const record = projectPublicRide({final:true, powerSource:'physical', powerProvenance:'measured',
+    startedAt:'2026-12-15T10:01:00Z', kind:'race'});
+  const calls = [];
+  let value;
+  const session = { sub: did, fetchHandler: async (target, options) => {
+    const url = new URL(target, 'https://pds.example');
+    const endpoint = url.pathname.split('.').at(-1);
+    calls.push(endpoint);
+    if (endpoint === 'getRecord') return value ? Response.json(value) : Response.json({error:'RecordNotFound'}, {status:400});
+    if (endpoint === 'listRecords') return Response.json({records:value ? [value] : []});
+    const body = JSON.parse(options.body);
+    assert.deepEqual([body.repo, body.collection, body.rkey], [did, 'space.for-my.activity', key]);
+    if (endpoint === 'createRecord') {
+      assert.equal(body.validate, true);
+      value = {uri:'at://' + did + '/space.for-my.activity/' + key, cid:'test-cid', value:body.record};
+      throw new Error('lost response');
+    }
+    assert.equal(endpoint, 'deleteRecord');
+    assert.equal(body.swapRecord, value.cid);
+    value = undefined;
+    return Response.json({});
+  }};
+  const first = await publishPublicRide(session, record, key, signal);
+  assert.equal(first.cid, 'test-cid');
+  await publishPublicRide(session, record, key, signal);
+  assert.equal(calls.filter((name) => name === 'createRecord').length, 1);
+  const records = matchingPublicRides(await listPublicRides(session, signal), record);
+  assert.equal(records.length, 1);
+  await assert.rejects(removePublicRide(session, {...records[0], uri:'at://did:plc:other/space.for-my.activity/' + key}, signal));
+  await removePublicRide(session, records[0], signal);
+  assert.deepEqual(await listPublicRides(session, signal), []);
+});
+
+test('website requests the public grant only from the public sharing button', async () => {
+  const privateScope = webMetadata.scope.split(' ').filter((scope) => scope !== sharingGrant).join(' ');
+  const signedOut = fixture({ timeline:true, publicSharing:true });
+  await signedOut.start();
+  signedOut.submit('rider.bsky.social');
+  await tick();
+  assert.equal(signedOut.calls.signin[0].options.scope, privateScope);
+  const measured = makeRide('a', {powerSource:'physical', powerProvenance:'measured', startedAt:'2026-12-15T10:00:00Z'});
+  const session = spaceSession({rides:[measured]});
+  session.getTokenInfo = async () => ({scope:privateScope});
+  const signedIn = fixture({timeline:true, publicSharing:true, result:{session}});
+  await signedIn.start();
+  const buttons = [...signedIn.el('timeline').querySelectorAll('button')];
+  const allow = buttons.find((button) => button.textContent === 'Allow public sharing');
+  assert.ok(allow);
+  assert.ok(!buttons.some((button) => button.textContent === 'Share publicly'));
+  allow.click();
+  await tick();
+  assert.equal(signedIn.calls.signin[0].options.scope, webMetadata.scope);
+});
+
+test('public consent is per ride and cancellation performs no public write', async () => {
+  const measured = makeRide('a', {powerSource:'physical', powerProvenance:'measured', startedAt:'2026-12-15T10:00:00Z'});
+  const manual = makeRide('b', {powerSource:'manual', powerProvenance:'simulated', startedAt:'2026-12-15T11:00:00Z'});
+  const session = spaceSession({rides:[measured,manual]});
+  const privateFetch = session.fetchHandler;
+  const responses = [];
+  session.fetchHandler = async (target, options) => {
+    if (target.startsWith('/xrpc/com.atproto.space.')) return privateFetch(target, options);
+    responses.push(target);
+    assert.match(target, /^\/xrpc\/com\.atproto\.repo\.listRecords\?/);
+    return Response.json({records:[]});
+  };
+  const signedIn = fixture({timeline:true, publicSharing:true, result:{session}});
+  await signedIn.start();
+  const publish = [...signedIn.el('timeline').querySelectorAll('button')].filter((button) => button.textContent === 'Share publicly');
+  assert.equal(publish.length,1);
+  signedIn.document.defaultView.confirm = (message) => {
+    assert.match(message, /Anyone can see and keep/);
+    assert.match(message, /2026-12-15/);
+    return false;
+  };
+  publish[0].click();
+  await tick();
+  assert.equal(responses.length,1);
 });
