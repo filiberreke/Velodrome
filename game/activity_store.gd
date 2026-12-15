@@ -8,6 +8,7 @@ var index: Dictionary = {}
 var ordered: Array[Dictionary] = []
 var index_dirty := true
 
+const SyncRide := preload("res://atproto_ride.gd")
 const Metrics := preload("res://activity_metrics.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const PowerRecords := preload("res://ride_power_records.gd")
@@ -20,6 +21,9 @@ var power_record_reset := {}
 func path(id: String, extension: String = "json") -> String:
 	if id.is_empty() or id != id.validate_filename() or id.contains(".."): return ""
 	var destination := folder
+	if id.begins_with("atproto-v-"):
+		if synced_folder.is_empty() or id.length() != 74 or not id.substr(10).is_valid_hex_number(): return ""
+		destination = synced_folder
 	if id.begins_with("atproto-poc-"):
 		if synced_folder.is_empty() or id != "atproto-poc-" + synced_folder.get_file(): return ""
 		destination = synced_folder
@@ -225,6 +229,16 @@ func all() -> Array[Dictionary]:
 			var id := "atproto-poc-" + synced_folder.get_file()
 			var entry := load_activity(id)
 			if not entry.is_empty(): index[id] = entry
+			var remote := DirAccess.open(synced_folder)
+			if remote != null:
+				var own := {}
+				for own_id in index: own["atproto-" + SyncRide.ride_id(own_id)] = true
+				for filename in remote.get_files():
+					if not filename.begins_with("atproto-v-") or not filename.ends_with(".json"): continue
+					var synced_id := filename.get_basename()
+					if own.has(synced_id): continue
+					var synced := load_activity(synced_id)
+					if not synced.is_empty(): index[synced_id] = synced
 	if index_dirty:
 		ordered.assign(index.values())
 		ordered.sort_custom(func(a, b):

@@ -1,6 +1,10 @@
 extends Node
 
 signal changed
+signal configuration_applied(field: String)
+const Ride := preload("res://atproto_ride.gd")
+const Configuration := preload("res://atproto_configuration.gd")
+const OmniumStore := preload("res://omnium/omnium_store.gd")
 const CONFIG := "user://atproto-sync.cfg"
 const Paths := preload("res://config_paths.gd")
 var status: Dictionary = {}
@@ -17,6 +21,8 @@ var gameplay := true
 var pause_revision := 0
 var wanted := false
 var platform_available := false
+var activity_error := ""
+var seen_imports := {}
 
 func _ready() -> void:
 	uploads = get_node("/root/ActivityUploads")
@@ -49,6 +55,7 @@ func _select_activity_account() -> void:
 	var scoped := "" if id.is_empty() else "user://atproto-imports".path_join(id.sha256_text())
 	if uploads.store.synced_folder != scoped:
 		uploads.store.synced_folder = scoped
+		seen_imports.clear()
 		uploads.store.indexed_folder = ""
 		uploads.changed.emit("")
 
@@ -135,7 +142,7 @@ func _request(route: String, data: Variant = null) -> Dictionary:
 	if port == 0: return {}
 	var http := HTTPRequest.new()
 	http.timeout = 20.0 if route == "/signin" else 4.0
-	http.body_size_limit = 24576
+	http.body_size_limit = 131072
 	add_child(http)
 	var headers := PackedStringArray(["Authorization: Bearer " + token, "Content-Type: application/json"])
 	var method := HTTPClient.METHOD_GET if data == null else HTTPClient.METHOD_POST
@@ -165,16 +172,238 @@ func _operation_id() -> String:
 	var hex := bytes.hex_encode()
 	return "%s-%s-%s-%s-%s" % [hex.substr(0,8), hex.substr(8,4), hex.substr(12,4), hex.substr(16,4), hex.substr(20)]
 
-func queue_change(fields: Dictionary) -> void:
-	if did().is_empty(): return
+func queue_change(fields: Dictionary) -> bool:
+	if did().is_empty(): return false
 	var key := did()
 	var pending: Array = local.get_value("outbox", key, [])
 	var row := fields.duplicate()
-	row.id = _operation_id()
-	pending.append(row)
-	local.set_value("outbox", key, pending)
+	if not row.has("id"): row.id = _operation_id()
+	local.set_value("outbox", key, pending + [row])
+	if local.save(CONFIG) != OK:
+		local.set_value("outbox", key, pending)
+		return false
+	wait_until = 0
+	return true
+
+func configuration_enabled() -> bool:
+	return bool(local.get_value("configuration_enabled", did(), false)) if not did().is_empty() else false
+
+func enable_configuration() -> void:
+	if did().is_empty(): return
+	local.set_value("configuration_enabled",did(),true)
+	if status.get("language") == null and TranslationServer.get_locale() in ["en","nl"]:
+		queue_change({"locale":TranslationServer.get_locale()})
 	local.save(CONFIG)
 	wait_until = 0
+	changed.emit()
+
+func configuration_conflict() -> Dictionary:
+	if not configuration_enabled(): return {}
+	for field in status.get("configuration",{}):
+		var info: Dictionary = status.configuration[field]
+		if info.get("conflict") is Dictionary:
+			var conflict: Dictionary = info.conflict.duplicate(true)
+			conflict.field = field
+			return conflict
+	return {}
+
+func _sync_configuration(account: String, pending: Array) -> void:
+	if not configuration_enabled() or status.get("paused",true): return
+	var snapshot := Configuration.snapshot()
+	var known: Dictionary = local.get_value("configuration_snapshot",account,{})
+	var remote: Dictionary = status.get("configuration",{})
+	var updated := false
+	var blocked: Dictionary = local.get_value("configuration_rejected",account,{})
+	for field in snapshot:
+		if pending.any(func(row): return row.get("configuration",{}).get("$type") == snapshot[field]["$type"]): continue
+		# Godot's JSON parser represents numbers as floats. Compare both sides as received JSON.
+		var candidate: Dictionary = JSON.parse_string(JSON.stringify(snapshot[field]))
+		var failed: Variant = blocked.get(candidate["$type"])
+		if failed is Dictionary and JSON.stringify(failed) == JSON.stringify(candidate): continue
+		var published: Dictionary = remote.get(field,{})
+		var previous: Dictionary = known.get(field,{})
+		if previous.is_empty() or JSON.stringify(candidate) != JSON.stringify(previous.value):
+			var base: Array = [] if previous.is_empty() else previous.get("basis",[])
+			if published.get("conflict") is Dictionary:
+				base = base.filter(func(id): return id in published.basis).filter(func(id):
+					return not id in published.conflict.get("spaceBasis",[]))
+			if JSON.stringify(candidate) != JSON.stringify(published.get("value")):
+				if not queue_change({"configuration":candidate,"basis":base}): continue
+			else:
+				base = published.get("basis",[])
+			known[field] = {"value":candidate,"basis":base}
+			updated = true
+		elif published.get("value") is Dictionary and not published.get("conflict") is Dictionary:
+			var value: Dictionary = published.value
+			var new_basis: Array = published.get("basis",[])
+			var different := JSON.stringify(candidate) != JSON.stringify(value)
+			if different and not Configuration.apply(field,value): continue
+			known[field] = {"value":value,"basis":new_basis}
+			updated = updated or different or previous.get("basis",[]) != new_basis
+			if different: configuration_applied.emit(field)
+	if updated:
+		local.set_value("configuration_snapshot",account,known)
+		local.save(CONFIG)
+
+func can_share_ride(id: String) -> bool:
+	if did().is_empty() or uploads == null: return false
+	var store = uploads.store
+	return (Ride.eligible(store.load_activity(id)) and FileAccess.file_exists(store.path(id,"fit"))
+		and FileAccess.file_exists(store.path(id,"samples")))
+
+func ride_share_state(id: String) -> String:
+	if did().is_empty(): return ""
+	var key := Ride.ride_id(id)
+	if FileAccess.file_exists(_received().path_join(key).path_join("ride.json")): return "SYNC_MEASURED_SHARED"
+	var pending: Array = local.get_value("outbox",did(),[])
+	if pending.any(func(row): return row.get("rideId") == key): return "SYNC_MEASURED_QUEUED"
+	var acknowledged: Dictionary = local.get_value("submitted_rides",did(),{})
+	return "SYNC_MEASURED_QUEUED" if acknowledged.has(id) else ""
+
+func _omnium_candidates() -> Array:
+	var state := OmniumStore.new().load_state()
+	var options: Array = state.archive.duplicate()
+	if not state.active.is_empty(): options.append(state.active)
+	return options
+
+func _omnium_manifest(tournament: Dictionary, selected: Dictionary = {}) -> Dictionary:
+	var shared := {}
+	var submitted: Dictionary = local.get_value("submitted_rides",did(),{})
+	for local_id in submitted:
+		var candidate: Dictionary = submitted[local_id]
+		if candidate.get("omnium") == str(tournament.id) and not str(candidate.get("attempt","")).is_empty():
+			shared[candidate.attempt] = Ride.ride_id(local_id)
+	if not selected.is_empty() and not str(selected.get("attempt_id","")).is_empty():
+		shared[str(selected.attempt_id)] = Ride.ride_id(str(selected.id))
+	return Ride.omnium_snapshot(tournament,shared)
+
+func queue_ride(id: String) -> bool:
+	if not can_share_ride(id): return false
+	if not ride_share_state(id).is_empty(): return true
+	var store = uploads.store
+	var entry: Dictionary = store.load_activity(id)
+	var ride := Ride.encode(entry)
+	var manifest := {"ride":ride}
+	var omnium := str(entry.get("omnium_id",""))
+	if not omnium.is_empty():
+		for candidate in _omnium_candidates():
+			if str(candidate.id) == omnium and not candidate.results.is_empty():
+				manifest.omnium = _omnium_manifest(candidate,entry)
+				break
+	var request := _operation_id()
+	var directory := _stage(request)
+	for extension in ["fit","samples"]:
+		var source: String = store.path(id,extension)
+		var file := FileAccess.open(source,FileAccess.READ)
+		if file == null or file.get_length() > 52428800: return false
+		file.close()
+		if DirAccess.copy_absolute(source,directory.path_join("track."+extension)) != OK: return false
+	if not store._write_payload(directory.path_join("ride.json"),JSON.stringify(manifest).to_utf8_buffer()): return false
+	var queued := queue_change({"id":request,"rideId":ride.id,"localId":id,"omniumId":omnium,
+		"attemptId":str(entry.get("attempt_id",""))})
+	if queued: changed.emit()
+	return queued
+
+func _stage(request: String) -> String:
+	var directory := "user://atproto-sync/staging".path_join(did().sha256_text()).path_join(request)
+	DirAccess.make_dir_recursive_absolute(directory)
+	return directory
+
+func _received() -> String:
+	return "user://atproto-sync/received".path_join(did().sha256_text())
+
+func follow_omnium(tournament: Dictionary) -> bool:
+	if did().is_empty() or not tournament.get("attempt",{}).is_empty(): return false
+	var id := str(tournament.id)
+	var followed: Dictionary = local.get_value("omniums",did(),{})
+	followed[id] = ""
+	local.set_value("omniums",did(),followed)
+	return _queue_omnium(tournament,followed,true)
+
+func _queue_omnium(tournament: Dictionary, followed: Dictionary, manual: bool = false) -> bool:
+	var manifest := _omnium_manifest(tournament)
+	var content := JSON.stringify(manifest)
+	var digest := content.sha256_text()
+	var id := str(tournament.id)
+	if followed.get(id) == digest: return true
+	var request := _operation_id()
+	var filename := _stage(request).path_join("omnium.json")
+	if not uploads.store._write_payload(filename, content.to_utf8_buffer()): return false
+	if not queue_change({"id":request,"omnium":true,"manual":manual}): return false
+	followed[id] = digest
+	local.set_value("omniums",did(),followed)
+	return local.save(CONFIG) == OK
+
+func synced_omniums() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	if did().is_empty(): return results
+	var folder := _received().path_join("omnium")
+	var directory := DirAccess.open(folder)
+	if directory == null: return results
+	for filename in directory.get_files():
+		if not filename.ends_with(".json"): continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(filename)))
+		if data is Dictionary and data.get("standings") is Array:
+			for standing in data.standings:
+				if standing is Dictionary:
+					results.append({"snapshot":standing,"branches":data.standings.size()})
+	return results
+
+func _sync_followed_omniums() -> void:
+	var followed: Dictionary = local.get_value("omniums",did(),{})
+	if followed.is_empty(): return
+	for tournament in _omnium_candidates():
+		if followed.has(str(tournament.id)) and tournament.get("attempt",{}).is_empty():
+			_queue_omnium(tournament,followed)
+
+func _finish_outbox(payload: Dictionary, account: String) -> void:
+	var latest: Array = local.get_value("outbox",account,[])
+	if latest.is_empty() or latest[0].id != payload.id: return
+	if payload.has("rideId"):
+		var submitted: Dictionary = local.get_value("submitted_rides",account,{})
+		submitted[str(payload.localId)] = {"omnium":payload.get("omniumId",""),"attempt":payload.get("attemptId","")}
+		local.set_value("submitted_rides",account,submitted)
+	latest.pop_front()
+	local.set_value("outbox",account,latest)
+	if local.save(CONFIG) != OK: return
+	var directory := "user://atproto-sync/staging".path_join(account.sha256_text()).path_join(str(payload.id))
+	for name in ["track.fit","track.samples","ride.json","omnium.json"]:
+		var filename := directory.path_join(name)
+		if FileAccess.file_exists(filename): DirAccess.remove_absolute(filename)
+	if DirAccess.dir_exists_absolute(directory): DirAccess.remove_absolute(directory)
+
+func _import_measured() -> void:
+	var folder := _received()
+	var directory := DirAccess.open(folder)
+	if directory == null: return
+	var store = uploads.store
+	var receipts := directory.get_directories()
+	var pending := []
+	for id in receipts:
+		if seen_imports.has(id) or not id.begins_with("v-") or id.length() != 66: continue
+		pending.append(id)
+	if pending.is_empty(): return
+	var existing := {}
+	for entry in store.all():
+		if not entry.get("synced_activity",false): existing[Ride.ride_id(str(entry.id))] = true
+	for id in pending:
+		if existing.has(id):
+			seen_imports[id] = true
+			continue
+		var source := folder.path_join(id)
+		var filename := source.path_join("ride.json")
+		if not FileAccess.file_exists(filename): continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename))
+		if not data is Dictionary or data.get("id") != id or not Ride.KINDS.values().has(data.get("kind")): continue
+		var entry := Ride.decode(data)
+		if store.load_activity(entry.id).is_empty():
+			var fit: String = store.path(entry.id,"fit")
+			if DirAccess.make_dir_recursive_absolute(fit.get_base_dir()) != OK: continue
+			if DirAccess.copy_absolute(source.path_join("track.fit"),fit) != OK: continue
+			if DirAccess.copy_absolute(source.path_join("track.samples"),store.path(entry.id,"samples")) != OK: continue
+			if not store.save(entry): continue
+			uploads.changed.emit(entry.id)
+		seen_imports[id] = true
 
 func _poll() -> void:
 	polling = true
@@ -190,21 +419,36 @@ func _poll() -> void:
 			_select_activity_account()
 		if not gameplay and not current.is_empty():
 			var pending: Array = local.get_value("outbox", current, [])
+			_sync_configuration(current,pending)
+			_sync_followed_omniums()
+			pending = local.get_value("outbox", current, [])
 			if not pending.is_empty():
 				var payload: Dictionary = pending[0].duplicate()
 				payload.did = current
 				var result := await _request("/change", payload)
 				if result.get("accepted", false):
-					var latest: Array = local.get_value("outbox", current, [])
-					if not latest.is_empty() and latest[0].id == payload.id:
-						latest.pop_front()
-						local.set_value("outbox", current, latest)
-						local.save(CONFIG)
+					activity_error = ""
+					_finish_outbox(payload,current)
 					wait_until = 0
+				elif result.get("error") in ["InvalidStage","InvalidConfiguration","RecordCollision"]:
+					activity_error = str(result.error)
+					# Keep the rejected payload for diagnosis without blocking the rest of the outbox.
+					if payload.has("configuration"):
+						var blocked: Dictionary = local.get_value("configuration_rejected",current,{})
+						blocked[payload.configuration["$type"]] = payload.configuration
+						local.set_value("configuration_rejected",current,blocked)
+					var rejected: Array = local.get_value("rejected",current,[])
+					rejected.append(payload)
+					local.set_value("rejected",current,rejected)
+					pending = local.get_value("outbox",current,[])
+					if not pending.is_empty() and pending[0].id == payload.id: pending.pop_front()
+					local.set_value("outbox",current,pending)
+					local.save(CONFIG)
 			else:
 				_apply_language(str(status.get("language", "")))
 			var activity := str(status.get("activity", ""))
 			if current == did() and not gameplay:
+				_import_measured()
 				if activity == "deleted":
 					_remove_activity()
 				elif activity == "ready" and uploads.store.load_activity(_activity_id()).is_empty():

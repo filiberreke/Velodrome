@@ -1288,6 +1288,19 @@ func show_startlist() -> void:
 	set_breadcrumb("MENU_01_RACE_SETTINGS_02_START_LIST")
 	startlist_page.begin()
 
+func apply_synced_configuration(field: String) -> void:
+	if field == "settings:racePreferences":
+		difficulty_preferences = preload("res://atproto_configuration.gd").load_file("race_difficulty.cfg")
+		var ai := float(difficulty_preferences.get_value("race","ai",80.0))
+		difficulty_slider.set_value_no_signal(ai)
+		keirin_derny.set_value_no_signal(float(difficulty_preferences.get_value("race","derny",80.0)))
+		difficulty_label.text = tr("RACE_AI_STRENGTH") % int(ai)
+		difficulty_changed.emit(ai)
+		select_venue(str(difficulty_preferences.get_value("race","venue_id","velodrome")))
+	elif field == "settings:madisonProgress":
+		madison_page.progress.load_progress()
+		madison_page._refresh()
+
 func _save_difficulty(key: String, value: Variant) -> void:
 	difficulty_preferences.set_value("race", key, value)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(difficulty_preferences_path.get_base_dir()))

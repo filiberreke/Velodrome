@@ -1,9 +1,12 @@
 import { Client, parseCid, isLegacyBlobRef, lexToJson, type DidString, type LexMap } from '@atproto/lex'
 import { lexicons, personalspace, SpaceClient, SpaceManager } from '@atproto/lex-space'
+import path from 'node:path'
+import { existsSync } from 'node:fs'
+import { activityFileId, publishLocal, scopedDirectory } from './activity.js'
 import { isDeepStrictEqual } from 'node:util'
 import { main as definition } from './generated/be/wielerpraat/velodrome/temp/space/personal.js'
 import { file, ride, tomb, op, fixtureRide, files, fileKinds, tombstoneId,
-  validateOperation, type Operation, type FileKind } from './model.js'
+  validateOperation, validMeasuredRide, maxBlobSize, hash, type Operation, type FileKind } from './model.js'
 import type { Store } from './store.js'
 
 const sameRecord = (left: LexMap, right: LexMap) => isDeepStrictEqual(lexToJson(left), lexToJson(right))
@@ -69,11 +72,24 @@ export class PersonalSpace {
       operations, deleted)
   }
 
-  async push(operation: Operation, deleted: boolean, signal: AbortSignal): Promise<void> {
+  async push(operation: Operation, deleted: boolean, signal: AbortSignal, store?: Store): Promise<void> {
     const { change } = operation
-    if (change.$type === op.completedRide.$type && !deleted) {
-      await this.createImmutable(ride.main.$type, fixtureRide, fixtureRide.id, signal)
-      for (const kind of fileKinds) await this.ensureFile(kind, signal)
+    if (change.$type === op.completedRide.$type) {
+      if (change.rideId === fixtureRide.id) {
+        if (!deleted) {
+          await this.createImmutable(ride.main.$type, fixtureRide, fixtureRide.id, signal)
+          for (const kind of fileKinds) await this.ensureFile(kind, signal)
+        }
+      } else {
+        const job = store?.rideUpload(this.did, change.rideId)
+        if (!job) throw new Error('MissingFile')
+        const record = validMeasuredRide(job.record, change.rideId)
+        for (const kind of fileKinds) {
+          await this.ensureMeasuredFile(kind, change[kind === 'fit' ? 'fitId' : 'samplesId'],
+            record, job[kind], signal)
+        }
+        await this.createImmutable(ride.main.$type, record, record.id, signal)
+      }
     }
     if (change.$type === op.deletedRide.$type) {
       const current = await this.read(tomb.main.$type, tombstoneId, signal)
@@ -85,6 +101,95 @@ export class PersonalSpace {
       }, current)
     }
     await this.createImmutable(op.main.$type, operation, operation.id, signal)
+  }
+
+  async receive(store: Store, root: string, signal: AbortSignal): Promise<void> {
+    const directory = scopedDirectory(root, 'received', this.did)
+    const omniums = new Map<string, op.OmniumProgress[]>()
+    for (const operation of store.published(this.did)) {
+      signal.throwIfAborted()
+      const change = operation.change
+      if (change.$type === op.omniumProgress.$type) {
+        const snapshots = omniums.get(change.id) ?? []
+        snapshots.push(change)
+        omniums.set(change.id, snapshots)
+      }
+      if (change.$type !== op.completedRide.$type) continue
+      const target = path.join(directory, change.rideId)
+      if (existsSync(path.join(target, 'ride.json'))) continue
+      const record = await this.read(ride.main.$type, change.rideId, signal)
+      const metadata = validMeasuredRide(record, change.rideId)
+      const own = store.rideUpload(this.did, change.rideId)
+      for (const kind of fileKinds) {
+        const id = change[kind === 'fit' ? 'fitId' : 'samplesId']
+        const bytes = own?.[kind] ?? await this.fetchMeasuredFile(kind, id, change.rideId, signal)
+        await publishLocal(target, 'track.' + kind, bytes)
+      }
+      await publishLocal(target, 'ride.json', JSON.stringify(lexToJson(metadata)))
+    }
+    for (const [id, snapshots] of omniums) {
+      snapshots.sort((a, b) => b.stages.length - a.stages.length || Number(b.status !== 'active') - Number(a.status !== 'active'))
+      const unique = snapshots.filter((value, i) => snapshots.findIndex(other => sameRecord(value, other)) === i)
+      await publishLocal(path.join(directory, 'omnium'), id + '.json', JSON.stringify({
+        standings: unique.map(snapshot => lexToJson(snapshot)),
+      }))
+    }
+  }
+
+  private measuredFile(kind: FileKind, id: string, rideId: string, value: LexMap | null) {
+    if (!value) throw new Error('MissingFile')
+    const record = file.main.parse(value)
+    const blob = record.file.blob
+    if (record.id !== id || record.rideId !== rideId ||
+        record.file.$type !== (kind === 'fit' ? file.fit.$type : file.samples.$type) ||
+        isLegacyBlobRef(blob) || blob.size <= 0 || blob.size > maxBlobSize) throw new Error('BlobIntegrity')
+    return blob
+  }
+
+  private matchBytes(bytes: Uint8Array, blob: ReturnType<PersonalSpace['measuredFile']>,
+    kind: FileKind, id: string, rideId: string) {
+    if (bytes.length !== blob.size || activityFileId(rideId, kind, bytes) !== id ||
+        !Buffer.from(blob.ref.bytes).equals(Buffer.from('01551220' + hash(bytes), 'hex'))) {
+      throw new Error('BlobIntegrity')
+    }
+  }
+
+  private async ensureMeasuredFile(kind: FileKind, id: string, metadata: ride.Main,
+    bytes: Uint8Array, signal: AbortSignal) {
+    const matches = (existing: LexMap) => {
+      this.matchBytes(bytes, this.measuredFile(kind, id, metadata.id, existing), kind, id, metadata.id)
+      return true
+    }
+    const existing = await this.read(file.main.$type, id, signal)
+    if (existing) { matches(existing); return }
+    const { body: { blob } } = await this.client.uploadBlob(bytes, { encoding: 'application/octet-stream', signal })
+    const record = file.main.$build({ id, rideId: metadata.id, createdAt: metadata.updatedAt,
+      file: kind === 'fit' ? file.fit.$build({ blob }) : file.samples.$build({ blob, formatVersion: 1 }) })
+    matches(record)
+    await this.createImmutable(file.main.$type, record, id, signal, matches, null)
+  }
+
+  private async fetchMeasuredFile(kind: FileKind, id: string, rideId: string, signal: AbortSignal) {
+    const fileRecord = await this.read(file.main.$type, id, signal)
+    const blob = this.measuredFile(kind, id, rideId, fileRecord)
+    await using response = await this.client.xrpcStream(lexicons.com.atproto.space.getBlob.main, {
+      params: { space: this.manager.uri, repo: this.did, cid: blob.ref.toString() }, signal,
+    })
+    const reader = response.body.getReader()
+    const bytes = Buffer.alloc(blob.size)
+    let offset = 0
+    try {
+      while (true) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        if (offset + chunk.value.length > bytes.length) throw new Error('BlobIntegrity')
+        bytes.set(chunk.value, offset)
+        offset += chunk.value.length
+      }
+    } finally { await reader.cancel() }
+    if (offset !== bytes.length) throw new Error('BlobIntegrity')
+    this.matchBytes(bytes, blob, kind, id, rideId)
+    return bytes
   }
 
   async download(store: Store, signal: AbortSignal): Promise<void> {

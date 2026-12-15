@@ -1,0 +1,118 @@
+extends RefCounted
+
+const Paths := preload("res://config_paths.gd")
+const PREFIX := "be.wielerpraat.velodrome.temp.sync.operation#"
+const RIDER := "rider_profile.cfg"
+const DISPLAY := "display_settings.cfg"
+const APPEARANCE := "player_appearance.cfg"
+const RACE := "race_difficulty.cfg"
+const OPPONENT := "opponent_selection.cfg"
+const MADISON := "madison_progress.cfg"
+
+static func load_file(filename: String) -> ConfigFile:
+	var cfg := ConfigFile.new()
+	Paths.load_user(cfg, filename)
+	return cfg
+
+static func _text(value: Variant, fallback: String, max_bytes: int = 256) -> String:
+	var safe := preload("res://atproto_ride.gd").safe_text(value, max_bytes)
+	return fallback if safe.is_empty() else safe
+
+static func _int(cfg: ConfigFile, section: String, key: String, fallback: int, low: int, high: int, scale: float = 1.0) -> int:
+	var value: Variant = cfg.get_value(section,key,float(fallback)/scale)
+	return clampi(roundi(float(value) * scale),low,high) if (value is int or value is float) and is_finite(float(value)) else fallback
+
+static func _pursuit_side(cfg: ConfigFile, section: String) -> Dictionary:
+	return {
+		"opponent":"replay" if int(cfg.get_value(section,"kind",0)) == 1 else "ai",
+		"aiStrengthPermille":_int(cfg,section,"ai_percent",800,400,1200,10.0),
+		"replayStrengthPermille":_int(cfg,section,"replay_percent",800,400,1200,10.0),
+		"aiRiderId":_text(cfg.get_value(section,"ai_id",""),"",128),
+	}
+
+static func snapshot() -> Dictionary:
+	var rider := load_file(RIDER)
+	var physiology := {
+		"weightGrams":_int(rider,"rider","weight_kg",75000,35000,180000,1000.0),
+		"ftpMilliwatts":_int(rider,"rider","ftp_w",200000,20000,1000000,1000.0),
+		"maxHeartRateBpm":_int(rider,"rider","hr_max_bpm",0,0,250),
+		"ftpSource":str(rider.get_value("rider","ftp_source","")),
+	}
+	if physiology.ftpSource not in ["manual","ramp_test","twenty_minute_test"]: physiology.ftpSource = ""
+	var changed := int(rider.get_value("rider","ftp_updated_at",0))
+	if changed > 0: physiology.ftpUpdatedAt = preload("res://atproto_ride.gd").date(changed)
+	var appearance := load_file(APPEARANCE)
+	var visor := str(appearance.get_value("appearance","visor","configured"))
+	var race := load_file(RACE)
+	var pursuit := load_file(OPPONENT)
+	var progress := load_file(MADISON)
+	var attempts := _int(progress,"progress","last_attempts",0,0,20)
+	var groups := {
+		"riderProfile":{"displayName":_text(str(rider.get_value("rider","name","JIJ")).strip_edges(),"JIJ")},
+		"riderPhysiology":physiology,
+		"riderAppearance":{"outfitId":_text(appearance.get_value("appearance","suit","configured"),"configured",96),
+			"helmetId":_text(appearance.get_value("appearance","helmet","configured"),"configured",96),
+			"visorId":visor if visor in ["configured","donker","doorzichtig"] else "configured"},
+		"presentation":{"alwaysShowIntro":bool(load_file(DISPLAY).get_value("presentation","always_show_intro",false))},
+		"racePreferences":{"aiDifficultyPermille":_int(race,"race","ai",800,400,1200,10.0),
+			"keirinDernyPermille":_int(race,"race","derny",800,400,1200,10.0),
+			"venueId":_text(race.get_value("race","venue_id","velodrome"),"velodrome",96)},
+		"pursuitPreferences":{"individualDistanceMm":_int(pursuit,"individual","distance",0,0,10000000,1000.0),
+			"teamDistanceMm":_int(pursuit,"team","distance",0,0,10000000,1000.0),
+			"teamSize":clampi(int(pursuit.get_value("team","size",0)),3,4) if pursuit.has_section_key("team","size") else 0,
+			"individual":_pursuit_side(pursuit,"individual"),"teamThree":_pursuit_side(pursuit,"team_3"),
+			"teamFour":_pursuit_side(pursuit,"team_4")},
+		"madisonProgress":{"progress":{"advancedUnlocked":bool(progress.get_value("progress","advanced_unlocked",false)),
+			"lastAttempts":attempts,"lastSuccesses":_int(progress,"progress","last_successes",0,0,attempts)}},
+	}
+	var fields := {}
+	for name in groups:
+		groups[name]["$type"] = PREFIX + name
+		fields["settings:" + name] = groups[name]
+	return fields
+
+static func apply(field: String, value: Dictionary) -> bool:
+	var filename := ""
+	var sections := {}
+	match field.trim_prefix("settings:"):
+		"riderProfile":
+			filename = RIDER
+			sections.rider = {"name":value.displayName}
+		"riderPhysiology":
+			filename = RIDER
+			sections.rider = {"weight_kg":float(value.weightGrams)/1000.0,"ftp_w":float(value.ftpMilliwatts)/1000.0,
+				"hr_max_bpm":int(value.maxHeartRateBpm),"ftp_source":value.ftpSource,
+				"ftp_updated_at":preload("res://atproto_ride.gd").unix(value.ftpUpdatedAt) if value.has("ftpUpdatedAt") else null}
+		"riderAppearance":
+			filename = APPEARANCE
+			sections.appearance = {"suit":value.outfitId,"helmet":value.helmetId,"visor":value.visorId}
+		"presentation":
+			filename = DISPLAY
+			sections.presentation = {"always_show_intro":value.alwaysShowIntro}
+		"racePreferences":
+			filename = RACE
+			sections.race = {"ai":float(value.aiDifficultyPermille)/10.0,"derny":float(value.keirinDernyPermille)/10.0,
+				"venue_id":value.venueId}
+		"pursuitPreferences":
+			filename = OPPONENT
+			sections.individual = {"distance":int(float(value.individualDistanceMm)/1000.0) if value.individualDistanceMm > 0 else null}
+			sections.team = {"distance":int(float(value.teamDistanceMm)/1000.0) if value.teamDistanceMm > 0 else null,
+				"size":int(value.teamSize) if value.teamSize > 0 else null}
+			for keys in [["individual","individual"],["teamThree","team_3"],["teamFour","team_4"]]:
+				var side: Dictionary = value[keys[0]]
+				if not sections.has(keys[1]): sections[keys[1]] = {}
+				sections[keys[1]].merge({"kind":1 if side.opponent == "replay" else 0,
+					"ai_percent":float(side.aiStrengthPermille)/10.0,
+					"replay_percent":float(side.replayStrengthPermille)/10.0,"ai_id":side.aiRiderId})
+		"madisonProgress":
+			filename = MADISON
+			sections.progress = {"advanced_unlocked":value.progress.advancedUnlocked,
+				"last_attempts":int(value.progress.lastAttempts),"last_successes":int(value.progress.lastSuccesses)}
+	if filename.is_empty(): return false
+	var cfg := load_file(filename)
+	for section in sections:
+		for key in sections[section]:
+			cfg.set_value(section,key,sections[section][key])
+	var target := Paths.user_path(filename)
+	var temporary := target + ".sync-tmp"
+	return cfg.save(temporary) == OK and DirAccess.rename_absolute(temporary,target) == OK

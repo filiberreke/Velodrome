@@ -8,8 +8,9 @@ import { Store } from './store.js'
 import { Auth, forwardCallback } from './auth.js'
 import { desktopVault } from './vault.js'
 import { localServer, body, RequestError } from './ipc.js'
-import { completedRide, deletedRide, fileKinds, fixtureRide, uuid } from './model.js'
+import { completedRide, deletedRide, fileKinds, fixtureRide, uuid, recordId, op } from './model.js'
 import { rpcError } from './space.js'
+import { readStagedRide, readStagedOmnium } from './activity.js'
 import { sync } from './sync.js'
 
 const [command, root, rendezvous] = process.argv.slice(2)
@@ -53,7 +54,7 @@ async function serve(root: string, rendezvous: string) {
     accountError = ''
     progress = (async () => {
       const space = await auth.space(account.did, signal)
-      await sync(store, space, signal, () => { spaceReady = true })
+      await sync(store, space, signal, () => { spaceReady = true }, root)
     })().catch(error => {
       if (controller?.signal.aborted) return
       accountError = classify(error)
@@ -70,6 +71,7 @@ async function serve(root: string, rendezvous: string) {
         account, paused, syncing: !!progress, spaceReady, error: accountError,
         pending: account ? store.pending(account.did).length : 0,
         conflicts: account ? store.conflicts(account.did) : 0,
+        configuration: did ? store.configurationFields(did) : {},
         language: language?.locale ?? null, languageConflict: language?.conflict ?? null,
         localLanguageOnly: language?.localOnly ?? false,
         activity: current?.deleted ? 'deleted' : did && fileKinds.every(kind => store.transfer(did,kind)) ? 'ready' : '',
@@ -131,6 +133,17 @@ async function serve(root: string, rendezvous: string) {
       return
     }
     if (request.url === '/sync' && !paused) { run(true); return }
+    if (request.url === '/configuration-conflict') {
+      if (paused || progress) throw new RequestError(409, 'SyncBusy')
+      if (typeof data.field !== 'string' || !/^settings:[a-zA-Z]+$/.test(data.field) ||
+          typeof data.version !== 'string' || typeof data.id !== 'string' || !uuid.test(data.id) ||
+          !['local', 'share', 'space'].includes(data.choice)) throw new RequestError(400, 'InvalidRequest')
+      if (!store.resolveConfiguration(did, data.field, data.version, data.choice, data.id)) {
+        throw new RequestError(409, 'ConflictChanged')
+      }
+      if (data.choice === 'share') run(true)
+      return { accepted: true }
+    }
     if (request.url === '/language-conflict') {
       if (paused || progress) throw new RequestError(409, 'SyncBusy')
       if (typeof data.version !== 'string' || typeof data.id !== 'string' || !uuid.test(data.id) ||
@@ -146,13 +159,34 @@ async function serve(root: string, rendezvous: string) {
     if (request.url === '/change' && typeof data.id === 'string' && uuid.test(data.id)) {
       if (data.locale === 'en' || data.locale === 'nl') {
         store.stageLanguage(did, data.locale, data.id, data.share === true)
+      } else if (data.configuration) {
+        if (!Array.isArray(data.basis) || data.basis.length > 256 ||
+            !data.basis.every((id: unknown) => typeof id === 'string' && uuid.test(id)) ||
+            new Set(data.basis).size !== data.basis.length) throw new RequestError(400, 'InvalidRequest')
+        const validated = op.configuration.safeParse({ $type: op.configuration.$type, value: data.configuration })
+        if (!validated.success) throw new RequestError(400, 'InvalidConfiguration')
+        store.stageConfiguration(did, validated.value.value, data.basis, data.id)
+      } else if (typeof data.rideId === 'string' && recordId.test(data.rideId)) {
+        try {
+          const staged = readStagedRide(root, did, data.id, data.rideId)
+          store.stageRide(did, staged.job, staged.change, data.id, staged.omnium)
+        } catch (error) {
+          throw new RequestError(400, classify(error, 'InvalidStage'))
+        }
+      } else if (data.omnium === true) {
+        try {
+          store.stageOmnium(did, readStagedOmnium(root, did, data.id), data.id)
+        } catch (error) {
+          throw new RequestError(400, classify(error, 'InvalidStage'))
+        }
       } else if (data.activity === 'create') {
         store.append(did, completedRide, data.id)
       } else if (data.activity === 'delete') {
         store.append(did, deletedRide, data.id)
       } else throw new RequestError(400, 'InvalidRequest')
-      if (progress) void progress.then(() => run())
-      else run()
+      const manual = typeof data.rideId === 'string' || (data.omnium === true && data.manual === true)
+      if (progress) void progress.then(() => run(manual))
+      else run(manual)
       return { accepted: true }
     }
     throw new RequestError(400, 'InvalidRequest')

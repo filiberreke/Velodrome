@@ -1,13 +1,15 @@
-import { currentDatetimeString } from '@atproto/lex'
+import { currentDatetimeString, lexToJson } from '@atproto/lex'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { group, hash, op, validateOperation, type Change, type Operation, type FileKind } from './model.js'
+import { group, hash, op, validateOperation, type Change, type Operation, type FileKind, type ride } from './model.js'
 
 type Head = { rev: string, state: Uint8Array }
 type Group = ReturnType<typeof group>
 type Account = { did: string, handle: string, auto: number, lastSync?: string }
 type Row = { body: string }
+type Configuration = Extract<Change, { $type: typeof op.configuration.$type }>['value']
+type RideEntries = { record: ride.Main, fit: Uint8Array, samples: Uint8Array }
 type Projection = { language: Operation[], ride: Operation[], deleted: boolean }
 type Language = 'en' | 'nl'
 export type LanguageChoice = 'local' | 'share' | 'space'
@@ -41,6 +43,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS cursors (did TEXT PRIMARY KEY, rev TEXT, state BLOB);
       CREATE TABLE IF NOT EXISTS ids (did TEXT, collection TEXT, key TEXT, cid TEXT,
         PRIMARY KEY(did,collection,key));
+      CREATE TABLE IF NOT EXISTS ride_uploads (did TEXT, id TEXT, record TEXT NOT NULL,
+        fit BLOB NOT NULL, samples BLOB NOT NULL, PRIMARY KEY(did,id));
       CREATE TABLE IF NOT EXISTS transfers (did TEXT, kind TEXT, cid TEXT, bytes BLOB NOT NULL,
         PRIMARY KEY(did,kind));
     `)
@@ -156,6 +160,121 @@ export class Store {
     })
   }
 
+  configuration(did: string, field: string) {
+    const heads = this.heads(did, field)
+    const basis = heads.map(row => row.id).sort()
+    const valueOf = (row?: Operation) => row?.change.$type === op.configuration.$type ? row.change.value : null
+    const override = this.setting(did + ':' + field + ':local')
+    if (override) return { value: JSON.parse(override) as Configuration, localOnly: true, basis }
+    const local = heads.find(row => row.installation === this.installation)
+    const winner = heads.find(row => row.id !== local?.id &&
+      !isDeepStrictEqual(valueOf(row), valueOf(local)))
+    const version = hash(basis.join(','))
+    const accepted = this.setting(did + ':' + field + ':accepted') === version
+    const conflict = local && winner && !accepted ?
+      { version, local: valueOf(local), space: valueOf(winner),
+        spaceBasis: heads.filter(row => row.installation !== this.installation).map(row => row.id) } : null
+    return { value: valueOf(accepted ? winner ?? heads[0] : local ?? heads[0]), basis, conflict, localOnly: false }
+  }
+
+  configurationFields(did: string) {
+    const rows = this.db.prepare("SELECT DISTINCT field FROM heads WHERE did=? AND field LIKE 'settings:%'")
+      .all(did) as {field: string}[]
+    return Object.fromEntries(rows.map(({ field }) => [field, this.configuration(did, field)]))
+  }
+
+  stageConfiguration(did: string, value: Configuration, basis: string[], id: string): void {
+    this.transaction(() => {
+      const change = op.configuration.$build({ value })
+      const field = group(change)
+      const state = this.configuration(did, field)
+      if (state.localOnly) {
+        this.set(did + ':' + field + ':local', JSON.stringify(value))
+        return
+      }
+      if (!state.conflict && isDeepStrictEqual(state.value, value)) return
+      const query = this.db.prepare('SELECT body FROM operations WHERE did=? AND id=? AND pending>=0')
+      const parents = basis.flatMap(key => {
+        const row = query.get(did, key) as Row | undefined
+        if (!row) return []
+        const parent = JSON.parse(row.body) as Operation
+        return group(parent.change) === field ? [parent] : []
+      })
+      this.appendChange(did, change, id, parents)
+    })
+  }
+
+  resolveConfiguration(did: string, field: string, version: string, choice: LanguageChoice, id: string) {
+    return this.transaction(() => {
+      const conflict = this.configuration(did, field).conflict
+      if (!conflict?.local || conflict.version !== version) return false
+      if (choice === 'share') {
+        this.appendChange(did, op.configuration.$build({ value: conflict.local }), id)
+        return true
+      }
+      for (const row of this.pending(did)) {
+        if (group(row.change) === field) this.db.prepare('UPDATE operations SET pending=-1 WHERE did=? AND id=?').run(did, row.id)
+      }
+      this.rebuild(did)
+      const key = did + ':' + field
+      this.set(key + ':backup', JSON.stringify(conflict.local))
+      if (choice === 'local') this.set(key + ':local', JSON.stringify(conflict.local))
+      else this.set(key + ':accepted', hash(this.heads(did, field).map(row => row.id).sort().join(',')))
+      return true
+    })
+  }
+
+  stageRide(did: string, job: RideEntries, change: Change, id: string, omnium?: Change): void {
+    this.transaction(() => {
+      const previous = this.rideUpload(did, job.record.id)
+      if (previous && (!isDeepStrictEqual(previous.record, job.record) ||
+          hash(previous.fit) !== hash(job.fit) || hash(previous.samples) !== hash(job.samples))) {
+        throw new Error('RecordCollision')
+      }
+      if (!previous) this.db.prepare('INSERT INTO ride_uploads VALUES (?,?,?,?,?)')
+        .run(did, job.record.id, JSON.stringify(lexToJson(job.record)), job.fit, job.samples)
+      this.appendChange(did, change, id)
+      if (omnium?.$type === op.omniumProgress.$type) this.appendOmnium(did, omnium, randomUUID())
+    })
+  }
+
+  stageOmnium(did: string, change: Extract<Change, { $type: typeof op.omniumProgress.$type }>, requestId: string): void {
+    this.transaction(() => this.appendOmnium(did, change, requestId))
+  }
+
+  private appendOmnium(did: string, change: Extract<Change, { $type: typeof op.omniumProgress.$type }>, requestId: string) {
+    const heads = this.heads(did, group(change))
+    if (heads.some(row => isDeepStrictEqual(row.change, change))) return
+    const parents = heads.filter(row => {
+      if (row.change.$type !== op.omniumProgress.$type) return false
+      const previous = row.change
+      const extendsStages = previous.stages.every((stage, i) => stage.attemptId === change.stages[i]?.attemptId &&
+        (!stage.rideId || stage.rideId === change.stages[i]?.rideId))
+      return extendsStages && (previous.status === 'active' ||
+        previous.status === change.status && previous.stages.length === change.stages.length)
+    })
+    if (!parents.length && heads.some(row => {
+      if (row.change.$type !== op.omniumProgress.$type) return false
+      const previous = row.change
+      return change.status === 'active' && (previous.status !== 'active' || previous.stages.length > change.stages.length) &&
+        change.stages.every((stage, i) => stage.attemptId === previous.stages[i]?.attemptId &&
+          (!stage.rideId || stage.rideId === previous.stages[i]?.rideId))
+    })) return
+    this.appendChange(did, change, requestId, parents)
+  }
+
+  rideUpload(did: string, id: string): RideEntries | undefined {
+    const item = this.db.prepare('SELECT record,fit,samples FROM ride_uploads WHERE did=? AND id=?')
+      .get(did, id) as {record: string, fit: Uint8Array, samples: Uint8Array} | undefined
+    return item && { ...item, record: JSON.parse(item.record) as ride.Main }
+  }
+
+  published(did: string): Operation[] {
+    return (this.db.prepare(`SELECT o.body FROM heads h JOIN operations o ON h.did=o.did AND h.id=o.id
+      WHERE h.did=? AND (h.field LIKE 'ride:%' OR h.field LIKE 'omnium:%') AND o.pending=0
+      ORDER BY o.lamport DESC, o.id DESC`).all(did) as Row[]).map(row => JSON.parse(row.body) as Operation)
+  }
+
   append(did: string, change: Change, requestId: string): void {
     this.transaction(() => this.appendChange(did, change, requestId))
   }
@@ -202,7 +321,7 @@ export class Store {
       .all(did) as Row[]).map(row => JSON.parse(row.body) as Operation)
     const byId = new Map(operations.map(row => [row.id, row]))
     const integrated = new Set<string>()
-    const heads = { language: new Map<string, Operation>(), ride: new Map<string, Operation>() }
+    const heads = new Map<string, Map<string, Operation>>()
     for (const row of operations) {
       const field = group(row.change)
       for (const id of row.parents) {
@@ -213,16 +332,18 @@ export class Store {
       }
       if (row.parents.some(id => !integrated.has(id))) continue
       integrated.add(row.id)
+      const fieldHeads = heads.get(field) ?? new Map<string, Operation>()
+      heads.set(field, fieldHeads)
       for (const id of row.parents) {
         // Keep tombstones terminal even when a client later cites one as a parent.
-        if (byId.get(id)?.change.$type !== op.deletedRide.$type) heads[field].delete(id)
+        if (byId.get(id)?.change.$type !== op.deletedRide.$type) fieldHeads.delete(id)
       }
-      heads[field].set(row.id, row)
+      fieldHeads.set(row.id, row)
     }
     this.db.prepare('DELETE FROM heads WHERE did=?').run(did)
     this.db.prepare('DELETE FROM conflicts WHERE did=?').run(did)
-    for (const field of ['language', 'ride'] as const) {
-      const candidates = [...heads[field].values()]
+    for (const [field, fieldHeads] of heads) {
+      const candidates = [...fieldHeads.values()]
       for (const row of candidates) this.db.prepare('INSERT INTO heads VALUES (?,?,?)').run(did, field, row.id)
       if (new Set(candidates.map(row => JSON.stringify(row.change))).size > 1) {
         this.db.prepare('INSERT INTO conflicts VALUES (?,?,?)').run(did, field, JSON.stringify(candidates))

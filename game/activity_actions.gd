@@ -6,6 +6,8 @@ var status: Label
 var upload: Button
 var export: Button
 var view: Button
+var share: Button
+var sync_client: Node
 
 func _ready() -> void:
 	uploads = get_node("/root/ActivityUploads")
@@ -22,6 +24,13 @@ func _ready() -> void:
 	view.pressed.connect(func():
 		var entry: Dictionary = uploads.store.load_activity(activity_id)
 		if not str(entry.get("activity_id", "")).is_empty(): OS.shell_open("https://www.strava.com/activities/" + str(entry.activity_id)))
+	sync_client = get_node("/root/AccountSync")
+	share = Button.new()
+	add_child(share)
+	share.pressed.connect(func():
+		if not sync_client.queue_ride(activity_id): status.text = tr("SYNC_MEASURED_FAILED")
+		_refresh_share())
+	sync_client.changed.connect(_refresh_share)
 	uploads.changed.connect(_changed)
 	_refresh()
 
@@ -29,6 +38,7 @@ func _changed(id: String) -> void:
 	if id == activity_id: _refresh()
 
 func _refresh() -> void:
+	_refresh_share()
 	var entry: Dictionary = uploads.store.load_activity(activity_id)
 	var available := not entry.is_empty() and FileAccess.file_exists(uploads.store.path(activity_id, "fit"))
 	export.visible = available
@@ -40,6 +50,12 @@ func _refresh() -> void:
 	if entry.get("status") == "unavailable" and upload.visible:
 		status.text = tr("ACTIVITY_PENDING"); return
 	status.text = tr("ACTIVITY_" + str(entry.get("status", "pending")).to_upper()) if available or view.visible else tr("ACTIVITY_UNAVAILABLE") if entry.get("status") == "unavailable" else tr("ACTIVITY_NO_DATA")
+
+func _refresh_share() -> void:
+	share.visible = sync_client.can_share_ride(activity_id)
+	var state: String = sync_client.ride_share_state(activity_id) if share.visible else ""
+	share.text = state if not state.is_empty() else "SYNC_MEASURED_SEND"
+	share.disabled = not state.is_empty()
 
 func _export() -> void:
 	var dialog := FileDialog.new()

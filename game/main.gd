@@ -713,6 +713,7 @@ func _ready() -> void:
 	add_child(ride_navigation)
 	add_child(preferences)
 	setup_panel.account_sync_requested.connect(preferences.open_sync_page)
+	get_node("/root/AccountSync").configuration_applied.connect(setup_panel.apply_synced_configuration)
 	broadcast_intro = preload("res://broadcast_intro.gd").new()
 	broadcast_intro.setup(self)
 	exit_menu = preload("res://exit_menu.gd").new()

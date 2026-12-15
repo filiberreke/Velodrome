@@ -1,20 +1,23 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { Client } from '@atproto/lex'
 import { PersonalSpace } from '../dist/space.js'
 import { sync } from '../dist/sync.js'
 import { Store } from '../dist/store.js'
-import { completedRide, deletedRide, files, fileKinds, fixtureRide, ride } from '../dist/model.js'
+import { readStagedRide, scopedDirectory } from '../dist/activity.js'
+import { completedRide, deletedRide, files, fileKinds, fixtureRide, ride, op, derive } from '../dist/model.js'
 
 const devEnvRoot = process.argv[2]
 assert.ok(devEnvRoot, 'Pass the directory where @atproto/dev-env was installed')
 const resolve = createRequire(path.join(path.resolve(devEnvRoot), 'package.json')).resolve
 const { TestNetworkNoAppView } = await import(pathToFileURL(resolve('@atproto/dev-env')))
 await using net = await TestNetworkNoAppView.create()
-const signal = AbortSignal.timeout(20000)
+const signal = AbortSignal.timeout(45000)
 const call = async (endpoint, { account, params, body } = {}) => {
   const url = new URL('/xrpc/' + endpoint, net.pds.url)
   url.search = new URLSearchParams(params ?? {})
@@ -101,6 +104,57 @@ try {
   assert.ok(secondInstallation.projection(owner.did).deleted)
   for (const kind of fileKinds) assert.equal(secondInstallation.transfer(owner.did, kind), undefined)
   console.log('The deletion marker cleared both downloaded files on the second installation')
+
+  if (process.argv[3]) {
+    const manifest = JSON.parse(await readFile(process.argv[3], 'utf8'))
+    const root = await mkdtemp(path.join(os.tmpdir(), 'velodrome-measured-pds-'))
+    const replicaRoot = await mkdtemp(path.join(os.tmpdir(), 'velodrome-replica-pds-'))
+    try {
+      const job = randomUUID()
+      const stagedPath = path.join(scopedDirectory(root, 'staging', owner.did), job)
+      await mkdir(stagedPath, {recursive:true})
+      await writeFile(path.join(stagedPath, 'ride.json'), JSON.stringify(manifest))
+      for (const kind of fileKinds) await writeFile(path.join(stagedPath, 'track.' + kind), files[kind].bytes)
+      const staged = readStagedRide(root, owner.did, job, manifest.ride.id)
+      store.stageRide(owner.did, staged.job, staged.change, job, staged.omnium)
+      for (const value of Object.values(manifest.configuration)) {
+        const input = op.configuration.parse({ $type:op.configuration.$type, value })
+        store.stageConfiguration(owner.did, input.value, [], randomUUID())
+      }
+      await sync(store, space, signal, undefined, root)
+      await sync(secondInstallation, space, signal, undefined, replicaRoot)
+      const scoped = scopedDirectory(replicaRoot, 'received', owner.did)
+      const copy = JSON.parse(await readFile(path.join(scoped, manifest.ride.id, 'ride.json')))
+      assert.equal(copy.venue.venueId, 'gent')
+      assert.equal(copy.race.performance.rank, 1)
+      assert.equal(copy.race.category.participants, 8)
+      for (const kind of fileKinds) assert.deepEqual(await readFile(path.join(scoped, manifest.ride.id, 'track.' + kind)), files[kind].bytes)
+      const snapshotFilename = path.join(scoped, 'omnium', manifest.omnium.id + '.json')
+      const first = JSON.parse(await readFile(snapshotFilename))
+      assert.deepEqual(first.standings, [manifest.omnium])
+      assert.equal(first.standings[0].stages[0].rideId, copy.id)
+      assert.equal(Object.keys(secondInstallation.configurationFields(owner.did)).length, 7)
+      assert.deepEqual(secondInstallation.configurationFields(owner.did)['settings:riderPhysiology'].value,
+        manifest.configuration['settings:riderPhysiology'])
+      const anonymous = await call('com.atproto.repo.getRecord',{params:{ repo: owner.did, collection: ride.main.$type, rkey:copy.id }})
+      assert.equal((await anonymous.json()).error, 'RecordNotFound')
+
+      const next = structuredClone(first.standings[0])
+      next.stages.push({ ...next.stages[0], discipline:'tempo', attemptId:derive('test','tempo'), rideId:undefined })
+      delete next.stages[1].rideId
+      next.lastSeenAt = new Date(Date.parse(next.lastSeenAt) + 60_000).toISOString()
+      const operation = randomUUID()
+      secondInstallation.stageOmnium(owner.did, op.omniumProgress.$build(next), operation)
+      await sync(secondInstallation, space, signal, undefined, replicaRoot)
+      await sync(store, space, signal, undefined, root)
+      const inFirst = JSON.parse(await readFile(path.join(scopedDirectory(root, 'received', owner.did), 'omnium', manifest.omnium.id + '.json')))
+      assert.equal(inFirst.standings.length, 1)
+      assert.equal(inFirst.standings[0].stages.length, 2)
+      store.stageRide(owner.did, staged.job, staged.change, job, staged.omnium)
+      assert.equal(store.pending(owner.did).length, 0, 'Replaying a submitted ride must not roll back omnium progress')
+      console.log('Measured race in Gent, both binary files, 7 configuration groups and Omnium progress round-trip between installations')
+    } finally { await rm(root,{force:true,recursive:true}); await rm(replicaRoot,{force:true,recursive:true}) }
+  }
 } finally {
   secondInstallation.db.close()
   store.db.close()

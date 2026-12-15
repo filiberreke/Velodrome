@@ -54,7 +54,9 @@
             "refs": [
               "#language",
               "#completedRide",
-              "#deletedRide"
+              "#deletedRide",
+              "#configuration",
+              "#omniumProgress"
             ]
           },
           "createdAt": {
@@ -118,6 +120,365 @@
           "format": "record-key",
           "minLength": 66,
           "maxLength": 66
+        }
+      }
+    },
+    "configuration": {
+      "type": "object",
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "#riderProfile",
+            "#riderPhysiology",
+            "#riderAppearance",
+            "#presentation",
+            "#racePreferences",
+            "#pursuitPreferences",
+            "#madisonProgress"
+          ]
+        }
+      }
+    },
+    "riderProfile": {
+      "type": "object",
+      "required": [
+        "displayName"
+      ],
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "riderPhysiology": {
+      "type": "object",
+      "required": [
+        "weightGrams",
+        "ftpMilliwatts",
+        "maxHeartRateBpm",
+        "ftpSource"
+      ],
+      "properties": {
+        "weightGrams": {
+          "type": "integer",
+          "minimum": 35000,
+          "maximum": 180000
+        },
+        "ftpMilliwatts": {
+          "type": "integer",
+          "minimum": 20000,
+          "maximum": 1000000
+        },
+        "maxHeartRateBpm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250
+        },
+        "ftpSource": {
+          "type": "string",
+          "enum": [
+            "",
+            "manual",
+            "ramp_test",
+            "twenty_minute_test"
+          ]
+        },
+        "ftpUpdatedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    },
+    "riderAppearance": {
+      "type": "object",
+      "required": [
+        "outfitId",
+        "helmetId",
+        "visorId"
+      ],
+      "properties": {
+        "outfitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "helmetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "visorId": {
+          "type": "string",
+          "enum": [
+            "configured",
+            "donker",
+            "doorzichtig"
+          ]
+        }
+      }
+    },
+    "presentation": {
+      "type": "object",
+      "required": [
+        "alwaysShowIntro"
+      ],
+      "properties": {
+        "alwaysShowIntro": {
+          "type": "boolean"
+        }
+      }
+    },
+    "racePreferences": {
+      "type": "object",
+      "required": [
+        "aiDifficultyPermille",
+        "keirinDernyPermille",
+        "venueId"
+      ],
+      "properties": {
+        "aiDifficultyPermille": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 1200
+        },
+        "keirinDernyPermille": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 1200
+        },
+        "venueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        }
+      }
+    },
+    "pursuitPreferences": {
+      "type": "object",
+      "required": [
+        "individualDistanceMm",
+        "teamDistanceMm",
+        "teamSize",
+        "individual",
+        "teamThree",
+        "teamFour"
+      ],
+      "properties": {
+        "individualDistanceMm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "teamDistanceMm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "teamSize": {
+          "type": "integer",
+          "enum": [
+            0,
+            3,
+            4
+          ]
+        },
+        "individual": {
+          "type": "ref",
+          "ref": "#pursuitSide"
+        },
+        "teamThree": {
+          "type": "ref",
+          "ref": "#pursuitSide"
+        },
+        "teamFour": {
+          "type": "ref",
+          "ref": "#pursuitSide"
+        }
+      }
+    },
+    "pursuitSide": {
+      "type": "object",
+      "required": [
+        "opponent",
+        "aiStrengthPermille",
+        "replayStrengthPermille",
+        "aiRiderId"
+      ],
+      "properties": {
+        "opponent": {
+          "type": "string",
+          "enum": [
+            "ai",
+            "replay"
+          ]
+        },
+        "aiStrengthPermille": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 1200
+        },
+        "replayStrengthPermille": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 1200
+        },
+        "aiRiderId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        }
+      }
+    },
+    "madisonProgress": {
+      "type": "object",
+      "required": [
+        "progress"
+      ],
+      "properties": {
+        "progress": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.game.settings#madisonProgress"
+        }
+      }
+    },
+    "omniumProgress": {
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "format",
+        "strengthPermille",
+        "riders",
+        "stages",
+        "energy",
+        "lastSeenAt",
+        "overall",
+        "originId"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "completed",
+            "stopped",
+            "expired"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "short",
+            "men",
+            "women"
+          ]
+        },
+        "strengthPermille": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 1200
+        },
+        "venue": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.activity.ride#venue"
+        },
+        "riders": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "be.wielerpraat.velodrome.race.omnium#participant"
+          },
+          "minLength": 8,
+          "maxLength": 24
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "be.wielerpraat.velodrome.race.omnium#stageResult"
+          },
+          "minLength": 0,
+          "maxLength": 4
+        },
+        "energy": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "be.wielerpraat.velodrome.race.omnium#energy"
+          },
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "lastFinishedAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "overall": {
+          "type": "array",
+          "maxLength": 24,
+          "items": {
+            "type": "ref",
+            "ref": "#omniumRank"
+          }
+        },
+        "originId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 1,
+          "maxLength": 96
+        }
+      }
+    },
+    "omniumRank": {
+      "type": "object",
+      "required": [
+        "riderId",
+        "rank",
+        "points"
+      ],
+      "properties": {
+        "riderId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "points": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
         }
       }
     }

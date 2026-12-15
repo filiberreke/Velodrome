@@ -164,6 +164,10 @@
           "updatedAt": {
             "type": "string",
             "format": "datetime"
+          },
+          "race": {
+            "type": "ref",
+            "ref": "#raceDetails"
           }
         }
       }
@@ -437,6 +441,29 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 604800000
+        }
+      }
+    },
+    "raceDetails": {
+      "type": "object",
+      "required": [
+        "category",
+        "performance"
+      ],
+      "properties": {
+        "category": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.race.result#category"
+        },
+        "performance": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.race.result#performance"
+        },
+        "attemptId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66
         }
       }
     }

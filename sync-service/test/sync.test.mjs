@@ -206,3 +206,33 @@ test('missing ancestors, illegal causality and reused identities are handled tra
     assert.equal(store.cursor(did).rev, '1')
   } finally { store.db.close(); author.db.close() }
 })
+
+test('portable settings detect concurrent edits from the last observed version', async () => {
+  const local = new Store(':memory:')
+  const remote = new Store(':memory:')
+  try {
+    const field = 'settings:riderPhysiology'
+    const space = new TestSpace()
+    const physiology = watts => op.riderPhysiology.$build({
+      weightGrams: 75500, ftpMilliwatts: watts * 1000, maxHeartRateBpm: 191, ftpSource: 'manual',
+    })
+    local.stageConfiguration(did, physiology(200), [], randomUUID())
+    await sync(local, space, deadline)
+    await sync(remote, space, deadline)
+    const basis = local.configuration(did, field).basis
+    local.stageConfiguration(did, physiology(210), basis, randomUUID())
+    remote.stageConfiguration(did, physiology(220), basis, randomUUID())
+    remote.stageConfiguration(did, op.presentation.$build({ alwaysShowIntro: true }), [], randomUUID())
+    await sync(remote, space, deadline)
+    await sync(local, space, deadline)
+    const conflict = local.configuration(did, field).conflict
+    assert.deepEqual([conflict.local.ftpMilliwatts, conflict.space.ftpMilliwatts], [210000, 220000])
+    assert.equal(local.configuration(did, 'settings:presentation').value.alwaysShowIntro, true)
+    assert.equal(local.pending(did).length, 1)
+    assert.equal(local.resolveConfiguration(did, field, 'stale', 'space', randomUUID()), false)
+    assert.equal(local.resolveConfiguration(did, field, conflict.version, 'space', randomUUID()), true)
+    assert.equal(local.configuration(did, field).value.ftpMilliwatts, 220000)
+    assert.equal(local.pending(did).length, 0)
+    assert.equal(local.configuration(other, field).value, null)
+  } finally { local.db.close(); remote.db.close() }
+})

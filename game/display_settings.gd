@@ -65,6 +65,7 @@ static func restore_language() -> void:
 
 func _ready() -> void:
 	sync_client = get_node("/root/AccountSync")
+	sync_client.configuration_applied.connect(_configuration_applied)
 	layer = 110
 	appearance = get_parent().get("player_appearance")
 	_load_settings()
@@ -72,6 +73,20 @@ func _ready() -> void:
 	_apply_display()
 	_build_menu()
 	_build_fps_label()
+
+func _configuration_applied(field: String) -> void:
+	match field:
+		"settings:riderProfile", "settings:riderPhysiology":
+			_load_rider_profile()
+			_sync_appearance_controls()
+		"settings:riderAppearance":
+			appearance.load_preferences()
+			_sync_appearance_controls()
+			get_parent().call("apply_player_appearance")
+		"settings:presentation":
+			var cfg := preload("res://atproto_configuration.gd").load_file("display_settings.cfg")
+			always_show_intro = bool(cfg.get_value("presentation","always_show_intro",false))
+			intro_check.set_pressed_no_signal(always_show_intro)
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()

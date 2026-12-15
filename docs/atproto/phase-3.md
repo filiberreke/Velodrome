@@ -69,3 +69,61 @@ Voer deze stappen uitsluitend na toestemming uit. Gebruik twee schone Velodrome-
 4. Test weigering van ongeauthenticeerde requests en requests van de tweede DID voor `space.getRecord`, `space.getBlob` en het aanvragen van een read-credential. Directe toegang op het publieke blobendpoint moet ook worden geweigerd voor een CID dat uitsluitend in de test-Space is gebruikt. Test met een beheerste PDS die de synthetische fixture weigert door een lage opslaglimiet. Leg HTTP- en XRPC-foutcodes vast en controleer dat de outbox behouden blijft.
 5. Verwijder de proefrit op A terwijl B offline is. Start B opnieuw, verbind en synchroniseer. Controleer dat de proefrit verdwijnt en een oude create haar niet terugbrengt. Meld op B af en aan met de tweede DID. Controleer dat bestanden, conflicten en wachtrij van de eerste DID afwezig zijn.
 6. Neem per platform drie metingen van 60 seconden voor een menu zonder sidecar, een idle menu met sidecar, een synchronisatieronde en een training of wedstrijd. Vergelijk CPU-tijd, piek-RSS en frametijden met dezelfde scène en grafische instellingen. Verifieer in de PDS-logs dat na de pauze geen nieuwe sync-requests worden verstuurd. Dit onderscheidt de proceskosten van echte gameplay-impact.
+
+## Gemeten ritten, configuratie en omnium
+
+Deze uitbreiding gebruikt dezelfde OAuth-rechten en dezelfde persoonlijke Space als de proefrit. De app genereert de tijdelijke schema's lokaal en er is geen DNS-aanpassing nodig op een PDS die de huidige Space ondersteunt. Gebruik dezelfde bijgewerkte versie van game en sidecar op beide toestellen. De eerdere proefversie kent de nieuwe types in `sync.operation.change` niet.
+
+### Ritten
+
+Open een opgeslagen rit of definitieve wedstrijduitslag en kies **Rit opslaan in privéruimte**. De knop vereist zuiver gemeten trainervermogen, een oorspronkelijk FIT-bestand en het originele `.samples`-bestand. Demo’s, vermogensmixen, toetsenbordritten, onvolledige ritten en wedstrijden waarvan de uitslag nog niet vastligt komen niet in aanmerking. Bij offline gebruik blijft de opdracht op het toestel in de wachtrij.
+
+De desktop verstuurt het vaste rit-ID, metadata, beide bronbestanden en eventuele omniumvoortgang. De sidecar controleert de stagingmap per account, verwerkt de opdracht duurzaam in SQLite en publiceert eerst de twee private blobverwijzingen. Pas daarna wordt de rit zichtbaar in `activity.ride` en op de ingelogde webtijdlijn. Een hervatting gebruikt dezelfde ritsleutel en bestands-ID's. Die laatste bevatten een SHA-256 van de originele bytes. De download controleert bestandsgrootte, CID en inhoudsleutel. De andere desktop gebruikt zijn bestaande activiteitengeschiedenis voor de import en berekent afgeleide analyses uit de samples. Dezelfde opname verschijnt eenmaal als het origineel al lokaal aanwezig is. Geïmporteerde ritten gaan niet in de Strava-wachtrij.
+
+| Godot | ATProto |
+| --- | --- |
+| `venue_id`, `geometry_version`, `lap_length_m` | `activity.ride.venue`, lengte in mm |
+| `race_mode`, `participants`, `event_distance_m`, `difficulty`, format, teamgrootte en startwijze | `activity.ride.race.category` met dezelfde types als `race.result#category` |
+| `result`, tussentijden, sprints en rondegebeurtenissen | `activity.ride.race.performance` met dezelfde types als `race.result#performance` |
+| `omnium_id`, `attempt_id` | `activity.ride.omniumId`, `activity.ride.race.attemptId` en eventuele teruglink in de etappe |
+| `weight_kg`, `ftp_w`, `hr_max_bpm` bij opname | optionele analyse-referenties bij de rit |
+| Tijd, afstand en gemeten trainingsstatistieken | geschaalde gehele waarden in de bestaande velden, plus bekende trainingsparameters |
+
+Het zelfstandige `race.result`-schema blijft beschikbaar voor toekomstig gebruik. De desktop legt het resultaat nu naast de ritmetadata vast binnen de bestaande verzameling. De eerdere knop om de synthetische proefrit te verwijderen blijft beperkt tot die proefrit.
+
+### Configuratie
+
+Kies op elk toestel onder **Account & sync** voor **Synchroniseer mijn renner en spelinstellingen**. Als automatische sync is uitgeschakeld, gebruik **Nu synchroniseren** zodra de lokale opdrachten in de sidecar staan.
+
+| Instellingenbestand | Overdraagbare voorkeuren |
+| --- | --- |
+| `display_settings.cfg` | Taal en wedstrijdintro |
+| `rider_profile.cfg` | Naam, gewicht, FTP, bron en tijdstip van de FTP-waarde en maximale hartslag |
+| `player_appearance.cfg` | Ingebouwde outfit, helm en vizier via codes |
+| `race_difficulty.cfg` | Baan, AI-niveau en Dernytempo |
+| `opponent_selection.cfg` | Afstand, ploeggrootte, tegenstandertype, ingebouwde AI-keuze en sterkte per achtervolgingsvariant |
+| `madison_progress.cfg` | Geavanceerde modus en laatste voltooide test |
+
+Grafische, invoer-, hardware- en Strava-instellingen, tokens, lokale replays en hun paden blijven lokaal. De selectie `configured` verwijst op elk toestel naar diens eigen externe configuratie. Werkbestanden uit de uitgebreidere avatar- en AI-cataloguseditors, eigen afbeeldingen, workouts, persoonlijke records en recordresets zijn afzonderlijke collecties buiten deze synchronisatie.
+
+De sidecar bewaart overdraagbare groepen als getypeerde, onveranderlijke `sync.operation#configuration`-records. Dat houdt het bestaande OAuth-bereik bruikbaar. De desktop past de waarden toe in de bestaande ConfigFiles, met behoud van overige sleutels. De laatst geobserveerde groepsversies bepalen of twee wijzigingen gelijktijdig zijn. Het tijdstip op het toestel bepaalt de uitkomst niet. Bij een conflict zijn de drie keuzes lokaal behouden, de lokale waarden delen, of de waarden uit de Space gebruiken. De laatste keuze bewaart een herstelkopie in de sidecar. Verschillende groepen kunnen ondertussen verder synchroniseren. Spaces biedt in de gebruikte versie geen bruikbare voorwaardelijke update voor deze stroom. De writes zijn daarom append-only met onveranderlijke record-ID's en terugleescontrole na een onduidelijk schrijfresultaat.
+
+### Omnium voortzetten
+
+Kies op A in het omnium **Synchroniseer dit omnium privé**. Daarna reist de laatst opgeslagen voortgang mee tussen onderdelen. Meld B aan met hetzelfde account, laat de sync voltooien en kies in de omniumweergave **Omnium voortzetten op dit toestel** bij de gewenste stand. B kan ook het eindklassement van een voltooid omnium bekijken. Rond het huidige onderdeel af en synchroniseer vóór je naar het andere toestel gaat. Een race in uitvoering kan alleen op het toestel worden afgemaakt waarop die gestart werd.
+
+De voortgang gebruikt een afzonderlijke getypeerde `sync.operation#omniumProgress` per omniumversie. Ze bevat de baan, format, sterkte, oorspronkelijke deelnemersgegevens, groepsuitslagen, totaalklassement, energiereserves en tijden voor herstel en deadlines. Deelnemersnamen, nationaliteit, kleurkeuzes en AI-prestatieparameters komen uit de wedstrijdsnapshot. Bestandsverwijzingen zijn beperkt tot bekende ingebouwde landenkits. Eerdere etappes zonder gedeelde opname blijven beschikbaar als sportuitslag, zonder FIT of samples. Bij verschillende vervolgetappes blijven beide standen beschikbaar om uit te kiezen. Een ander lokaal actief omnium blijft beschermd. De reservekopie van de native omniumopslag bevat de vorige lokale toestand na een bevestigde vervanging.
+
+### Tests voor deze uitbreiding
+
+```sh
+# Uit de repository. Gebruik voor Godot een lege gebruikersdatamap.
+cd sync-service
+npm test
+cd ..
+VELODROME_TEST_PORTABLE_MANIFEST=/tmp/velodrome-portable.json   godot --headless --path game --script res://tests/test_atproto_portable.gd
+cd sync-service
+node test/live-pds.mjs "$pds_test_dir" /tmp/velodrome-portable.json
+```
+
+De uitgebreide lokale PDS-proef gebruikt een door Godot opgebouwde rit- en omniumsnapshot. Ze test twee afzonderlijke installaties, baan, klassering, deelnemersaantal, exacte bestanden, de zeven configuratiegroepen, accountisolatie, de volgende omniumetappe en een herhaalde upload. Een live reproductie met twee fysieke toestellen en een echte trainer blijft open.

@@ -248,7 +248,7 @@
         "laps": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 100
+          "maximum": 4096
         },
         "eliminationOrder": {
           "type": "array",
@@ -329,7 +329,7 @@
         "lap": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 100
+          "maximum": 4096
         },
         "elapsedMs": {
           "type": "integer",

@@ -7,6 +7,8 @@ var sign_out: Button
 var auto: CheckButton
 var manual: Button
 var language: Button
+var configuration: Button
+var presented_field := ""
 var resolve_conflict: Button
 var conflict_dialog: ConfirmationDialog
 var shown_conflict := ""
@@ -53,6 +55,7 @@ func _ready() -> void:
 	manual = _button(sync_row, "SYNC_NOW", func(): sync_client.action("/sync"))
 	language = _button(sync_row, "SYNC_SEND_LANGUAGE",
 		func(): sync_client.queue_change({"locale": TranslationServer.get_locale(), "share": true}))
+	configuration = _button(self, "SYNC_CONFIGURATION_ENABLE", sync_client.enable_configuration)
 	resolve_conflict = _button(self, "SYNC_CONFLICT_OPEN", _show_conflict)
 	conflict_dialog = ConfirmationDialog.new()
 	conflict_dialog.title = "SYNC_CONFLICT_TITLE"
@@ -125,7 +128,10 @@ func refresh() -> void:
 	auto.set_pressed_no_signal(connected and bool(account.get("auto", false)))
 	manual.disabled = not transport or not connected or state.get("syncing", false)
 	language.disabled = not transport or not connected
-	var conflict: Variant = state.get("languageConflict")
+	var enrolled: bool = sync_client.configuration_enabled()
+	configuration.disabled = not connected or not transport or enrolled
+	configuration.text = "SYNC_CONFIGURATION_ENABLED" if enrolled else "SYNC_CONFIGURATION_ENABLE"
+	var conflict: Variant = _current_conflict()
 	var can_resolve: bool = transport and connected and not state.get("syncing", false) and conflict is Dictionary
 	resolve_conflict.visible = transport and connected and conflict is Dictionary
 	resolve_conflict.disabled = not can_resolve
@@ -156,23 +162,38 @@ func refresh() -> void:
 		var local_pending: Array = sync_client.local.get_value("outbox", sync_client.did(), [])
 		messages.append(tr("SYNC_PENDING") % (int(state.get("pending", 0)) + local_pending.size()))
 	if conflict is Dictionary:
-		messages.append(tr("SYNC_CONFLICT"))
+		messages.append(tr("SYNC_CONFIGURATION_CONFLICT") if conflict.has("field") else tr("SYNC_CONFLICT"))
 	elif state.get("localLanguageOnly", false):
 		messages.append(tr("SYNC_LANGUAGE_LOCAL"))
 	if state.get("syncing", false): messages.append(tr("SYNC_WORKING"))
+	if not sync_client.activity_error.is_empty(): messages.append(tr("SYNC_CONFIGURATION_REJECTED"))
 	if not error.is_empty(): messages.append(tr(_error_text(error)))
 	detail.text = "\n".join(messages)
 
+func _current_conflict() -> Variant:
+	var language_conflict: Variant = sync_client.status.get("languageConflict")
+	if language_conflict is Dictionary: return language_conflict
+	var preference_conflict: Dictionary = sync_client.configuration_conflict()
+	return null if preference_conflict.is_empty() else preference_conflict
+
 func _show_conflict() -> void:
-	var conflict: Variant = sync_client.status.get("languageConflict")
+	var conflict: Variant = _current_conflict()
 	if not conflict is Dictionary: return
 	presented_conflict = str(conflict.get("version", ""))
+	presented_field = str(conflict.get("field",""))
 	if presented_conflict.is_empty(): return
 	shown_conflict = presented_conflict
-	conflict_dialog.dialog_text = tr("SYNC_CONFLICT_VALUES") % [
-		_language_name(str(conflict.get("local", ""))),
-		_language_name(str(conflict.get("space", ""))),
-	]
+	if presented_field.is_empty():
+		conflict_dialog.dialog_text = tr("SYNC_CONFLICT_VALUES") % [
+			_language_name(str(conflict.get("local", ""))), _language_name(str(conflict.get("space", "")))]
+	else:
+		var copies := []
+		for origin in ["local","space"]:
+			var value: Dictionary = conflict[origin].duplicate(true)
+			value.erase("$type")
+			copies.append(JSON.stringify(value," ",true))
+		conflict_dialog.dialog_text = tr("SYNC_CONFIGURATION_VALUES") % [
+			tr("SYNC_FIELD_" + presented_field.trim_prefix("settings:").to_upper()),copies[0],copies[1]]
 	conflict_dialog.popup_centered()
 	conflict_dialog.get_cancel_button().grab_focus()
 
@@ -180,7 +201,12 @@ func _choose_conflict(choice: StringName) -> void:
 	if resolving_conflict: return
 	resolving_conflict = true
 	var version := presented_conflict
-	var result: Dictionary = await sync_client.resolve_language_conflict(version, String(choice))
+	var result: Dictionary
+	if presented_field.is_empty():
+		result = await sync_client.resolve_language_conflict(version,String(choice))
+	else:
+		result = await sync_client.action("/configuration-conflict", {"field":presented_field, "version":version,
+			"choice":String(choice),"id":sync_client._operation_id()})
 	resolving_conflict = false
 	if version != presented_conflict or not conflict_dialog.visible: return
 	if result.get("accepted", false):
