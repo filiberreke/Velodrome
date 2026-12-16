@@ -1,6 +1,6 @@
 from timeline_content import ride_timeline
 
-def account_page(lang, timeline=False):
+def account_page(lang, timeline=False, community_url=""):
     nl = lang == "nl"
     title = "Je profiel – Vélodrome" if nl else "Your profile – Vélodrome"
     desc = ("Meld je aan met je AT Protocol-account en bekijk je profiel." if nl else
@@ -53,6 +53,8 @@ def account_page(lang, timeline=False):
         lede = 'Bekijk de ritten uit je Vélodrome-privéruimte.' if nl else 'View the rides from your Vélodrome Personal Space.'
         body = body.replace('<h1>Je profiel</h1>' if nl else '<h1>Your profile</h1>', f'<h1>{heading}</h1>')
         body = body.replace(desc, lede)
+        community = "Bekijk de openbare pelotontijdlijn" if nl else "Browse the public community timeline"
+        body = body.replace(f'<p class="lede">{lede}</p>', f'<p class="lede">{lede}</p><p><a href="{community_url}">{community}</a></p>')
         desc = lede
         body = body.replace('account-page" id=', 'account-page timeline-page" id=')
         body = body.replace(

@@ -41,3 +41,5 @@ dist/
 
 # Portable FFmpeg for local Godot playtests
 /tools/ffmpeg/
+
+/website/assets/community-rides.json

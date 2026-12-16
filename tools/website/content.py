@@ -4,10 +4,10 @@ from html import escape
 # Teksten voor velodrome.wielerpraat.be. Controleer speelbaarheid in het spelmenu van de huidige versie.
 REPO = "https://github.com/filiberreke/Velodrome"
 RELEASE_API = "https://api.github.com/repos/filiberreke/Velodrome/releases/tags/v0.3"
-PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help", "timeline"]
+PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help", "timeline", "community"]
 SLUG = {
-    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken", "timeline": "tijdlijn"},
-    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account", "timeline": "timeline"},
+    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken", "timeline": "tijdlijn", "community": "peloton"},
+    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account", "timeline": "timeline", "community": "community"},
 }
 
 UI = {
@@ -179,7 +179,10 @@ def page(lang, key, L, IMG, PREVIEW, VIDEO, root=""):
     nl = lang == "nl"
     if key == "timeline":
         from account_content import account_page
-        return account_page(lang, timeline=True)
+        return account_page(lang, timeline=True, community_url=L("community"))
+    if key == "community":
+        from timeline_content import community_page
+        return community_page(lang, L("timeline"))
     if key == "account":
         from account_content import account_page
         return account_page(lang)
@@ -197,6 +200,8 @@ def page(lang, key, L, IMG, PREVIEW, VIDEO, root=""):
 <div class="boards" aria-hidden="true"></div>
 <div class="wrap">
   <p class="status">{"Vélodrome is beschikbaar voor Windows en macOS." if nl else "Vélodrome is available for Windows and macOS."} <a href="{L("downloads")}">{"Bekijk de downloads" if nl else "Explore downloads"}</a>.</p>
+
+  <p><a href="{L("community")}">{"Bekijk de openbare pelotontijdlijn" if nl else "Browse the public community timeline"}</a></p>
 
   <section class="features">
     <div class="feature"><h2>{"Rijden in het wiel" if nl else "Riding the wheel"}</h2>

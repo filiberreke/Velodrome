@@ -86,7 +86,7 @@ def render(lang, key, mode, root):
     bell = (data_uri(IMG_DIR / "piste-o.svg", "image/svg+xml") if mode == "bundle" else root + "assets/img/piste-o.svg")
     nav_links = []
     for p in PAGES:
-        if p in ("account_help", "timeline"):
+        if p in ("account_help", "timeline", "community"):
             continue
         current = ' aria-current="page"' if p == key else ""
         nav_links.append(f'<a href="{L(p)}"{current}>{ui["nav"][p]}</a>')
@@ -115,6 +115,8 @@ def site_page(lang, key):
     og_locale = "nl_BE" if lang == "nl" else "en_GB"
     script_name = {"home": "carousel.js", "downloads": "downloads.js"}.get(key)
     script = f'\n<script src="{root}assets/{script_name}" defer></script>' if script_name else ""
+    if key == "community":
+        script = f'\n<script type="module" src="{root}assets/community-timeline.js"></script>'
     if key in ("account", "timeline"):
         script = f'\n<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex">\n<script type="module" src="{root}assets/account.js"></script>'
     return f'''<!doctype html>
@@ -257,12 +259,12 @@ def build_accounts(site):
     regenerating those bodies when adding the account feature.
     """
     for lang in LANGS:
-        for key in ("account", "account_help", "timeline"):
+        for key in ("account", "account_help", "timeline", "community"):
             directory = site / lang / SLUG[lang][key]
             directory.mkdir(parents=True, exist_ok=True)
             (directory / "index.html").write_text(site_page(lang, key), encoding="utf-8")
         for existing in (site / lang).rglob("*.html"):
-            if existing.parent.name in (SLUG[lang]["account"], SLUG[lang]["account_help"], SLUG[lang]["timeline"]):
+            if existing.parent.name in {SLUG[lang][key] for key in ("account", "account_help", "timeline", "community")}:
                 continue
             content = existing.read_text(encoding="utf-8")
             depth = len(existing.parent.relative_to(site).parts)
@@ -279,9 +281,10 @@ def build_accounts(site):
     sitemap_path = site / "sitemap.xml"
     sitemap = sitemap_path.read_text(encoding="utf-8")
     for lang in LANGS:
-        url = f"{DOMAIN}/{lang}/{SLUG[lang]['account_help']}/"
-        if f"<loc>{url}</loc>" not in sitemap:
-            sitemap = sitemap.replace("</urlset>", f"  <url><loc>{url}</loc></url>\n</urlset>")
+        for key in ("account_help", "community"):
+            url = f"{DOMAIN}/{lang}/{SLUG[lang][key]}/"
+            if f"<loc>{url}</loc>" not in sitemap:
+                sitemap = sitemap.replace("</urlset>", f"  <url><loc>{url}</loc></url>\n</urlset>")
     sitemap_path.write_text(sitemap, encoding="utf-8")
 
 

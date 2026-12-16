@@ -2,10 +2,10 @@ name: Website checks
 
 on:
   pull_request:
-    paths: ["website/**", "tools/website/**", ".github/workflows/website-check.yml"]
+    paths: ["website/**", "tools/website/**", ".github/workflows/website-check.yml", ".github/workflows/website.yml"]
   push:
     branches: [main, feature/website-atproto-login]
-    paths: ["website/**", "tools/website/**", ".github/workflows/website-check.yml"]
+    paths: ["website/**", "tools/website/**", ".github/workflows/website-check.yml", ".github/workflows/website.yml"]
 
 permissions:
   contents: read

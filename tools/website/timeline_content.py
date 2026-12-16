@@ -92,3 +92,39 @@ def ride_timeline(lang):
         </article>
       </template>
     </section>'''
+
+
+def community_page(lang, private_url):
+    nl = lang == "nl"
+    heading = "Pelotontijdlijn" if nl else "Community timeline"
+    description = ("Bekijk ritten die Vélodrome-spelers openbaar hebben gedeeld." if nl else
+                   "See the rides Vélodrome players have shared publicly.")
+    return heading + " – Vélodrome", description, f'''<main class="wrap page timeline-page" id="main" data-community>
+  <header class="pagehead">
+    <h1>{heading}</h1>
+    <p class="lede">{description}</p>
+    <a class="btn" href="{private_url}">{"Naar je eigen ritten" if nl else "Go to your own rides"}</a>
+  </header>
+  <section aria-labelledby="community-rides">
+    <div class="timeline-toolbar">
+      <h2 id="community-rides">{"Recente ritten" if nl else "Recent rides"}</h2>
+      <button class="btn" type="button" data-community-refresh hidden>{"Vernieuwen" if nl else "Refresh"}</button>
+    </div>
+    <p data-community-status role="status" aria-live="polite"></p>
+    <div class="ride-list" data-community-rides></div>
+    <p class="actions"><button class="btn" type="button" data-community-more hidden>{"Toon oudere ritten" if nl else "Show older rides"}</button></p>
+  </section>
+  <template data-community-card>
+    <article class="ride-card">
+      <div class="ride-card-top"><span class="ride-kind"></span></div>
+      <div class="ride-heading"><div class="ride-title">
+        <p class="meta"><time></time></p>
+        <h3></h3>
+        <p class="ride-location" hidden></p>
+        <p class="meta community-rider"></p>
+      </div></div>
+      <dl class="ride-metrics"></dl>
+    </article>
+  </template>
+  <noscript><p>{"Schakel JavaScript in om de openbare ritten te bekijken." if nl else "Enable JavaScript to see the public rides."}</p></noscript>
+</main>'''

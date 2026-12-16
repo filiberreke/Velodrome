@@ -103,12 +103,48 @@ profiles, and tournament IDs. The browser checks the owner’s public records
 for an equivalent projection before creating a record, and reserves a TID
 locally so a retry can recover a lost response. Identical public projections
 are treated as one share. Managed exports carry `createdWith.clientId` set to
-the website's metadata URL. A future community timeline can index that marker
-in `space.for-my.activity` from public repo events and process deletions using
-the same AT-URI. The app ID is self-declared and is for attribution only.
+the website's metadata URL. The community timeline uses that self-declared
+marker to locate Vélodrome exports and uses the AT-URI to identify each ride.
 
 The website deployment must serve the updated web OAuth metadata. The desktop
 metadata and private Space policies stay unchanged. Local browser tests
 simulate the extra permission round-trip and public write recovery. Live
 publication requires a provider that resolves `space.for-my.activity` and
 supports collection-scoped OAuth. [Shared Lexicon](https://www.for-my.space/docs/lexicon)
+
+## Community timeline index
+
+The public community timeline is available at `/nl/peloton/` and
+`/en/community/`. It reads `/assets/community-rides.json` from the site
+without signing in.
+
+The Pages workflow rebuilds the index on a deployment and every half hour at
+minute 13 and 43 UTC. The job discovers repositories at the public AT Protocol
+Relay, resolves each DID to its PDS, and pages through its publicly readable
+`space.for-my.activity` records. It groups by the public AT-URI and publishes
+the confirmed summaries newest first with calendar-day precision. The page
+shows 24 at a time. Only the Vélodrome
+website's export format qualifies. The app ID and training metrics come from
+the author's public record. The index attributes authors by DID and adds a
+Bluesky handle when the public AppView can resolve it.
+
+A new index starts from the records currently on the PDSes. Taking down a
+public export removes it on the next successful refresh. Unreachable
+repositories are omitted and the page marks the result as partial. The
+browser expires index data after two hours, including when a Pages deployment
+or scheduled job is delayed. Discovery covers the repositories advertised
+by the selected Relay. HTTPS is required for identity and PDS requests, with
+direct access to public IP addresses and the origin's TLS certificate.
+[Public Relay endpoint](https://github.com/bluesky-social/atproto/blob/main/lexicons/com/atproto/sync/listReposByCollection.json)
+
+Run the test suite in `tools/website` with `npm test`. To generate and inspect
+an index locally, use Node.js 24 and run these commands from the repository root.
+
+```sh
+node tools/website/public-ride-index.mjs
+python -m http.server 3000 --directory website
+```
+
+The generated JSON is ignored by Git and included in the Pages artifact.
+The exporter and index require no new DNS records. The website workflow runs
+on `main` when the website change is merged.

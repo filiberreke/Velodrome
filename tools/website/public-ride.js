@@ -2,9 +2,10 @@ export const collection = 'space.for-my.activity';
 export const sharingGrant = 'repo:space.for-my.activity?action=create&action=delete';
 export const creator = 'https://velodrome.wielerpraat.be/oauth-web-client-metadata.json';
 const alphabet = '234567abcdefghijklmnopqrstuvwxyz';
-const recordKey = /^[234567a-z]{13}$/;
+const recordKey = /^[234567a-j][234567a-z]{12}$/;
 const missing = new Set(['RecordNotFound', 'RepoNotFound']);
-const venues = new Map([['gent','Gent'],['roubaix','Roubaix'],['velodrome','Vélodrome']]);
+export const publicRideTitles = {race:'Vélodrome · Track race', training:'Vélodrome · Track training'};
+export const publicRideVenues = new Map([['gent','Gent'],['roubaix','Roubaix'],['velodrome','Vélodrome']]);
 
 export const eligibleForPublicRide = (ride) => ride.final === true && !ride.demo && !ride.partial &&
   !ride.trainerVirtual && ride.powerSource === 'physical' && ride.powerProvenance === 'measured' &&
@@ -23,13 +24,13 @@ export function projectPublicRide(ride, newDate = new Date()) {
   const publicDate = /^\d{4}-\d{2}-\d{2}/.exec(ride.startedLocal ?? '')?.[0] ??
     new Date(ride.startedAt).toISOString().slice(0, 10);
   const knownDate = Number.isFinite(Date.parse(publicDate)) ? publicDate : new Date(ride.startedAt).toISOString().slice(0, 10);
-  const title = ride.kind === 'race' ? 'Vélodrome · Track race' : 'Vélodrome · Track training';
+  const title = publicRideTitles[ride.kind === 'race' ? 'race' : 'training'];
   const record = {
     $type: collection, sport: 'ride', discipline: 'track', environment: 'virtual',
     startedAt: knownDate + 'T12:00:00.000Z', startedAtPrecision: 'day', createdAt: newDate.toISOString(),
     createdWith: {clientId: creator}, title,
   };
-  const location = venues.get(ride.venue?.venueId);
+  const location = publicRideVenues.get(ride.venue?.venueId);
   if (location) record.location = location;
   if (Number.isSafeInteger(ride.distanceMm) && ride.distanceMm > 0) record.distance = (ride.distanceMm / 1000).toString();
   if (Number.isSafeInteger(ride.durationMs) && ride.durationMs > 0) record.elapsedTime = Math.round(ride.durationMs / 1000);
@@ -56,13 +57,13 @@ function signature(record) {
     record.officialTimeMs, record.metrics?.avgPower]);
 }
 
-function ownKey(did, uri) {
+export function ownKey(did, uri) {
   const prefix = 'at://' + did + '/' + collection + '/';
   const key = typeof uri === 'string' && uri.startsWith(prefix) ? uri.slice(prefix.length) : '';
   return recordKey.test(key) ? key : null;
 }
 
-function ownedExport(record) {
+export function ownedExport(record) {
   return record?.$type === collection && record?.createdWith?.clientId === creator &&
     record.sport === 'ride' && record.discipline === 'track' && record.environment === 'virtual';
 }
