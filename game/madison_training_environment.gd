@@ -279,6 +279,7 @@ func _present(dt: float) -> void:
 	hud.update_training(self)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
+	activity["control_mode"] = "keyboard" if demo else "trainer"
 	activity["power_source"] = "manual" if demo or activity.get("trainer_virtual", false) else "physical"
 	if not demo:
 		for sample in samples:

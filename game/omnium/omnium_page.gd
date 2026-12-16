@@ -20,12 +20,17 @@ var archived_tournament := {}
 var archive_list := false
 var archive_view = preload("res://omnium/omnium_archive.gd").new()
 var choosing_startlist := false
+var sync_client: Node
+var cloud_digest := ""
+var cloud_message := ""
 var picker_layer: CanvasLayer
 # Keep signal receivers alive while the detail controls are in use.
 var details = preload("res://omnium/omnium_details.gd").new()
 
 func _ready() -> void:
 	if menu.avatar_game != null: draft.catalog.store = menu.avatar_game.rider_catalog_store
+	sync_client = get_node("/root/AccountSync")
+	sync_client.changed.connect(_cloud_changed)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -72,10 +77,12 @@ func refresh() -> void:
 		tile.menu = menu; tile.manager = manager
 		tile.pressed.connect(func(): opened = true; refresh())
 		body.add_child(tile)
+		_render_cloud()
 		return
 	if editing: render_editor(); return
 	if not manager.clock_warning.is_empty(): body.add_child(menu.label(manager.clock_warning, 20))
 	if not manager.state.active.is_empty():
+		_render_cloud()
 		details.render(self)
 		return
 	if not choosing_startlist: render_setup(); return
@@ -88,6 +95,72 @@ func refresh() -> void:
 		body.add_child(menu.label(draft.catalog.error, 20))
 	for tournament in manager.state.archive:
 		button(String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_COPY_RIDERS")) + String(tournament.id), copy_previous.bind(tournament))
+
+func _cloud_changed() -> void:
+	if not is_visible_in_tree() or editing or archive_list or not archived_tournament.is_empty() or result_index >= 0: return
+	var id: String = sync_client.did()
+	var digest := id
+	if not id.is_empty():
+		digest += JSON.stringify(sync_client.synced_omniums()).sha256_text()
+	if digest != cloud_digest:
+		cloud_digest = digest
+		refresh()
+
+func _render_cloud() -> void:
+	if sync_client.did().is_empty(): return
+	if not cloud_message.is_empty(): body.add_child(menu.label(cloud_message,20))
+	var active: Dictionary = manager.state.active
+	if not active.is_empty() and active.get("attempt",{}).is_empty():
+		button("SYNC_OMNIUM_SEND",func():
+			cloud_message = tr("SYNC_OMNIUM_QUEUED") if sync_client.follow_omnium(manager.state.active) else tr("SYNC_OMNIUM_FAILED")
+			refresh())
+	for copy in sync_client.synced_omniums():
+		var snapshot: Dictionary = copy.snapshot
+		if not active.is_empty() and str(active.id) != str(snapshot.originId): continue
+		var place := 0
+		var points := 0
+		for row in snapshot.riders:
+			if not row.isPlayer: continue
+			for overall in snapshot.overall:
+				if overall.riderId == row.id:
+					place = int(overall.rank)
+					points = int(overall.points)
+		var stage_count: int = snapshot.stages.size()
+		var title := tr("SYNC_OMNIUM_COPY") % [stage_count,place,points,str(snapshot.lastSeenAt)]
+		if int(copy.branches) > 1: title += " · " + tr("SYNC_OMNIUM_MULTIPLE")
+		var title_label: Label = menu.label(title,18)
+		title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(title_label)
+		if snapshot.status == "active":
+			button("SYNC_OMNIUM_RESUME",_confirm_resume.bind(snapshot))
+		elif active.is_empty():
+			button("SYNC_OMNIUM_VIEW",_view_cloud_omnium.bind(snapshot))
+
+func _view_cloud_omnium(snapshot: Dictionary) -> void:
+	var tournament := preload("res://atproto_ride.gd").restore_omnium(snapshot)
+	if not tournament.is_empty(): open_archive(tournament)
+
+func _confirm_resume(snapshot: Dictionary) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = tr("SYNC_OMNIUM_RESUME")
+	dialog.dialog_text = tr("SYNC_OMNIUM_REPLACE") if not manager.state.active.is_empty() else tr("SYNC_OMNIUM_RESTORE")
+	dialog.ok_button_text = tr("SYNC_OMNIUM_RESUME")
+	dialog.confirmed.connect(func():
+		var tournament := preload("res://atproto_ride.gd").restore_omnium(snapshot)
+		if not tournament.is_empty() and manager.resume_synced(tournament,int(Time.get_unix_time_from_system())):
+			if not manager.state.active.is_empty():
+				sync_client.follow_omnium(manager.state.active)
+				opened = true
+				cloud_message = tr("SYNC_OMNIUM_RESUMED")
+			else:
+				cloud_message = tr("SYNC_OMNIUM_EXPIRED")
+		else:
+			cloud_message = tr("SYNC_OMNIUM_FAILED")
+		dialog.queue_free()
+		refresh())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
 
 func generate(category: String) -> void:
 	if roster_locked(): return

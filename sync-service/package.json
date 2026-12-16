@@ -1,0 +1,25 @@
+{
+  "name": "velodrome-sync-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/tasks.mjs build",
+    "test": "node scripts/tasks.mjs test",
+    "start": "node dist/server.js",
+    "bundle": "node scripts/tasks.mjs bundle"
+  },
+  "dependencies": {
+    "@atproto/lex": "0.8.1",
+    "@atproto/lex-space": "0.1.0",
+    "@atproto/oauth-client-node": "0.5.23"
+  },
+  "devDependencies": {
+    "@atproto/lex-cli": "0.10.23",
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3"
+  }
+}

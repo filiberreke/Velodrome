@@ -17,6 +17,7 @@ func run() -> void:
 		game.race_mode = mode; game.rider_count = 16; game.race_laps = 20; game._configure_peloton()
 		game.ride_activity_id = "race_%d" % mode; game.ride_activity_saved = ""; game.ride_completed = false
 		game.recording_saved = true; game.recording_active = true
+		game.ride_power_mask = 1
 		game.ride_start_unix = 1730000000; game.ride_records.assign(samples)
 		for i in range(game.rider_count): game.finish_times[i] = 10+i
 		game._save_recording("elimination" if mode == 2 else "finish")
@@ -30,9 +31,11 @@ func run() -> void:
 	game._save_recording("exit")
 	check(uploads.store.load_activity("aborted").is_empty(), "Aborted race never queues an upload")
 	game.ride_activity_id = "virtual"; game.trainer_virtual = true
+	game.ride_power_mask = 2
 	game._save_recording("finish")
-	check(uploads.store.load_activity("virtual").get("status") == "unavailable", "Virtual trainer race stays local without queuing an upload")
+	check(uploads.store.load_activity("virtual").get("status") == "pending", "A virtual trainer race enters the Strava queue")
 	game.trainer_virtual = false
+	game.ride_power_mask = 1
 	game.omnium_race.context = {"id":"test_tournament"}; game.omnium_race.attempt = {"id":"test_attempt"}
 	game.ride_activity_id = "omnium_scratch"; game.ride_activity_saved = ""; game.race_mode = 0
 	game._save_recording("finish")
@@ -52,6 +55,7 @@ func run() -> void:
 		game._configure_peloton()
 		for i in range(game.rider_count): game.finish_times[i] = 10+i
 		game.ride_activity_id = "omnium_" + discipline + "_archive"; game.ride_activity_saved = ""
+		game.ride_power_mask = 1
 		game._save_recording("finish")
 		var result: Dictionary = game.omnium_race.result_data(game)
 		check(result.get("activity_id") == game.ride_activity_id, "Discipline %s result keeps exact activity reference" % discipline)

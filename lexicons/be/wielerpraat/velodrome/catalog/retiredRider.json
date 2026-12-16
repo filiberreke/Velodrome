@@ -1,0 +1,36 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.catalog.retiredRider",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Permanent reservation of a retired AI rider identifier.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "retiredAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "sourceRiderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "retiredAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

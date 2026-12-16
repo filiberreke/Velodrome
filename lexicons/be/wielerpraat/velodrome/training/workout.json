@@ -1,0 +1,232 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.training.workout",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A user-authored workout, with ordered FTP-relative blocks and timed messages.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "blocks",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "maxGraphemes": 100
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "union",
+              "refs": [
+                "#ramp",
+                "#constantPower",
+                "#freeRide",
+                "#intervals"
+              ],
+              "closed": true
+            },
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "ramp": {
+      "type": "object",
+      "required": [
+        "kind",
+        "durationMs",
+        "startFtpPermille",
+        "endFtpPermille"
+      ],
+      "properties": {
+        "durationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#event"
+          },
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "warmup",
+            "cooldown",
+            "ramp"
+          ]
+        },
+        "startFtpPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "endFtpPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "ftpTest": {
+          "type": "boolean"
+        },
+        "rampTest": {
+          "type": "boolean"
+        }
+      }
+    },
+    "constantPower": {
+      "type": "object",
+      "required": [
+        "kind",
+        "durationMs",
+        "targetFtpPermille"
+      ],
+      "properties": {
+        "durationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#event"
+          },
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "steadyState",
+            "recovery"
+          ]
+        },
+        "targetFtpPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "ftpTest": {
+          "type": "boolean"
+        },
+        "rampTest": {
+          "type": "boolean"
+        }
+      }
+    },
+    "freeRide": {
+      "type": "object",
+      "required": [
+        "durationMs"
+      ],
+      "properties": {
+        "durationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#event"
+          },
+          "minLength": 0,
+          "maxLength": 128
+        }
+      }
+    },
+    "intervals": {
+      "type": "object",
+      "required": [
+        "repeat",
+        "onDurationMs",
+        "offDurationMs",
+        "onFtpPermille",
+        "offFtpPermille"
+      ],
+      "properties": {
+        "repeat": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "onDurationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        },
+        "offDurationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        },
+        "onFtpPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "offFtpPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#event"
+          },
+          "minLength": 0,
+          "maxLength": 128
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "offsetMs",
+        "message"
+      ],
+      "properties": {
+        "offsetMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "message": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024
+        }
+      }
+    }
+  }
+}

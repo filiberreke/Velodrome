@@ -1,0 +1,200 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.actor.appearance",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:self",
+      "description": "Personal avatar choices. The model category is stored in actor.profile.",
+      "record": {
+        "type": "object",
+        "required": [
+          "appearance",
+          "updatedAt"
+        ],
+        "properties": {
+          "appearance": {
+            "type": "ref",
+            "ref": "#look"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "look": {
+      "type": "object",
+      "properties": {
+        "countryKit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "description": "Stable application code. Resolve through the local registry."
+        },
+        "skinsuit": {
+          "type": "union",
+          "refs": [
+            "#builtInImage",
+            "#customImage"
+          ],
+          "closed": true
+        },
+        "helmet": {
+          "type": "union",
+          "refs": [
+            "#builtInImage",
+            "#customImage"
+          ],
+          "closed": true
+        },
+        "helmetDefault": {
+          "type": "boolean"
+        },
+        "visor": {
+          "type": "string",
+          "enum": [
+            "dark",
+            "transparent"
+          ]
+        },
+        "hairStyle": {
+          "type": "string",
+          "enum": [
+            "lowBun",
+            "ponytail",
+            "short"
+          ]
+        },
+        "hairColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        },
+        "morphs": {
+          "type": "ref",
+          "ref": "#bodyMorphs"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "jerseyDesign": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "description": "Stable application code. Resolve through the local registry."
+        },
+        "jerseyColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        },
+        "shortsColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        },
+        "helmetColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        },
+        "bikeFrameColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        },
+        "bikeAccentColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        },
+        "bikeDiscColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        },
+        "jerseySecondaryColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 9,
+          "description": "Resolved sRGB hex colour with leading #, six or eight hexadecimal digits."
+        }
+      }
+    },
+    "builtInImage": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "description": "Stable application code. Resolve through the local registry."
+        }
+      }
+    },
+    "customImage": {
+      "type": "object",
+      "required": [
+        "assetId"
+      ],
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        }
+      }
+    },
+    "bodyMorphs": {
+      "type": "object",
+      "properties": {
+        "shoulderWidthPermille": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "torsoMassPermille": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "hipWidthPermille": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "thighMassPermille": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "calfMassPermille": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "armMassPermille": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.activity.file",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "An original or exported file attached to a ride. File bytes and MIME metadata are read from a space blob.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "rideId",
+          "file",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "rideId": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "file": {
+            "type": "union",
+            "refs": [
+              "#fit",
+              "#gpx",
+              "#samples"
+            ],
+            "closed": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "fit": {
+      "type": "object",
+      "required": [
+        "blob"
+      ],
+      "properties": {
+        "blob": {
+          "type": "blob",
+          "maxSize": 52428800,
+          "accept": [
+            "application/vnd.ant.fit",
+            "application/octet-stream"
+          ]
+        }
+      }
+    },
+    "gpx": {
+      "type": "object",
+      "required": [
+        "blob"
+      ],
+      "properties": {
+        "blob": {
+          "type": "blob",
+          "maxSize": 52428800,
+          "accept": [
+            "application/gpx+xml",
+            "application/xml",
+            "text/xml",
+            "application/octet-stream"
+          ]
+        }
+      }
+    },
+    "samples": {
+      "type": "object",
+      "required": [
+        "blob",
+        "formatVersion"
+      ],
+      "properties": {
+        "blob": {
+          "type": "blob",
+          "maxSize": 52428800,
+          "accept": [
+            "application/json",
+            "text/plain",
+            "application/octet-stream"
+          ]
+        },
+        "formatVersion": {
+          "type": "integer",
+          "const": 1
+        }
+      }
+    }
+  }
+}

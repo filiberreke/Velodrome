@@ -31,7 +31,7 @@ func run() -> void:
 			check(history.save(activity), "%s %s final saves under the same ID" % [source,kind])
 			var saved: Dictionary = history.load_activity(id)
 			check(saved.get("final",false) and saved.get("samples",[]).size() == 2, "Final training survives reload with samples")
-			check(saved.get("status") == ("pending" if source == "physical" else "unavailable"), "Virtual rides stay local; physical rides retain upload eligibility")
+			check(saved.get("status") == "pending", "Both trainer sources enter the Strava queue")
 			check(FileAccess.file_exists(uploads.store.path(id,"fit")), "Saved trainer ride has an exportable FIT")
 	check(history.recent(0).size() == 14, "History includes both trainer sources and excludes keyboard demos")
 	var scene := preload("res://derny_environment.gd").new()

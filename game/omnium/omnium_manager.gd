@@ -31,7 +31,7 @@ func create(riders: Array, format_id: String, strength: float, now: int, venue_i
 		if rider.get("is_player", false): players += 1
 	if players != 1: return false
 	var next := state.duplicate(true)
-	next.active = {"id":str(now) + "_" + str(Time.get_ticks_usec()), "status":"active", "riders":riders.duplicate(true), "format":format_id, "strength":strength, "started":0, "last_finish":0, "last_seen":now, "results":[], "energy":{}, "attempt":{}}
+	next.active = {"id":"omnium_" + Crypto.new().generate_random_bytes(16).hex_encode(), "status":"active", "riders":riders.duplicate(true), "format":format_id, "strength":strength, "started":0, "last_finish":0, "last_seen":now, "results":[], "energy":{}, "attempt":{}}
 	next.active.merge(Venues.metadata(venue_id))
 	return _commit(next)
 
@@ -61,7 +61,7 @@ func begin_attempt(now: int, avatar: Dictionary = {}) -> Dictionary:
 			rider["category"] = avatar.category
 	if int(next.active.started) == 0: next.active.started = now
 	next.active.last_seen = now
-	var attempt := {"id":str(now) + "_" + str(Time.get_ticks_usec()), "discipline":Formats.DISCIPLINES[next.active.results.size()], "started":now}
+	var attempt := {"id":"attempt_" + Crypto.new().generate_random_bytes(16).hex_encode(), "discipline":Formats.DISCIPLINES[next.active.results.size()], "started":now}
 	next.active.attempt = attempt
 	return attempt.duplicate(true) if _commit(next) else {}
 
@@ -105,6 +105,27 @@ func archive(reason: String, now: int) -> bool:
 	next.active.status = reason; next.active.ended = now; next.active.attempt = {}
 	next.archive.append(next.active.duplicate(true)); next.active = {}
 	return _commit(next)
+
+func resume_synced(tournament: Dictionary, now: int) -> bool:
+	if not tournament.get("attempt", {}).is_empty() or tournament.get("status") != "active":
+		return false
+	if not Formats.FORMATS.has(tournament.get("format")) or tournament.get("results", []).size() >= 4:
+		return false
+	var profile = Venues.find(str(tournament.get("venue_id", "")))
+	# Millimetre quantization changes Gent's 166 2/3-metre lap length slightly.
+	if (profile == null or int(tournament.get("geometry_version", 0)) != 1
+			or absf(float(tournament.get("lap_length_m", 0)) - profile.lap_length_m) > 0.001):
+		return false
+	var active: Dictionary = state.active
+	if not active.is_empty() and (active.id != tournament.id or not active.get("attempt",{}).is_empty()):
+		return false
+	if state.archive.any(func(row): return row.id == tournament.id):
+		return false
+	var next := state.duplicate(true)
+	next.active = tournament.duplicate(true)
+	next.active.merge(Venues.metadata(tournament.venue_id), true)
+	if not _commit(next): return false
+	return check_deadline(now)
 
 # Validate an editable setup using the same rules as initial creation.
 func update_setup(riders: Array, format_id: String, strength: float, now: int, venue_id: String = "") -> bool:
