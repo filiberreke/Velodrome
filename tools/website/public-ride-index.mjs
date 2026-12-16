@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { collection, ownKey, ownedExport, publicRideTitles, publicRideVenues } from './public-ride.js';
+import { attachedRideDetails, detailsCollection, publicDetailsEntry } from './public-ride-details.js';
 import { getPublicJson, publicHostname } from './public-index-http.mjs';
 
 const relay = 'https://relay1.us-east.bsky.network';
@@ -99,7 +100,7 @@ function compareRides(a, b) {
 
 async function indexRepository(did, latestDay, get, signal) {
   const identity = await get(didDocumentUrl(did), signal);
-  if (identity.status === 404 || identity.status === 410) return [];
+  if (identity.status === 404 || identity.status === 410) return {rides:[], detailsComplete:true};
   const origin = pdsOrigin(did, parsed(identity));
   const records = pages(async (cursor) => parsed(await get(xrpc(origin, 'com.atproto.repo.listRecords', {
     repo:did, collection, limit:pageWidths.records, ...(cursor && {cursor}),
@@ -108,10 +109,36 @@ async function indexRepository(did, latestDay, get, signal) {
   for await (const batch of records) {
     for (const row of batch) {
       const summary = rideSummary(row, did, latestDay);
-      if (summary) rides.set(summary.uri, summary);
+      if (summary) rides.set(summary.uri, {summary, cid:row.cid});
     }
   }
-  return rides.values();
+  let detailsComplete = true;
+  if (rides.size) {
+    try {
+      const extraPages = pages(async (cursor) => parsed(await get(xrpc(origin, 'com.atproto.repo.listRecords', {
+        repo:did, collection:detailsCollection, limit:pageWidths.records, ...(cursor && {cursor}),
+      }), signal), ['RepoNotFound', 'RecordNotFound']), 'records', 250);
+      const confirmed = new Map();
+      for await (const batch of extraPages) {
+        for (const row of batch) {
+          const entry = publicDetailsEntry(did, row);
+          const core = entry && rides.get(entry.subject.uri);
+          const details = core && attachedRideDetails(entry, {uri:core.summary.uri, cid:core.cid});
+          if (!details) continue;
+          const {track, race} = details;
+          const projected = {
+            ...(track && track.venueId === core.summary.venue && {track}),
+            ...(race && core.summary.kind === 'race' && {race}),
+          };
+          if (Object.keys(projected).length) confirmed.set(core.summary.uri,projected);
+        }
+      }
+      for (const [uri, details] of confirmed) rides.get(uri).summary.details = details;
+    } catch {
+      detailsComplete = false;
+    }
+  }
+  return {rides:[...rides.values()].map(({summary}) => summary), detailsComplete};
 }
 
 async function addPublicHandles(rides, get, signal) {
@@ -155,12 +182,14 @@ export async function buildPublicRideIndex({ get = getPublicJson, now = new Date
   const summaries = new Map();
   const latestDay = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
   let completed = 0;
+  let detailsIncomplete = false;
   async function scan() {
     for (const did of upcoming) {
       if (signal.aborted) break;
       try {
-        const rides = await indexRepository(did, latestDay, get, signal);
-        for (const ride of rides) summaries.set(ride.uri, ride);
+        const indexed = await indexRepository(did, latestDay, get, signal);
+        for (const ride of indexed.rides) summaries.set(ride.uri, ride);
+        detailsIncomplete ||= !indexed.detailsComplete;
         completed++;
       } catch {
         // Publish only summaries from repositories we could reconcile this run.
@@ -174,7 +203,7 @@ export async function buildPublicRideIndex({ get = getPublicJson, now = new Date
     catch (error) { if (!signal.aborted) throw error; }
   }
   const status = repositories.size > 0 && completed === 0 ? 'unavailable'
-    : discoveryIncomplete || completed < repositories.size ? 'partial' : 'complete';
+    : discoveryIncomplete || detailsIncomplete || completed < repositories.size ? 'partial' : 'complete';
   return { version:1, indexedAt, status, rides };
 }
 

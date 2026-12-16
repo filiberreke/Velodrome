@@ -36,7 +36,7 @@ const messages = {
 
 // The OAuth SDK owns identity verification, PKCE, DPoP, token storage and refresh.
 // Public profile fields never determine whether a visitor is signed in.
-export async function mountAccount({ createClient, document, window, rideScope = 'atproto', publicScope, fetchProfile = window.fetch.bind(window) }) {
+export async function mountAccount({ createClient, document, window, rideScope = 'atproto', publicScope, detailsScope, fetchProfile = window.fetch.bind(window) }) {
   const root = document.querySelector('[data-account]');
   if (!root) return;
   const callback = window.location.pathname === '/auth/callback/';
@@ -52,9 +52,10 @@ export async function mountAccount({ createClient, document, window, rideScope =
   let session;
   let generation = 0;
   const timeline = el('timeline') && mountTimeline(el('timeline'), language, async (active, sharing) => {
-    try { await authorize(active.sub, sharing && publicScope ? publicScope : rideScope); }
+    const scope = sharing === 'details' ? detailsScope : sharing ? publicScope : rideScope;
+    try { await authorize(active.sub, scope ?? rideScope); }
     catch { if (session === active) error(t.login); }
-  }, Boolean(publicScope));
+  }, Boolean(publicScope), Boolean(detailsScope));
 
   async function authorize(handle, scope) {
     try { window.localStorage.setItem('velodrome-lang', language); } catch {}

@@ -7,8 +7,12 @@ import { mountAccount } from './account-view.js';
 import { fetchPrivateRides, readableSpaces } from './ride-data.js';
 import { eligibleForPublicRide, hasSharingGrant, listPublicRides, matchingPublicRides, newPublicRecordKey,
   projectPublicRide, publishPublicRide, removePublicRide, sharingGrant } from './public-ride.js';
+import { detailsCollection, detailsGrant, hasDetailsGrant, projectRideDetails, publishRideDetails,
+  publicDetailsEntry, attachedRideDetails, removeRideDetails, withdrawPublishedRide } from './public-ride-details.js';
 
 const webMetadata = JSON.parse(readFileSync(new URL('../../website/oauth-web-client-metadata.json', import.meta.url)));
+const publicScope = webMetadata.scope.split(' ').filter((scope) => scope !== detailsGrant).join(' ');
+const privateScope = publicScope.split(' ').filter((scope) => scope !== sharingGrant).join(' ');
 
 test('accepts custom handles and normalizes pasted @handles', () => {
   assert.equal(normalizeHandle(' @Rider.Bsky.Social '), 'rider.bsky.social');
@@ -47,9 +51,10 @@ test('website declares private read scopes plus a separate public ride grant', (
   const game = JSON.parse(readFileSync(new URL('../../website/oauth-client-metadata.json', import.meta.url)));
   assert.equal(web.application_type, 'web');
   const [identity, ...grants] = web.scope.split(' ');
-  const scopes = grants.filter((scope) => scope !== sharingGrant);
+  const scopes = grants.filter((scope) => scope !== sharingGrant && scope !== detailsGrant);
   assert.ok(hasSharingGrant(web.scope));
-  assert.equal(grants.length - scopes.length, 1);
+  assert.ok(hasDetailsGrant(web.scope));
+  assert.equal(grants.length - scopes.length, 2);
   assert.equal(identity, 'atproto');
   assert.deepEqual(scopes.map((value) => value.split('?')[0]), [
     'space:be.wielerpraat.velodrome.space.personal',
@@ -75,7 +80,7 @@ test('website declares private read scopes plus a separate public ride grant', (
 const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-function fixture({ result, profile = { did, handle: 'rider.bsky.social', displayName: 'Track Rider', description: 'On the track' }, fetchProfile, initError, createError, revokeError, callback = false, timeline = false, publicSharing = false } = {}) {
+function fixture({ result, profile = { did, handle: 'rider.bsky.social', displayName: 'Track Rider', description: 'On the track' }, fetchProfile, initError, createError, revokeError, callback = false, timeline = false, publicSharing = false, detailsSharing = false } = {}) {
   const html = readFileSync(new URL(timeline ? '../../website/en/timeline/index.html' : '../../website/en/profile/index.html', import.meta.url), 'utf8');
   const dom = new JSDOM(html, { url: 'https://velodrome.wielerpraat.be/en/profile/' });
   const document = dom.window.document;
@@ -96,8 +101,9 @@ function fixture({ result, profile = { did, handle: 'rider.bsky.social', display
   };
   const start = () => mountAccount({
     document, window,
-    rideScope: publicSharing ? webMetadata.scope.split(' ').filter((scope) => scope !== sharingGrant).join(' ') : webMetadata.scope,
-    publicScope: publicSharing ? webMetadata.scope : undefined,
+    rideScope: privateScope,
+    publicScope: publicSharing ? publicScope : undefined,
+    detailsScope: detailsSharing ? webMetadata.scope : undefined,
     async createClient(hooks) { calls.hooks = hooks; if (createError) throw createError; return client; },
     fetchProfile: fetchProfile || (async () => ({ ok: true, json: async () => profile })),
   });
@@ -332,7 +338,7 @@ test('identity-only sessions can grant ride access without signing out, and erro
   assert.equal(app.el('ride-access').hidden, false);
   app.el('ride-access').click();
   await tick();
-  assert.deepEqual(app.calls.signin, [{ handle: did, options: { scope: webMetadata.scope, state: 'en', ui_locales: 'en' } }]);
+  assert.deepEqual(app.calls.signin, [{ handle: did, options: { scope: privateScope, state: 'en', ui_locales: 'en' } }]);
   assert.deepEqual(app.calls.revoke, []);
   const unsupported = fixture({ timeline: true, result: { session: spaceSession({ response: () => returnError('MethodNotFound', 404) }) } });
   await unsupported.start();
@@ -450,7 +456,6 @@ test('public export recovers a lost write response and conditionally deletes onl
 });
 
 test('website requests the public grant only from the public sharing button', async () => {
-  const privateScope = webMetadata.scope.split(' ').filter((scope) => scope !== sharingGrant).join(' ');
   const signedOut = fixture({ timeline:true, publicSharing:true });
   await signedOut.start();
   signedOut.submit('rider.bsky.social');
@@ -467,7 +472,7 @@ test('website requests the public grant only from the public sharing button', as
   assert.ok(!buttons.some((button) => button.textContent === 'Share publicly'));
   allow.click();
   await tick();
-  assert.equal(signedIn.calls.signin[0].options.scope, webMetadata.scope);
+  assert.equal(signedIn.calls.signin[0].options.scope, publicScope);
 });
 
 test('public consent is per ride and cancellation performs no public write', async () => {
@@ -494,4 +499,130 @@ test('public consent is per ride and cancellation performs no public write', asy
   publish[0].click();
   await tick();
   assert.equal(responses.length,1);
+});
+
+const resultRide = () => makeRide('a', {kind:'race', powerSource:'physical', powerProvenance:'measured',
+  startedAt:'2026-12-15T10:00:00Z', venue:{venueId:'gent',lapLengthMm:166667,latitude:42},
+  omniumId:'private omnium', race:{
+    category:{discipline:'points',participants:16,omniumStage:true,difficultyPermille:400},
+    performance:{rank:3,points:18,splitsMs:[1,2]}, attemptId:'private attempt',
+    omniumStanding:{rank:2,participants:16,points:86,completedEvents:4,opponents:['private']},
+  },
+});
+
+test('public race details allow only the track length and selected rider’s result', () => {
+  const ride = resultRide().value;
+  const details = projectRideDetails(ride);
+  assert.deepEqual(details, {track:{venueId:'gent',lapLengthMm:166667},
+    race:{discipline:'points',rank:3,participants:16,points:18,
+      omnium:{rank:2,participants:16,points:86,completedEvents:4}}});
+  assert.deepEqual(projectRideDetails({...ride,kind:'freeRide'}), {track:{venueId:'gent',lapLengthMm:166667}});
+  assert.deepEqual(projectRideDetails({...ride, powerSource:'manual'}), {});
+  assert.equal(projectRideDetails({...ride,race:{...ride.race,omniumStanding:undefined}}).race.omnium,undefined);
+});
+
+test('race details use a separate grant and a per-ride preview', async () => {
+  const session = spaceSession({rides:[resultRide()]});
+  const privateFetch = session.fetchHandler;
+  session.getTokenInfo = async () => ({scope:publicScope});
+  session.fetchHandler = async (target, options) => {
+    if (target.startsWith('/xrpc/com.atproto.space.')) return privateFetch(target, options);
+    assert.match(target, /listRecords/);
+    return Response.json({records:[]});
+  };
+  const website = fixture({timeline:true, publicSharing:true, detailsSharing:true, result:{session}});
+  await website.start();
+  const extra = () => [...website.el('timeline').querySelectorAll('button')]
+    .find(button => button.textContent === 'Share with race result');
+  extra().click();
+  await tick();
+  assert.equal(website.calls.signin[0].options.scope,webMetadata.scope);
+  session.getTokenInfo = async () => ({scope:webMetadata.scope});
+  website.el('ride-refresh').click();
+  await tick();
+  let asked = false;
+  website.document.defaultView.confirm = (message) => {
+    asked = true;
+    assert.match(message,/Gent/);
+    assert.match(message,/Lap length · 166\.667 m/);
+    assert.match(message,/Placing · 3/);
+    assert.match(message,/Race points · 18/);
+    assert.match(message,/Omnium standing · 2\/16 · 86 points · 4\/4 events/);
+    assert.doesNotMatch(message,/private/);
+    return false;
+  };
+  extra().click();
+  await tick();
+  assert.equal(asked,true);
+});
+
+test('publishes, updates and withdraws a companion record with the core TID and CID', async () => {
+  const key = newPublicRecordKey();
+  const core = {uri:`at://${did}/space.for-my.activity/${key}`, cid:'core-cid', value:projectPublicRide(resultRide().value)};
+  let detailsRow;
+  const writes = [];
+  const session = {sub:did, fetchHandler:async (target, options) => {
+    const url = new URL(target,'https://pds.example');
+    const endpoint = url.pathname.split('.').at(-1);
+    if (endpoint === 'getLatestCommit') return Response.json({cid:'head-cid'});
+    if (endpoint === 'getRecord') {
+      return (url.searchParams.get('collection') === detailsCollection
+        ? detailsRow && Response.json(detailsRow) : Response.json(core)) ?? returnError('RecordNotFound');
+    }
+    const body = JSON.parse(options.body);
+    assert.equal(body.repo,did);
+    assert.equal(body.collection,detailsCollection);
+    assert.equal(body.rkey,key);
+    writes.push(endpoint);
+    if (endpoint === 'deleteRecord') {
+      assert.equal(body.swapRecord,detailsRow.cid);
+      detailsRow = undefined;
+    } else {
+      assert.deepEqual(body.record.subject,{uri:core.uri,cid:core.cid});
+      assert.equal(body.swapCommit,'head-cid');
+      if (endpoint === 'putRecord') assert.equal(body.swapRecord,detailsRow.cid);
+      detailsRow = {uri:`at://${did}/${detailsCollection}/${key}`, cid:'detail-' + writes.length, value:body.record};
+      if (endpoint === 'createRecord') throw new Error('lost response');
+    }
+    return Response.json({});
+  }};
+  const details = projectRideDetails(resultRide().value);
+  const signal = AbortSignal.timeout(1000);
+  await publishRideDetails(session, core, details, signal);
+  await publishRideDetails(session, core, details, signal);
+  assert.deepEqual(writes,['createRecord']);
+  const next = {...details,race:{...details.race,points:19}};
+  await publishRideDetails(session, core, next, signal);
+  const entry = publicDetailsEntry(did,detailsRow);
+  assert.deepEqual(attachedRideDetails(entry,core),next);
+  assert.equal(attachedRideDetails(entry,{...core,cid:'changed'}),undefined);
+  await removeRideDetails(session,entry,signal);
+  assert.deepEqual(writes,['createRecord','putRecord','deleteRecord']);
+  assert.ok(core.value);
+});
+
+test('withdrawing the ride removes the core and its details in one conditional write', async () => {
+  const key = newPublicRecordKey();
+  const core = {key,uri:`at://${did}/space.for-my.activity/${key}`, cid:'core-cid', value:projectPublicRide(resultRide().value)};
+  const companion = {uri:`at://${did}/${detailsCollection}/${key}`,cid:'detail-cid',
+    value:{$type:detailsCollection,subject:{uri:core.uri,cid:core.cid},...projectRideDetails(resultRide().value)}};
+  let removed = false;
+  const session = {sub:did, fetchHandler:async (target, options) => {
+    const url = new URL(target,'https://pds.example');
+    const endpoint = url.pathname.split('.').at(-1);
+    if (endpoint === 'getLatestCommit') return Response.json({cid:'head-cid'});
+    if (endpoint === 'getRecord') {
+      if (removed) return returnError('RecordNotFound');
+      return Response.json(url.searchParams.get('collection') === detailsCollection ? companion : core);
+    }
+    assert.equal(endpoint,'applyWrites');
+    assert.deepEqual(JSON.parse(options.body),{repo:did,swapCommit:'head-cid',
+      writes:[detailsCollection,'space.for-my.activity'].map(collection => ({
+        $type:'com.atproto.repo.applyWrites#delete',collection,rkey:key,
+      }))});
+    removed = true;
+    throw new Error('lost response');
+  }};
+  await withdrawPublishedRide(session,core,AbortSignal.timeout(1000));
+  assert.equal(removed,true);
 });

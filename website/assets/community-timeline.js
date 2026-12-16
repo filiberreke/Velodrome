@@ -1,3 +1,5 @@
+import { detailMetrics } from './ride-detail-labels.js';
+
 const labels = {
   nl: {
     loading:'De openbare ritten worden opgehaald…', empty:'Er zijn nog geen openbare ritten gedeeld.',
@@ -83,6 +85,17 @@ export function mountCommunityTimeline(root, { fetchIndex = globalThis.fetch, no
       amount.textContent = format(value) + (unit ? ' ' + unit : '');
       item.append(name, amount);
       metrics.append(item);
+    }
+    if (ride.details) {
+      for (const [label,value] of detailMetrics(ride.details, language)) {
+        const item = document.createElement('div');
+        const name = document.createElement('dt');
+        const amount = document.createElement('dd');
+        name.textContent = label;
+        amount.textContent = value;
+        item.append(name, amount);
+        metrics.append(item);
+      }
     }
     metrics.hidden = !metrics.children.length;
     return card;

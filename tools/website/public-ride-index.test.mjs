@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { collection, newPublicRecordKey, projectPublicRide } from './public-ride.js';
+import { detailsCollection } from './public-ride-details.js';
 import { buildPublicRideIndex, didDocumentUrl } from './public-ride-index.mjs';
 import { publicAddress } from './public-index-http.mjs';
 import { mountCommunityTimeline } from '../../website/assets/community-timeline.js';
@@ -14,6 +15,7 @@ const ok = (body) => ({ status:200, body });
 const failure = (status, error) => ({status, body:{error}});
 const row = (did, offset, overrides = {}) => ({
   uri:'at://' + did + '/' + collection + '/' + newPublicRecordKey(now.getTime() + offset, 0),
+  cid:'cid-' + offset,
   value: {
     ...projectPublicRide({
       final:true, kind:'race', powerSource:'physical', powerProvenance:'measured',
@@ -24,7 +26,7 @@ const row = (did, offset, overrides = {}) => ({
   },
 });
 
-function sources({ documents = {}, records = {}, repoPages = [[a], [b]] } = {}) {
+function sources({ documents = {}, records = {}, detailsByDid = {}, repoPages = [[a], [b]] } = {}) {
   const calls = [];
   const get = async (url) => {
     calls.push(url.href);
@@ -37,10 +39,11 @@ function sources({ documents = {}, records = {}, repoPages = [[a], [b]] } = {}) 
       return ok({repos, ...(repoPages[n+1] && {cursor:String(n+1)})});
     }
     if (url.pathname.endsWith('.listRecords')) {
-      assert.equal(url.searchParams.get('collection'),collection);
       const did = url.searchParams.get('repo');
       assert.equal(url.origin,did === a ? 'https://pds-one.example' : 'https://pds-two.example');
-      const value = records[did] ?? [[]];
+      const target = url.searchParams.get('collection');
+      assert.ok([collection, detailsCollection].includes(target));
+      const value = (target === collection ? records[did] : detailsByDid[did]) ?? [[]];
       if (!Array.isArray(value)) return value;
       const n = cursor === null ? 0 : Number(cursor);
       return ok({records:value[n], ...(value[n+1] && {cursor:String(n+1)})});
@@ -165,4 +168,32 @@ test('the signed-out timeline shows rides, refreshes withdrawals and rejects sta
   refresh.click();
   await new Promise(resolve => setImmediate(resolve));
   assert.match(root.querySelector('[data-community-status]').textContent,/tijdelijk niet beschikbaar/);
+});
+
+test('indexes optional track and race data only for its current public ride', async () => {
+  const shared = row(a, 0);
+  const key = shared.uri.split('/').at(-1);
+  const extra = {uri:`at://${a}/${detailsCollection}/${key}`, cid:'extra',
+    value:{$type:detailsCollection,subject:{uri:shared.uri,cid:shared.cid},
+      track:{venueId:'gent',lapLengthMm:166667},race:{discipline:'points',rank:2,participants:16,points:21,
+        omnium:{rank:3,participants:16,points:76,completedEvents:4,private:'rider details'},
+        privateId:'private race id'}}};
+  const getIndex = (detail, core = shared) => {
+    const sourcesWithDetails = sources({repoPages:[[a]],records:{[a]:[[core]]},detailsByDid:{[a]:[[detail]]}});
+    return buildPublicRideIndex({get:sourcesWithDetails.get, now});
+  };
+  const visible = await getIndex(extra);
+  assert.deepEqual(visible.rides[0].details,{track:{venueId:'gent',lapLengthMm:166667},
+    race:{discipline:'points',rank:2,participants:16,points:21,
+      omnium:{rank:3,participants:16,points:76,completedEvents:4}}});
+  const changed = await getIndex(extra,{...shared,cid:'replaced'});
+  assert.equal(changed.rides[0].details,undefined);
+  const removed = await getIndex(extra,null);
+  assert.deepEqual(removed.rides,[]);
+  const html = await readFile(new URL('../../website/nl/peloton/index.html',import.meta.url), 'utf8');
+  const document = new JSDOM(html).window.document;
+  const root = document.querySelector('[data-community]');
+  await mountCommunityTimeline(root,{now:() => now.getTime(),fetchIndex:async () => Response.json(visible)});
+  assert.match(root.querySelector('.ride-card').textContent,/166,667 m/);
+  assert.match(root.querySelector('.ride-card').textContent,/3\/16 · 76 punten · 4\/4 onderdelen/);
 });

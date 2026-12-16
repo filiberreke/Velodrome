@@ -148,3 +148,26 @@ python -m http.server 3000 --directory website
 The generated JSON is ignored by Git and included in the Pages artifact.
 The exporter and index require no new DNS records. The website workflow runs
 on `main` when the website change is merged.
+
+### Optional race result and lap length
+
+The additional share action shows a preview of the known track and lap
+length and, for races, the discipline, placing, number of participants,
+race points and the rider's omnium standings after that event. A private ride
+may lack some of these fields. The omnium snapshot is available for rides
+first synced with the updated desktop sync client. It contains only the
+player's rank, points, participant count and number of completed events.
+
+The separate public record uses
+`be.wielerpraat.velodrome.public.rideDetails`, the shared activity's TID
+and a strong reference to its public URI and CID. An additional collection
+grant is requested only when the rider chooses to publish or manage those
+details. The public index accepts the details when their reference matches
+the current ride and copies only the declared fields. It reads no private
+configuration, roster, samples or blob links. The details can be withdrawn
+independently, and withdrawing both records uses a single conditional repo
+write. No existing public ride gets details automatically.
+
+The JSON Lexicon is versioned in the source repository. Use a provider that
+accepts unresolved Lexicons for testing before formal Lexicon publication.
+[for-my.space extensions](https://www.for-my.space/docs/extending)

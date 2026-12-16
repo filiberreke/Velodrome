@@ -57,8 +57,8 @@ function signature(record) {
     record.officialTimeMs, record.metrics?.avgPower]);
 }
 
-export function ownKey(did, uri) {
-  const prefix = 'at://' + did + '/' + collection + '/';
+export function ownKey(did, uri, recordCollection = collection) {
+  const prefix = 'at://' + did + '/' + recordCollection + '/';
   const key = typeof uri === 'string' && uri.startsWith(prefix) ? uri.slice(prefix.length) : '';
   return recordKey.test(key) ? key : null;
 }
@@ -68,9 +68,10 @@ export function ownedExport(record) {
     record.sport === 'ride' && record.discipline === 'track' && record.environment === 'virtual';
 }
 
-async function request(session, endpoint, payload, signal, safeMissing = false) {
-  const mutation = endpoint === 'createRecord' || endpoint === 'deleteRecord';
-  const url = '/xrpc/com.atproto.repo.' + endpoint + (mutation ? '' : '?' + new URLSearchParams(payload));
+export async function request(session, endpoint, payload, signal, safeMissing = false) {
+  const mutation = ['createRecord','putRecord','deleteRecord','applyWrites'].includes(endpoint);
+  const service = endpoint === 'getLatestCommit' ? 'sync' : 'repo';
+  const url = '/xrpc/com.atproto.' + service + '.' + endpoint + (mutation ? '' : '?' + new URLSearchParams(payload));
   const result = await session.fetchHandler(url, {
     signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
     ...(mutation && {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(payload)}),
@@ -128,14 +129,14 @@ export async function publishPublicRide(session, record, key, signal) {
   return existing;
 }
 
-export async function removePublicRide(session, entry, signal) {
+export async function removePublicRide(session, entry, signal, swapCommit) {
   const key = ownKey(session.sub, entry.uri);
   if (key !== entry.key || typeof entry.cid !== 'string' || !ownedExport(entry.value)) {
     throw new Error('public_ride_unavailable');
   }
   const params = {repo:session.sub, collection, rkey:key};
   try {
-    await request(session, 'deleteRecord', {...params, swapRecord:entry.cid}, signal);
+    await request(session, 'deleteRecord', {...params, swapRecord:entry.cid, ...(swapCommit && {swapCommit})}, signal);
   } catch (error) {
     signal.throwIfAborted();
     if (await request(session, 'getRecord', params, signal, true)) throw error;

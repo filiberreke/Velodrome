@@ -1,0 +1,126 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.public.rideDetails",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "description": "Details that a rider chose to publish for a Velodrome track activity. Use the same TID as the public space.for-my.activity record.",
+      "record": {
+        "type": "object",
+        "required": [
+          "subject"
+        ],
+        "properties": {
+          "subject": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef"
+          },
+          "track": {
+            "type": "ref",
+            "ref": "#track"
+          },
+          "race": {
+            "type": "ref",
+            "ref": "#race"
+          }
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": [
+        "venueId",
+        "lapLengthMm"
+      ],
+      "properties": {
+        "venueId": {
+          "type": "string",
+          "enum": [
+            "velodrome",
+            "gent",
+            "roubaix"
+          ]
+        },
+        "lapLengthMm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        }
+      }
+    },
+    "race": {
+      "type": "object",
+      "required": [
+        "discipline"
+      ],
+      "properties": {
+        "discipline": {
+          "type": "string",
+          "enum": [
+            "scratch",
+            "points",
+            "elimination",
+            "keirin",
+            "individualPursuit",
+            "teamPursuit",
+            "madison",
+            "timeTrial",
+            "tempo",
+            "flyingLap"
+          ]
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "participants": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "points": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        },
+        "omnium": {
+          "type": "ref",
+          "ref": "#omnium"
+        }
+      }
+    },
+    "omnium": {
+      "type": "object",
+      "required": [
+        "rank",
+        "participants",
+        "points",
+        "completedEvents"
+      ],
+      "properties": {
+        "rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "participants": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 24
+        },
+        "points": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        },
+        "completedEvents": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        }
+      }
+    }
+  }
+}
