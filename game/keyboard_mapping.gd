@@ -100,6 +100,7 @@ func apply_ui() -> void:
 			InputMap.action_add_event(ui_action, event)
 
 func save(path: String = PATH) -> Error:
+	if path == PATH: path = preload("res://player_storage.gd").shared_path(PATH.trim_prefix("user://"))
 	if not validate(profiles).is_empty(): return ERR_INVALID_DATA
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null: return FileAccess.get_open_error()
@@ -113,6 +114,7 @@ func save(path: String = PATH) -> Error:
 	return error
 
 func load_settings(path: String = PATH) -> void:
+	if path == PATH: path = preload("res://player_storage.gd").shared_path(PATH.trim_prefix("user://"))
 	profiles = DEFAULT_KEYS.duplicate(true)
 	enabled = true
 	status = ""

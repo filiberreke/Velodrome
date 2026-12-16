@@ -130,9 +130,10 @@ func refresh() -> void:
 	var error := str(state.get("error", ""))
 	if connected or not error.is_empty(): browser_pending = false
 	var focused := get_viewport().gui_get_focus_owner()
-	handle.visible = not connected
-	sign_in.visible = not connected
-	sign_out.visible = connected
+	var startup_managed := not preload("res://player_storage.gd").selection.is_empty()
+	handle.visible = not connected and not startup_managed
+	sign_in.visible = not connected and not startup_managed
+	sign_out.visible = connected and not startup_managed
 	handle.editable = transport and not connected and not browser_pending
 	sign_in.disabled = not handle.editable
 	sign_out.disabled = not transport or not connected
@@ -168,7 +169,9 @@ func refresh() -> void:
 	elif can_resolve and not ride_dialog.visible and str(conflict.get("version", "")) != shown_conflict:
 		_show_conflict()
 	account_label.text = tr("SYNC_SIGNED_IN") % [account.handle, account.did] if connected else tr("SYNC_SIGNED_OUT")
-	if not sync_client.platform_available:
+	if preload("res://player_storage.gd").selection == "local":
+		space_label.text = "PLAYER_LOCAL_SYNC_NOTE"
+	elif not sync_client.platform_available:
 		space_label.text = "SYNC_SERVICE_MISSING"
 	elif sync_client.gameplay:
 		space_label.text = "SYNC_PAUSED"

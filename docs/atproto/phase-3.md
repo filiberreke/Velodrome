@@ -72,6 +72,14 @@ Voer deze stappen uitsluitend na toestemming uit. Gebruik twee schone Velodrome-
 
 ## Trainerritten, configuratie en omnium
 
+### Spelersprofiel kiezen
+
+Kies bij het opstarten **Lokaal account** of **ATProto-account**. Je bestaande lokale saves blijven beschikbaar onder **Bestaande lokale speler**. Nieuwe lokale profielen beginnen blanco. Bij **ATProto-account** kun je doorgaan met de huidige account of via de browser van account wisselen. Tijdens het keuzescherm blijft de uitwisseling met de privéruimte gepauzeerd.
+
+Lokale profielen en ATProto-DIDs krijgen elk hun eigen opslag. Eerdere lokale ritten met een vastgelegde ATProto-eigenaar worden bij gebruik van die account gekopieerd met hun originele ID's en bestanden. Ritten zonder bekende eigenaar blijven bij de bestaande lokale speler. De huidige grafische instellingen en invoermapping zijn apparaatgebonden.
+
+Via het keuzescherm maak je een reservekopie van een lokaal profiel en herstel je die als een nieuw lokaal profiel. Het reservebestand bevat de aanwezige spelersbestanden uit de opgenomen mappen, tot 100 MiB aan brondata. Tokens, ATProto-wachtrijen, externe afbeeldingen, video en exports maken geen deel uit van de reservekopie. Persoonlijke reservekopieën bevatten de opgeslagen ritbestanden en vragen een veilige lokale bewaarplaats.
+
 Deze uitbreiding gebruikt dezelfde OAuth-rechten en dezelfde persoonlijke Space als de proefrit. De app genereert de tijdelijke schema's lokaal en er is geen DNS-aanpassing nodig op een PDS die de huidige Space ondersteunt. Gebruik dezelfde bijgewerkte versie van game en sidecar op beide toestellen. De eerdere proefversie kent de nieuwe types in `sync.operation.change` niet.
 
 Op de integratiebranch voor `v0.5` komt de rennernaam uit het avatarprofiel dat de game werkelijk gebruikt. De profielsync gebruikt de ingebouwde outfit-, helm- en viziercodes uit dat profiel. Eigen afbeeldingen, lichaamsvormen en de AI-catalogus vragen een afzonderlijke uitbreiding. Het beste 1 s-vermogen staat onder **Instellingen → Algemeen**, naast de taalkeuze. **Account & sync** blijft bereikbaar via het cloudicoon.
@@ -82,7 +90,7 @@ Vélodrome heeft twee besturingsmodi, **Trainer** en **Toetsenbord**. Tijdens de
 
 Na koppeling van ATProto vraagt de game welke instelling je voor de getoonde account wilt gebruiken. Je kiest alleen nieuwe ritten, ook bestaande ritten, of alleen handmatig synchroniseren. Sluiten of later beslissen laat automatische rittensync uit. Onder **Account & sync → Privésync van ritten** kun je de keuze wijzigen. De eerdere standaardinstelling geldt niet als toestemming.
 
-Bij **Alleen nieuwe ritten** markeert de game een opname bij het afronden onder die keuze. Die markering blijft na herstart beschikbaar. Eerder opgenomen ritten en automatische opdrachten zonder de juiste markering blijven geblokkeerd. Ritten uit de oude lokale geschiedenis zonder toegewezen eigenaar mogen alleen automatisch mee voor de eerste gekoppelde account als je ook bestaande ritten kiest. Traineropnames synchroniseren vanuit de menu's, bij wedstrijden zodra de uitslag vastligt. Het originele `.samples`-bestand is vereist en kan een ontbrekend FIT-bestand opnieuw opbouwen. Bij offline gebruik blijft de opdracht lokaal in de wachtrij. Toetsenbordritten, demo's en ritten die tussen toetsenbord en trainer wisselen worden buiten de automatische privésync gehouden.
+Bij **Alleen nieuwe ritten** markeert de game een opname bij het afronden onder die keuze. Die markering blijft na herstart beschikbaar. Eerder opgenomen ritten en automatische opdrachten zonder de juiste markering blijven geblokkeerd. Na invoering van spelersprofielen werkt **Ook bestaande ritten** binnen het gekozen ATProto-profiel. Oude ritten zonder eigenaar blijven bij de bestaande lokale speler. Traineropnames synchroniseren vanuit de menu's, bij wedstrijden zodra de uitslag vastligt. Het originele `.samples`-bestand is vereist en kan een ontbrekend FIT-bestand opnieuw opbouwen. Bij offline gebruik blijft de opdracht lokaal in de wachtrij. Toetsenbordritten, demo's en ritten die tussen toetsenbord en trainer wisselen worden buiten de automatische privésync gehouden.
 
 In **Mijn activiteiten** betekent blauw dat de rit wacht of synchroniseert, groen dat ze in de privéruimte staat en rood dat de sync is mislukt. Via **Details** kun je opnieuw proberen of een rit alsnog handmatig opslaan wanneer automatische rittensync uitstaat. De algemene instelling **Automatische sync** bepaalt of de sidecar zelfstandig synchroniseert. De openbare webexport blijft beperkt tot ritten met gemeten vermogen.
 

@@ -78,22 +78,23 @@ func _configuration_applied(field: String) -> void:
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if preload("res://config_paths.gd").load_user(cfg, "display_settings.cfg") != OK:
-		return
-	var w := int(cfg.get_value("display", "width", 1920))
-	var h := int(cfg.get_value("display", "height", 1080))
+	preload("res://config_paths.gd").load_user(cfg, "display_settings.cfg")
+	var device := ConfigFile.new()
+	device.load(preload("res://player_storage.gd").shared_path("config/display_settings.cfg"))
+	var w := int(device.get_value("display", "width", 1920))
+	var h := int(device.get_value("display", "height", 1080))
 	var candidate := Vector2i(w, h)
 	if OPTIONS.has(candidate):
 		resolution = candidate
-	render_scale = clampf(float(cfg.get_value("display", "render_scale", 0.85)), 0.5, 1.0)
-	fullscreen = bool(cfg.get_value("display", "fullscreen", true))
-	crowd_density = clampf(float(cfg.get_value("arena", "crowd_density", 0.60)), 0.0, 1.0)
-	simple_infield = bool(cfg.get_value("arena", "simple_infield", false))
+	render_scale = clampf(float(device.get_value("display", "render_scale", 0.85)), 0.5, 1.0)
+	fullscreen = bool(device.get_value("display", "fullscreen", true))
+	crowd_density = clampf(float(device.get_value("arena", "crowd_density", 0.60)), 0.0, 1.0)
+	simple_infield = bool(device.get_value("arena", "simple_infield", false))
 	always_show_intro = bool(cfg.get_value("presentation", "always_show_intro", false))
-	race_lighting = bool(cfg.get_value("arena", "race_lighting", true))
-	var limit := int(cfg.get_value("display", "max_fps", 90))
+	race_lighting = bool(device.get_value("arena", "race_lighting", true))
+	var limit := int(device.get_value("display", "max_fps", 90))
 	max_fps = limit if FPS_LIMITS.has(limit) else 90
-	show_fps = bool(cfg.get_value("display", "show_fps", false))
+	show_fps = bool(device.get_value("display", "show_fps", false))
 
 func _apply_display() -> void:
 	# Keep 2D UI at the reference viewport resolution while scaling 3D separately.
@@ -115,18 +116,23 @@ func _apply_display() -> void:
 
 func _save_settings() -> Error:
 	var cfg := ConfigFile.new()
+	var device_path := preload("res://player_storage.gd").shared_path("config/display_settings.cfg")
+	var profile_path := preload("res://config_paths.gd").user_path("display_settings.cfg")
+	var device := cfg if ProjectSettings.globalize_path(profile_path) == device_path else ConfigFile.new()
+	device.load(device_path)
 	cfg.set_value("interface", "language", LANGUAGES[language_choice.selected])
-	cfg.set_value("display", "width", resolution.x)
-	cfg.set_value("display", "height", resolution.y)
-	cfg.set_value("display", "render_scale", render_scale)
-	cfg.set_value("display", "fullscreen", fullscreen)
-	cfg.set_value("display", "max_fps", max_fps)
-	cfg.set_value("display", "show_fps", show_fps)
-	cfg.set_value("arena", "crowd_density", crowd_density)
-	cfg.set_value("arena", "simple_infield", simple_infield)
-	cfg.set_value("arena", "race_lighting", race_lighting)
+	device.set_value("display", "width", resolution.x)
+	device.set_value("display", "height", resolution.y)
+	device.set_value("display", "render_scale", render_scale)
+	device.set_value("display", "fullscreen", fullscreen)
+	device.set_value("display", "max_fps", max_fps)
+	device.set_value("display", "show_fps", show_fps)
+	device.set_value("arena", "crowd_density", crowd_density)
+	device.set_value("arena", "simple_infield", simple_infield)
+	device.set_value("arena", "race_lighting", race_lighting)
 	cfg.set_value("presentation", "always_show_intro", always_show_intro)
-	var err := cfg.save(preload("res://config_paths.gd").user_path("display_settings.cfg"))
+	var err := device.save(device_path)
+	if err == OK and device != cfg: err = cfg.save(profile_path)
 	if err != OK:
 		push_warning(String(TranslationServer.translate("SETTINGS_DISPLAY_SETTINGS_NOT_SAVED_D")) % err)
 	return err

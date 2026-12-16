@@ -38,10 +38,16 @@ func _http(method: int, url: String, headers: PackedStringArray, payload: Packed
 	return {"ok": http_status >= 200 and http_status < 300, "code": http_status, "data": data, "items": json if json is Array else null, "message": raw.left(300)}
 
 func _config_value(name: String) -> String:
+	if name == "refresh_token":
+		var storage := preload("res://player_storage.gd")
+		if storage.selection == "atproto" or not storage.local_id in ["", storage.LEGACY]: return ""
 	return str(config.get_value("strava", name, "")).strip_edges()
 
 func _ready() -> void:
 	preload("res://config_paths.gd").load_project(config, "strava_config.cfg")
+	load_profile_tokens()
+
+func load_profile_tokens() -> void:
 	preload("res://config_paths.gd").load_user(tokens, "strava_tokens.cfg")
 
 func begin_export(path: String, title: String = "Velodrome", description: String = "") -> void:

@@ -41,6 +41,8 @@ func load_activity(id: String) -> Dictionary:
 		if not FileAccess.file_exists(filename + suffix): continue
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename + suffix))
 		if data is Dictionary and data.get("version") == 1 and data.get("id") == id:
+			var storage := preload("res://player_storage.gd")
+			if storage.local_id == storage.LEGACY and not str(data.get("sync_owner", "")).is_empty(): return {}
 			if suffix == ".bak" and data.get("status") not in ["uploaded", "unavailable"] and str(data.get("upload_id", "")).is_empty():
 				data.status = "uncertain"
 				data["submitted_at"] = FileAccess.get_modified_time(filename + suffix)
