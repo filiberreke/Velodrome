@@ -76,7 +76,7 @@ Voer deze stappen uitsluitend na toestemming uit. Gebruik twee schone Velodrome-
 
 Kies bij het opstarten **Lokaal account** of **ATProto-account**. Je bestaande lokale saves blijven beschikbaar onder **Bestaande lokale speler**. Nieuwe lokale profielen beginnen blanco. Bij **ATProto-account** kun je doorgaan met de huidige account of via de browser van account wisselen. Tijdens het keuzescherm blijft de uitwisseling met de privéruimte gepauzeerd.
 
-Lokale profielen en ATProto-DIDs krijgen elk hun eigen opslag. Eerdere lokale ritten met een vastgelegde ATProto-eigenaar worden bij gebruik van die account gekopieerd met hun originele ID's en bestanden. Ritten zonder bekende eigenaar blijven bij de bestaande lokale speler. De huidige grafische instellingen en invoermapping zijn apparaatgebonden.
+Lokale profielen en ATProto-DIDs krijgen elk hun eigen opslag. Eerdere lokale ritten met een vastgelegde ATProto-eigenaar worden bij gebruik van die account gekopieerd met hun originele ID's en bestanden. Ritten zonder bekende eigenaar blijven bij de bestaande lokale speler. Opgeslagen vermogensrecords en hun resets gaan mee naar het eigen ATProto-profiel, ook wanneer de bijbehorende ritbestanden ontbreken. De huidige grafische instellingen en invoermapping zijn apparaatgebonden.
 
 Via het keuzescherm maak je een reservekopie van een lokaal profiel en herstel je die als een nieuw lokaal profiel. Het reservebestand bevat de aanwezige spelersbestanden uit de opgenomen mappen, tot 100 MiB aan brondata. Tokens, ATProto-wachtrijen, externe afbeeldingen, video en exports maken geen deel uit van de reservekopie. Persoonlijke reservekopieën bevatten de opgeslagen ritbestanden en vragen een veilige lokale bewaarplaats.
 

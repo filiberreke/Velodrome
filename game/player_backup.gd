@@ -45,6 +45,20 @@ static func save_local(id: String, destination: String) -> bool:
 		if total > MAX_BYTES: return false
 		var payload := file.get_buffer(size)
 		if payload.size() != size: return false
+		if id == Storage.LEGACY and candidate == "config/rider_profile.cfg":
+			var profile := ConfigFile.new()
+			if profile.parse(payload.get_string_from_utf8()) != OK: return false
+			for section in ["power_records", "power_record_resets"]:
+				if not profile.has_section(section): continue
+				for key in profile.get_section_keys(section):
+					if key != "local": profile.erase_section_key(section, key)
+			payload = profile.encode_to_text().to_utf8_buffer()
+		elif id == Storage.LEGACY and candidate == "activities/record-resets.state":
+			var exclusions: Variant = JSON.parse_string(payload.get_string_from_utf8())
+			if not exclusions is Dictionary: return false
+			for key in exclusions.keys():
+				if str(key).begins_with("power_records_"): exclusions.erase(key)
+			payload = JSON.stringify(exclusions).to_utf8_buffer()
 		files[candidate] = Marshalls.raw_to_base64(payload)
 	var out := FileAccess.open(destination + ".tmp", FileAccess.WRITE)
 	if out == null: return false

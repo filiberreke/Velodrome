@@ -90,15 +90,25 @@ func enter_player_profile() -> void:
 
 func initialize_online_profile(account: String) -> bool:
 	var marker := "user://atproto-profile.initialized"
-	if FileAccess.file_exists(marker): return true
-	var snapshots: Dictionary = local.get_value("configuration_snapshot", account, {})
-	for field in snapshots:
-		var saved: Dictionary = snapshots[field]
-		if saved.get("value") is Dictionary and not Configuration.apply(field, saved.value): return false
-	var file := FileAccess.open(marker, FileAccess.WRITE)
+	if not FileAccess.file_exists(marker):
+		var snapshots: Dictionary = local.get_value("configuration_snapshot", account, {})
+		for field in snapshots:
+			var saved: Dictionary = snapshots[field]
+			if saved.get("value") is Dictionary and not Configuration.apply(field, saved.value): return false
+		if not _mark_profile_migration(marker, account): return false
+	var power_marker := "user://atproto-power.initialized"
+	if FileAccess.file_exists(power_marker): return true
+	return uploads.store.migrate_profile_power(account, str(local.get_value("ride_sync", "initial_account", ""))) \
+		and _mark_profile_migration(power_marker, account)
+
+func _mark_profile_migration(marker: String, account: String) -> bool:
+	var file := FileAccess.open(marker + ".tmp", FileAccess.WRITE)
 	if file == null: return false
 	file.store_string(account)
-	return file.get_error() == OK
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	return error == OK and DirAccess.rename_absolute(marker + ".tmp", marker) == OK
 
 func clear_startup_account() -> void:
 	if not choosing_profile: return
