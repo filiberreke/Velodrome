@@ -49,7 +49,16 @@ func run_test() -> void:
 	for source in ["manual","mixed","unknown"]:
 		var other := ride_entry.duplicate()
 		other.power_source = source
-		check(not Ride.eligible(other),"Unmeasured power is excluded")
+		check(not Ride.eligible(other),"Legacy keyboard or unclassified power is excluded")
+	var virtual := ride_entry.duplicate()
+	virtual.power_source = "manual"
+	virtual.trainer_virtual = true
+	check(Ride.eligible(virtual),"Legacy virtual trainer rides are eligible")
+	var encoded_virtual := Ride.encode(virtual)
+	var received_virtual := Ride.decode(encoded_virtual)
+	check(encoded_virtual.powerProvenance == "simulated" and encoded_virtual.controlMode == "trainer"
+		and received_virtual.trainer_virtual and received_virtual.power_source == "manual",
+		"Private records retain virtual provenance without changing trainer eligibility")
 	var encoded := Ride.encode(ride_entry)
 	encoded.race.omniumStanding = Ride.omnium_race_standing(manager.state.active,ride_entry)
 	check(encoded.race.omniumStanding == {"rank":1,"points":40,"participants":8,"completedEvents":1},

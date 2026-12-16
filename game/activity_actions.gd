@@ -54,8 +54,14 @@ func _refresh() -> void:
 func _refresh_share() -> void:
 	share.visible = sync_client.can_share_ride(activity_id)
 	var state: String = sync_client.ride_share_state(activity_id) if share.visible else ""
-	share.text = state if not state.is_empty() else "SYNC_MEASURED_SEND"
-	share.disabled = not state.is_empty()
+	var account: Variant = sync_client.status.get("account")
+	var automatic: bool = sync_client.status.get("autoRides", true) and account is Dictionary and account.get("auto", false)
+	match state:
+		"SYNC_MEASURED_FAILED": share.text = "SYNC_RETRY_RIDE"
+		"SYNC_MEASURED_QUEUED": share.text = state if automatic else "SYNC_MEASURED_SEND"
+		"SYNC_MEASURED_SHARED": share.text = state
+		_: share.text = "SYNC_MEASURED_SEND"
+	share.disabled = state == "SYNC_MEASURED_SHARED" or (state == "SYNC_MEASURED_QUEUED" and automatic)
 
 func _export() -> void:
 	var dialog := FileDialog.new()

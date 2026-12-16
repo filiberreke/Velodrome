@@ -3,7 +3,7 @@ import { mkdir, writeFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { cidForRawHash } from '@atproto/lex'
-import { derive, hash, maxBlobSize, op, validMeasuredRide, type FileKind } from './model.js'
+import { derive, hash, maxBlobSize, op, validTrainerRide, type FileKind } from './model.js'
 
 export const rawBlobCid = (bytes: Uint8Array) => cidForRawHash(createHash('sha256').update(bytes).digest())
 export const activityFileId = (id: string, kind: FileKind, bytes: Uint8Array) =>
@@ -43,7 +43,7 @@ export function readStagedOmnium(root: string, did: string, request: string) {
 export function readStagedRide(root: string, did: string, request: string, id: string) {
   const directory = stageDirectory(root, did, request)
   const manifest = JSON.parse(stagedFile(directory, 'ride.json', 262144).toString())
-  const record = validMeasuredRide(manifest.ride, id)
+  const record = validTrainerRide(manifest.ride, id)
   const fit = stagedFile(directory, 'track.fit', maxBlobSize)
   const samples = stagedFile(directory, 'track.samples', maxBlobSize)
   if (fit.length < 14 || fit.toString('ascii', 8, 12) !== '.FIT' ||

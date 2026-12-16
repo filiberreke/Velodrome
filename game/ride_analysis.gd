@@ -28,8 +28,7 @@ static func references(entry: Dictionary) -> Dictionary:
 	return saved
 
 static func measured_power(entry: Dictionary) -> bool:
-	if entry.get("demo", false): return false
-	return entry.get("power_source") == "physical" or (entry.get("power_source") == "manual" and entry.get("trainer_virtual", false))
+	return preload("res://ride_input.gd").trainer(entry)
 
 static func power_comparison_percent(watts: Variant, previous_best: Variant) -> float:
 	if not number(watts) or not number(previous_best) or float(previous_best) <= 0.0: return -1.0

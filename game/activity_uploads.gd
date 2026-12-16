@@ -3,6 +3,7 @@ extends Node
 signal changed(id: String)
 signal status_changed(message: String)
 const Store := preload("res://activity_store.gd")
+const InputMode := preload("res://ride_input.gd")
 var store := Store.new()
 var client: Node
 var auto_upload := false
@@ -24,6 +25,11 @@ func _ready() -> void:
 		if entry.get("status") == "submitting":
 			entry.status = "uncertain"
 			store.save(entry)
+		elif entry.get("status") == "unavailable" and not entry.get("partial", false) and entry.get("final", true) \
+				and not entry.get("synced_activity", false) and InputMode.trainer(entry) \
+				and FileAccess.file_exists(store.path(str(entry.id), "fit")):
+			entry.status = "pending"
+			store.save(entry)
 	store.prepare_power_records()
 
 func set_auto_upload(enabled: bool) -> void:
@@ -35,6 +41,9 @@ func set_auto_upload(enabled: bool) -> void:
 
 func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true) -> String:
 	if metadata.get("demo", false): return ""
+	var sync_client := get_node_or_null("/root/AccountSync")
+	if sync_client != null and not sync_client.did().is_empty() and store.load_activity(str(metadata.id)).is_empty():
+		metadata["sync_owner"] = sync_client.did()
 	var entry := store.capture(metadata, samples, gps)
 	if entry.is_empty():
 		status_changed.emit(tr("ACTIVITY_SAVE_FAILED")); return ""
@@ -44,7 +53,6 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 
 func capture_training(activity: Dictionary, virtual: bool = false, final: bool = true, keep_training: bool = false, historical: bool = false) -> String:
 	if activity.get("demo", false) and not historical: return ""
-	var simulated := bool(activity.get("demo", false)) or bool(activity.get("trainer_virtual", false)) or virtual
 	var id := str(activity.get("id", ""))
 	if store.path(id).is_empty(): return ""
 	var existing := store.load_activity(id)
@@ -59,14 +67,14 @@ func capture_training(activity: Dictionary, virtual: bool = false, final: bool =
 	metadata["training_history"] = true
 	metadata["trainer_virtual"] = bool(activity.get("trainer_virtual", false)) or virtual
 	metadata["final"] = final
-	metadata["power_source"] = str(activity.get("power_source", "manual" if simulated else "unknown"))
+	metadata["power_source"] = str(activity.get("power_source", "manual" if metadata.trainer_virtual else "unknown"))
 	if not historical:
 		if existing.has("analysis_references"):
 			metadata["analysis_references"] = existing.analysis_references
 		elif not metadata.has("analysis_references"):
 			metadata["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
 	metadata["export_only"] = final and not historical
-	metadata["fit_eligible"] = final and not simulated and not historical and not activity.get("partial", false) and metadata.power_source != "mixed"
+	metadata["fit_eligible"] = final and InputMode.trainer(metadata) and not historical and not activity.get("partial", false)
 	var venues := preload("res://venues/venue_catalog.gd")
 	if not historical and not str(activity.get("venue_id", "")).is_empty(): metadata["location"] = venues.location(str(activity.get("venue_id", "")))
 	metadata.merge(preload("res://training_activity_metadata.gd").build(activity), true)

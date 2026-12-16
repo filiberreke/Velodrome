@@ -27,6 +27,8 @@ var page_index := 0
 var entries: Array = []
 var record_candidates: Array = []
 var model
+var sync_client: Node
+var ride_sync_icons := {}
 var detail_id := ""
 var detail_entry: Dictionary = {}
 var detail_origin: Control
@@ -49,6 +51,8 @@ func _ready() -> void:
 	theme = Style.create()
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	uploads = get_node("/root/ActivityUploads")
+	sync_client = get_node("/root/AccountSync")
+	sync_client.changed.connect(_refresh_ride_sync_icons)
 	model = Records.new(uploads.store)
 	model.pursuit = menu.records_store
 	listing = VBoxContainer.new()
@@ -370,6 +374,7 @@ func _clear(parent: Node) -> void:
 		child.queue_free()
 
 func _render(reset_scroll: bool = true) -> void:
+	ride_sync_icons.clear()
 	_clear(table)
 	if reset_scroll: scroll.set_deferred("scroll_vertical", 0)
 	var rows: Array = []
@@ -389,7 +394,7 @@ func _render(reset_scroll: bool = true) -> void:
 			"PERFORMANCE_CATEGORY", "PERFORMANCE_RESULT", ""]
 	elif section == "rides":
 		headings = ["PERFORMANCE_DATE", "PERFORMANCE_TYPE", "RECORDS_PAGE_DISTANCE",
-			"RIDES_AVG_POWER", "RIDES_PEAK_POWER", "RIDES_AVG_HEART_RATE", "RIDES_INTENSITY", "RIDES_TSS", "PERFORMANCE_SOURCE", ""]
+			"RIDES_AVG_POWER", "RIDES_PEAK_POWER", "RIDES_AVG_HEART_RATE", "RIDES_INTENSITY", "RIDES_TSS", "PERFORMANCE_SOURCE", "SYNC_RIDE_STATUS", ""]
 	table.columns = headings.size()
 	if rows.is_empty():
 		table.columns = 1
@@ -464,7 +469,30 @@ func _ride_row(entry: Dictionary) -> void:
 	else: _cell("—", false)
 	_cell(_measurement(summary, "tss", "RIDES_DECIMAL"), false, 1.0, true)
 	_cell(tr(Catalog.source_label(Catalog.ride_source(entry))), false, 1.0, false, 176)
+	var icon := Label.new()
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_PASS
+	icon.add_theme_font_size_override("font_size", 22)
+	table.add_child(icon)
+	ride_sync_icons[str(entry.id)] = icon
+	_update_ride_sync_icon(str(entry.id), icon)
 	_activity_details_button(entry)
+
+func _refresh_ride_sync_icons() -> void:
+	if not is_visible_in_tree() or section != "rides": return
+	for id in ride_sync_icons:
+		_update_ride_sync_icon(id, ride_sync_icons[id])
+
+func _update_ride_sync_icon(id: String, icon: Label) -> void:
+	var state: String = sync_client.ride_share_state(id)
+	var display: Array = {
+		"SYNC_MEASURED_SHARED":["✓",Color("#16804c"),"SYNC_MEASURED_SHARED"],
+		"SYNC_MEASURED_QUEUED":["↻",Color("#1867b5"),"SYNC_MEASURED_QUEUED"],
+		"SYNC_MEASURED_FAILED":["!",Color("#bd2e2e"),"SYNC_RIDE_ERROR"],
+	}.get(state,["",Color.WHITE,""])
+	icon.text = display[0]
+	icon.add_theme_color_override("font_color", display[1])
+	icon.tooltip_text = tr(display[2]) if not str(display[2]).is_empty() else ""
 
 func _measurement(summary: Dictionary, key: String, format: String, scale: float = 1.0) -> String:
 	var value: Variant = summary.get(key)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const NS := "be.wielerpraat.velodrome.temp."
+const InputMode := preload("res://ride_input.gd")
 const Scores := preload("res://omnium/omnium_scoring.gd")
 const Formats := preload("res://omnium/omnium_formats.gd")
 const KINDS := {"race":"race", "derny":"derny", "madison":"madison", "free_ride":"freeRide",
@@ -42,7 +43,13 @@ static func unix(value: Variant) -> int:
 
 static func eligible(entry: Dictionary) -> bool:
 	var mode := int(entry.get("race_mode", -1))
-	return not entry.is_empty() and not entry.get("synced_activity", false) and not entry.get("demo", false) 		and not entry.get("trainer_virtual", false) and not entry.get("partial", false) 		and entry.get("final", true) and entry.get("power_source") == "physical" 		and float(entry.get("started_unix", 0)) > 0 and KINDS.has(entry.get("kind")) 		and (entry.kind != "race" or (entry.get("result_final", false) and mode >= 0 and mode < DISCIPLINES.size()))
+	var source := str(entry.get("power_source", ""))
+	return (InputMode.trainer(entry) and not entry.get("synced_activity", false)
+		and (source in ["physical", "mixed"] or (source == "manual" and entry.get("trainer_virtual", false)))
+		and entry.get("final", true)
+		and float(entry.get("started_unix", 0)) > 0 and KINDS.has(entry.get("kind"))
+		and (entry.kind != "race" or (not entry.get("partial", false) and entry.get("result_final", false)
+			and mode >= 0 and mode < DISCIPLINES.size())))
 
 static func venue(entry: Dictionary) -> Dictionary:
 	var id := str(entry.get("venue_id", ""))
@@ -70,12 +77,18 @@ static func safe_text(value: Variant, max_bytes: int = 256) -> String:
 static func encode(entry: Dictionary) -> Dictionary:
 	var start := float(entry.started_unix)
 	var end := maxf(start, float(entry.get("ended_unix", start + float(entry.get("duration_s", 0)))))
+	var source := str(entry.get("power_source", "unknown"))
+	var virtual := bool(entry.get("trainer_virtual", false))
+	if virtual and source == "physical": source = "manual"
+	var provenance := {"physical":"measured", "manual":"simulated", "mixed":"mixed"}.get(source, "unknown") as String
 	var data := {"$type":NS+"activity.ride", "id":ride_id(str(entry.id)), "kind":KINDS[entry.kind],
 		"startedAt":date(start), "endedAt":date(end), "updatedAt":date(end),
 		"durationMs":roundi(float(entry.get("duration_s", end - start)) * 1000),
 		"distanceMm":roundi(float(entry.get("distance_m", 0)) * 1000.0),
-		"powerSource":"physical", "powerProvenance":"measured", "final":true, "stats":{},
+		"powerSource":source, "powerProvenance":provenance, "controlMode":"trainer", "final":true, "stats":{},
 		"trainingHistory":entry.get("training_history", false), "withGps":entry.get("with_gps", false)}
+	if virtual: data.trainerVirtual = true
+	if entry.get("partial", false): data.partial = true
 	var local_start := str(entry.get("started_local", "")).left(64)
 	if not local_start.is_empty(): data.startedLocal = local_start
 	var title := safe_text(entry.get("title", ""))
@@ -96,7 +109,7 @@ static func encode(entry: Dictionary) -> Dictionary:
 	var omnium := str(entry.get("omnium_id", ""))
 	if not omnium.is_empty(): data.omniumId = stable_id(["legacy","race.omnium",omnium])
 	if entry.kind == "race":
-		var category := {"discipline":DISCIPLINES[int(entry.race_mode)], "powerSource":"physical", "omniumStage":not omnium.is_empty()}
+		var category := {"discipline":DISCIPLINES[int(entry.race_mode)], "powerSource":source, "omniumStage":not omnium.is_empty()}
 		_scale(entry, category, {"difficulty":["difficultyPermille",10],"event_distance_m":["eventDistanceMm",1000],
 			"participants":["participants",1],"team_size":["teamSize",1]})
 		for fields in [["venue_id","venueId"],["geometry_version","geometryVersion"],["format","format"],
@@ -129,7 +142,8 @@ static func decode(data: Dictionary) -> Dictionary:
 	var entry := {"id":"atproto-"+str(data.id),"version":1,"status":"unavailable","synced_activity":true,
 		"kind":KINDS.find_key(data.kind),"title":str(data.get("title", "")),
 		"training_history": data.get("trainingHistory", false),"final":true,"with_gps":data.get("withGps", false),
-		"training_upload":false,"fit_eligible":false,"power_source":"physical","trainer_virtual":false,
+		"training_upload":false,"fit_eligible":false,"control_mode":"trainer","power_source":data.powerSource,
+		"trainer_virtual":data.get("trainerVirtual",false),"partial":data.get("partial",false),
 		"started_unix":unix(data.startedAt),"ended_unix":unix(data.endedAt),
 		"duration_s":float(data.durationMs)/1000.0,"distance_m":float(data.distanceMm)/1000.0}
 	_unscale(data.get("stats", {}), entry, MEASUREMENTS)

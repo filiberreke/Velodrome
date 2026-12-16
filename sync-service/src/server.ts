@@ -69,6 +69,8 @@ async function serve(root: string, rendezvous: string) {
       const language = did ? store.language(did) : undefined
       return {
         account, paused, syncing: !!progress, spaceReady, error: accountError,
+        autoRides: did ? store.autoRides(did) : true,
+        rideFailures: did ? store.failedRides(did) : [],
         pending: account ? store.pending(account.did).length : 0,
         conflicts: account ? store.conflicts(account.did) : 0,
         configuration: did ? store.configurationFields(did) : {},
@@ -132,6 +134,19 @@ async function serve(root: string, rendezvous: string) {
       if (data.enabled) run()
       return
     }
+    if (request.url === '/auto-rides' && typeof data.enabled === 'boolean') {
+      store.set('autoRides:' + did, data.enabled ? '1' : '0')
+      if (!data.enabled) controller?.abort()
+      if (progress) void progress.then(() => run())
+      else run()
+      return { accepted: true }
+    }
+    if (request.url === '/retry-ride' && typeof data.rideId === 'string' && recordId.test(data.rideId)) {
+      if (!store.retryRide(did, data.rideId)) throw new RequestError(404, 'MissingFile')
+      if (progress) void progress.then(() => run(true))
+      else run(true)
+      return { accepted: true }
+    }
     if (request.url === '/sync' && !paused) { run(true); return }
     if (request.url === '/configuration-conflict') {
       if (paused || progress) throw new RequestError(409, 'SyncBusy')
@@ -169,7 +184,7 @@ async function serve(root: string, rendezvous: string) {
       } else if (typeof data.rideId === 'string' && recordId.test(data.rideId)) {
         try {
           const staged = readStagedRide(root, did, data.id, data.rideId)
-          store.stageRide(did, staged.job, staged.change, data.id, staged.omnium)
+          store.stageRide(did, staged.job, staged.change, data.id, staged.omnium, data.automatic === true)
         } catch (error) {
           throw new RequestError(400, classify(error, 'InvalidStage'))
         }
@@ -184,7 +199,7 @@ async function serve(root: string, rendezvous: string) {
       } else if (data.activity === 'delete') {
         store.append(did, deletedRide, data.id)
       } else throw new RequestError(400, 'InvalidRequest')
-      const manual = typeof data.rideId === 'string' || (data.omnium === true && data.manual === true)
+      const manual = (typeof data.rideId === 'string' && data.automatic !== true) || (data.omnium === true && data.manual === true)
       if (progress) void progress.then(() => run(manual))
       else run(manual)
       return { accepted: true }

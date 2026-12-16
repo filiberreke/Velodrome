@@ -6,7 +6,7 @@ import { publishLocal, rawBlobCid, scopedDirectory } from './activity.js'
 import { isDeepStrictEqual } from 'node:util'
 import { main as definition } from './generated/be/wielerpraat/velodrome/temp/space/personal.js'
 import { file, ride, tomb, op, fixtureRide, files, fileKinds, tombstoneId,
-  validateOperation, validMeasuredRide, maxBlobSize, derive, type Operation, type FileKind } from './model.js'
+  validateOperation, validTrainerRide, maxBlobSize, derive, type Operation, type FileKind } from './model.js'
 import type { Store } from './store.js'
 
 const sameRecord = (left: LexMap, right: LexMap) => isDeepStrictEqual(lexToJson(left), lexToJson(right))
@@ -83,7 +83,7 @@ export class PersonalSpace {
       } else {
         const job = store?.rideUpload(this.did, change.rideId)
         if (!job) throw new Error('MissingFile')
-        const record = validMeasuredRide(job.record, change.rideId)
+        const record = validTrainerRide(job.record, change.rideId)
         for (const kind of fileKinds) {
           await this.ensureMeasuredFile(kind, change[kind === 'fit' ? 'fitId' : 'samplesId'],
             record, job[kind], signal)
@@ -118,7 +118,7 @@ export class PersonalSpace {
       const target = path.join(directory, change.rideId)
       if (existsSync(path.join(target, 'ride.json'))) continue
       const record = await this.read(ride.main.$type, change.rideId, signal)
-      const metadata = validMeasuredRide(record, change.rideId)
+      const metadata = validTrainerRide(record, change.rideId)
       const own = store.rideUpload(this.did, change.rideId)
       for (const kind of fileKinds) {
         const id = change[kind === 'fit' ? 'fitId' : 'samplesId']

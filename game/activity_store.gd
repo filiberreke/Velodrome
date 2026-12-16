@@ -248,6 +248,29 @@ func all() -> Array[Dictionary]:
 		index_dirty = false
 	return ordered.duplicate()
 
+func ensure_trainer_fit(entry: Dictionary) -> bool:
+	var id := str(entry.id)
+	var filename := path(id, "fit")
+	if FileAccess.file_exists(filename): return true
+	var original := path(id, "samples")
+	if not FileAccess.file_exists(original): return false
+	var file := FileAccess.open(original, FileAccess.READ)
+	if file == null or file.get_length() > 52428800: return false
+	var raw: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not raw is Array or raw.size() < 2: return false
+	var samples: Array[Dictionary] = []
+	for row in raw:
+		if not row is Dictionary or not row.has("time_s") or not row.has("distance_m"): return false
+		samples.append(row)
+	var gps := bool(entry.get("with_gps", true))
+	entry["with_gps"] = gps
+	var location: Dictionary = entry.get("location", {})
+	if location.is_empty() and entry.has("venue_id"):
+		location = preload("res://venues/venue_catalog.gd").location(str(entry.venue_id))
+	var payload := preload("res://fit_export.gd").build(samples, int(entry.started_unix), gps, location)
+	return not payload.is_empty() and _write_payload(filename, payload)
+
 func export_fit(id: String, destination: String) -> Error:
 	if load_activity(id).is_empty() or not FileAccess.file_exists(path(id, "fit")): return ERR_FILE_NOT_FOUND
 	return DirAccess.copy_absolute(path(id, "fit"), destination)

@@ -40,14 +40,19 @@ export const group = (change: Change): string => {
   return 'ride'
 }
 
-export function validMeasuredRide(value: unknown, key: string): ride.Main {
+export function validTrainerRide(value: unknown, key: string): ride.Main {
   const record = ride.main.parse(value)
+  const measured = record.powerSource === 'physical' && record.powerProvenance === 'measured' && !record.trainerVirtual
+  const simulatedTrainer = record.powerSource === 'manual' && record.powerProvenance === 'simulated' &&
+    record.trainerVirtual === true
+  const interruptedTrainer = record.controlMode === 'trainer' && record.powerSource === 'mixed' &&
+    record.powerProvenance === 'mixed'
   if (record.id !== key || !recordId.test(key) || key === fixtureRide.id ||
-      record.powerSource !== 'physical' || record.powerProvenance !== 'measured' ||
-      !record.final || record.demo || record.partial || record.trainerVirtual ||
+      (record.controlMode && record.controlMode !== 'trainer') || !(measured || simulatedTrainer || interruptedTrainer) ||
+      !record.final || record.demo ||
       !record.startedAt || !record.endedAt || Date.parse(record.endedAt) < Date.parse(record.startedAt) ||
       record.durationMs === undefined || record.distanceMm === undefined ||
-      (record.kind === 'race' && (!record.race || record.race.category.powerSource !== 'physical')) ||
+      (record.kind === 'race' && (record.partial || !record.race || record.race.category.powerSource !== record.powerSource)) ||
       (record.kind !== 'race' && record.race) ||
       (record.race?.performance.rank !== undefined && record.race.category.participants !== undefined &&
         record.race.performance.rank > record.race.category.participants) ||

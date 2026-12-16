@@ -45,6 +45,8 @@ export class Store {
         PRIMARY KEY(did,collection,key));
       CREATE TABLE IF NOT EXISTS ride_uploads (did TEXT, id TEXT, record TEXT NOT NULL,
         fit BLOB NOT NULL, samples BLOB NOT NULL, PRIMARY KEY(did,id));
+      CREATE TABLE IF NOT EXISTS ride_jobs (did TEXT, id TEXT, automatic INTEGER NOT NULL,
+        failed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(did,id));
       CREATE TABLE IF NOT EXISTS transfers (did TEXT, kind TEXT, cid TEXT, bytes BLOB NOT NULL,
         PRIMARY KEY(did,kind));
     `)
@@ -224,7 +226,37 @@ export class Store {
     })
   }
 
-  stageRide(did: string, job: RideEntries, change: Change, id: string, omnium?: Change): void {
+  autoRides(did: string): boolean {
+    return this.setting('autoRides:' + did) !== '0'
+  }
+
+  rideMayPush(did: string, id: string): boolean {
+    if (this.autoRides(did)) return true
+    const row = this.db.prepare('SELECT automatic FROM ride_jobs WHERE did=? AND id=?')
+      .get(did,id) as {automatic: number} | undefined
+    return row?.automatic !== 1
+  }
+
+  setRideFailed(did: string, id: string, failed: boolean): void {
+    this.db.prepare(`INSERT INTO ride_jobs(did,id,automatic,failed) VALUES (?,?,0,?)
+      ON CONFLICT(did,id) DO UPDATE SET failed=excluded.failed`).run(did,id,+failed)
+  }
+
+  failedRides(did: string): string[] {
+    return (this.db.prepare(`SELECT j.id FROM ride_jobs j WHERE j.did=? AND j.failed=1 AND EXISTS (
+      SELECT 1 FROM heads h JOIN operations o ON o.did=h.did AND o.id=h.id
+      WHERE h.did=j.did AND h.field='ride:' || j.id AND o.pending=1)`).all(did) as {id: string}[])
+      .map(row => row.id)
+  }
+
+  retryRide(did: string, id: string): boolean {
+    if (!this.db.prepare('SELECT 1 FROM ride_uploads WHERE did=? AND id=?').get(did,id)) return false
+    this.db.prepare(`INSERT INTO ride_jobs(did,id,automatic,failed) VALUES (?,?,0,0)
+      ON CONFLICT(did,id) DO UPDATE SET automatic=0, failed=0`).run(did,id)
+    return true
+  }
+
+  stageRide(did: string, job: RideEntries, change: Change, id: string, omnium?: Change, automatic = false): void {
     this.transaction(() => {
       const previous = this.rideUpload(did, job.record.id)
       if (previous && (!isDeepStrictEqual(previous.record, job.record) ||
@@ -233,6 +265,9 @@ export class Store {
       }
       if (!previous) this.db.prepare('INSERT INTO ride_uploads VALUES (?,?,?,?,?)')
         .run(did, job.record.id, JSON.stringify(lexToJson(job.record)), job.fit, job.samples)
+      this.db.prepare(`INSERT INTO ride_jobs(did,id,automatic) VALUES (?,?,?)
+        ON CONFLICT(did,id) DO UPDATE SET automatic=min(automatic, excluded.automatic)`)
+        .run(did,job.record.id,+automatic)
       this.appendChange(did, change, id)
       if (omnium?.$type === op.omniumProgress.$type) this.appendOmnium(did, omnium, randomUUID())
     })

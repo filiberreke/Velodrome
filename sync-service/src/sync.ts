@@ -1,4 +1,4 @@
-import { completedRide, fileKinds, group, op } from './model.js'
+import { completedRide, fileKinds, fixtureRide, group, op } from './model.js'
 import type { Store } from './store.js'
 
 export interface SyncSpace {
@@ -20,9 +20,18 @@ export async function sync(store: Store, space: SyncSpace, signal: AbortSignal,
     signal.throwIfAborted()
     if (operation.change.$type === op.language.$type && store.language(did).conflict) continue
     if (operation.change.$type === op.configuration.$type && store.configuration(did, group(operation.change)).conflict) continue
-    await space.push(operation, store.projection(did).deleted, signal, store)
-    signal.throwIfAborted()
-    store.acknowledge(did, operation.id)
+    const rideId = operation.change.$type === op.completedRide.$type &&
+      operation.change.rideId !== fixtureRide.id ? operation.change.rideId : undefined
+    if (rideId && !store.rideMayPush(did, rideId)) continue
+    try {
+      await space.push(operation, store.projection(did).deleted, signal, store)
+      signal.throwIfAborted()
+      store.acknowledge(did, operation.id)
+      if (rideId) store.setRideFailed(did, rideId, false)
+    } catch (error) {
+      if (!rideId || signal.aborted) throw error
+      store.setRideFailed(did, rideId, true)
+    }
   }
   await space.pull(store, signal)
   const state = store.projection(did)

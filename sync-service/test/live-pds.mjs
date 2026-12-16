@@ -10,7 +10,7 @@ import { PersonalSpace } from '../dist/space.js'
 import { sync } from '../dist/sync.js'
 import { Store } from '../dist/store.js'
 import { readStagedRide, scopedDirectory } from '../dist/activity.js'
-import { completedRide, deletedRide, files, fileKinds, fixtureRide, ride, op, derive } from '../dist/model.js'
+import { completedRide, deletedRide, files, fileKinds, fixtureRide, ride, op, derive, validTrainerRide } from '../dist/model.js'
 
 const devEnvRoot = process.argv[2]
 assert.ok(devEnvRoot, 'Pass the directory where @atproto/dev-env was installed')
@@ -139,6 +139,52 @@ try {
         manifest.configuration['settings:riderPhysiology'])
       const anonymous = await call('com.atproto.repo.getRecord',{params:{ repo: owner.did, collection: ride.main.$type, rkey:copy.id }})
       assert.equal((await anonymous.json()).error, 'RecordNotFound')
+
+      const virtual = { ...manifest.ride, id:derive('test', 'virtual-trainer'), kind:'freeRide',
+        powerSource:'manual', powerProvenance:'simulated', trainerVirtual:true, controlMode:'trainer', partial:true }
+      delete virtual.race
+      delete virtual.omniumId
+      assert.throws(() => validTrainerRide({ ...virtual, trainerVirtual:false }, virtual.id))
+      assert.throws(() => validTrainerRide({ ...virtual, controlMode:'keyboard' }, virtual.id))
+      const virtualJob = randomUUID()
+      const virtualPath = path.join(scopedDirectory(root, 'staging', owner.did), virtualJob)
+      await mkdir(virtualPath, {recursive:true})
+      await writeFile(path.join(virtualPath, 'ride.json'), JSON.stringify({ride:virtual}))
+      for (const kind of fileKinds) await writeFile(path.join(virtualPath, 'track.' + kind), files[kind].bytes)
+      const stagedVirtual = readStagedRide(root, owner.did, virtualJob, virtual.id)
+      assert.equal(store.autoRides(owner.did), true)
+      store.set('autoRides:' + owner.did, '0')
+      store.stageRide(owner.did, stagedVirtual.job, stagedVirtual.change, virtualJob, undefined, true)
+      await sync(store, space, signal, undefined, root)
+      assert.equal(store.pending(owner.did).length, 1, 'Autosync off holds the ride in SQLite')
+      assert.equal(store.autoRides(second.did), true, 'Other accounts retain the default')
+      store.set('autoRides:' + owner.did, '1')
+      const failedUpload = {
+        did:space.did, ensure:space.ensure.bind(space), pull:space.pull.bind(space),
+        download:space.download.bind(space), receive:space.receive.bind(space),
+        async push(operation, ...args) {
+          if (operation.change.rideId === virtual.id) throw new Error('simulated upload failure')
+          return space.push(operation, ...args)
+        },
+      }
+      store.stageLanguage(owner.did, 'en', randomUUID())
+      await sync(store, failedUpload, signal, undefined, root)
+      assert.deepEqual(store.failedRides(owner.did), [virtual.id])
+      assert.equal(store.pending(owner.did).length, 1, 'A failed ride does not block other writes')
+      store.set('autoRides:' + owner.did, '0')
+      assert.equal(store.retryRide(owner.did, virtual.id), true)
+      await sync(store, space, signal, undefined, root)
+      await sync(secondInstallation, space, signal, undefined, replicaRoot)
+      assert.equal(store.pending(owner.did).length, 0)
+      assert.deepEqual(store.failedRides(owner.did), [])
+      const virtualCopy = JSON.parse(await readFile(path.join(scoped, virtual.id, 'ride.json')))
+      assert.equal(virtualCopy.trainerVirtual, true)
+      assert.equal(virtualCopy.powerProvenance, 'simulated')
+      assert.equal(virtualCopy.partial, true)
+      for (const kind of fileKinds) assert.deepEqual(await readFile(path.join(scoped, virtual.id, 'track.' + kind)), files[kind].bytes)
+      const publicVirtual = await call('com.atproto.repo.getRecord', {params:{repo:owner.did, collection:ride.main.$type, rkey:virtual.id}})
+      assert.equal((await publicVirtual.json()).error, 'RecordNotFound')
+      console.log('Virtual trainer ride, automatic preference, manual retry and private files verified')
 
       const next = structuredClone(first.standings[0])
       next.stages.push({ ...next.stages[0], discipline:'tempo', attemptId:derive('test','tempo'), rideId:undefined })

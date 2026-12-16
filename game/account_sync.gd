@@ -22,11 +22,15 @@ var pause_revision := 0
 var wanted := false
 var platform_available := false
 var activity_error := ""
+var auto_scan_needed := true
+var auto_candidates: Array[String] = []
 var seen_imports := {}
 
 func _ready() -> void:
 	uploads = get_node("/root/ActivityUploads")
 	local.load(CONFIG)
+	uploads.changed.connect(func(_id: String): auto_scan_needed = true)
+	_set_initial_ride_account(did())
 	platform_available = FileAccess.file_exists(_entry()) and FileAccess.file_exists(_node())
 	wanted = platform_available and not did().is_empty()
 	_select_activity_account()
@@ -56,6 +60,8 @@ func _select_activity_account() -> void:
 	if uploads.store.synced_folder != scoped:
 		uploads.store.synced_folder = scoped
 		seen_imports.clear()
+		auto_scan_needed = true
+		auto_candidates.clear()
 		uploads.store.indexed_folder = ""
 		uploads.changed.emit("")
 
@@ -245,20 +251,52 @@ func _sync_configuration(account: String, pending: Array) -> void:
 		local.set_value("configuration_snapshot",account,known)
 		local.save(CONFIG)
 
+func _set_initial_ride_account(account: String) -> void:
+	if account.is_empty() or local.has_section_key("ride_sync", "initial_account"): return
+	local.set_value("ride_sync", "initial_account", account)
+	local.save(CONFIG)
+
 func can_share_ride(id: String) -> bool:
-	if did().is_empty() or uploads == null: return false
-	var store = uploads.store
-	return (Ride.eligible(store.load_activity(id)) and FileAccess.file_exists(store.path(id,"fit"))
-		and FileAccess.file_exists(store.path(id,"samples")))
+	return not did().is_empty() and uploads != null and Ride.eligible(uploads.store.load_activity(id))
 
 func ride_share_state(id: String) -> String:
 	if did().is_empty(): return ""
+	if id.begins_with("atproto-v-") and uploads.store.load_activity(id).get("synced_activity", false):
+		return "SYNC_MEASURED_SHARED"
 	var key := Ride.ride_id(id)
 	if FileAccess.file_exists(_received().path_join(key).path_join("ride.json")): return "SYNC_MEASURED_SHARED"
-	var pending: Array = local.get_value("outbox",did(),[])
-	if pending.any(func(row): return row.get("rideId") == key): return "SYNC_MEASURED_QUEUED"
-	var acknowledged: Dictionary = local.get_value("submitted_rides",did(),{})
-	return "SYNC_MEASURED_QUEUED" if acknowledged.has(id) else ""
+	var failed: Array = local.get_value("ride_failures", did(), [])
+	if key in failed or key in status.get("rideFailures", []): return "SYNC_MEASURED_FAILED"
+	var pending: Array = local.get_value("outbox", did(), [])
+	var acknowledged: Dictionary = local.get_value("submitted_rides", did(), {})
+	if acknowledged.has(id) or pending.any(func(row): return row.get("rideId") == key):
+		return "SYNC_MEASURED_FAILED" if not str(status.get("error", "")).is_empty() else "SYNC_MEASURED_QUEUED"
+	return ""
+
+func _remember_ride_failure(key: String, failed: bool) -> void:
+	var failures: Array = local.get_value("ride_failures", did(), [])
+	if failures.has(key) == failed: return
+	if failed: failures.append(key)
+	else: failures.erase(key)
+	local.set_value("ride_failures", did(), failures)
+	local.save(CONFIG)
+	changed.emit()
+
+func _queue_next_automatic_ride() -> void:
+	var account: Variant = status.get("account")
+	if not account is Dictionary or not account.get("auto", false) or not status.get("autoRides", true): return
+	if auto_scan_needed:
+		auto_scan_needed = false
+		auto_candidates.clear()
+		var initial_account: String = local.get_value("ride_sync", "initial_account", "")
+		for entry in uploads.store.all():
+			if entry.get("sync_owner", initial_account) == did() and Ride.eligible(entry):
+				auto_candidates.append(str(entry.id))
+	while not auto_candidates.is_empty():
+		var id: String = auto_candidates.pop_back()
+		if not ride_share_state(id).is_empty(): continue
+		queue_ride(id, true)
+		break
 
 func _omnium_candidates() -> Array:
 	var state := OmniumStore.new().load_state()
@@ -277,34 +315,62 @@ func _omnium_manifest(tournament: Dictionary, selected: Dictionary = {}) -> Dict
 		shared[str(selected.attempt_id)] = Ride.ride_id(str(selected.id))
 	return Ride.omnium_snapshot(tournament,shared)
 
-func queue_ride(id: String) -> bool:
+func queue_ride(id: String, automatic: bool = false) -> bool:
 	if not can_share_ride(id): return false
-	if not ride_share_state(id).is_empty(): return true
+	var key := Ride.ride_id(id)
+	if ride_share_state(id) == "SYNC_MEASURED_SHARED": return true
+	var pending: Array = local.get_value("outbox", did(), [])
+	for row in pending:
+		if row.get("rideId") != key: continue
+		if not automatic and row.get("automatic", false):
+			row.automatic = false
+			local.set_value("outbox", did(), pending)
+			wait_until = 0
+			return local.save(CONFIG) == OK
+		return true
+	var submitted: Dictionary = local.get_value("submitted_rides", did(), {})
+	if submitted.has(id):
+		if not automatic: action("/retry-ride", {"rideId": key})
+		return true
+
 	var store = uploads.store
 	var entry: Dictionary = store.load_activity(id)
+	if not FileAccess.file_exists(store.path(id, "samples")) or not store.ensure_trainer_fit(entry):
+		_remember_ride_failure(key, true)
+		return false
 	var ride := Ride.encode(entry)
 	var manifest := {"ride":ride}
 	var omnium := str(entry.get("omnium_id",""))
 	if not omnium.is_empty():
 		for candidate in _omnium_candidates():
-			if str(candidate.id) == omnium and not candidate.results.is_empty():
-				manifest.omnium = _omnium_manifest(candidate,entry)
-				if ride.has("race"):
-					var standing := Ride.omnium_race_standing(candidate,entry)
-					if not standing.is_empty(): ride.race.omniumStanding = standing
-				break
+			if str(candidate.id) != omnium or candidate.results.is_empty(): continue
+			if not automatic: manifest.omnium = _omnium_manifest(candidate,entry)
+			if ride.has("race"):
+				var standing := Ride.omnium_race_standing(candidate,entry)
+				if not standing.is_empty(): ride.race.omniumStanding = standing
+			break
+
 	var request := _operation_id()
 	var directory := _stage(request)
+	var staged := true
 	for extension in ["fit","samples"]:
 		var source: String = store.path(id,extension)
 		var file := FileAccess.open(source,FileAccess.READ)
-		if file == null or file.get_length() > 52428800: return false
+		if file == null:
+			staged = false
+			break
+		var within_limit := file.get_length() <= 52428800
 		file.close()
-		if DirAccess.copy_absolute(source,directory.path_join("track."+extension)) != OK: return false
-	if not store._write_payload(directory.path_join("ride.json"),JSON.stringify(manifest).to_utf8_buffer()): return false
-	var queued := queue_change({"id":request,"rideId":ride.id,"localId":id,"omniumId":omnium,
-		"attemptId":str(entry.get("attempt_id",""))})
+		if not within_limit or DirAccess.copy_absolute(source,directory.path_join("track."+extension)) != OK:
+			staged = false
+			break
+	if staged:
+		staged = store._write_payload(directory.path_join("ride.json"),JSON.stringify(manifest).to_utf8_buffer())
+	var queued := staged and queue_change({"id":request,"rideId":key,"localId":id,"omniumId":omnium,
+		"attemptId":str(entry.get("attempt_id","")),"automatic":automatic})
+	_remember_ride_failure(key, not queued)
 	if queued: changed.emit()
+	else: _clear_stage(directory)
 	return queued
 
 func _stage(request: String) -> String:
@@ -359,17 +425,20 @@ func _sync_followed_omniums() -> void:
 		if followed.has(str(tournament.id)) and tournament.get("attempt",{}).is_empty():
 			_queue_omnium(tournament,followed)
 
+func _remove_pending(request: String, account: String) -> void:
+	var pending: Array = local.get_value("outbox", account, [])
+	local.set_value("outbox", account, pending.filter(func(row): return row.id != request))
+
 func _finish_outbox(payload: Dictionary, account: String) -> void:
-	var latest: Array = local.get_value("outbox",account,[])
-	if latest.is_empty() or latest[0].id != payload.id: return
 	if payload.has("rideId"):
 		var submitted: Dictionary = local.get_value("submitted_rides",account,{})
 		submitted[str(payload.localId)] = {"omnium":payload.get("omniumId",""),"attempt":payload.get("attemptId","")}
 		local.set_value("submitted_rides",account,submitted)
-	latest.pop_front()
-	local.set_value("outbox",account,latest)
+	_remove_pending(payload.id, account)
 	if local.save(CONFIG) != OK: return
-	var directory := "user://atproto-sync/staging".path_join(account.sha256_text()).path_join(str(payload.id))
+	_clear_stage("user://atproto-sync/staging".path_join(account.sha256_text()).path_join(str(payload.id)))
+
+func _clear_stage(directory: String) -> void:
 	for name in ["track.fit","track.samples","ride.json","omnium.json"]:
 		var filename := directory.path_join(name)
 		if FileAccess.file_exists(filename): DirAccess.remove_absolute(filename)
@@ -413,7 +482,9 @@ func _poll() -> void:
 	wait_until = Time.get_ticks_msec() + 2000
 	var snapshot := await _request("/status")
 	if snapshot.has("paused"):
+		var auto_changed: bool = status.get("autoRides", true) != snapshot.get("autoRides", true)
 		status = snapshot
+		if auto_changed: auto_scan_needed = true
 		var account: Variant = status.get("account")
 		var current := str(account.did) if account is Dictionary else ""
 		if current != did():
@@ -421,10 +492,13 @@ func _poll() -> void:
 			local.save(CONFIG)
 			_select_activity_account()
 		if not gameplay and not current.is_empty():
+			_set_initial_ride_account(current)
 			var pending: Array = local.get_value("outbox", current, [])
 			_sync_configuration(current,pending)
 			_sync_followed_omniums()
+			_queue_next_automatic_ride()
 			pending = local.get_value("outbox", current, [])
+			if not status.get("autoRides", true): pending = pending.filter(func(row): return not row.get("automatic", false))
 			if not pending.is_empty():
 				var payload: Dictionary = pending[0].duplicate()
 				payload.did = current
@@ -433,9 +507,11 @@ func _poll() -> void:
 					activity_error = ""
 					_finish_outbox(payload,current)
 					wait_until = 0
-				elif result.get("error") in ["InvalidStage","InvalidConfiguration","RecordCollision"]:
+				elif result.get("error") in ["InvalidStage","InvalidConfiguration","RecordCollision",
+					"OperationCollision","BlobIntegrity","StorageLimit"]:
 					activity_error = str(result.error)
 					# Keep the rejected payload for diagnosis without blocking the rest of the outbox.
+					if payload.has("rideId"): _remember_ride_failure(str(payload.rideId), true)
 					if payload.has("configuration"):
 						var blocked: Dictionary = local.get_value("configuration_rejected",current,{})
 						blocked[payload.configuration["$type"]] = payload.configuration
@@ -443,9 +519,7 @@ func _poll() -> void:
 					var rejected: Array = local.get_value("rejected",current,[])
 					rejected.append(payload)
 					local.set_value("rejected",current,rejected)
-					pending = local.get_value("outbox",current,[])
-					if not pending.is_empty() and pending[0].id == payload.id: pending.pop_front()
-					local.set_value("outbox",current,pending)
+					_remove_pending(payload.id, current)
 					local.save(CONFIG)
 			else:
 				_apply_language(str(status.get("language", "")))

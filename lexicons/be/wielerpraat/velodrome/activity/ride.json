@@ -86,6 +86,11 @@
               "unknown"
             ]
           },
+          "controlMode": {
+            "type": "string",
+            "enum": ["trainer", "keyboard", "mixed"],
+            "description": "Input mode during the ride. Trainer mode also includes a simulated trainer in beta."
+          },
           "powerProvenance": {
             "type": "string",
             "enum": [

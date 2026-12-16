@@ -1272,7 +1272,7 @@ func best_flying_lap(id: String, leadout: bool, source: String) -> float:
 	for record in model.best(model.candidates([], 9)):
 		var entry: Dictionary = record.entry
 		if entry.get("race_mode") != 9 or entry.get("venue_id") != id or entry.get("leadout") != leadout: continue
-		if entry.get("power_source", "unknown") != source: continue
+		if preload("res://performance_catalog.gd").source(entry) != source: continue
 		if best <= 0.0 or float(record.value) < best: best = float(record.value)
 	return best
 
@@ -1377,7 +1377,7 @@ func _refresh_flying_lap_record() -> void:
 
 func _flying_lap_record_text() -> String:
 	var venues := preload("res://venues/venue_catalog.gd")
-	var source := "physical" if bridge_seen and not bridge_virtual else "manual"
+	var source := "physical" if bridge_seen else "manual"
 	var seconds := best_flying_lap(venue_id, flying_lap_variant.selected == 1, source)
 	if seconds <= 0.0: seconds = best_flying_lap(venue_id, flying_lap_variant.selected == 1, "unknown")
 	var result := "%.3f s" % seconds if seconds > 0.0 else tr("FLYING_LAP_NO_RECORD")

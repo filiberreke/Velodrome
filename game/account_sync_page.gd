@@ -5,6 +5,7 @@ var handle: LineEdit
 var sign_in: Button
 var sign_out: Button
 var auto: CheckButton
+var auto_rides: CheckButton
 var manual: Button
 var language: Button
 var configuration: Button
@@ -55,6 +56,11 @@ func _ready() -> void:
 	manual = _button(sync_row, "SYNC_NOW", func(): sync_client.action("/sync"))
 	language = _button(sync_row, "SYNC_SEND_LANGUAGE",
 		func(): sync_client.queue_change({"locale": TranslationServer.get_locale(), "share": true}))
+	auto_rides = CheckButton.new()
+	auto_rides.text = "SYNC_AUTO_RIDES"
+	auto_rides.button_pressed = true
+	auto_rides.toggled.connect(func(enabled: bool): sync_client.action("/auto-rides", {"enabled": enabled}))
+	add_child(auto_rides)
 	configuration = _button(self, "SYNC_CONFIGURATION_ENABLE", sync_client.enable_configuration)
 	resolve_conflict = _button(self, "SYNC_CONFLICT_OPEN", _show_conflict)
 	conflict_dialog = ConfirmationDialog.new()
@@ -134,6 +140,8 @@ func refresh() -> void:
 		handle.grab_focus()
 	auto.disabled = not transport or not connected
 	auto.set_pressed_no_signal(connected and bool(account.get("auto", false)))
+	auto_rides.disabled = not transport or not connected
+	auto_rides.set_pressed_no_signal(bool(state.get("autoRides", true)))
 	manual.disabled = not transport or not connected or state.get("syncing", false)
 	language.disabled = not transport or not connected
 	var enrolled: bool = sync_client.configuration_enabled()
