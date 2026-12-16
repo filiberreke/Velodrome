@@ -171,3 +171,23 @@ write. No existing public ride gets details automatically.
 The JSON Lexicon is versioned in the source repository. Use a provider that
 accepts unresolved Lexicons for testing before formal Lexicon publication.
 [for-my.space extensions](https://www.for-my.space/docs/extending)
+
+## Private rider profile
+
+The signed-in profile reads the owner's `sync.operation` records in their
+Personal Space. It follows the parent links and shows a conflict when different
+current values remain. Sync the rider and game settings from **Account & sync**
+in Godot first. The web client can request expanded read access on the profile
+while preserving existing public-sharing permissions.
+
+The profile displays synced physiology, gameplay preferences and appearance.
+Built-in skinsuits and helmets use swatches from the game assets, bundled in
+one image shared by all profiles. The `configured` selection refers to a local
+game configuration. The site cannot reproduce that local avatar or custom art.
+
+Power records are calculated on demand in the browser from the original private
+`.samples` files, using the game's time-weighted calculation for each duration.
+The three columns use all synced rides, 365 days and 30 days. Both trainer
+sources count. Gaps and held power are excluded. The website has no record of
+local resets or rides that have not synced. The profile keeps the downloaded
+values in memory and clears them when the session ends.

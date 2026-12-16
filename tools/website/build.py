@@ -177,9 +177,36 @@ NOT_FOUND = '''<!doctype html>
 <p class="actions"><a class="btn primary" href="/nl/">Naar de startpagina</a><a class="btn" href="/en/" lang="en">Go to the home page</a></p></main></body></html>
 '''
 
+def build_rider_kits(site):
+    """Bundle the game's kit swatches so asset requests reveal no rider choices."""
+    source = SITE.parent / "game/assets/riders/national_kits"
+    pieces = []
+    for folder in sorted(source.iterdir()):
+        if not re.fullmatch(r"[a-z_]+", folder.name):
+            continue
+        for field, part in (("outfit", "skinsuit"), ("helmet", "helmet")):
+            path = folder / (part + ".png")
+            if path.is_file():
+                pieces.append((field, folder.name, path))
+    pieces.append(("helmet", "white", source / "denmark/helmet.png"))
+    width, height, columns = 96, 64, 6
+    sprite = Image.new("RGBA", (width * columns, height * ((len(pieces) + columns - 1) // columns)))
+    css = []
+    for i, (field, name, path) in enumerate(pieces):
+        x, y = width * (i % columns), height * (i // columns)
+        with Image.open(path) as original:
+            image = original.convert("RGBA")
+            image.thumbnail((width, height), Image.Resampling.LANCZOS)
+            sprite.paste(image, (x + (width - image.width) // 2, y + (height - image.height) // 2))
+        css.append(f'.kit-swatch[data-{field}="{name}"]{{display:block;background-position:-{x}px -{y}px}}')
+    sprite.save(site / "assets/rider-kits.png")
+    (site / "assets/rider-kits.css").write_text("\n".join(css) + "\n", encoding="utf-8")
+
+
 def build_site(site):
     if site.resolve() != SITE:
         shutil.copytree(SITE / "assets", site / "assets", dirs_exist_ok=True)
+    build_rider_kits(site)
     for lang in LANGS:
         for key in PAGES:
             directory = site / lang / SLUG[lang][key]
@@ -258,6 +285,7 @@ def build_accounts(site):
     Existing published pages include editorial updates beyond content.py. Avoid
     regenerating those bodies when adding the account feature.
     """
+    build_rider_kits(site)
     for lang in LANGS:
         for key in ("account", "account_help", "timeline", "community"):
             directory = site / lang / SLUG[lang][key]

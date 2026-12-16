@@ -1,5 +1,8 @@
 import { normalizeHandle, profilePath, timelinePath, safeImageUrl } from './account-helpers.js';
 import { mountTimeline } from './ride-timeline.js';
+import { mountPrivateProfile } from './private-profile.js';
+import { hasSharingGrant } from './public-ride.js';
+import { hasDetailsGrant } from './public-ride-details.js';
 
 const messages = {
   nl: {
@@ -56,10 +59,18 @@ export async function mountAccount({ createClient, document, window, rideScope =
     try { await authorize(active.sub, scope ?? rideScope); }
     catch { if (session === active) error(t.login); }
   }, Boolean(publicScope), Boolean(detailsScope));
+  const privateProfile = el('private-profile') && mountPrivateProfile(el('private-profile'), language, async (active) => {
+    try {
+      const { scope } = await active.getTokenInfo();
+      if (session !== active) return;
+      const nextScope = hasDetailsGrant(scope) ? detailsScope : hasSharingGrant(scope) ? publicScope : rideScope;
+      await authorize(active.sub, nextScope ?? rideScope, language + ':profile');
+    } catch { if (session === active) error(t.login); }
+  });
 
-  async function authorize(handle, scope) {
+  async function authorize(handle, scope, state = language) {
     try { window.localStorage.setItem('velodrome-lang', language); } catch {}
-    await client.signInRedirect(handle, { scope, state: language, ui_locales: language });
+    await client.signInRedirect(handle, { scope, state, ui_locales: language });
   }
 
   function busy(value) {
@@ -71,6 +82,7 @@ export async function mountAccount({ createClient, document, window, rideScope =
 
   function loggedOut(message = t.ready) {
     timeline?.clear();
+    privateProfile?.clear();
     session = undefined;
     generation++;
     el('login').hidden = false;
@@ -193,14 +205,17 @@ export async function mountAccount({ createClient, document, window, rideScope =
     // Exactly one initialization per page load; callbacks are verified by the SDK.
     const result = await client.init();
     if (callback) {
-      const destination = timelinePath(result?.state === 'en' || result?.state === 'nl' ? result.state : language);
+      const returnedState = result?.state;
+      const destination = returnedState === 'en:profile' || returnedState === 'nl:profile'
+        ? profilePath(returnedState.slice(0, 2))
+        : timelinePath(returnedState === 'en' || returnedState === 'nl' ? returnedState : language);
       window.location.replace(destination + (result?.session ? '' : '?login=failed'));
       return;
     }
     if (result?.session) {
       session = result.session;
       busy(false);
-      await Promise.all([showProfile(), timeline?.load(session)]);
+      await Promise.all([showProfile(), timeline?.load(session), privateProfile?.load(session)]);
     } else {
       loggedOut();
       if (new URL(window.location.href).searchParams.get('login') === 'failed') error(t.login);

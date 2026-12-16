@@ -56,6 +56,21 @@
       <a class="btn" href="/nl/tijdlijn/">Naar je tijdlijn</a><button class="btn" type="button" data-signout>Afmelden</button>
     </div>
   </section>
+  <section class="account-card" data-private-profile hidden aria-labelledby="settings-heading">
+    <link rel="stylesheet" href="/assets/rider-kits.css">
+    <h2 id="settings-heading">Je renner en spelinstellingen</h2>
+    <p data-settings-status role="status"></p>
+    <div class="settings-grid" data-settings-content></div>
+    <div class="actions">
+      <button class="btn" type="button" data-settings-access hidden>Geef leestoegang</button>
+      <button class="btn" type="button" data-settings-refresh>Instellingen opnieuw laden</button>
+    </div>
+    <h2>Vermogensrecords</h2>
+    <p>Beste gemiddelde vermogen per duur, berekend uit je gesynchroniseerde trainerritten.</p>
+    <button class="btn" type="button" data-power-refresh>Bereken vermogensrecords</button>
+    <p data-power-status role="status"></p>
+    <div class="power-records" data-power-content></div>
+  </section>
   <aside class="account-info">
     <h2>Jouw account, jouw gegevens</h2>
     <p>Je sessie wordt in deze browser bewaard. Je openbare Bluesky-profiel levert je naam, foto en bio. Zonder Bluesky-profiel tonen we je account-ID.</p>
