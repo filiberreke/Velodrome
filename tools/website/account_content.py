@@ -78,8 +78,7 @@ def account_page(lang, timeline=False, community_url=""):
       <button class="btn" type="button" data-settings-refresh>{"Instellingen opnieuw laden" if nl else "Reload settings"}</button>
     </div>
     <h2>{"Vermogensrecords" if nl else "Power records"}</h2>
-    <p>{"Beste gemiddelde vermogen per duur, berekend uit je gesynchroniseerde trainerritten." if nl else "Best average power by duration, calculated from your synced trainer rides."}</p>
-    <button class="btn" type="button" data-power-refresh>{"Bereken vermogensrecords" if nl else "Calculate power records"}</button>
+    <p>{"Beste gemiddelde vermogen aller tijden per duur, zoals gesynchroniseerd vanuit de game." if nl else "All-time best average power by duration, as synced from the game."}</p>
     <p data-power-status role="status"></p>
     <div class="power-records" data-power-content></div>
   </section>

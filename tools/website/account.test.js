@@ -76,7 +76,7 @@ test('website declares private read scopes plus a separate public ride grant', (
     assert.equal(params.get('skey'), 'self');
     assert.equal(params.has('manage'), false);
     const ns = spaceType.slice('space:'.length, -'.space.personal'.length);
-    assert.deepEqual(params.getAll('collection'), ['activity.ride', 'sync.tombstone', 'sync.operation', 'activity.file'].map(name => ns + '.' + name));
+    assert.deepEqual(params.getAll('collection'), ['activity.ride', 'sync.tombstone', 'sync.operation'].map(name => ns + '.' + name));
   }
   assert.equal(web.token_endpoint_auth_method, 'none');
   assert.equal(web.dpop_bound_access_tokens, true);

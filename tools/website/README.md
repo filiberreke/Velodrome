@@ -185,9 +185,6 @@ Built-in skinsuits and helmets use swatches from the game assets, bundled in
 one image shared by all profiles. The `configured` selection refers to a local
 game configuration. The site cannot reproduce that local avatar or custom art.
 
-Power records are calculated on demand in the browser from the original private
-`.samples` files, using the game's time-weighted calculation for each duration.
-The three columns use all synced rides, 365 days and 30 days. Both trainer
-sources count. Gaps and held power are excluded. The website has no record of
-local resets or rides that have not synced. The profile keeps the downloaded
-values in memory and clears them when the session ends.
+Power records are read from the same private configuration stream. The game
+stores the all-time best average power for each duration and synchronizes the
+result for the active account. The profile does not request or read ride files.

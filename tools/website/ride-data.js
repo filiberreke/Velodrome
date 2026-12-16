@@ -18,13 +18,13 @@ export function readableSpaces(scope, did, collections = []) {
   }));
 }
 
-export function spaceRequest(session, method, params, signal) {
+function spaceRequest(session, method, params, signal) {
   return session.fetchHandler(`/xrpc/com.atproto.space.${method}?${new URLSearchParams(params)}`, {
     signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
   });
 }
 
-export async function request(session, method, params, signal, missing = []) {
+async function request(session, method, params, signal, missing = []) {
   const response = await spaceRequest(session, method, params, signal);
   const result = await response.json().catch(() => null);
   if (!response.ok) {
