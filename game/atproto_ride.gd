@@ -170,7 +170,29 @@ static func decode(data: Dictionary) -> Dictionary:
 		if result.has("lapEvents"):
 			entry.result.lap_events = result.lapEvents.map(func(x): return {"seconds":float(x.elapsedMs)/1000.0,"delta":int(x.delta)})
 		if data.race.has("attemptId"): entry.attempt_id = data.race.attemptId
+		if data.race.has("omniumStanding"): entry.omnium_standing = data.race.omniumStanding
 	return entry
+
+static func omnium_race_standing(tournament: Dictionary, race: Dictionary) -> Dictionary:
+	var attempt := str(race.get("attempt_id", ""))
+	if attempt.is_empty(): return {}
+	var completed := 0
+	var results: Array = tournament.results
+	for result in results:
+		completed += 1
+		if str(result.get("attempt_id", "")) == attempt: break
+	if completed == 0 or str(results[completed - 1].get("attempt_id", "")) != attempt: return {}
+	var riders: Array = tournament.riders
+	var player := ""
+	for rider in riders:
+		if rider.get("is_player", false): player = str(rider.id)
+	if player.is_empty(): return {}
+	var through_race := results.slice(0, completed)
+	var scores := Scores.totals(riders, through_race)
+	var rank := 1
+	for id in scores:
+		if Scores.compare(str(id), player, scores, through_race) < 0: rank += 1
+	return {"rank":rank, "points":int(scores[player]), "participants":riders.size(), "completedEvents":completed}
 
 static func omnium_snapshot(tournament: Dictionary, shared: Dictionary) -> Dictionary:
 	var local_id := str(tournament.id)

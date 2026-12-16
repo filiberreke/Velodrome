@@ -51,6 +51,9 @@ func run_test() -> void:
 		other.power_source = source
 		check(not Ride.eligible(other),"Unmeasured power is excluded")
 	var encoded := Ride.encode(ride_entry)
+	encoded.race.omniumStanding = Ride.omnium_race_standing(manager.state.active,ride_entry)
+	check(encoded.race.omniumStanding == {"rank":1,"points":40,"participants":8,"completedEvents":1},
+		"The race contains the player's omnium standing after this event")
 	var snapshot := Ride.omnium_snapshot(manager.state.active,{attempt.id:encoded.id})
 	var received := Ride.decode(encoded)
 	check(str(encoded.endedAt).ends_with(".012Z"),"Keep millisecond precision for absolute times")

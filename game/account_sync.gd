@@ -289,6 +289,9 @@ func queue_ride(id: String) -> bool:
 		for candidate in _omnium_candidates():
 			if str(candidate.id) == omnium and not candidate.results.is_empty():
 				manifest.omnium = _omnium_manifest(candidate,entry)
+				if ride.has("race"):
+					var standing := Ride.omnium_race_standing(candidate,entry)
+					if not standing.is_empty(): ride.race.omniumStanding = standing
 				break
 	var request := _operation_id()
 	var directory := _stage(request)

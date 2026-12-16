@@ -127,3 +127,20 @@ node test/live-pds.mjs "$pds_test_dir" /tmp/velodrome-portable.json
 ```
 
 De uitgebreide lokale PDS-proef gebruikt een door Godot opgebouwde rit- en omniumsnapshot. Ze test twee afzonderlijke installaties, baan, klassering, deelnemersaantal, exacte bestanden, de zeven configuratiegroepen, accountisolatie, de volgende omniumetappe en een herhaalde upload. Een live reproductie met twee fysieke toestellen en een echte trainer blijft open.
+
+### Wedstrijduitslag bij vrijwillig openbaar delen
+
+Nieuwe privésynchronisaties van een omniumwedstrijd bewaren ook de stand van
+de speler direct na dat onderdeel in `activity.ride.race.omniumStanding`.
+De desktop berekent die stand uit de historische uitslagen tot en met het
+onderdeel van die rit. Het veld bevat plaats, punten, deelnemersaantal en
+aantal voltooide onderdelen. De website kan dit veld lezen met haar bestaande
+toegang tot privéritten. Bij een eerdere upload blijft de oorspronkelijke
+weergave beschikbaar met de velden die toen zijn opgeslagen.
+
+De gebruiker kiest in de website per rit of de baangegevens, wedstrijduitslag
+en beschikbare omniumstand openbaar worden. De openbare extensie bevat
+de bekende baancode en de opgeslagen baanlengte in millimeters. De resultaten
+bevatten de discipline, klassering, punten en aantal deelnemers als ze
+beschikbaar zijn. Er gaan geen deelnemerslijsten, omnium-ID's, bestanden
+of trainergegevens mee in de extensie.

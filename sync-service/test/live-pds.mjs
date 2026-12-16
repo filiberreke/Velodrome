@@ -128,6 +128,7 @@ try {
       assert.equal(copy.venue.venueId, 'gent')
       assert.equal(copy.race.performance.rank, 1)
       assert.equal(copy.race.category.participants, 8)
+      assert.deepEqual(copy.race.omniumStanding, {rank:1, points:40, participants:8, completedEvents:1})
       for (const kind of fileKinds) assert.deepEqual(await readFile(path.join(scoped, manifest.ride.id, 'track.' + kind)), files[kind].bytes)
       const snapshotFilename = path.join(scoped, 'omnium', manifest.omnium.id + '.json')
       const first = JSON.parse(await readFile(snapshotFilename))

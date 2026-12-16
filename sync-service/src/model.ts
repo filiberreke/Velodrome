@@ -51,7 +51,9 @@ export function validMeasuredRide(value: unknown, key: string): ride.Main {
       (record.kind !== 'race' && record.race) ||
       (record.race?.performance.rank !== undefined && record.race.category.participants !== undefined &&
         record.race.performance.rank > record.race.category.participants) ||
-      (record.omniumId && !recordId.test(record.omniumId))) throw new Error('InvalidRide')
+      (record.omniumId && !recordId.test(record.omniumId)) ||
+      (record.race?.omniumStanding && (!record.omniumId || !record.race.attemptId || !record.race.category.omniumStage ||
+        record.race.omniumStanding.rank > record.race.omniumStanding.participants))) throw new Error('InvalidRide')
   return record
 }
 
