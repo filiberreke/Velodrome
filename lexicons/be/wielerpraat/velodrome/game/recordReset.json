@@ -1,0 +1,96 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.game.recordReset",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "One permanent reset fact. Exclusions are stored one per candidate so they can be merged by set union.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "scope"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "scope": {
+            "type": "union",
+            "refs": [
+              "#raceExclusion",
+              "#powerExclusion",
+              "#powerCutoff"
+            ],
+            "closed": true
+          },
+          "resetAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "raceExclusion": {
+      "type": "object",
+      "required": [
+        "category",
+        "candidateId",
+        "candidateKind"
+      ],
+      "properties": {
+        "category": {
+          "type": "ref",
+          "ref": "be.wielerpraat.velodrome.race.result#category"
+        },
+        "candidateId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        },
+        "candidateKind": {
+          "type": "string",
+          "enum": [
+            "raceResult",
+            "personalRecord",
+            "omnium"
+          ]
+        }
+      }
+    },
+    "powerExclusion": {
+      "type": "object",
+      "required": [
+        "rideId"
+      ],
+      "properties": {
+        "rideId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        }
+      }
+    },
+    "powerCutoff": {
+      "type": "object",
+      "required": [
+        "cutoffAt"
+      ],
+      "properties": {
+        "cutoffAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  }
+}

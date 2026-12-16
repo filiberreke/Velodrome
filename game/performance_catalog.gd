@@ -25,6 +25,7 @@ const RULES := {
 }
 
 static func source(entry: Dictionary) -> String:
+	if Analysis.measured_power(entry): return "physical"
 	var value := str(entry.get("power_source", "unknown"))
 	return value if SOURCES.has(value) else "unknown"
 

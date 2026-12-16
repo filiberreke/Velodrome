@@ -41,3 +41,6 @@ dist/
 
 # Portable FFmpeg for local Godot playtests
 /tools/ffmpeg/
+# Locally installed sync SDK and generated Lexicons
+node_modules/
+/sync-service/src/generated/

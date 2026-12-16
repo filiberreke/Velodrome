@@ -29,10 +29,13 @@ var crowd_label: Label
 var panel_root: Control
 var close_button: Button
 var open_button: Button
+var sync_page: Control
+var sync_client
 var resolution_choice: OptionButton
 var scale_slider: HSlider
 var scale_label: Label
 var fullscreen_check: CheckButton
+var rider_power_record: Label
 var keyboard_settings: Control
 var controller_test: Control
 var appearance_tabs: TabContainer
@@ -52,11 +55,26 @@ static func restore_language() -> void:
 
 
 func _ready() -> void:
+	sync_client = get_node("/root/AccountSync")
+	sync_client.configuration_applied.connect(_configuration_applied)
 	layer = 110
 	_load_settings()
 	_apply_display()
 	_build_menu()
 	_build_fps_label()
+
+func _configuration_applied(field: String) -> void:
+	match field:
+		"settings:riderPhysiology":
+			get_parent().set("player_weight_kg", preload("res://player_profile.gd").new().weight_kg())
+		"settings:riderProfile", "settings:riderAppearance":
+			var avatar = get_parent().get("player_appearance")
+			avatar.load_preferences()
+			get_parent().call("apply_player_appearance", true)
+		"settings:presentation":
+			var cfg := preload("res://atproto_configuration.gd").load_file("display_settings.cfg")
+			always_show_intro = bool(cfg.get_value("presentation","always_show_intro",false))
+			intro_check.set_pressed_no_signal(always_show_intro)
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -192,6 +210,8 @@ func _build_menu() -> void:
 	language_choice.add_item("Nederlands")
 	language_choice.select(maxi(0, LANGUAGES.find(TranslationServer.get_locale())))
 	language_row.add_child(language_choice)
+	rider_power_record = Label.new()
+	general_tab.add_child(rider_power_record)
 	var display_tab := HBoxContainer.new()
 	display_tab.name = "Beeld"
 	display_tab.add_theme_constant_override("separation", 40)
@@ -392,9 +412,20 @@ func _build_menu() -> void:
 	appearance_tabs.set_tab_title(1, "SETTINGS_DISPLAY")
 	appearance_tabs.set_tab_title(3, "DEVICES_CONTROLS")
 	appearance_tabs.set_tab_title(4, "SETTINGS_KEYBOARD")
+	sync_page = preload("res://account_sync_page.gd").new()
+	appearance_tabs.add_child(sync_page)
+	appearance_tabs.set_tab_title(sync_page.get_index(), "SYNC_TAB")
 	appearance_tabs.tab_changed.connect(_on_settings_tab_changed)
 
+func open_sync_page() -> void:
+	if not panel_root.visible: toggle_menu()
+	appearance_tabs.current_tab = sync_page.get_index()
+	_on_settings_tab_changed(appearance_tabs.current_tab)
+	ride_tabs.grab_focus()
+
 func _on_settings_tab_changed(index: int) -> void:
+	if panel_root.visible and sync_page != null and index == sync_page.get_index():
+		sync_client.request_service()
 	if index == video_settings.get_index(): video_settings.refresh_shortcut()
 	get_parent().call("_clear_look_back")
 	if controller_test != null:
@@ -456,7 +487,10 @@ func _on_apply() -> void:
 	if _save_settings() != OK:
 		save_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"
 		return
-	TranslationServer.set_locale(LANGUAGES[language_choice.selected])
+	var selected_locale: String = LANGUAGES[language_choice.selected]
+	if selected_locale != TranslationServer.get_locale():
+		TranslationServer.set_locale(selected_locale)
+		sync_client.queue_change({"locale": selected_locale})
 	_close_settings()
 
 ## Fills in the lightest settings; nothing is stored until Apply.
@@ -504,6 +538,9 @@ func toggle_menu() -> void:
 		var game := get_parent()
 		game.video.stop()
 		video_settings.refresh()
+		var best: Dictionary = preload("res://player_profile.gd").new().all_time_power(sync_client.did()).get("1", {})
+		var power := tr("PERFORMANCE_WATTS") % float(best.watts) if best.has("watts") else "—"
+		rider_power_record.text = tr("POWER_RECORDS_PLAYER_BEST") % power
 		restore_pause_menu = game.exit_menu.backdrop.visible
 		game.exit_menu.backdrop.hide()
 		resume_race_on_close = not game.race_paused and game.start_state not in ["SETUP", "INTRO"] and not game.finished
@@ -543,6 +580,10 @@ func bridge_action(button: String, from_keyboard: bool = false) -> void:
 
 func _process(delta: float) -> void:
 	_update_fps_label(delta)
+	var game := get_parent()
+	var in_menu: bool = game.setup_panel != null and game.setup_panel.visible
+	var training: bool = (game.training_environment != null and game.training_environment.active) or (game.piste_training != null and game.piste_training.active)
+	sync_client.set_gameplay(not in_menu or training)
 	open_button.text = String(TranslationServer.translate("SETTINGS_SHORTCUT")) % get_parent().keyboard_mapping.caption("global", "settings")
 	ride_tabs.text = String(TranslationServer.translate("SETTINGS_TAB_LEFT_RIGHT_CONTROLLER_B_Z_TO_CLOSE_KEYBOARD")) + get_parent().keyboard_mapping.caption("menu","back") + String(TranslationServer.translate("SETTINGS_TO_CLOSE"))
 	if open_button != null:

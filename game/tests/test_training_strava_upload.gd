@@ -30,12 +30,17 @@ func run() -> void:
 	var activity := {"version":1,"id":"saved_virtual_derny","kind":"derny","title":"Dernytraining","started_unix":1730000000,"samples":samples,"demo":false,"trainer_virtual":true,"power_source":"manual","final":true}
 	check(history.save(activity), "Existing virtual derny is saved locally")
 	var saved: Dictionary = history.load_activity(activity.id)
-	check(saved.status == "unavailable", "Reproduce pre-existing export-only archive status")
+	check(saved.status == "pending", "A virtual trainer ride enters the same queue as a physical trainer ride")
 	var fit := FileAccess.get_file_as_bytes(uploads.store.path(activity.id,"fit"))
 	uploads.auto_upload = true
 	await uploads._run_next()
-	check(client.requests.is_empty(), "Virtual ride never uploads automatically")
+	check(history.load_activity(activity.id).status == "uploaded", "A virtual trainer ride uploads when Strava auto-upload is enabled")
+	check(client.requests.size() == 2 and client.requests[-1].url == client.UPLOAD_URL, "Strava receives the token and original FIT")
+	check(FileAccess.get_file_as_bytes(uploads.store.path(activity.id,"fit")) == fit, "Upload keeps the original FIT")
 	uploads.auto_upload = false
+	activity.id = "manual_virtual_derny"
+	check(history.save(activity), "Save a second virtual trainer ride for the manual route")
+	saved = history.load_activity(activity.id)
 	var game := Game.new(); root.add_child(game)
 	var page := preload("res://derny_training.gd").new(); root.add_child(page)
 	page.upload_requested.connect(game._upload_training)
@@ -50,8 +55,7 @@ func run() -> void:
 	check(uploads.manual.size() == 1, "Repeated clicks enqueue only once")
 	await uploads._run_next()
 	check(uploads.store.load_activity(activity.id).status == "uploaded", "Manual upload completes with auto-upload disabled")
-	check(client.requests.size() == 2 and client.requests[-1].url == client.UPLOAD_URL, "Existing Strava transport receives token and FIT upload")
-	check(FileAccess.get_file_as_bytes(uploads.store.path(activity.id,"fit")) == fit, "Upload preserves original saved FIT")
+	check(client.requests.size() == 4 and client.requests[-1].url == client.UPLOAD_URL, "Manual upload uses the same Strava transport")
 	var local_copy := activity.duplicate(); local_copy.id = "actions_virtual_derny"
 	check(history.save(local_copy), "Create second saved ride for shared history controls")
 	var actions := preload("res://activity_actions.gd").new(); actions.activity_id = local_copy.id; root.add_child(actions)

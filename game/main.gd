@@ -763,6 +763,8 @@ func _ready() -> void:
 	ride_navigation = preload("res://ride_navigation.gd").new()
 	add_child(ride_navigation)
 	add_child(preferences)
+	setup_panel.account_sync_requested.connect(preferences.open_sync_page)
+	get_node("/root/AccountSync").configuration_applied.connect(setup_panel.apply_synced_configuration)
 	broadcast_intro = preload("res://broadcast_intro.gd").new()
 	broadcast_intro.setup(self)
 	exit_menu = preload("res://exit_menu.gd").new()
@@ -949,7 +951,7 @@ func _begin_riding() -> void:
 	ride_analysis_references = preload("res://player_profile.gd").new().analysis_references()
 	ride_start_local = Time.get_datetime_string_from_system(false, true)
 	ride_activity_id = "race_" + Crypto.new().generate_random_bytes(16).hex_encode()
-	ride_power_mask = 2 if not trainer_seen or trainer_virtual else 1
+	ride_power_mask = 4 if not trainer_seen else (2 if trainer_virtual else 1)
 	_reset_pc_energy()
 	if not trainer_seen:
 		watts = demo_launch_watts
@@ -1434,7 +1436,7 @@ func _set_trainer_disabled(disabled: bool) -> void:
 	trainer_disabled = disabled
 	if not disabled: return # Wait for a fresh valid sample before using a trainer.
 	_save_recording("trainer_disabled")
-	if _riding() and not finished: ride_power_mask |= 2
+	if _riding() and not finished: ride_power_mask |= 4
 	trainer_seen = false
 	trainer_ready = false
 	trainer_virtual = false
@@ -1516,7 +1518,7 @@ func _process_bridge_packet(packet: Dictionary) -> void:
 				if sample_id >= 0:
 					last_sample_id = sample_id
 				last_record_tick = tick
-				ride_records.append({"time_s": _training_seconds(), "distance_m": _training_distance(), "power_w": watts, "trainer_speed_kmh": trainer_speed_kmh, "game_speed_kmh": speeds[0] * 3.6, "cadence_rpm": cadence, "heart_rate_bpm": trainer_heart_rate_bpm, "lane": player_lane + 1, "draft_pct": _draft_drag_reduction(0) * 100.0})
+				ride_records.append({"time_s": _training_seconds(), "distance_m": _training_distance(), "power_w": watts, "power_virtual":trainer_virtual, "trainer_speed_kmh": trainer_speed_kmh, "game_speed_kmh": speeds[0] * 3.6, "cadence_rpm": cadence, "heart_rate_bpm": trainer_heart_rate_bpm, "lane": player_lane + 1, "draft_pct": _draft_drag_reduction(0) * 100.0})
 		else:
 			# Invalid sample (e.g. trainer briefly lost its sensor): bridge it like a dropout.
 			_begin_dropout(_now_s())
@@ -3442,12 +3444,12 @@ func _recording_csv_number(entry: Dictionary, key: String, format: String) -> St
 
 func _save_recording(reason: String) -> void:
 	if reason in ["finish", "elimination"]:
-		if recording_active and ride_power_mask == 1 and not ride_records.is_empty():
+		if recording_active and _ride_control_mode() == "trainer" and not ride_records.is_empty():
 			var finish: float = neutral_start.elapsed + flying_start.elapsed + finish_times[0]
 			if finish_times[0] >= 0 and finish > float(ride_records[-1].time_s):
 				ride_records.append({"time_s":finish, "distance_m":_training_distance(),
 					"game_speed_kmh":speeds[0] * 3.6, "trainer_speed_kmh":trainer_speed_kmh,
-					"power_w":watts, "power_held":dropout_since >= 0.0, "cadence_rpm":cadence, "heart_rate_bpm":trainer_heart_rate_bpm,
+					"power_w":watts, "power_virtual":trainer_virtual, "power_held":dropout_since >= 0.0, "cadence_rpm":cadence, "heart_rate_bpm":trainer_heart_rate_bpm,
 					"lane":player_lane + 1, "draft_pct":_draft_drag_reduction(0) * 100.0})
 		recording_active = false
 		ride_completed = true
@@ -3578,7 +3580,7 @@ func _capture_flying_lap_boundary() -> void:
 		return
 	var seconds := _training_seconds()
 	var sample := {"time_s": seconds, "distance_m": _training_distance(), "power_w": watts,
-		"power_held":dropout_since >= 0.0,
+		"power_virtual":trainer_virtual, "power_held":dropout_since >= 0.0,
 		"trainer_speed_kmh": trainer_speed_kmh, "game_speed_kmh": speeds[0] * 3.6,
 		"cadence_rpm": cadence, "heart_rate_bpm": trainer_heart_rate_bpm, "lane": player_lane + 1, "draft_pct": 0.0}
 	if not ride_records.is_empty() and float(ride_records[-1].time_s) == seconds:
@@ -4304,7 +4306,7 @@ func _update_pursuit(dt: float) -> void:
 			if setup_panel == null:
 				flying_lap_new_record = flying_lap_records.record(venue.id, flying_lap_with_leadout, finish_times[0])
 			else:
-				var previous: float = setup_panel.best_flying_lap(venue.id, flying_lap_with_leadout, _ride_power_source())
+				var previous: float = setup_panel.best_flying_lap(venue.id, flying_lap_with_leadout, "physical" if _ride_control_mode() == "trainer" else _ride_power_source())
 				flying_lap_new_record = previous <= 0.0 or finish_times[0] < previous
 		else:
 			_register_performance()
@@ -4906,10 +4908,14 @@ func _upload_training(activity: Dictionary) -> void:
 	strava_screenshot_path = ""
 	strava_client.begin_export(ProjectSettings.globalize_path("user://training_upload.fit"),strava_desired_title,strava_desired_description)
 
+func _ride_control_mode() -> String:
+	if ride_power_mask & 3: return "mixed" if ride_power_mask & 4 else "trainer"
+	return "keyboard" if ride_power_mask & 4 else "unknown"
+
 func _ride_power_source() -> String:
-	if ride_power_mask == 3 or (ride_power_mask == 1 and ride_power_held): return "mixed"
+	if ride_power_held and ride_power_mask & 3 or ride_power_mask not in [0, 1, 2, 4]: return "mixed"
 	if ride_power_mask == 1: return "physical"
-	if ride_power_mask == 2: return "manual"
+	if ride_power_mask in [2, 4]: return "manual"
 	return "unknown"
 
 func _archived_race_result(complete: bool) -> Dictionary:
@@ -4953,6 +4959,7 @@ func _archived_race_result(complete: bool) -> Dictionary:
 func _archive_completed_ride() -> void:
 	if not trainer_seen: return
 	if not ride_completed or ride_activity_id.is_empty() or ride_start_unix <= 0: return
+	if _ride_control_mode() == "trainer" and ride_records.is_empty(): return
 	var uploads := get_node("/root/ActivityUploads")
 	var complete := _all_riders_finished()
 	if not ride_activity_saved.is_empty():
@@ -4964,7 +4971,7 @@ func _archive_completed_ride() -> void:
 		"ended_unix":Time.get_unix_time_from_system(), "duration_s":neutral_start.elapsed + flying_start.elapsed + maxf(0, finish_times[0]),
 		"distance_m":_training_distance(), "event_distance_m":roundi(_race_length()),
 		"title":_strava_activity_title(), "description":_strava_activity_description(),
-		"power_source":_ride_power_source(), "trainer_virtual":ride_power_mask & 2 != 0 or trainer_virtual, "export_only":ride_power_mask > 0, "fit_eligible":trainer_seen and not trainer_virtual and ride_power_mask in [0, 1],
+		"power_source":_ride_power_source(), "control_mode":_ride_control_mode(), "trainer_virtual":ride_power_mask & 2 != 0, "export_only":ride_power_mask > 0, "fit_eligible":_ride_control_mode() == "trainer",
 		"location":VenueCatalog.location(venue.id), "result":_archived_race_result(complete),
 		"result_final":complete, "participants":rider_count, "player_name":_active_player_name()}
 	metadata.merge(VenueCatalog.metadata(venue.id))
@@ -4994,7 +5001,7 @@ func _archive_completed_ride() -> void:
 		metadata["format"] = omnium_race.context.get("format", "")
 		metadata["difficulty"] = omnium_race.context.get("strength", ai_difficulty)
 	var samples := ride_records if not ride_records.is_empty() else demo_fit_records
-	if ride_records.is_empty() and ride_power_mask == 2:
+	if ride_records.is_empty() and _ride_control_mode() == "keyboard":
 		for sample in samples: sample.erase("cadence_rpm")
 	ride_activity_saved = uploads.capture(metadata, samples, true)
 	ride_result_final = not ride_activity_saved.is_empty() and complete

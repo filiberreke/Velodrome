@@ -1,0 +1,131 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.game.settings",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:self",
+      "description": "Portable game preferences and completed skill progression.",
+      "record": {
+        "type": "object",
+        "required": [
+          "updatedAt"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "format": "language"
+          },
+          "alwaysShowIntro": {
+            "type": "boolean"
+          },
+          "aiDifficultyPermille": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 1200
+          },
+          "keirinDernyPermille": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 1200
+          },
+          "venueId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "description": "Stable application code. Resolve through the local registry."
+          },
+          "individualPursuit": {
+            "type": "ref",
+            "ref": "#pursuit"
+          },
+          "teamPursuit": {
+            "type": "ref",
+            "ref": "#teamPursuit"
+          },
+          "madisonProgress": {
+            "type": "ref",
+            "ref": "#madisonProgress"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "pursuit": {
+      "type": "object",
+      "properties": {
+        "distanceMm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000000000
+        },
+        "opponent": {
+          "type": "string",
+          "enum": [
+            "ai",
+            "replay"
+          ]
+        },
+        "aiStrengthPermille": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 1200
+        },
+        "replayStrengthPermille": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 1200
+        },
+        "aiRiderId": {
+          "type": "string",
+          "format": "record-key",
+          "minLength": 66,
+          "maxLength": 66,
+          "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+        }
+      }
+    },
+    "teamPursuit": {
+      "type": "object",
+      "properties": {
+        "preferences": {
+          "type": "ref",
+          "ref": "#pursuit"
+        },
+        "teamSize": {
+          "type": "integer",
+          "enum": [
+            3,
+            4
+          ]
+        }
+      }
+    },
+    "madisonProgress": {
+      "type": "object",
+      "required": [
+        "advancedUnlocked",
+        "lastAttempts",
+        "lastSuccesses"
+      ],
+      "properties": {
+        "advancedUnlocked": {
+          "type": "boolean"
+        },
+        "lastAttempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "lastSuccesses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      }
+    }
+  }
+}
