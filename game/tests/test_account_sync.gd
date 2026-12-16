@@ -1,5 +1,24 @@
 extends SceneTree
 
+class TestClient extends "res://account_sync.gd":
+	var remote_accounts := {}
+	var sent: Array[Dictionary] = []
+	var actor := ""
+	func _request(route: String, data: Variant = null) -> Dictionary:
+		match route:
+			"/status":
+				return {"paused":false, "account":{"did":actor,"handle":"fixture.example","auto":true},
+					"rideConsent":remote_accounts.get(actor, {"mode":"unset"}), "autoRides":true}
+			"/ride-consent":
+				var policy: Dictionary = {"mode":data.mode}
+				if data.mode == "new": policy.token = "11111111-1111-4111-8111-111111111111"
+				remote_accounts[data.did] = policy
+				return {"accepted":true, "rideConsent":policy}
+			"/change":
+				sent.append(data)
+				return {"accepted":true}
+		return {}
+
 var failures := 0
 
 func _initialize() -> void:
@@ -35,12 +54,19 @@ func run_test() -> void:
 		"Signed-out accounts show the handle and browser sign-in")
 	account_page.handle.grab_focus()
 	client.status["account"] = {"did":"did:plc:aaaaaaaaaaaaaaaaaaaaaaaa","handle":"rider.example","auto":true}
+	client.local.set_value("account", "did", client.status.account.did)
 	account_page.refresh()
 	check(not account_page.handle.visible and not account_page.sign_in.visible and account_page.sign_out.visible,
 		"Signed-in accounts show only the sign-out control")
-	check(account_page.auto_rides.visible and account_page.auto_rides.button_pressed, "Trainer ride autosync is on by default")
-	check(account_page.sign_out.has_focus(), "Focus moves from the hidden handle to sign-out")
+	check(account_page.ride_dialog.visible and "rider.example" in account_page.ride_dialog.dialog_text
+		and client.did() in account_page.ride_dialog.dialog_text, "The choice names the signed-in account")
+	account_page.ride_dialog.close_requested.emit()
+	account_page.refresh()
+	check(not account_page.ride_dialog.visible and client.ride_consent().mode == "unset",
+		"Closing leaves consent unset and does not reopen the popup on the next poll")
+	account_page.sign_out.grab_focus()
 	client.status["account"] = null
+	client.local.set_value("account", "did", "")
 	account_page.refresh()
 	check(account_page.handle.has_focus() and account_page.sign_in.visible and not account_page.sign_out.visible,
 		"Signing out returns focus to the handle and hides sign-out")
@@ -123,10 +149,10 @@ func run_test() -> void:
 		"duration_s":10,"distance_m":90,"power_source":"manual","trainer_virtual":true}
 	var local_ride: String = uploads.capture(virtual, training)
 	DirAccess.remove_absolute(uploads.store.path(local_ride, "fit"))
-	client.status = {"account":{"did":actor,"handle":"rider.example","auto":true}, "autoRides":false}
+	client.status = {"account":{"did":actor,"handle":"rider.example","auto":true}, "rideConsent":{"mode":"unset"}}
 	client._queue_next_automatic_ride()
 	check(client.ride_share_state(local_ride).is_empty(), "Unchecked autosync leaves the local trainer ride alone")
-	client.status.autoRides = true
+	client.status.rideConsent = {"mode":"all"}
 	client._queue_next_automatic_ride()
 	var outbox: Array = client.local.get_value("outbox", actor, [])
 	var key := preload("res://atproto_ride.gd").ride_id(local_ride)
@@ -140,7 +166,7 @@ func run_test() -> void:
 	client.status["rideFailures"] = [key]
 	performance._update_ride_sync_icon(local_ride, icon)
 	check(icon.text == "!" and icon.get_theme_color("font_color") == Color("#bd2e2e"), "Failed ride shows a red icon")
-	client.status.autoRides = false
+	client.status.rideConsent = {"mode":"manual"}
 	check(client.queue_ride(local_ride) and not client.local.get_value("outbox", actor, [])[0].automatic,
 		"Explicit retry can push a queued ride with autosync turned off")
 	var receipt: String = client._received().path_join(key).path_join("ride.json")
@@ -153,6 +179,65 @@ func run_test() -> void:
 	client._select_activity_account()
 	client._queue_next_automatic_ride()
 	check(client.local.get_value("outbox", client.did(), []).is_empty(), "A second account cannot autosync the first account's rides")
+	await test_ride_consent(client, uploads, training)
 	if failures == 0: print("PASS Account & sync")
 	game.free()
 	quit(1 if failures else 0)
+
+func test_ride_consent(actual: Node, uploads: Node, samples: Array[Dictionary]) -> void:
+	var client := TestClient.new()
+	client.uploads = uploads
+	client.gameplay = false
+	var first := "did:plc:cccccccccccccccccccccccc"
+	var second := "did:plc:dddddddddddddddddddddddd"
+	client.actor = first
+	client._set_initial_ride_account(first)
+	actual.local.set_value("account", "did", first)
+	var metadata := {"id":"older-private", "kind":"free_ride", "started_unix":1797328800,
+		"duration_s":10, "distance_m":90, "power_source":"physical"}
+	var old_id: String = uploads.capture(metadata, samples)
+	var legacy_key := preload("res://atproto_ride.gd").ride_id(old_id)
+	# A queued request left by the former default-on implementation has no proof.
+	client.local.set_value("outbox",first,[{"id":"legacy","rideId":legacy_key,"localId":old_id,"automatic":true}])
+	metadata.id = "older-unstaged"
+	var unstaged_id: String = uploads.capture(metadata, samples)
+	await client._poll()
+	check(client.sent.is_empty() and not client.queue_ride(unstaged_id, true), "The first poll neither stages nor submits automatic rides")
+	await client._poll()
+	check(client.sent.is_empty(), "Skipping the prompt leaves the old automatic queue held")
+	check(await client.choose_ride_consent(first, "new"), "Opt in to new rides")
+	actual.local.set_value("ride_completion_policy", first, client.ride_completion_proof())
+	metadata.id = "newer-private"
+	metadata.final = false
+	metadata.fit_eligible = false
+	var new_id: String = uploads.capture(metadata, samples)
+	await client._poll()
+	check(client.sent.is_empty(), "An unfinished ride cannot sync")
+	metadata.final = true
+	metadata.fit_eligible = true
+	check(uploads.capture(metadata, samples) == new_id, "Finish the new ride")
+	var reopened := TestClient.new()
+	reopened.uploads = uploads
+	reopened.gameplay = false
+	reopened.actor = first
+	reopened.remote_accounts = client.remote_accounts
+	reopened.local.load(client.CONFIG)
+	reopened.auto_scan_needed = true
+	await reopened._poll()
+	check(reopened.sent.size() == 1 and reopened.sent.front().get("localId") == new_id,
+		"After restart only the ride finalized under the new-rides choice is sent")
+	check(await reopened.choose_ride_consent(first, "manual"), "Choose manual only")
+	await reopened._poll()
+	check(reopened.sent.size() == 1, "Manual-only leaves the old automatic job held")
+	check(reopened.queue_ride(old_id), "Manual sync is still available for an old automatic job")
+	await reopened._poll()
+	check(reopened.sent.size() == 2 and not reopened.sent.back().automatic, "The manual job is sent")
+	check(await reopened.choose_ride_consent(first, "all"), "Opt in to existing rides")
+	await reopened._poll()
+	check(reopened.sent.size() == 3 and reopened.sent.back().localId == unstaged_id, "All-rides consent includes existing rides")
+	reopened.actor = second
+	await reopened._poll()
+	check(reopened.ride_consent().mode == "unset" and reopened.sent.size() == 3,
+		"An account switch keeps the next account off and does not reuse the previous queue")
+	client.free()
+	reopened.free()

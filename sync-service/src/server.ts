@@ -69,7 +69,7 @@ async function serve(root: string, rendezvous: string) {
       const language = did ? store.language(did) : undefined
       return {
         account, paused, syncing: !!progress, spaceReady, error: accountError,
-        autoRides: did ? store.autoRides(did) : true,
+        rideConsent: did ? store.rideConsent(did) : {mode:'unset'},
         rideFailures: did ? store.failedRides(did) : [],
         pending: account ? store.pending(account.did).length : 0,
         conflicts: account ? store.conflicts(account.did) : 0,
@@ -134,12 +134,16 @@ async function serve(root: string, rendezvous: string) {
       if (data.enabled) run()
       return
     }
-    if (request.url === '/auto-rides' && typeof data.enabled === 'boolean') {
-      store.set('autoRides:' + did, data.enabled ? '1' : '0')
-      if (!data.enabled) controller?.abort()
+    if (request.url === '/ride-consent') {
+      if (data.mode !== 'new' && data.mode !== 'all' && data.mode !== 'manual') {
+        throw new RequestError(400, 'InvalidRequest')
+      }
+      const previous = store.rideConsent(did)
+      const consent = store.setRideConsent(did, data.mode)
+      if (previous.mode !== consent.mode) controller?.abort()
       if (progress) void progress.then(() => run())
       else run()
-      return { accepted: true }
+      return { accepted: true, rideConsent:consent }
     }
     if (request.url === '/retry-ride' && typeof data.rideId === 'string' && recordId.test(data.rideId)) {
       if (!store.retryRide(did, data.rideId)) throw new RequestError(404, 'MissingFile')
@@ -184,8 +188,13 @@ async function serve(root: string, rendezvous: string) {
       } else if (typeof data.rideId === 'string' && recordId.test(data.rideId)) {
         try {
           const staged = readStagedRide(root, did, data.id, data.rideId)
-          store.stageRide(did, staged.job, staged.change, data.id, staged.omnium, data.automatic === true)
+          const proof = typeof data.rideConsentProof === 'string' && uuid.test(data.rideConsentProof)
+            ? data.rideConsentProof : undefined
+          store.stageRide(did, staged.job, staged.change, data.id, staged.omnium, data.automatic === true, proof)
         } catch (error) {
+          if (error instanceof Error && error.message === 'RideConsentRequired') {
+            throw new RequestError(409, 'RideConsentRequired')
+          }
           throw new RequestError(400, classify(error, 'InvalidStage'))
         }
       } else if (data.omnium === true) {

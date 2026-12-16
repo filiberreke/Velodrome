@@ -5,7 +5,11 @@ var handle: LineEdit
 var sign_in: Button
 var sign_out: Button
 var auto: CheckButton
-var auto_rides: CheckButton
+var ride_choices: Button
+var ride_dialog: ConfirmationDialog
+var ride_choice_buttons: Array[Button] = []
+var shown_ride_account := ""
+var presented_ride_account := ""
 var manual: Button
 var language: Button
 var configuration: Button
@@ -56,11 +60,19 @@ func _ready() -> void:
 	manual = _button(sync_row, "SYNC_NOW", func(): sync_client.action("/sync"))
 	language = _button(sync_row, "SYNC_SEND_LANGUAGE",
 		func(): sync_client.queue_change({"locale": TranslationServer.get_locale(), "share": true}))
-	auto_rides = CheckButton.new()
-	auto_rides.text = "SYNC_AUTO_RIDES"
-	auto_rides.button_pressed = true
-	auto_rides.toggled.connect(func(enabled: bool): sync_client.action("/auto-rides", {"enabled": enabled}))
-	add_child(auto_rides)
+	ride_choices = _button(self, "SYNC_RIDE_CONSENT_TITLE", _show_ride_consent)
+	ride_dialog = ConfirmationDialog.new()
+	ride_dialog.title = "SYNC_RIDE_CONSENT_TITLE"
+	ride_dialog.cancel_button_text = "SYNC_RIDE_CONSENT_LATER"
+	ride_dialog.get_ok_button().hide()
+	ride_dialog.canceled.connect(ride_dialog.hide)
+	ride_dialog.close_requested.connect(ride_dialog.hide)
+	var options := VBoxContainer.new()
+	for mode in ["new", "all", "manual"]:
+		ride_choice_buttons.append(_button(options, "SYNC_RIDE_CONSENT_" + mode.to_upper(),
+			_choose_ride_consent.bind(mode)))
+	ride_dialog.add_child(options)
+	sync_client.add_child(ride_dialog)
 	configuration = _button(self, "SYNC_CONFIGURATION_ENABLE", sync_client.enable_configuration)
 	resolve_conflict = _button(self, "SYNC_CONFLICT_OPEN", _show_conflict)
 	conflict_dialog = ConfirmationDialog.new()
@@ -85,6 +97,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if is_instance_valid(conflict_dialog): conflict_dialog.queue_free()
+	if is_instance_valid(ride_dialog): ride_dialog.queue_free()
 
 func _label() -> Label:
 	var label := Label.new()
@@ -140,8 +153,16 @@ func refresh() -> void:
 		handle.grab_focus()
 	auto.disabled = not transport or not connected
 	auto.set_pressed_no_signal(connected and bool(account.get("auto", false)))
-	auto_rides.disabled = not transport or not connected
-	auto_rides.set_pressed_no_signal(bool(state.get("autoRides", true)))
+	ride_choices.disabled = not transport or not connected
+	var mode: String = sync_client.ride_consent().mode
+	ride_choices.text = tr("SYNC_RIDE_CONSENT_CURRENT") % tr("SYNC_RIDE_CONSENT_" + mode.to_upper())
+	if not connected:
+		shown_ride_account = ""
+		ride_dialog.hide()
+	elif not transport or (ride_dialog.visible and presented_ride_account != account.did):
+		ride_dialog.hide()
+	if transport and connected and mode == "unset" and shown_ride_account != account.did:
+		_show_ride_consent()
 	manual.disabled = not transport or not connected or state.get("syncing", false)
 	language.disabled = not transport or not connected
 	var enrolled: bool = sync_client.configuration_enabled()
@@ -155,7 +176,7 @@ func refresh() -> void:
 	if not transport or not connected or not conflict is Dictionary:
 		conflict_dialog.hide()
 		if not conflict is Dictionary: shown_conflict = ""
-	elif can_resolve and str(conflict.get("version", "")) != shown_conflict:
+	elif can_resolve and not ride_dialog.visible and str(conflict.get("version", "")) != shown_conflict:
 		_show_conflict()
 	var ride_state := str(state.get("activity", ""))
 	create_ride.disabled = not transport or not connected or not ride_state.is_empty()
@@ -185,6 +206,29 @@ func refresh() -> void:
 	if not sync_client.activity_error.is_empty(): messages.append(tr("SYNC_CONFIGURATION_REJECTED"))
 	if not error.is_empty(): messages.append(tr(_error_text(error)))
 	detail.text = "\n".join(messages)
+
+func _show_ride_consent() -> void:
+	var account: Variant = sync_client.status.get("account")
+	if not account is Dictionary or account.did != sync_client.did() or sync_client.gameplay: return
+	shown_ride_account = account.did
+	presented_ride_account = account.did
+	var label := str(account.get("handle", ""))
+	ride_dialog.dialog_text = tr("SYNC_RIDE_CONSENT_ACCOUNT") % [label, account.did]
+	ride_dialog.popup_centered()
+	ride_dialog.get_cancel_button().grab_focus()
+
+func _choose_ride_consent(mode: String) -> void:
+	if not sync_client.ride_consent_changing.is_empty(): return
+	var account := presented_ride_account
+	for button in ride_choice_buttons: button.disabled = true
+	var accepted: bool = await sync_client.choose_ride_consent(account, mode)
+	for button in ride_choice_buttons: button.disabled = false
+	if account != presented_ride_account or not ride_dialog.visible: return
+	if accepted:
+		ride_dialog.hide()
+		refresh()
+	else:
+		ride_dialog.dialog_text += "\n" + tr("SYNC_RIDE_CONSENT_RETRY")
 
 func _current_conflict() -> Variant:
 	var language_conflict: Variant = sync_client.status.get("languageConflict")

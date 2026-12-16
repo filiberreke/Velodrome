@@ -2,7 +2,7 @@ import { currentDatetimeString, lexToJson } from '@atproto/lex'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { group, hash, op, validateOperation, type Change, type Operation, type FileKind, type ride } from './model.js'
+import { group, hash, op, uuid, validateOperation, type Change, type Operation, type FileKind, type ride } from './model.js'
 
 type Head = { rev: string, state: Uint8Array }
 type Group = ReturnType<typeof group>
@@ -13,6 +13,37 @@ type RideEntries = { record: ride.Main, fit: Uint8Array, samples: Uint8Array }
 type Projection = { language: Operation[], ride: Operation[], deleted: boolean }
 type Language = 'en' | 'nl'
 export type LanguageChoice = 'local' | 'share' | 'space'
+export type RideConsentMode = 'new' | 'all' | 'manual'
+type RideConsent = {mode: 'new', token: string} | {mode: 'all' | 'manual' | 'unset'}
+type RideJob = {automatic: number, consent: string | null}
+type PowerRecords = Extract<Configuration, { $type: typeof op.riderPowerRecords.$type }>
+const powerField = 'settings:riderPowerRecords'
+
+function bestEffort(candidate: op.PowerEffort, previous: op.PowerEffort): boolean {
+  if (candidate.averagePowerMilliwatts !== previous.averagePowerMilliwatts) {
+    return candidate.averagePowerMilliwatts > previous.averagePowerMilliwatts
+  }
+  if (candidate.recordedAtMs !== previous.recordedAtMs) return candidate.recordedAtMs < previous.recordedAtMs
+  if (candidate.rideId !== previous.rideId) return candidate.rideId < previous.rideId
+  return (candidate.localDate ?? '\uffff') < (previous.localDate ?? '\uffff')
+}
+
+function mergePowerRecords(values: (Configuration | null | undefined)[]): PowerRecords {
+  const snapshots = values.filter((value): value is PowerRecords => value?.$type === op.riderPowerRecords.$type)
+  const resetAtMs = Math.max(0, ...snapshots.map(value => value.resetAtMs))
+  const efforts = new Map<number, op.PowerEffort>()
+  for (const snapshot of snapshots) {
+    if (snapshot.resetAtMs !== resetAtMs) continue
+    for (const effort of snapshot.efforts) {
+      if (effort.recordedAtMs < resetAtMs) continue
+      const current = efforts.get(effort.durationSeconds)
+      if (!current || bestEffort(effort, current)) efforts.set(effort.durationSeconds, effort)
+    }
+  }
+  return { $type:op.riderPowerRecords.$type,
+    resetAtMs, efforts: [...efforts.values()].sort((a,b) => a.durationSeconds - b.durationSeconds),
+  }
+}
 
 function localeOf(operation?: Operation): Language | undefined {
   const change = operation?.change
@@ -46,10 +77,13 @@ export class Store {
       CREATE TABLE IF NOT EXISTS ride_uploads (did TEXT, id TEXT, record TEXT NOT NULL,
         fit BLOB NOT NULL, samples BLOB NOT NULL, PRIMARY KEY(did,id));
       CREATE TABLE IF NOT EXISTS ride_jobs (did TEXT, id TEXT, automatic INTEGER NOT NULL,
-        failed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(did,id));
+        failed INTEGER NOT NULL DEFAULT 0, consent TEXT, PRIMARY KEY(did,id));
       CREATE TABLE IF NOT EXISTS transfers (did TEXT, kind TEXT, cid TEXT, bytes BLOB NOT NULL,
         PRIMARY KEY(did,kind));
     `)
+    if (!this.db.prepare("PRAGMA table_info(ride_jobs)").all().some(column => column.name === 'consent')) {
+      this.db.exec('ALTER TABLE ride_jobs ADD COLUMN consent TEXT')
+    }
     this.db.prepare("INSERT OR IGNORE INTO local VALUES ('installation', ?)").run(randomUUID())
     this.installation = this.setting('installation')!
   }
@@ -166,6 +200,9 @@ export class Store {
     const heads = this.heads(did, field)
     const basis = heads.map(row => row.id).sort()
     const valueOf = (row?: Operation) => row?.change.$type === op.configuration.$type ? row.change.value : null
+    if (field === powerField) {
+      return {value: heads.length ? mergePowerRecords(heads.map(valueOf)) : null, basis, conflict:null, localOnly:false}
+    }
     const override = this.setting(did + ':' + field + ':local')
     if (override) return { value: JSON.parse(override) as Configuration, localOnly: true, basis }
     const local = heads.find(row => row.installation === this.installation)
@@ -187,14 +224,19 @@ export class Store {
 
   stageConfiguration(did: string, value: Configuration, basis: string[], id: string): void {
     this.transaction(() => {
-      const change = op.configuration.$build({ value })
-      const field = group(change)
+      const field = group(op.configuration.$build({ value }))
       const state = this.configuration(did, field)
+      const power = field === powerField
+      if (power) {
+        value = mergePowerRecords([state.value, value])
+        basis = state.basis
+      }
       if (state.localOnly) {
         this.set(did + ':' + field + ':local', JSON.stringify(value))
         return
       }
-      if (!state.conflict && isDeepStrictEqual(state.value, value)) return
+      if (!state.conflict && isDeepStrictEqual(state.value, value) && (!power || basis.length <= 1)) return
+      const change = op.configuration.$build({ value })
       const query = this.db.prepare('SELECT body FROM operations WHERE did=? AND id=? AND pending>=0')
       const parents = basis.flatMap(key => {
         const row = query.get(did, key) as Row | undefined
@@ -226,15 +268,29 @@ export class Store {
     })
   }
 
-  autoRides(did: string): boolean {
-    return this.setting('autoRides:' + did) !== '0'
+  rideConsent(did: string): RideConsent {
+    const saved = this.setting('rideConsent:' + did)
+    if (saved === 'manual' || saved === 'all') return {mode: saved}
+    if (saved?.startsWith('new:') && uuid.test(saved.slice(4))) return {mode:'new', token:saved.slice(4)}
+    return {mode:'unset'}
+  }
+
+  setRideConsent(did: string, mode: RideConsentMode): RideConsent {
+    const current = this.rideConsent(did)
+    if (current.mode === mode) return current
+    this.set('rideConsent:' + did, mode === 'new' ? 'new:' + randomUUID() : mode)
+    return this.rideConsent(did)
+  }
+
+  private permitsAutomaticRide(did: string, proof?: string | null): boolean {
+    const consent = this.rideConsent(did)
+    return consent.mode === 'all' || (consent.mode === 'new' && consent.token === proof)
   }
 
   rideMayPush(did: string, id: string): boolean {
-    if (this.autoRides(did)) return true
-    const row = this.db.prepare('SELECT automatic FROM ride_jobs WHERE did=? AND id=?')
-      .get(did,id) as {automatic: number} | undefined
-    return row?.automatic !== 1
+    const row = this.db.prepare('SELECT automatic,consent FROM ride_jobs WHERE did=? AND id=?')
+      .get(did,id) as RideJob | undefined
+    return row?.automatic !== 1 || this.permitsAutomaticRide(did, row.consent)
   }
 
   setRideFailed(did: string, id: string, failed: boolean): void {
@@ -256,8 +312,10 @@ export class Store {
     return true
   }
 
-  stageRide(did: string, job: RideEntries, change: Change, id: string, omnium?: Change, automatic = false): void {
+  stageRide(did: string, job: RideEntries, change: Change, id: string, omnium?: Change,
+    automatic = false, proof?: string): void {
     this.transaction(() => {
+      if (automatic && !this.permitsAutomaticRide(did, proof)) throw new Error('RideConsentRequired')
       const previous = this.rideUpload(did, job.record.id)
       if (previous && (!isDeepStrictEqual(previous.record, job.record) ||
           hash(previous.fit) !== hash(job.fit) || hash(previous.samples) !== hash(job.samples))) {
@@ -265,9 +323,10 @@ export class Store {
       }
       if (!previous) this.db.prepare('INSERT INTO ride_uploads VALUES (?,?,?,?,?)')
         .run(did, job.record.id, JSON.stringify(lexToJson(job.record)), job.fit, job.samples)
-      this.db.prepare(`INSERT INTO ride_jobs(did,id,automatic) VALUES (?,?,?)
-        ON CONFLICT(did,id) DO UPDATE SET automatic=min(automatic, excluded.automatic)`)
-        .run(did,job.record.id,+automatic)
+      this.db.prepare(`INSERT INTO ride_jobs(did,id,automatic,consent) VALUES (?,?,?,?)
+        ON CONFLICT(did,id) DO UPDATE SET automatic=min(automatic, excluded.automatic),
+          consent=coalesce(excluded.consent, consent)`)
+        .run(did,job.record.id,+automatic,proof ?? null)
       this.appendChange(did, change, id)
       if (omnium?.$type === op.omniumProgress.$type) this.appendOmnium(did, omnium, randomUUID())
     })

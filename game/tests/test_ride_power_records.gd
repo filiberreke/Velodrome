@@ -134,6 +134,21 @@ func run() -> void:
 	next_ride.ended_unix = next_ride.started_unix + 120
 	check(clean.save(next_ride) and clean.power_records.periods(after_reset)[2]["120"].id == "next_player",
 		"A new activity, including one starting in the reset second, starts a new record")
+	var remote_id := "v-" + "c".repeat(64)
+	var new_reset := clean.power_reset_ms() + 2000
+	var remote := {"resetAtMs":new_reset, "efforts":[{"durationSeconds":5, "averagePowerMilliwatts":400125,
+		"recordedAtMs":new_reset + 3000, "rideId":remote_id, "localDate":"2026-12-16"}]}
+	check(clean.receive_power_records(remote), "Apply a synced record and reset without its original ride")
+	check(clean.power_profile.all_time_power()["5"].watts == 400.125, "Keep synced watts with milliwatt precision")
+	var after_restart := Store.new()
+	after_restart.folder = store.folder
+	after_restart.power_profile.path = store.power_profile.path
+	after_restart.prepare_power_records()
+	check(after_restart.power_reset_ms() == new_reset and after_restart.saved_power_records.has("5"),
+		"Restart keeps the synced record without an activity file")
+	var power := preload("res://atproto_configuration.gd").power_snapshot(after_restart.saved_power_records, new_reset)
+	check(power.efforts.front().rideId == remote_id and power.efforts.front().averagePowerMilliwatts == 400125,
+		"Export the persisted record with its stable private ID and exact units")
 	var directory := DirAccess.open(store.folder)
 	for filename in directory.get_files(): directory.remove(filename)
 	DirAccess.remove_absolute(store.folder)

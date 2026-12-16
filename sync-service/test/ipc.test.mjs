@@ -7,11 +7,18 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { test } from 'node:test'
+import { Store } from '../dist/store.js'
 
 test('real sidecar starts locally, enforces IPC token and ignores stale pause updates', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'velodrome-ipc-'))
   const rendezvous = path.join(root, 'port')
   const token = randomBytes(32).toString('hex')
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
+  const store = new Store(path.join(root, 'sync.sqlite'))
+  store.activate(did,'rider.example')
+  store.auto(did,false)
+  store.set('autoRides:' + did, '1')
+  store.db.close()
   const child = spawn(process.execPath, ['dist/server.js', '--serve', root, rendezvous], {
     cwd: path.resolve(import.meta.dirname, '..'), stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true,
   })
@@ -55,5 +62,17 @@ test('real sidecar starts locally, enforces IPC token and ignores stale pause up
   assert.equal((await call('/status', {headers}).then(response => response.json())).paused, false)
   await pause(true, 3)
   await pause(false, 2)
-  assert.equal((await call('/status', {headers}).then(response => response.json())).paused, true)
+  const status = () => call('/status', {headers}).then(response => response.json())
+  const change = (route, data) => call(route, { method:'POST', headers, body:JSON.stringify(data) })
+  assert.equal((await status()).paused, true)
+  assert.deepEqual((await status()).rideConsent, {mode:'unset'})
+  assert.equal((await change('/auto-rides', {did, enabled:true})).status, 400)
+  assert.equal((await change('/ride-consent', {did:'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb', mode:'all'})).status, 409)
+  assert.deepEqual((await status()).rideConsent, {mode:'unset'})
+  assert.equal((await change('/ride-consent', {did, mode:'new'})).status, 200)
+  const saved = (await status()).rideConsent
+  assert.equal(saved.mode, 'new')
+  assert.match(saved.token, /^[0-9a-f-]{36}$/)
+  assert.equal((await change('/ride-consent', {did, mode:'manual'})).status, 200)
+  assert.deepEqual((await status()).rideConsent, {mode:'manual'})
 })

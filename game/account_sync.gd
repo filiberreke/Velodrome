@@ -25,6 +25,8 @@ var activity_error := ""
 var auto_scan_needed := true
 var auto_candidates: Array[String] = []
 var seen_imports := {}
+var ride_consent_changing := ""
+var ride_consent_revision := 0
 
 func _ready() -> void:
 	uploads = get_node("/root/ActivityUploads")
@@ -220,6 +222,7 @@ func _sync_configuration(account: String, pending: Array) -> void:
 	var snapshot := Configuration.snapshot()
 	var known: Dictionary = local.get_value("configuration_snapshot",account,{})
 	var remote: Dictionary = status.get("configuration",{})
+	_sync_power_configuration(remote.get(Configuration.POWER_FIELD, {}), pending)
 	var updated := false
 	var blocked: Dictionary = local.get_value("configuration_rejected",account,{})
 	for field in snapshot:
@@ -253,10 +256,77 @@ func _sync_configuration(account: String, pending: Array) -> void:
 		local.set_value("configuration_snapshot",account,known)
 		local.save(CONFIG)
 
+func _sync_power_configuration(remote: Dictionary, pending: Array) -> void:
+	var store = uploads.store
+	store.prepare_power_records()
+	var published: Variant = remote.get("value")
+	if published is Dictionary and not store.receive_power_records(published): return
+	# Backfill older local ride curves incrementally, without waiting for the records screen.
+	if not store.pending_power_records.is_empty():
+		store.backfill_power_record(str(store.pending_power_records.keys()[0]))
+	var candidate := Configuration.power_snapshot(store.saved_power_records, store.power_reset_ms())
+	if pending.any(func(row): return row.get("configuration", {}).get("$type") == candidate["$type"]): return
+	var blocked: Dictionary = local.get_value("configuration_rejected", did(), {})
+	if JSON.stringify(blocked.get(candidate["$type"])) == JSON.stringify(candidate): return
+	var basis: Array = remote.get("basis", [])
+	if published == null and candidate.efforts.is_empty() and candidate.resetAtMs == 0: return
+	if basis.size() > 1 or JSON.stringify(candidate) != JSON.stringify(published):
+		queue_change({"configuration":candidate, "basis":basis})
+
 func _set_initial_ride_account(account: String) -> void:
 	if account.is_empty() or local.has_section_key("ride_sync", "initial_account"): return
 	local.set_value("ride_sync", "initial_account", account)
 	local.save(CONFIG)
+
+func ride_consent() -> Dictionary:
+	var account: Variant = status.get("account")
+	if not account is Dictionary or account.get("did") != did() or did().is_empty(): return {"mode":"unset"}
+	return status.get("rideConsent", {"mode":"unset"})
+
+func _remember_completion_policy(account: String, consent: Dictionary) -> void:
+	var token := str(consent.get("token", "")) if consent.get("mode") == "new" else ""
+	if local.get_value("ride_completion_policy", account, "") == token: return
+	local.set_value("ride_completion_policy", account, token)
+	local.save(CONFIG)
+
+func ride_completion_proof() -> String:
+	if did().is_empty() or ride_consent_changing == did(): return ""
+	return str(local.get_value("ride_completion_policy", did(), ""))
+
+func choose_ride_consent(account: String, mode: String) -> bool:
+	if account.is_empty() or account != did() or not ride_consent_changing.is_empty(): return false
+	ride_consent_changing = account
+	ride_consent_revision += 1
+	var result := await action("/ride-consent", {"mode":mode})
+	ride_consent_revision += 1
+	ride_consent_changing = ""
+	auto_scan_needed = true
+	if not result.get("accepted", false) or not result.get("rideConsent") is Dictionary: return false
+	_remember_completion_policy(account, result.rideConsent)
+	if account == did(): status.rideConsent = result.rideConsent
+	changed.emit()
+	return account == did()
+
+func _automatic_ride_allowed(proof: String) -> bool:
+	var consent := ride_consent()
+	return ride_consent_changing != did() and (consent.mode == "all" or
+		(consent.mode == "new" and not proof.is_empty() and proof == consent.get("token")))
+
+func _automatic_entry_allowed(entry: Dictionary) -> bool:
+	var owner: String = entry.get("sync_owner", local.get_value("ride_sync", "initial_account", ""))
+	return owner == did() and _automatic_ride_allowed(str(entry.get("ride_completion_proof", "")))
+
+func _outbox_can_send(row: Dictionary) -> bool:
+	return not row.get("automatic", false) or _automatic_ride_allowed(str(row.get("rideConsentProof", "")))
+
+func ride_runs_automatically(id: String) -> bool:
+	var account: Variant = status.get("account")
+	if not account is Dictionary or not account.get("auto", false): return false
+	var key := Ride.ride_id(id)
+	var pending: Array = local.get_value("outbox", did(), [])
+	for row in pending:
+		if row.get("rideId") == key: return _outbox_can_send(row)
+	return _automatic_entry_allowed(uploads.store.load_activity(id))
 
 func can_share_ride(id: String) -> bool:
 	return not did().is_empty() and uploads != null and Ride.eligible(uploads.store.load_activity(id))
@@ -286,13 +356,12 @@ func _remember_ride_failure(key: String, failed: bool) -> void:
 
 func _queue_next_automatic_ride() -> void:
 	var account: Variant = status.get("account")
-	if not account is Dictionary or not account.get("auto", false) or not status.get("autoRides", true): return
+	if not account is Dictionary or not account.get("auto", false) or ride_consent().mode not in ["new", "all"]: return
 	if auto_scan_needed:
 		auto_scan_needed = false
 		auto_candidates.clear()
-		var initial_account: String = local.get_value("ride_sync", "initial_account", "")
 		for entry in uploads.store.all():
-			if entry.get("sync_owner", initial_account) == did() and Ride.eligible(entry):
+			if _automatic_entry_allowed(entry) and Ride.eligible(entry):
 				auto_candidates.append(str(entry.id))
 	while not auto_candidates.is_empty():
 		var id: String = auto_candidates.pop_back()
@@ -319,6 +388,9 @@ func _omnium_manifest(tournament: Dictionary, selected: Dictionary = {}) -> Dict
 
 func queue_ride(id: String, automatic: bool = false) -> bool:
 	if not can_share_ride(id): return false
+	var store = uploads.store
+	var entry: Dictionary = store.load_activity(id)
+	if automatic and not _automatic_entry_allowed(entry): return false
 	var key := Ride.ride_id(id)
 	if ride_share_state(id) == "SYNC_MEASURED_SHARED": return true
 	var pending: Array = local.get_value("outbox", did(), [])
@@ -335,8 +407,6 @@ func queue_ride(id: String, automatic: bool = false) -> bool:
 		if not automatic: action("/retry-ride", {"rideId": key})
 		return true
 
-	var store = uploads.store
-	var entry: Dictionary = store.load_activity(id)
 	if not FileAccess.file_exists(store.path(id, "samples")) or not store.ensure_trainer_fit(entry):
 		_remember_ride_failure(key, true)
 		return false
@@ -369,7 +439,8 @@ func queue_ride(id: String, automatic: bool = false) -> bool:
 	if staged:
 		staged = store._write_payload(directory.path_join("ride.json"),JSON.stringify(manifest).to_utf8_buffer())
 	var queued := staged and queue_change({"id":request,"rideId":key,"localId":id,"omniumId":omnium,
-		"attemptId":str(entry.get("attempt_id","")),"automatic":automatic})
+		"attemptId":str(entry.get("attempt_id","")),"automatic":automatic,
+		"rideConsentProof":str(entry.get("ride_completion_proof", "")) if automatic else ""})
 	_remember_ride_failure(key, not queued)
 	if queued: changed.emit()
 	else: _clear_stage(directory)
@@ -484,13 +555,15 @@ func _import_measured() -> void:
 func _poll() -> void:
 	polling = true
 	wait_until = Time.get_ticks_msec() + 2000
+	var consent_revision := ride_consent_revision
 	var snapshot := await _request("/status")
 	if snapshot.has("paused"):
-		var auto_changed: bool = status.get("autoRides", true) != snapshot.get("autoRides", true)
-		status = snapshot
-		if auto_changed: auto_scan_needed = true
-		var account: Variant = status.get("account")
+		var account: Variant = snapshot.get("account")
 		var current := str(account.did) if account is Dictionary else ""
+		if consent_revision != ride_consent_revision and current == did():
+			snapshot.rideConsent = ride_consent()
+		if status.get("rideConsent") != snapshot.get("rideConsent"): auto_scan_needed = true
+		status = snapshot
 		if current != did():
 			local.set_value("account", "did", current)
 			_set_initial_ride_account(current)
@@ -498,19 +571,22 @@ func _poll() -> void:
 			_select_activity_account()
 		if not gameplay and not current.is_empty():
 			_set_initial_ride_account(current)
+			if ride_consent_changing.is_empty(): _remember_completion_policy(current, ride_consent())
 			var pending: Array = local.get_value("outbox", current, [])
 			_sync_configuration(current,pending)
 			_sync_followed_omniums()
 			_queue_next_automatic_ride()
-			pending = local.get_value("outbox", current, [])
-			if not status.get("autoRides", true): pending = pending.filter(func(row): return not row.get("automatic", false))
+			pending = local.get_value("outbox", current, []).filter(_outbox_can_send)
 			if not pending.is_empty():
 				var payload: Dictionary = pending[0].duplicate()
 				payload.did = current
 				var result := await _request("/change", payload)
 				if result.get("accepted", false):
 					activity_error = ""
+					var overridden: bool = payload.get("automatic", false) and local.get_value("outbox", current, []).any(
+						func(row): return row.id == payload.id and not row.get("automatic", false))
 					_finish_outbox(payload,current)
+					if overridden: await _request("/retry-ride", {"did":current,"rideId":payload.rideId})
 					wait_until = 0
 				elif result.get("error") in ["InvalidStage","InvalidConfiguration","RecordCollision",
 					"OperationCollision","BlobIntegrity","StorageLimit"]:

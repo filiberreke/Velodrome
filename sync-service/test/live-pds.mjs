@@ -137,6 +137,21 @@ try {
       assert.equal(Object.keys(secondInstallation.configurationFields(owner.did)).length, 7)
       assert.deepEqual(secondInstallation.configurationFields(owner.did)['settings:riderPhysiology'].value,
         manifest.configuration['settings:riderPhysiology'])
+      const power = op.riderPowerRecords.$build({resetAtMs:0, efforts:[
+        {durationSeconds:5, averagePowerMilliwatts:351875, recordedAtMs:Date.parse(copy.endedAt), rideId:copy.id},
+      ]})
+      store.stageConfiguration(owner.did, power, [], randomUUID())
+      const powerOperation = store.pending(owner.did).find(row =>
+        row.change.$type === op.configuration.$type && row.change.value.$type === op.riderPowerRecords.$type)
+      assert.ok(powerOperation)
+      await sync(store, space, signal, undefined, root)
+      await sync(secondInstallation, space, signal, undefined, replicaRoot)
+      assert.deepEqual(secondInstallation.configurationFields(owner.did)['settings:riderPowerRecords'].value, power)
+      assert.equal(secondInstallation.configurationFields(second.did)['settings:riderPowerRecords'], undefined)
+      const publicPower = await call('com.atproto.repo.getRecord', {params:{
+        repo:owner.did, collection:op.main.$type, rkey:powerOperation.id,
+      }})
+      assert.equal((await publicPower.json()).error, 'RecordNotFound')
       const anonymous = await call('com.atproto.repo.getRecord',{params:{ repo: owner.did, collection: ride.main.$type, rkey:copy.id }})
       assert.equal((await anonymous.json()).error, 'RecordNotFound')
 
@@ -152,13 +167,14 @@ try {
       await writeFile(path.join(virtualPath, 'ride.json'), JSON.stringify({ride:virtual}))
       for (const kind of fileKinds) await writeFile(path.join(virtualPath, 'track.' + kind), files[kind].bytes)
       const stagedVirtual = readStagedRide(root, owner.did, virtualJob, virtual.id)
-      assert.equal(store.autoRides(owner.did), true)
-      store.set('autoRides:' + owner.did, '0')
+      assert.deepEqual(store.rideConsent(owner.did), {mode:'unset'})
+      store.setRideConsent(owner.did, 'all')
       store.stageRide(owner.did, stagedVirtual.job, stagedVirtual.change, virtualJob, undefined, true)
+      store.setRideConsent(owner.did, 'manual')
       await sync(store, space, signal, undefined, root)
       assert.equal(store.pending(owner.did).length, 1, 'Autosync off holds the ride in SQLite')
-      assert.equal(store.autoRides(second.did), true, 'Other accounts retain the default')
-      store.set('autoRides:' + owner.did, '1')
+      assert.deepEqual(store.rideConsent(second.did), {mode:'unset'}, 'Other accounts require consent')
+      store.setRideConsent(owner.did, 'all')
       const failedUpload = {
         did:space.did, ensure:space.ensure.bind(space), pull:space.pull.bind(space),
         download:space.download.bind(space), receive:space.receive.bind(space),
@@ -171,7 +187,7 @@ try {
       await sync(store, failedUpload, signal, undefined, root)
       assert.deepEqual(store.failedRides(owner.did), [virtual.id])
       assert.equal(store.pending(owner.did).length, 1, 'A failed ride does not block other writes')
-      store.set('autoRides:' + owner.did, '0')
+      store.setRideConsent(owner.did, 'manual')
       assert.equal(store.retryRide(owner.did, virtual.id), true)
       await sync(store, space, signal, undefined, root)
       await sync(secondInstallation, space, signal, undefined, replicaRoot)
@@ -199,7 +215,7 @@ try {
       assert.equal(inFirst.standings[0].stages.length, 2)
       store.stageRide(owner.did, staged.job, staged.change, job, staged.omnium)
       assert.equal(store.pending(owner.did).length, 0, 'Replaying a submitted ride must not roll back omnium progress')
-      console.log('Measured race in Gent, both binary files, 7 configuration groups and Omnium progress round-trip between installations')
+      console.log('Measured race in Gent, original files, configuration, private power records and Omnium progress round-trip')
     } finally { await rm(root,{force:true,recursive:true}); await rm(replicaRoot,{force:true,recursive:true}) }
   }
 } finally {

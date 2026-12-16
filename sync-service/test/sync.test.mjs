@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { Store } from '../dist/store.js'
 import { sync } from '../dist/sync.js'
-import { op, files, fileKinds, completedRide, deletedRide, validateOperation } from '../dist/model.js'
+import { op, files, fileKinds, completedRide, deletedRide, fixtureRide, derive, validateOperation } from '../dist/model.js'
 
 const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 const other = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'
@@ -52,6 +52,92 @@ class TestSpace {
     }
   }
 }
+
+test('only explicit per-DID consent permits automatic staging and writes after restart', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-ride-consent-'))
+  const database = path.join(directory, 'db.sqlite')
+  let store = new Store(database)
+  t.after(async () => { store.db.close(); await rm(directory, {recursive:true, force:true}) })
+  const space = new TestSpace()
+  const specimen = name => {
+    const id = derive('consent-test', name)
+    return {
+      job:{record:{...fixtureRide,id},fit:files.fit.bytes,samples:files.samples.bytes},
+      change:op.completedRide.$build({rideId:id, fitId:derive('fit',id), samplesId:derive('samples',id)}),
+    }
+  }
+  const stage = ({job,change}, proof) => store.stageRide(did,job,change,randomUUID(),undefined,true,proof)
+  const old = specimen('historic')
+  const fresh = specimen('after-choice')
+  store.set('autoRides:' + did, '1')
+  assert.throws(() => stage(old), /RideConsentRequired/)
+  // Simulate an automatic job left in SQLite by the former default-on app.
+  store.stageRide(did,old.job,old.change,randomUUID())
+  store.db.prepare('UPDATE ride_jobs SET automatic=1 WHERE did=?').run(did)
+  store.db.exec('ALTER TABLE ride_jobs DROP COLUMN consent')
+  store.db.close()
+  store = new Store(database)
+  await sync(store,space,deadline)
+  assert.equal(space.operations.size,0)
+  const {token} = store.setRideConsent(did,'new')
+  assert.equal(store.setRideConsent(did,'new').token,token)
+  assert.throws(() => stage(old), /RideConsentRequired/)
+  assert.throws(() => store.stageRide(other,fresh.job,fresh.change,randomUUID(),undefined,true,token), /RideConsentRequired/)
+  stage(fresh,token)
+  store.db.close()
+  store = new Store(database)
+  assert.deepEqual(store.rideConsent(did), {mode:'new',token})
+  assert.equal(store.rideMayPush(did,old.job.record.id),false)
+  await sync(store,space,deadline)
+  assert.deepEqual([...space.operations.values()].map(row => row.change.rideId), [fresh.job.record.id])
+  store.setRideConsent(did,'manual')
+  assert.throws(() => stage(specimen('manual-mode'),token), /RideConsentRequired/)
+  assert.equal(store.retryRide(did,old.job.record.id),true)
+  await sync(store,space,deadline)
+  assert.equal(space.operations.size,2)
+  store.setRideConsent(did,'all')
+  stage(specimen('all-mode'))
+  store.setRideConsent(did,'new')
+  assert.notEqual(store.rideConsent(did).token,token)
+  await sync(store,space,deadline)
+  assert.equal(space.operations.size,2,'A previous all-rides job is held after switching to new-only')
+  store.setRideConsent(did,'all')
+  await sync(store,space,deadline)
+  assert.equal(space.operations.size,3)
+})
+
+test('power snapshots combine saved durations across installations and honor the latest reset', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  const field = 'settings:riderPowerRecords'
+  const effort = (durationSeconds, averagePowerMilliwatts, recordedAtMs = 100) => ({
+    durationSeconds, averagePowerMilliwatts, recordedAtMs, rideId:derive('power-record', String(averagePowerMilliwatts)),
+  })
+  const save = (store, efforts, resetAtMs = 0) => store.stageConfiguration(did,
+    op.riderPowerRecords.$build({efforts, resetAtMs}), store.configuration(did,field).basis, randomUUID())
+  save(first,[effort(5,400125)])
+  save(second,[effort(5,350000),effort(30,300000)])
+  await sync(first,space,deadline)
+  await sync(second,space,deadline)
+  await sync(first,space,deadline)
+  assert.deepEqual(first.configuration(did,field).value.efforts.map(row => row.averagePowerMilliwatts), [400125,300000])
+  assert.equal(first.configuration(did,field).conflict,null)
+  assert.equal(first.configuration(other,field).value,null)
+  assert.equal(first.configuration(did,field).basis.length,2)
+  save(first,first.configuration(did,field).value.efforts)
+  await sync(first,space,deadline)
+  assert.equal(first.configuration(did,field).basis.length,1, 'The merged snapshot is available as one head for the website')
+  save(second,[],200)
+  await sync(second,space,deadline)
+  save(first,[effort(5,900000,150)])
+  await sync(first,space,deadline)
+  assert.deepEqual(first.configuration(did,field).value.efforts,[])
+  save(first,[effort(5,320000,300)],200)
+  await sync(first,space,deadline)
+  assert.equal(first.configuration(did,field).value.efforts[0].averagePowerMilliwatts,320000)
+})
 
 test('offline changes survive restart and an ambiguous write without duplication', async t => {
   const temp = await mkdtemp(path.join(os.tmpdir(), 'velodrome-sync-'))

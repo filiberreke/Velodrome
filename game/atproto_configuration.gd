@@ -8,6 +8,7 @@ const APPEARANCE := "player_appearance.cfg"
 const RACE := "race_difficulty.cfg"
 const OPPONENT := "opponent_selection.cfg"
 const MADISON := "madison_progress.cfg"
+const POWER_FIELD := "settings:riderPowerRecords"
 
 static func load_file(filename: String) -> ConfigFile:
 	var cfg := ConfigFile.new()
@@ -70,6 +71,20 @@ static func snapshot() -> Dictionary:
 		groups[name]["$type"] = PREFIX + name
 		fields["settings:" + name] = groups[name]
 	return fields
+
+static func power_snapshot(records: Dictionary, reset_at_ms: int) -> Dictionary:
+	var efforts: Array[Dictionary] = []
+	for seconds in preload("res://ride_analysis.gd").WINDOWS:
+		var record: Dictionary = records.get(str(seconds), {})
+		if record.is_empty(): continue
+		var effort := {
+			"durationSeconds":seconds, "averagePowerMilliwatts":clampi(roundi(float(record.watts) * 1000), 0, 10000000),
+			"recordedAtMs":maxi(0, roundi(float(record.at) * 1000)),
+			"rideId":preload("res://atproto_ride.gd").power_record_ride_id(str(record.id))}
+		var local_date := str(record.get("local_date", "")).left(10)
+		if local_date.length() == 10: effort.localDate = local_date
+		efforts.append(effort)
+	return {"$type":PREFIX + "riderPowerRecords", "resetAtMs":reset_at_ms, "efforts":efforts}
 
 static func apply(field: String, value: Dictionary) -> bool:
 	var filename := ""

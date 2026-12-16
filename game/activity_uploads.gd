@@ -39,11 +39,17 @@ func set_auto_upload(enabled: bool) -> void:
 	auto_upload = enabled
 	elapsed = 60.0
 
-func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true) -> String:
+func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true, historical: bool = false) -> String:
 	if metadata.get("demo", false): return ""
 	var sync_client := get_node_or_null("/root/AccountSync")
-	if sync_client != null and not sync_client.did().is_empty() and store.load_activity(str(metadata.id)).is_empty():
-		metadata["sync_owner"] = sync_client.did()
+	if sync_client != null and not sync_client.did().is_empty():
+		var existing := store.load_activity(str(metadata.id))
+		if existing.is_empty(): metadata["sync_owner"] = sync_client.did()
+		var first_finish: bool = existing.is_empty() or not existing.get("final", true)
+		if not historical and metadata.get("final", true) and first_finish:
+			if not existing.has("sync_owner"): metadata["sync_owner"] = sync_client.did()
+			var proof: String = sync_client.ride_completion_proof()
+			if not proof.is_empty(): metadata["ride_completion_proof"] = proof
 	var entry := store.capture(metadata, samples, gps)
 	if entry.is_empty():
 		status_changed.emit(tr("ACTIVITY_SAVE_FAILED")); return ""
@@ -92,7 +98,7 @@ func capture_training(activity: Dictionary, virtual: bool = false, final: bool =
 		if historical:
 			changed.emit(id)
 			return id
-	return capture(metadata, samples, true)
+	return capture(metadata, samples, true, historical)
 
 func migrate_training(source_folder: String = "user://training_sessions") -> void:
 	var directory := DirAccess.open(source_folder)

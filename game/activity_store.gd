@@ -152,14 +152,64 @@ func prepare_power_records() -> void:
 	var resets := record_exclusions()
 	var legacy: Dictionary = resets.get(POWER_RECORD_RESET, {}) if power_account == legacy_power_account else {}
 	power_record_reset = resets.get(_power_reset_key(), legacy)
+	if power_profile.power_reset_at(power_account) != power_reset_ms():
+		saved_power_records.clear()
+		power_profile.save_all_time_power(power_account, {}, power_reset_ms())
 	var now := Time.get_unix_time_from_system()
 	for activity in all(): _observe_power_record(activity, now)
 	save_power_records()
 
 func save_power_records() -> void:
 	var overall: Dictionary = power_records.periods(Time.get_unix_time_from_system())[0]
-	if overall != saved_power_records and power_profile.save_all_time_power(power_account, overall) == OK:
-		saved_power_records = overall.duplicate(true)
+	_merge_all_time_power(overall)
+
+func power_reset_ms() -> int:
+	return roundi(float(power_record_reset.get("at", 0)) * 1000)
+
+func _merge_all_time_power(records: Dictionary) -> bool:
+	var highest := saved_power_records.duplicate(true)
+	for duration in records:
+		var effort: Dictionary = records[duration]
+		var current: Dictionary = highest.get(duration, {})
+		if roundi(float(effort.at) * 1000) < power_reset_ms(): continue
+		if current.is_empty() or _power_record_precedes(effort, current):
+			highest[duration] = effort
+	if highest == saved_power_records: return true
+	if power_profile.save_all_time_power(power_account, highest, power_reset_ms()) != OK: return false
+	saved_power_records = highest
+	return true
+
+func _power_record_precedes(a: Dictionary, b: Dictionary) -> bool:
+	var a_watts := roundi(float(a.watts) * 1000)
+	var b_watts := roundi(float(b.watts) * 1000)
+	if a_watts != b_watts: return a_watts > b_watts
+	var a_at := roundi(float(a.at) * 1000)
+	var b_at := roundi(float(b.at) * 1000)
+	if a_at != b_at: return a_at < b_at
+	var a_id := SyncRide.power_record_ride_id(str(a.id))
+	var b_id := SyncRide.power_record_ride_id(str(b.id))
+	if a_id != b_id: return a_id < b_id
+	var a_date := str(a.get("local_date", "")).left(10)
+	var b_date := str(b.get("local_date", "")).left(10)
+	return a_date.length() == 10 and (b_date.length() != 10 or a_date < b_date)
+
+func receive_power_records(value: Dictionary) -> bool:
+	prepare_power_records()
+	var reset_at := int(value.resetAtMs)
+	if reset_at < power_reset_ms(): return true
+	if reset_at > power_reset_ms():
+		var exclusions := record_exclusions()
+		exclusions[_power_reset_key()] = {"at":float(reset_at) / 1000.0, "ids":{}}
+		if not _write_payload(folder.path_join("record-resets.state"), JSON.stringify(exclusions).to_utf8_buffer()):
+			return false
+		power_records_folder = ""
+		prepare_power_records()
+	var rows := {}
+	for effort in value.efforts:
+		rows[str(int(effort.durationSeconds))] = {
+			"watts":float(effort.averagePowerMilliwatts) / 1000.0, "at":float(effort.recordedAtMs) / 1000.0,
+			"id":"atproto-" + str(effort.rideId), "local_date":str(effort.get("localDate", ""))}
+	return _merge_all_time_power(rows)
 
 func _observe_power_record(activity: Dictionary, now: float) -> void:
 	var eligible := power_record_eligible(activity)

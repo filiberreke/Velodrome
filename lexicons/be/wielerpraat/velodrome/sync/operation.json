@@ -135,6 +135,7 @@
           "refs": [
             "#riderProfile",
             "#riderPhysiology",
+            "#riderPowerRecords",
             "#riderAppearance",
             "#presentation",
             "#racePreferences",
@@ -194,6 +195,33 @@
           "type": "string",
           "format": "datetime"
         }
+      }
+    },
+    "riderPowerRecords": {
+      "type": "object",
+      "description": "All-time best average powers already computed by the game for this account.",
+      "required": ["resetAtMs", "efforts"],
+      "properties": {
+        "resetAtMs": {"type": "integer", "minimum": 0, "description": "UTC Unix milliseconds of the latest reset, or zero."},
+        "efforts": {
+          "type": "array",
+          "maxLength": 24,
+          "items": {"type": "ref", "ref": "#powerEffort"}
+        }
+      }
+    },
+    "powerEffort": {
+      "type": "object",
+      "required": ["durationSeconds", "averagePowerMilliwatts", "recordedAtMs", "rideId"],
+      "properties": {
+        "durationSeconds": {
+          "type": "integer",
+          "enum": [1, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300, 480, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200]
+        },
+        "averagePowerMilliwatts": {"type": "integer", "minimum": 0, "maximum": 10000000},
+        "recordedAtMs": {"type": "integer", "minimum": 0},
+        "rideId": {"type": "string", "format": "record-key", "minLength": 66, "maxLength": 66},
+        "localDate": {"type": "string", "minLength": 10, "maxLength": 10}
       }
     },
     "riderAppearance": {

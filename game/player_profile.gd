@@ -21,11 +21,19 @@ func all_time_power(account: String = "") -> Dictionary:
 	var key := "local" if account.is_empty() else account.sha256_text()
 	return _load().get_value(POWER_RECORDS, key, {})
 
-func save_all_time_power(account: String, records: Dictionary) -> Error:
+func power_reset_at(account: String = "") -> int:
+	var key := "local" if account.is_empty() else account.sha256_text()
+	return int(_load().get_value("power_record_resets", key, 0))
+
+func save_all_time_power(account: String, records: Dictionary, reset_at: int = 0) -> Error:
 	var key := "local" if account.is_empty() else account.sha256_text()
 	var cfg := _load()
-	if cfg.get_value(POWER_RECORDS, key, {}) == records: return OK
+	if cfg.get_value(POWER_RECORDS, key, {}) == records and cfg.get_value("power_record_resets", key, 0) == reset_at: return OK
 	cfg.set_value(POWER_RECORDS, key, records)
+	if reset_at > 0:
+		cfg.set_value("power_record_resets", key, reset_at)
+	elif cfg.has_section_key("power_record_resets", key):
+		cfg.erase_section_key("power_record_resets", key)
 	var temporary := path + ".tmp"
 	var error := cfg.save(temporary)
 	return DirAccess.rename_absolute(temporary, path) if error == OK else error

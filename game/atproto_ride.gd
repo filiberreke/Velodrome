@@ -41,6 +41,9 @@ static func date(seconds: Variant) -> String:
 static func unix(value: Variant) -> int:
 	return Time.get_unix_time_from_datetime_string(str(value).trim_suffix("Z").get_slice(".",0))
 
+static func power_record_ride_id(id: String) -> String:
+	return id.trim_prefix("atproto-") if id.begins_with("atproto-v-") else ride_id(id)
+
 static func eligible(entry: Dictionary) -> bool:
 	var mode := int(entry.get("race_mode", -1))
 	var source := str(entry.get("power_source", ""))
