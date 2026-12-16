@@ -1,14 +1,13 @@
-import { fetchPowerRecords, fetchPrivateSettings, groups, windows } from './private-profile-data.js';
+import { fetchPrivateSettings, groups } from './private-profile-data.js';
 
 const labels = {
   nl: {
-    loading:'Privéinstellingen ophalen…', permission:'Geef de website leestoegang tot je privéinstellingen en ritbestanden.',
+    loading:'Privéinstellingen ophalen…', permission:'Geef de website leestoegang tot je privéinstellingen.',
     missing:'Synchroniseer eerst je renner en spelinstellingen in de game via Account & sync.',
     failure:'Privégegevens konden niet worden geladen. Probeer opnieuw.',
     conflict:'Er staan verschillende versies in je privéruimte. Kies de gewenste versie in de game.',
-    powerEmpty:'Je gesynchroniseerde ritten bevatten nog geen bruikbare vermogensmetingen.',
-    incomplete:'Van sommige ritten kon het originele meetbestand niet worden gelezen.',
-    powerLoading:'Vermogensrecords uit je privéritten berekenen…',
+    powerEmpty:'Er staan nog geen vermogensrecords in je privéruimte.',
+    powerConflict:'Synchroniseer in de game om de nieuwste vermogensrecords samen te voegen.',
     groups:['Renner', 'Fysiologie', 'Uiterlijk', 'Weergave', 'Wedstrijden', 'Achtervolging', 'Madison', 'Taal'],
     fields:['Naam', 'Gewicht', 'FTP', 'Maximale hartslag', 'FTP-bron', 'FTP bijgewerkt', 'Outfit', 'Helm', 'Vizier',
       'Toon wedstrijdintro', 'Baan', 'AI-niveau', 'Dernytempo', 'Individuele afstand', 'Ploegafstand', 'Ploeggrootte',
@@ -17,16 +16,15 @@ const labels = {
     doorzichtig:'Doorzichtig', manual:'Handmatig', ramp_test:'Ramptest', twenty_minute_test:'20-minutentest',
     opponent:'Tegenstander', ai:'AI-renner', replay:'Replay', aiStrength:'AI-sterkte', replayStrength:'Replaysterkte',
     sides:['Individueel', 'Ploeg van drie', 'Ploeg van vier'],
-    duration:'Duur', periods:['Alle ritten', '365 dagen', '30 dagen'],
+    duration:'Duur', best:'Beste gemiddelde vermogen', recorded:'Datum',
   },
   en: {
-    loading:'Loading private settings…', permission:'Grant the website read access to your private settings and ride files.',
+    loading:'Loading private settings…', permission:'Grant the website read access to your private settings.',
     missing:'First sync your rider and game settings under Account & sync in the game.',
     failure:'Private data could not be loaded. Try again.',
     conflict:'Your Personal Space contains conflicting versions. Choose the version you want in the game.',
-    powerEmpty:'Your synced rides do not have enough power samples yet.',
-    incomplete:'The original samples could not be read for some rides.',
-    powerLoading:'Calculating power records from your private rides…',
+    powerEmpty:'There are no power records in your Personal Space yet.',
+    powerConflict:'Sync in the game to combine your latest power records.',
     groups:['Rider', 'Physiology', 'Appearance', 'Presentation', 'Races', 'Pursuit', 'Madison', 'Language'],
     fields:['Name', 'Weight', 'FTP', 'Maximum heart rate', 'FTP source', 'FTP updated', 'Outfit', 'Helmet', 'Visor',
       'Show race intro', 'Track', 'AI difficulty', 'Derny pace', 'Individual distance', 'Team distance', 'Team size',
@@ -35,7 +33,7 @@ const labels = {
     doorzichtig:'Clear', manual:'Manual', ramp_test:'Ramp test', twenty_minute_test:'20-minute test',
     opponent:'Opponent', ai:'AI rider', replay:'Replay', aiStrength:'AI strength', replayStrength:'Replay strength',
     sides:['Individual', 'Three-rider team', 'Four-rider team'],
-    duration:'Duration', periods:['All rides', '365 days', '30 days'],
+    duration:'Duration', best:'Best average power', recorded:'Date',
   },
 };
 
@@ -57,10 +55,10 @@ export function mountPrivateProfile(root, language, authorize) {
   const power = get('power-content');
   const access = get('settings-access');
   const reload = get('settings-refresh');
-  const calculate = get('power-refresh');
   let session;
   let controller;
   const number = new Intl.NumberFormat(language, {maximumFractionDigits:2});
+  const watts = new Intl.NumberFormat(language, {maximumFractionDigits:3});
   const dates = new Intl.DateTimeFormat(language, {dateStyle:'medium'});
   const percent = new Intl.NumberFormat(language, {style:'percent', maximumFractionDigits:1});
   const fmt = (n, denominator, unit) => Number.isSafeInteger(n) && n > 0 ? number.format(n / denominator) + ' ' + unit : '';
@@ -68,7 +66,11 @@ export function mountPrivateProfile(root, language, authorize) {
   const text = (value) => typeof value === 'string' ? value : '';
   const option = (value) => typeof value === 'string' ? (Object.hasOwn(t, value) && typeof t[value] === 'string' ? t[value] : value.replaceAll('_', ' ')) : '';
   const percentage = (n) => Number.isSafeInteger(n) ? percent.format(n / 1000) : '';
-  const date = (value) => Number.isFinite(Date.parse(value)) ? dates.format(new Date(value)) : '';
+  const date = (value) => {
+    if (typeof value !== 'number' && typeof value !== 'string') return '';
+    const parsed = new Date(value);
+    return Number.isFinite(parsed.valueOf()) ? dates.format(parsed) : '';
+  };
   const elt = (tag, value) => {
     const node = document.createElement(tag);
     if (value) node.textContent = value;
@@ -152,6 +154,7 @@ export function mountPrivateProfile(root, language, authorize) {
       if (source.signal.aborted) return;
       configStatus.textContent = data.size ? '' : t.missing;
       showSettings(data);
+      showPower(data.get('riderPowerRecords') ?? []);
     } catch (error) {
       if (source.signal.aborted) return;
       access.hidden = error.message !== 'ride_permission';
@@ -164,7 +167,6 @@ export function mountPrivateProfile(root, language, authorize) {
     session = undefined;
     root.hidden = true;
     access.hidden = true;
-    calculate.disabled = false;
     configStatus.textContent = '';
     powerStatus.textContent = '';
     config.replaceChildren();
@@ -173,44 +175,42 @@ export function mountPrivateProfile(root, language, authorize) {
 
   reload.addEventListener('click', () => { if (session) void load(session); });
   access.addEventListener('click', () => { if (session) void authorize(session); });
-  calculate.addEventListener('click', async () => {
-    const signal = controller?.signal;
-    if (!session || !signal || signal.aborted) return;
-    calculate.disabled = true;
-    power.replaceChildren();
-    powerStatus.textContent = t.powerLoading;
-    try {
-      const { periods, unavailable } = await fetchPowerRecords(session, signal);
-      if (signal.aborted) return;
-      powerStatus.textContent = unavailable ? t.incomplete : periods[0].best.size ? '' : t.powerEmpty;
-      if (!periods[0].best.size) return;
-      const table = elt('table');
-      const heading = table.createTHead().insertRow();
-      for (const label of [t.duration, ...t.periods]) {
-        const cell = elt('th', label);
-        cell.scope = 'col';
-        heading.append(cell);
-      }
-      const body = table.createTBody();
-      for (const seconds of windows) {
-        if (!periods[0].best.has(seconds)) continue;
-        const row = body.insertRow();
-        const duration = elt('th', seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`);
-        duration.scope = 'row';
-        row.append(duration);
-        for (const {best} of periods) {
-          const entry = best.get(seconds);
-          const cell = row.insertCell();
-          cell.textContent = entry ? `${Math.round(entry.watts)} W` : '—';
-          if (entry) cell.title = date(entry.date);
-        }
-      }
-      power.append(table);
-    } catch (error) {
-      if (signal.aborted) return;
-      if (error.message === 'ride_permission') access.hidden = false;
-      powerStatus.textContent = error.message === 'ride_permission' ? t.permission : t.failure;
-    } finally { if (!signal.aborted) calculate.disabled = false; }
-  });
+  function showPower(heads) {
+    if (!heads.length) {
+      powerStatus.textContent = t.powerEmpty;
+      return;
+    }
+    const current = JSON.stringify(canonical(heads[0]));
+    if (heads.some((value) => JSON.stringify(canonical(value)) !== current)) {
+      powerStatus.textContent = t.powerConflict;
+      return;
+    }
+    const efforts = Array.isArray(heads[0].efforts) ? heads[0].efforts : [];
+    const rows = efforts.filter((effort) => Number.isSafeInteger(effort?.durationSeconds) && effort.durationSeconds > 0
+      && Number.isSafeInteger(effort.averagePowerMilliwatts) && effort.averagePowerMilliwatts >= 0);
+    if (!rows.length) {
+      powerStatus.textContent = t.powerEmpty;
+      return;
+    }
+    const table = elt('table');
+    const heading = table.createTHead().insertRow();
+    for (const label of [t.duration, t.best, t.recorded]) {
+      const cell = elt('th', label);
+      cell.scope = 'col';
+      heading.append(cell);
+    }
+    const body = table.createTBody();
+    for (const effort of rows) {
+      const seconds = effort.durationSeconds;
+      const row = body.insertRow();
+      const duration = elt('th', seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`);
+      duration.scope = 'row';
+      row.append(duration);
+      row.insertCell().textContent = watts.format(effort.averagePowerMilliwatts / 1000) + ' W';
+      const local = /^\d{4}-\d{2}-\d{2}$/.test(effort.localDate) && date(effort.localDate + 'T12:00:00Z');
+      row.insertCell().textContent = local || (effort.recordedAtMs > 0 ? date(effort.recordedAtMs) : '') || '—';
+    }
+    power.append(table);
+  }
   return { load, clear };
 }
