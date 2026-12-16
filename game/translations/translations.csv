@@ -1493,6 +1493,7 @@ HUD_ELIMINATION_PUSH_EFFORT,"Pushing effort: −%.0f W (%.1f s)","Duwinspanning:
 "PERFORMANCE_UNKNOWN","Unknown","Onbekend"
 "PERFORMANCE_PHYSICAL","Trainer power","Trainervermogen"
 "POWER_RECORDS_TITLE","Power records","Vermogensrecords"
+"POWER_RECORDS_PLAYER_BEST","Best 1 s power · %s","Beste 1 s-vermogen · %s"
 "POWER_RECORDS_ALL_TIME","All-time","Alle tijden"
 "POWER_RECORDS_YEAR","Last year (365 days)","Laatste jaar (365 dagen)"
 "POWER_RECORDS_MONTH","Last month (30 days)","Laatste maand (30 dagen)"

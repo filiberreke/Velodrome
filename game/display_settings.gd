@@ -38,6 +38,7 @@ var rider_name_input: LineEdit
 var rider_weight_input: SpinBox
 var rider_ftp_input: SpinBox
 var rider_max_hr_input: SpinBox
+var rider_power_record: Label
 const Appearance = preload("res://player_appearance.gd")
 var appearance
 var keyboard_settings: Control
@@ -285,6 +286,8 @@ func _build_menu() -> void:
 	rider_max_hr_input.max_value = 250
 	rider_max_hr_input.value = preload("res://player_profile.gd").new().analysis_references().get("hr_max_bpm", 0)
 	box.add_child(rider_max_hr_input)
+	rider_power_record = Label.new()
+	box.add_child(rider_power_record)
 	_build_appearance_controls(box, player_tab)
 	var display_tab := HBoxContainer.new()
 	display_tab.name = "Beeld"
@@ -545,6 +548,11 @@ func _select_id(choice: OptionButton, id: String) -> void:
 	choice.select(0)
 
 func _sync_appearance_controls() -> void:
+	var profile := preload("res://player_profile.gd").new()
+	var account: String = sync_client.did()
+	var best: Dictionary = profile.all_time_power(account).get("1", {})
+	var value := tr("PERFORMANCE_WATTS") % roundi(best.watts) if best.has("watts") else "—"
+	rider_power_record.text = tr("POWER_RECORDS_PLAYER_BEST") % value
 	rider_ftp_input.value = preload("res://player_profile.gd").new().ftp()
 	rider_max_hr_input.value = preload("res://player_profile.gd").new().analysis_references().get("hr_max_bpm", 0)
 	rider_name_input.text = str(get_parent().get("player_display_name"))

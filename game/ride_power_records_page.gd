@@ -122,6 +122,7 @@ func refresh() -> void:
 				frame_started = Time.get_ticks_usec()
 	if current != generation or not is_visible_in_tree() or is_queued_for_deletion(): return
 	var periods: Array = store.power_records.periods(Time.get_unix_time_from_system())
+	store.save_power_records()
 	_render(periods[period.selected])
 	_render_chart(periods)
 

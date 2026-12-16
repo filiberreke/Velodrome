@@ -1,5 +1,6 @@
 extends RefCounted
 const DEFAULT_FTP := 200
+const POWER_RECORDS := "power_records"
 var path := "user://config/rider_profile.cfg"
 func _load() -> ConfigFile:
 	var cfg := ConfigFile.new()
@@ -15,6 +16,19 @@ func analysis_references() -> Dictionary:
 		if (value is int or value is float) and is_finite(float(value)) and float(value) >= field[1] and float(value) <= field[2]:
 			result[field[0]] = float(value)
 	return result
+
+func all_time_power(account: String = "") -> Dictionary:
+	var key := "local" if account.is_empty() else account.sha256_text()
+	return _load().get_value(POWER_RECORDS, key, {})
+
+func save_all_time_power(account: String, records: Dictionary) -> Error:
+	var key := "local" if account.is_empty() else account.sha256_text()
+	var cfg := _load()
+	if cfg.get_value(POWER_RECORDS, key, {}) == records: return OK
+	cfg.set_value(POWER_RECORDS, key, records)
+	var temporary := path + ".tmp"
+	var error := cfg.save(temporary)
+	return DirAccess.rename_absolute(temporary, path) if error == OK else error
 
 func ftp() -> int:
 	var cfg := _load()

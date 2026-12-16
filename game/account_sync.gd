@@ -63,6 +63,8 @@ func _select_activity_account() -> void:
 		auto_scan_needed = true
 		auto_candidates.clear()
 		uploads.store.indexed_folder = ""
+		uploads.store.set_power_account(id, str(local.get_value("ride_sync", "initial_account", "")))
+		uploads.store.prepare_power_records()
 		uploads.changed.emit("")
 
 func request_service() -> void:
@@ -473,6 +475,8 @@ func _import_measured() -> void:
 			if DirAccess.make_dir_recursive_absolute(fit.get_base_dir()) != OK: continue
 			if DirAccess.copy_absolute(source.path_join("track.fit"),fit) != OK: continue
 			if DirAccess.copy_absolute(source.path_join("track.samples"),store.path(entry.id,"samples")) != OK: continue
+			entry["best_power_w"] = store.best_power_for(entry)
+			entry["best_power_w_version"] = store.Analysis.VERSION
 			if not store.save(entry): continue
 			uploads.changed.emit(entry.id)
 		seen_imports[id] = true
@@ -489,6 +493,7 @@ func _poll() -> void:
 		var current := str(account.did) if account is Dictionary else ""
 		if current != did():
 			local.set_value("account", "did", current)
+			_set_initial_ride_account(current)
 			local.save(CONFIG)
 			_select_activity_account()
 		if not gameplay and not current.is_empty():

@@ -55,6 +55,7 @@ func run() -> void:
 
 	var store := Store.new()
 	store.folder = "user://power-record-test-%d" % Time.get_ticks_usec()
+	store.power_profile.path = store.folder.path_join("rider.cfg")
 	var started := int(Time.get_unix_time_from_system()) - 1000
 	var samples: Array[Dictionary] = []
 	for second in range(121): samples.append({"time_s": second, "power_w": 320})
@@ -63,11 +64,14 @@ func run() -> void:
 	store.prepare_power_records()
 	store.capture(metadata, samples)
 	check(store.power_records.periods(started + 300)[0].is_empty(), "Saving a workout checkpoint does not set a record")
+	check(store.power_profile.set_ftp(250) == OK, "The rider has existing physiology settings")
 	metadata.final = true
 	var entry := store.capture(metadata, samples)
 	var periods_after_capture := store.power_records.periods(started + 300)
 	check(entry.best_power_w["120"] == 320 and periods_after_capture[2]["120"].id == "ride",
 		"Finalizing the ride immediately checks all its saved durations, independently of FIT export")
+	check(store.power_profile.all_time_power()["120"].watts == 320 and store.power_profile.ftp() == 250,
+		"The overall record is saved with the rider settings and preserves physiology")
 	var legacy := entry.duplicate()
 	legacy.erase("best_power_w_version")
 	legacy.best_power_w = {"5": 320}
@@ -75,6 +79,7 @@ func run() -> void:
 	store.backfill_power_record("ride")
 	var reopened := Store.new()
 	reopened.folder = store.folder
+	reopened.power_profile.path = store.power_profile.path
 	reopened.prepare_power_records()
 	check(reopened.pending_power_records.is_empty() and reopened.power_records.periods(started + 300)[1]["120"].watts == 320,
 		"Backfilled powers stay in the activity metadata and reconstruct the records after restarting")
@@ -84,6 +89,22 @@ func run() -> void:
 	shadow.power_source = "manual"
 	shadow.trainer_virtual = true
 	check(reopened.save(shadow), "Save virtual trainer records in the same archive")
+	reopened.set_power_account("first", "first")
+	reopened.prepare_power_records()
+	check(reopened.power_profile.all_time_power("first")["120"].watts == 320, "The first rider inherits eligible local history")
+	reopened.set_power_account("second", "first")
+	reopened.prepare_power_records()
+	check(reopened.power_profile.all_time_power("second").is_empty(), "A second account does not inherit the first rider's records")
+	var other := entry.duplicate()
+	other.id = "second_rider"
+	other["sync_owner"] = "second"
+	other.best_power_w = {"120":420}
+	check(reopened.save(other) and reopened.power_profile.all_time_power("second")["120"].watts == 420,
+		"The second rider's overall record is persisted separately")
+	check(reopened.reset_power_records() and reopened.power_profile.all_time_power("second").is_empty()
+		and reopened.power_profile.all_time_power("first")["120"].watts == 320, "Resetting one rider leaves the other rider's records unchanged")
+	reopened.set_power_account("", "first")
+	reopened.prepare_power_records()
 	var future := entry.duplicate()
 	future.id = "incorrect_clock"
 	future.started_unix = Time.get_unix_time_from_system() + 600
@@ -96,10 +117,12 @@ func run() -> void:
 	check(reopened.record_exclusions().race_category.has("race_id"), "Power reset preserves the race reset")
 	var clean := Store.new()
 	clean.folder = store.folder
+	clean.power_profile.path = store.power_profile.path
 	clean.prepare_power_records()
 	var after_reset := Time.get_unix_time_from_system() + 900
 	check(clean.power_records.periods(after_reset).all(func(period): return period.is_empty()),
 		"Restarting and future dates cannot bring back previous bridge records")
+	check(clean.power_profile.all_time_power().is_empty(), "A reset clears the persisted overall records")
 	check(clean.samples_for("ride").size() == 121 and clean.load_activity("virtual").best_power_w["120"] == 320,
 		"Resetting the record projections preserves the activity and raw samples")
 	var imported := legacy.duplicate()

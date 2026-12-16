@@ -30,7 +30,7 @@ func _ready() -> void:
 				and FileAccess.file_exists(store.path(str(entry.id), "fit")):
 			entry.status = "pending"
 			store.save(entry)
-	store.prepare_power_records()
+	store.prepare_power_records.call_deferred()
 
 func set_auto_upload(enabled: bool) -> void:
 	settings.set_value("strava", "auto_upload", enabled)

@@ -12,11 +12,16 @@ const SyncRide := preload("res://atproto_ride.gd")
 const Metrics := preload("res://activity_metrics.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const PowerRecords := preload("res://ride_power_records.gd")
+const PlayerProfile := preload("res://player_profile.gd")
 const POWER_RECORD_RESET := "power_records"
 var power_records := PowerRecords.new()
 var power_records_folder := ""
 var pending_power_records := {}
 var power_record_reset := {}
+var power_profile := PlayerProfile.new()
+var power_account := ""
+var legacy_power_account := ""
+var saved_power_records := {}
 
 func path(id: String, extension: String = "json") -> String:
 	if id.is_empty() or id != id.validate_filename() or id.contains(".."): return ""
@@ -62,6 +67,7 @@ func save(activity: Dictionary) -> bool:
 		index_dirty = true
 	if power_records_folder == folder:
 		_observe_power_record(activity, Time.get_unix_time_from_system())
+		save_power_records()
 	return true
 
 func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true) -> Dictionary:
@@ -93,7 +99,6 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 	if not save(activity): return {}
 	if PowerRecords.eligible(activity):
 		prepare_power_records()
-		if power_record_eligible(activity): power_records.periods(Time.get_unix_time_from_system())
 	return activity
 
 func _write_payload(filename: String, payload: PackedByteArray) -> bool:
@@ -129,15 +134,32 @@ func best_power_for(entry: Dictionary) -> Dictionary:
 		return entry.get("best_power_w", {})
 	return analysis_for(entry, null, true).get("curve", {})
 
+func set_power_account(account: String, legacy_account: String) -> void:
+	if power_account == account and legacy_power_account == legacy_account: return
+	power_account = account
+	legacy_power_account = legacy_account
+	power_records_folder = ""
+
+func _power_reset_key() -> String:
+	return POWER_RECORD_RESET if power_account.is_empty() else POWER_RECORD_RESET + "_" + power_account.sha256_text()
+
 func prepare_power_records() -> void:
 	if power_records_folder == folder: return
 	power_records_folder = folder
 	power_records = PowerRecords.new()
 	pending_power_records.clear()
-	power_record_reset = record_exclusions().get(POWER_RECORD_RESET, {})
+	saved_power_records = power_profile.all_time_power(power_account)
+	var resets := record_exclusions()
+	var legacy: Dictionary = resets.get(POWER_RECORD_RESET, {}) if power_account == legacy_power_account else {}
+	power_record_reset = resets.get(_power_reset_key(), legacy)
 	var now := Time.get_unix_time_from_system()
 	for activity in all(): _observe_power_record(activity, now)
-	power_records.periods(now)
+	save_power_records()
+
+func save_power_records() -> void:
+	var overall: Dictionary = power_records.periods(Time.get_unix_time_from_system())[0]
+	if overall != saved_power_records and power_profile.save_all_time_power(power_account, overall) == OK:
+		saved_power_records = overall.duplicate(true)
 
 func _observe_power_record(activity: Dictionary, now: float) -> void:
 	var eligible := power_record_eligible(activity)
@@ -151,6 +173,7 @@ func _observe_power_record(activity: Dictionary, now: float) -> void:
 		power_records.forget(activity.id)
 
 func power_record_eligible(activity: Dictionary) -> bool:
+	if not _belongs_to_power_account(activity): return false
 	if not power_record_reset.is_empty():
 		if power_record_reset.ids.has(activity.id): return false
 		var started: Variant = activity.get("started_unix")
@@ -159,11 +182,18 @@ func power_record_eligible(activity: Dictionary) -> bool:
 		if not Analysis.number(started) or float(started) < power_record_reset.at: return false
 	return PowerRecords.eligible(activity)
 
+func _belongs_to_power_account(activity: Dictionary) -> bool:
+	if activity.get("synced_activity", false): return not power_account.is_empty()
+	if activity.has("sync_owner"): return activity.sync_owner == power_account
+	return power_account.is_empty() or power_account == legacy_power_account
+
 func reset_power_records() -> bool:
+	prepare_power_records()
 	var exclusions := record_exclusions()
-	var ids: Dictionary = exclusions.get(POWER_RECORD_RESET, {}).get("ids", {}).duplicate()
-	for activity in all(): ids[activity.id] = true
-	exclusions[POWER_RECORD_RESET] = {"at": floorf(Time.get_unix_time_from_system()), "ids": ids}
+	var ids: Dictionary = power_record_reset.get("ids", {}).duplicate()
+	for activity in all():
+		if _belongs_to_power_account(activity): ids[activity.id] = true
+	exclusions[_power_reset_key()] = {"at": floorf(Time.get_unix_time_from_system()), "ids": ids}
 	if not _write_payload(folder.path_join("record-resets.state"), JSON.stringify(exclusions).to_utf8_buffer()):
 		return false
 	power_records_folder = ""

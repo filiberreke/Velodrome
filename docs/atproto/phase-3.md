@@ -112,6 +112,8 @@ Kies op elk toestel onder **Account & sync** voor **Synchroniseer mijn renner en
 
 Grafische, invoer-, hardware- en Strava-instellingen, tokens, lokale replays en hun paden blijven lokaal. De selectie `configured` verwijst op elk toestel naar diens eigen externe configuratie. Werkbestanden uit de uitgebreidere avatar- en AI-cataloguseditors, eigen afbeeldingen, workouts, persoonlijke records en recordresets zijn afzonderlijke collecties buiten deze synchronisatie.
 
+De game bewaart de beste gemiddelde vermogens aller tijden per duur in `rider_profile.cfg`, afzonderlijk voor elke gekoppelde account. **Instellingen → Speler** toont het beste 1 s-vermogen. De waarden worden afgeleid uit de ritarchieven en volgen de lokale recordreset. De privéritbestanden blijven de overdraagbare bron voor de website en andere toestellen.
+
 De sidecar bewaart overdraagbare groepen als getypeerde, onveranderlijke `sync.operation#configuration`-records. Dat houdt het bestaande OAuth-bereik bruikbaar. De desktop past de waarden toe in de bestaande ConfigFiles, met behoud van overige sleutels. De laatst geobserveerde groepsversies bepalen of twee wijzigingen gelijktijdig zijn. Het tijdstip op het toestel bepaalt de uitkomst niet. Bij een conflict zijn de drie keuzes lokaal behouden, de lokale waarden delen, of de waarden uit de Space gebruiken. De laatste keuze bewaart een herstelkopie in de sidecar. Verschillende groepen kunnen ondertussen verder synchroniseren. Spaces biedt in de gebruikte versie geen bruikbare voorwaardelijke update voor deze stroom. De writes zijn daarom append-only met onveranderlijke record-ID's en terugleescontrole na een onduidelijk schrijfresultaat.
 
 ### Omnium voortzetten
