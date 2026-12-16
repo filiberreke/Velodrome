@@ -20,10 +20,34 @@ func run_test() -> void:
 	var cloud: Button = game.setup_panel.find_child("AccountCloudStatus", true, false)
 	check(cloud != null and cloud.focus_mode == Control.FOCUS_ALL, "Cloud icon is in menu navigation")
 	cloud.pressed.emit()
+	await process_frame
 	check(settings.panel_root.visible and settings.appearance_tabs.get_current_tab_control() == settings.sync_page,
 		"Cloud opens Account & sync directly under Settings")
-	client.status["languageConflict"] = {"local": "nl", "space": "en", "version": "test-version"}
 	var account_page: Control = settings.sync_page
+	var original_state: Dictionary = client.status.duplicate()
+	var original_port: int = client.port
+	var original_gameplay: bool = client.gameplay
+	client.port = 1
+	client.gameplay = false
+	client.status["account"] = null
+	account_page.refresh()
+	check(account_page.handle.visible and account_page.sign_in.visible and not account_page.sign_out.visible,
+		"Signed-out accounts show the handle and browser sign-in")
+	account_page.handle.grab_focus()
+	client.status["account"] = {"did":"did:plc:aaaaaaaaaaaaaaaaaaaaaaaa","handle":"rider.example","auto":true}
+	account_page.refresh()
+	check(not account_page.handle.visible and not account_page.sign_in.visible and account_page.sign_out.visible,
+		"Signed-in accounts show only the sign-out control")
+	check(account_page.sign_out.has_focus(), "Focus moves from the hidden handle to sign-out")
+	client.status["account"] = null
+	account_page.refresh()
+	check(account_page.handle.has_focus() and account_page.sign_in.visible and not account_page.sign_out.visible,
+		"Signing out returns focus to the handle and hides sign-out")
+	client.status = original_state
+	client.port = original_port
+	client.gameplay = original_gameplay
+	account_page.refresh()
+	client.status["languageConflict"] = {"local": "nl", "space": "en", "version": "test-version"}
 	account_page._show_conflict()
 	check(account_page.conflict_dialog.visible and account_page.conflict_dialog.dialog_text.contains("Nederlands")
 		and account_page.conflict_dialog.dialog_text.contains("English"), "Conflict popup shows both language versions")

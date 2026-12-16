@@ -121,9 +121,17 @@ func refresh() -> void:
 	var transport: bool = sync_client.port > 0 and not sync_client.gameplay
 	var error := str(state.get("error", ""))
 	if connected or not error.is_empty(): browser_pending = false
+	var focused := get_viewport().gui_get_focus_owner()
+	handle.visible = not connected
+	sign_in.visible = not connected
+	sign_out.visible = connected
 	handle.editable = transport and not connected and not browser_pending
 	sign_in.disabled = not handle.editable
 	sign_out.disabled = not transport or not connected
+	if connected and not sign_out.disabled and focused in [handle, sign_in]:
+		sign_out.grab_focus()
+	elif handle.editable and focused == sign_out:
+		handle.grab_focus()
 	auto.disabled = not transport or not connected
 	auto.set_pressed_no_signal(connected and bool(account.get("auto", false)))
 	manual.disabled = not transport or not connected or state.get("syncing", false)
