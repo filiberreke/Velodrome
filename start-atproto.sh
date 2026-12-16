@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+sync_dir=$repo_dir/sync-service
+game_dir=$repo_dir/game
+
+godot=${1:-${GODOT_BIN:-}}
+if [ -z "$godot" ]; then
+    godot=godot
+    if [ -f "$repo_dir/Godot.exe" ]; then
+        godot=$repo_dir/Godot.exe
+    fi
+fi
+if ! command -v "$godot" >/dev/null 2>&1; then
+    printf '%s\n' 'Godot niet gevonden. Start met sh start-atproto.sh "/pad/naar/Godot.exe".' >&2
+    exit 1
+fi
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1 ||
+    ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)'; then
+    printf '%s\n' 'Voor de ATProto-sidecar zijn Node.js 24 of hoger en npm nodig.' >&2
+    exit 1
+fi
+
+if [ ! -f "$sync_dir/node_modules/.package-lock.json" ]; then
+    npm --prefix "$sync_dir" ci --ignore-scripts
+fi
+npm --prefix "$sync_dir" run build
+
+VELODROME_SYNC_ENTRY=$sync_dir/dist/server.js
+VELODROME_SYNC_NODE=$(node -p 'process.execPath')
+if command -v cygpath >/dev/null 2>&1; then
+    VELODROME_SYNC_ENTRY=$(cygpath -am "$VELODROME_SYNC_ENTRY")
+    game_dir=$(cygpath -am "$game_dir")
+fi
+export VELODROME_SYNC_ENTRY VELODROME_SYNC_NODE
+
+exec "$godot" --editor --path "$game_dir"

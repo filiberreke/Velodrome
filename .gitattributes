@@ -1,1 +1,2 @@
 docs/atproto/examples/blobs/* -text
+start-atproto.sh text eol=lf
