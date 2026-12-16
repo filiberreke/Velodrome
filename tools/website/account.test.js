@@ -29,6 +29,14 @@ test('OAuth return state can only select one of our two profile pages', () => {
   }
 });
 
+test('private profile consent returns to the selected language profile', async () => {
+  for (const [locale, route] of [['nl', '/nl/profiel/'], ['en', '/en/profile/']]) {
+    const app = fixture({result:{session:{sub:did}, state:locale + ':profile'}, callback:true});
+    await app.start();
+    assert.equal(app.calls.redirect, route);
+  }
+});
+
 test('untrusted profile images cannot use script, insecure or credential URLs', () => {
   assert.equal(safeImageUrl('https://cdn.bsky.app/avatar.jpg'), 'https://cdn.bsky.app/avatar.jpg');
   for (const value of ['javascript:alert(1)', 'http://example.com/a', 'data:image/svg+xml,test', 'https://a:b@example.com/a', undefined]) {
@@ -68,7 +76,7 @@ test('website declares private read scopes plus a separate public ride grant', (
     assert.equal(params.get('skey'), 'self');
     assert.equal(params.has('manage'), false);
     const ns = spaceType.slice('space:'.length, -'.space.personal'.length);
-    assert.deepEqual(params.getAll('collection'), [ns + '.activity.ride', ns + '.sync.tombstone']);
+    assert.deepEqual(params.getAll('collection'), ['activity.ride', 'sync.tombstone', 'sync.operation', 'activity.file'].map(name => ns + '.' + name));
   }
   assert.equal(web.token_endpoint_auth_method, 'none');
   assert.equal(web.dpop_bound_access_tokens, true);

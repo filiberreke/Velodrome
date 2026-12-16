@@ -67,6 +67,24 @@ def account_page(lang, timeline=False, community_url=""):
         route = '/nl/profiel/' if nl else '/en/profile/'
         label = 'Je profiel' if nl else 'Your profile'
         body = body.replace('  <aside class="account-info">', ride_timeline(lang) + '  <aside class="account-info">')
+    else:
+        private_profile = f'''  <section class="account-card" data-private-profile hidden aria-labelledby="settings-heading">
+    <link rel="stylesheet" href="/assets/rider-kits.css">
+    <h2 id="settings-heading">{"Je renner en spelinstellingen" if nl else "Your rider and game settings"}</h2>
+    <p data-settings-status role="status"></p>
+    <div class="settings-grid" data-settings-content></div>
+    <div class="actions">
+      <button class="btn" type="button" data-settings-access hidden>{"Geef leestoegang" if nl else "Grant read access"}</button>
+      <button class="btn" type="button" data-settings-refresh>{"Instellingen opnieuw laden" if nl else "Reload settings"}</button>
+    </div>
+    <h2>{"Vermogensrecords" if nl else "Power records"}</h2>
+    <p>{"Beste gemiddelde vermogen per duur, berekend uit je gesynchroniseerde trainerritten." if nl else "Best average power by duration, calculated from your synced trainer rides."}</p>
+    <button class="btn" type="button" data-power-refresh>{"Bereken vermogensrecords" if nl else "Calculate power records"}</button>
+    <p data-power-status role="status"></p>
+    <div class="power-records" data-power-content></div>
+  </section>
+'''
+        body = body.replace('  <aside class="account-info">', private_profile + '  <aside class="account-info">')
     body = body.replace('<button class="btn" type="button" data-signout>', f'<a class="btn" href="{route}">{label}</a><button class="btn" type="button" data-signout>')
     return title, desc, body
 
