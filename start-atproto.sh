@@ -7,9 +7,12 @@ game_dir=$repo_dir/game
 
 godot=${1:-${GODOT_BIN:-}}
 if [ -z "$godot" ]; then
-    godot=godot
-    if [ -f "$repo_dir/Godot.exe" ]; then
+    if [ -x "$repo_dir/../../Godot.exe" ]; then
+        godot=$repo_dir/../../Godot.exe
+    elif [ -x "$repo_dir/Godot.exe" ]; then
         godot=$repo_dir/Godot.exe
+    else
+        godot=godot
     fi
 fi
 if ! command -v "$godot" >/dev/null 2>&1; then
