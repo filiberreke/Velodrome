@@ -19,13 +19,9 @@ var conflict_dialog: ConfirmationDialog
 var shown_conflict := ""
 var presented_conflict := ""
 var resolving_conflict := false
-var create_ride: Button
-var delete_ride: Button
-var export_fit: Button
 var account_label: Label
 var space_label: Label
 var detail: Label
-var activity_label: Label
 var browser_pending := false
 
 var sync_client
@@ -85,13 +81,6 @@ func _ready() -> void:
 	conflict_dialog.custom_action.connect(_choose_conflict)
 	sync_client.add_child(conflict_dialog)
 	detail = _label()
-	activity_label = _label()
-	var activity_row := HBoxContainer.new()
-	activity_row.add_theme_constant_override("separation", 14)
-	add_child(activity_row)
-	create_ride = _button(activity_row, "SYNC_RIDE_CREATE", func(): sync_client.queue_change({"activity": "create"}))
-	delete_ride = _button(activity_row, "SYNC_RIDE_DELETE", func(): sync_client.queue_change({"activity": "delete"}))
-	export_fit = _button(activity_row, "SYNC_RIDE_EXPORT", _export_fit)
 	sync_client.changed.connect(refresh)
 	refresh()
 
@@ -178,10 +167,6 @@ func refresh() -> void:
 		if not conflict is Dictionary: shown_conflict = ""
 	elif can_resolve and not ride_dialog.visible and str(conflict.get("version", "")) != shown_conflict:
 		_show_conflict()
-	var ride_state := str(state.get("activity", ""))
-	create_ride.disabled = not transport or not connected or not ride_state.is_empty()
-	delete_ride.disabled = not transport or not connected or ride_state == "deleted"
-	export_fit.disabled = not connected or ride_state != "ready"
 	account_label.text = tr("SYNC_SIGNED_IN") % [account.handle, account.did] if connected else tr("SYNC_SIGNED_OUT")
 	if not sync_client.platform_available:
 		space_label.text = "SYNC_SERVICE_MISSING"
@@ -191,7 +176,6 @@ func refresh() -> void:
 		space_label.text = "SYNC_BROWSER_PENDING"
 	else:
 		space_label.text = "SYNC_SPACE_READY" if state.get("spaceReady", false) else "SYNC_SPACE_WAITING"
-	activity_label.text = "SYNC_RIDE_READY" if ride_state == "ready" else ("SYNC_RIDE_DELETED" if ride_state == "deleted" else "SYNC_RIDE_EXPLANATION")
 	var messages: PackedStringArray = []
 	if connected:
 		var last := str(account.get("lastSync", ""))
@@ -290,16 +274,3 @@ func _error_text(error: String) -> String:
 		"CredentialStoreUnavailable", "SignOutFailed": return "SYNC_VAULT"
 		"ServiceUnavailable": return "SYNC_SERVICE_MISSING"
 		_: return "SYNC_FAILED"
-
-func _export_fit() -> void:
-	var dialog := FileDialog.new()
-	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
-	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.add_filter("*.fit")
-	dialog.current_file = "velodrome-test.fit"
-	add_child(dialog)
-	dialog.file_selected.connect(func(filename: String):
-		sync_client.uploads.store.export_fit(sync_client._activity_id(), filename)
-		dialog.queue_free())
-	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(850, 540))
