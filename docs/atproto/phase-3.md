@@ -74,7 +74,7 @@ Voer deze stappen uitsluitend na toestemming uit. Gebruik twee schone Velodrome-
 
 ### Spelersprofiel kiezen
 
-Kies bij het opstarten **Lokaal account** of **ATProto-account**. Je bestaande lokale saves blijven beschikbaar onder **Bestaande lokale speler**. Nieuwe lokale profielen beginnen blanco. Bij **ATProto-account** kun je doorgaan met de huidige account of via de browser van account wisselen. Tijdens het keuzescherm blijft de uitwisseling met de privéruimte gepauzeerd.
+Kies bij het opstarten **Lokaal account** of **ATProto-account**. Je bestaande lokale saves blijven beschikbaar onder **Bestaande lokale speler**. Nieuwe lokale profielen beginnen blanco. Bij **ATProto-account** kun je doorgaan met de huidige account of via de browser van account wisselen. Tijdens het keuzescherm blijft de uitwisseling met de privéruimte gepauzeerd. Kies rechtsboven **Speler uitloggen** om naar het keuzescherm terug te gaan. Vélodrome sluit de actieve spelsessie af en onthoudt de ATProto-koppeling voor de volgende profielkeuze. Via **Aanmelden als andere gebruiker** meld je ook de bestaande ATProto-sessie af.
 
 Lokale profielen en ATProto-DIDs krijgen elk hun eigen opslag. Eerdere lokale ritten met een vastgelegde ATProto-eigenaar worden bij gebruik van die account gekopieerd met hun originele ID's en bestanden. Ritten zonder bekende eigenaar blijven bij de bestaande lokale speler. Opgeslagen vermogensrecords en hun resets gaan mee naar het eigen ATProto-profiel, ook wanneer de bijbehorende ritbestanden ontbreken. De huidige grafische instellingen en invoermapping zijn apparaatgebonden.
 

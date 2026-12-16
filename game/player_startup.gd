@@ -20,12 +20,14 @@ var browser_pending := false
 var sending_request := false
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = true
+	Storage.clear_selection()
 	preload("res://display_settings.gd").restore_language()
 	theme = Style.create()
 	sync_client = get_node("/root/AccountSync")
 	sync_client.enter_profile_selection()
 	sync_client.changed.connect(_refresh)
-	get_node("/root/ActivityUploads").set_process(false)
+	get_node("/root/ActivityUploads").suspend_player_profile()
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 550
 	add_child(panel)

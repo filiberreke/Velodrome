@@ -19,6 +19,16 @@ func _ready() -> void:
 	client.status_changed.connect(func(message: String): status_changed.emit(message))
 	load_player_profile()
 
+func suspend_player_profile() -> void:
+	set_process(false)
+	manual.clear()
+	settings.clear()
+	auto_upload = false
+	store = Store.new()
+	client.tokens.clear()
+	client.upload_path = ""
+	if is_instance_valid(client.pending_dialog): client.pending_dialog.queue_free()
+
 func load_player_profile() -> void:
 	store = Store.new()
 	settings.clear()

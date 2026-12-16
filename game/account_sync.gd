@@ -76,12 +76,14 @@ func _select_activity_account() -> void:
 		uploads.changed.emit("")
 
 func enter_profile_selection() -> void:
+	active_profile_did = ""
 	choosing_profile = true
 	wanted = false
 	set_gameplay(true)
 
 func enter_player_profile() -> void:
 	choosing_profile = false
+	active_profile_did = did() if Storage.selection == "atproto" else ""
 	if Storage.selection == "local":
 		wanted = false
 		_clear_child()
@@ -123,7 +125,7 @@ func request_service() -> void:
 	changed.emit()
 
 func set_gameplay(active: bool) -> void:
-	if active == gameplay: return
+	if active == gameplay or (choosing_profile and not active): return
 	gameplay = active
 	wait_until = 0
 	if port != 0:

@@ -8,6 +8,7 @@ var heading: Label
 var detail: Label
 var resume_button: Button
 var leave_button: Button
+var logout_button: Button
 var settings_button: Button
 var stop_race_button: Button
 var confirming_leave := false
@@ -84,12 +85,18 @@ func setup(owner_game: Node) -> void:
 	MenuStyle.destructive(leave_button)
 	leave_button.pressed.connect(_leave_pressed)
 	box.add_child(leave_button)
+	logout_button = Button.new()
+	logout_button.text = "EXIT_LOGOUT_PLAYER"
+	logout_button.custom_minimum_size.y = 60
+	logout_button.pressed.connect(game._logout_player)
+	box.add_child(logout_button)
 	hide_pause()
 
 func set_exit_visible(value: bool) -> void:
 	exit_button.visible = value and not backdrop.visible
 
 func show_pause() -> void:
+	logout_button.hide()
 	quitting_application = false
 	confirming_leave = false
 	heading.text = "EXIT_PAUSED"
@@ -111,11 +118,13 @@ func hide_pause() -> void:
 	backdrop.hide()
 	detail.show()
 	leave_button.show()
+	logout_button.hide()
 	confirming_leave = false
 	resume_button.release_focus()
 	leave_button.release_focus()
 
 func cancel_or_resume() -> void:
+	if game.video_quitting: return
 	if quitting_application and resume_race_after_quit:
 		game._resume_race()
 	elif quitting_application or returning_to_menu:
@@ -125,6 +134,7 @@ func cancel_or_resume() -> void:
 	else: game._resume_race()
 
 func show_quit() -> void:
+	if game.video_quitting: return
 	game.video.stop()
 	var race_in_progress: bool = not game.finished and game.start_state not in ["SETUP", "INTRO"]
 	resume_race_after_quit = race_in_progress and not game.race_paused
@@ -132,15 +142,25 @@ func show_quit() -> void:
 	returning_to_menu = false
 	quitting_application = true
 	confirming_leave = false
-	heading.text = "EXIT_PAUSED" if race_in_progress else "EXIT_CONFIRM_GAME"
-	detail.text = "EXIT_CANNOT_RESUME" if race_in_progress else "EXIT_CONFIRM_VELODROME"
+	heading.text = "EXIT_PAUSED" if race_in_progress else "EXIT_CHOICE"
+	detail.text = "EXIT_CANNOT_RESUME"
+	detail.visible = race_in_progress
 	resume_button.text = "COMMON_BACK"
 	leave_button.text = "EXIT_GAME"
+	logout_button.show()
 	stop_race_button.visible = race_in_progress
 	settings_button.hide()
 	backdrop.show()
 	exit_button.hide()
 	resume_button.grab_focus()
+
+func show_logging_out() -> void:
+	heading.text = "EXIT_LOGGING_OUT"
+	detail.hide()
+	resume_button.hide()
+	leave_button.hide()
+	stop_race_button.hide()
+	logout_button.hide()
 
 func _leave_pressed() -> void:
 	if quitting_application:
@@ -158,6 +178,7 @@ func _leave_pressed() -> void:
 	resume_button.grab_focus()
 
 func show_results_leave() -> void:
+	logout_button.hide()
 	stop_race_button.hide()
 	quitting_application = false
 	returning_to_menu = true
