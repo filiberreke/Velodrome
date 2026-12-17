@@ -4,7 +4,7 @@ var blocks: Array[Dictionary] = []
 var phase := "IDLE"
 var reason := ""
 var elapsed := 0.0
-var zone_seconds: Dictionary = {}
+var step_power: Dictionary = {}
 var ftp_w := 200
 var name := ""
 func load_workout(item: Dictionary) -> bool:
@@ -24,7 +24,7 @@ func load_workout(item: Dictionary) -> bool:
 func duration() -> float: return Library.total_seconds(blocks)
 func running() -> bool: return phase in ["CONNECTING","ERG","FREE"]
 func start(_now: float) -> void:
-	zone_seconds.clear()
+	step_power.clear()
 	elapsed = 0
 	phase = "CONNECTING"
 	reason = ""
@@ -44,42 +44,43 @@ func target(_now: float) -> int:
 	var power := float(block.power_low)
 	if block.kind in ["Warmup","Cooldown","Ramp"]: power = lerpf(power,float(block.power_high),float(part.seconds)/float(block.duration))
 	return roundi(power*ftp_w)
-func _credit_zone_time(dt: float, measured_w: float) -> void:
+func average_watts(index: int) -> float:
+	if not step_power.has(index): return -1.0
+	var totals: Dictionary = step_power[index]
+	return totals.energy / totals.seconds
+
+func step_passed(index: int) -> bool:
+	if blocks[index].kind == "FreeRide": return true
+	if not step_power.has(index): return false
+	var totals: Dictionary = step_power[index]
+	return preload("res://power_meter.gd").meets_target(average_watts(index), totals.target_energy / totals.seconds)
+
+func _record_step_power(dt: float, measured_w: float) -> void:
+	if measured_w < 0 or not is_finite(measured_w) or dt <= 0: return
 	var part := current()
-	if part.is_empty() or measured_w < 0: return
+	if part.is_empty(): return
 	var index := int(part.index)
 	var offset := float(part.seconds)
 	var remaining := dt
-	var bands := preload("res://ride_analysis_theme.gd").POWER_COMPARISON_BANDS
-	var percent := measured_w * 100.0 / ftp_w
-	var lower := -INF
-	var upper := INF
-	for threshold in bands:
-		if percent < threshold:
-			upper = threshold
-			break
-		lower = threshold
 	while remaining > 0 and index < blocks.size():
 		var block := blocks[index]
 		var duration := float(block.duration)
 		var span := minf(remaining, duration - offset)
-		var low := float(block.get("power_low", 0)) * 100
-		var high := float(block.get("power_high", 0)) * 100 if block.kind in ["Ramp","Warmup","Cooldown"] else low
-		var credit := 0.0
-		if high == low:
-			if low >= lower and low < upper: credit = span
-		else:
-			var a := (lower - low) * duration / (high - low)
-			var b := (upper - low) * duration / (high - low)
-			credit = maxf(0, minf(offset + span, maxf(a,b)) - maxf(offset, minf(a,b)))
-		zone_seconds[index] = float(zone_seconds.get(index, 0)) + credit
+		var goal := float(block.get("power_low", 0))
+		if block.kind in ["Ramp","Warmup","Cooldown"]:
+			goal = lerpf(goal, float(block.power_high), (offset + span * 0.5) / duration)
+		var totals: Dictionary = step_power.get(index, {"seconds":0.0, "energy":0.0, "target_energy":0.0})
+		totals.seconds += span
+		totals.energy += measured_w * span
+		totals.target_energy += goal * ftp_w * span
+		step_power[index] = totals
 		remaining -= span
 		index += 1
 		offset = 0
 
 func advance(dt: float, measured_w: float = -1.0) -> void:
 	if not running(): return
-	_credit_zone_time(dt, measured_w)
+	_record_step_power(dt, measured_w)
 	elapsed = minf(duration(),elapsed+maxf(0,dt))
 	if elapsed >= duration(): stop(TranslationServer.translate("WORKOUT_COMPLETE"))
 func instruction() -> String:

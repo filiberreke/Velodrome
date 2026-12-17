@@ -26,8 +26,12 @@ func run_test() -> void:
 	session.advance(2, 0)
 	session.advance(7, 160)
 	session.advance(3, -1)
-	check(is_equal_approx(session.zone_seconds[0], 10), "Ramp scored against its moving target")
-	check(session.zone_seconds[1] == 8 and session.zone_seconds[2] == 7, "Exactly 80% qualifies; missing power earns no credit")
+	check(is_equal_approx(session.average_watts(0), 150) and session.step_passed(0), "Ramp compares time-weighted actual and target")
+	check(session.average_watts(1) == 128 and not session.step_passed(1), "Eight seconds at target cannot mask low average power")
+	check(session.average_watts(2) == 160 and session.step_passed(2), "Missing readings are excluded from the measured average")
+	session.advance(10, 140)
+	session.advance(10, 139)
+	check(session.step_passed(3) and not session.step_passed(4), "Meter and step use the inclusive target minus 20 W boundary")
 
 	var panel := preload("res://erg_step_timeline.gd").new()
 	root.add_child(panel)
@@ -50,7 +54,7 @@ func run_test() -> void:
 	panel.scroll_vertical = 0
 	check(panel.scroll_vertical == 0, "Manual scroll reaches first step")
 	session.start(0)
-	check(session.zone_seconds.is_empty(), "A new run resets completion scores")
+	check(session.step_power.is_empty(), "A new run resets completion scores")
 	panel.free()
 	print("ERG_TIMELINE failures=", failures)
 	quit(failures)

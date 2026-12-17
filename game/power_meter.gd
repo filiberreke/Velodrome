@@ -32,6 +32,9 @@ static func fraction(power: float) -> float:
 	var bounded := clampf(power, 0.0, 1500.0)
 	return bounded / 600.0 * 0.9 if bounded <= 600.0 else 0.9 + (bounded - 600.0) / 900.0 * 0.1
 
+static func meets_target(actual: float, goal: float) -> bool:
+	return actual >= goal - 20.0
+
 static func zone_color(power: float) -> Color:
 	if power <= 100.0: return Color.WHITE
 	if power <= 200.0: return GREEN
@@ -83,7 +86,7 @@ func set_power(actual: float, goal: float = -1.0, show_goal: bool = false, role:
 	warning_text = energy_warning(reserve)
 	target = goal if is_finite(goal) else -1.0
 	target_visible = show_goal and target >= 0.0
-	fill_color = (GREEN if watts >= target - 20.0 else RED) if target_visible else zone_color(watts)
+	fill_color = (GREEN if meets_target(watts, target) else RED) if target_visible else zone_color(watts)
 	if value_label != null:
 		value_label.text = "%.0f W" % watts
 		target_label.text = "%.0f W" % target if target_visible else ""

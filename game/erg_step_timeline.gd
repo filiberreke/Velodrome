@@ -125,7 +125,11 @@ func _draw_step(i: int, center: Vector2, radius: float, weight: float) -> void:
 		if low != high: canvas.draw_string(font, Vector2(140, center.y + 6), caption, HORIZONTAL_ALIGNMENT_LEFT, right-200, 15, Menu.NAVY)
 		return
 	var completed := i < active
-	var passed: bool = free or float(run.zone_seconds.get(i, 0)) + 0.00001 >= duration * 0.8
+	var passed: bool = completed and run.step_passed(i)
+	if completed:
+		var average: float = run.average_watts(i)
+		var actual := "Ø %d W" % roundi(average) if average >= 0 else "Ø — W"
+		canvas.draw_string(font, Vector2(right - 102, center.y + 25), actual, HORIZONTAL_ALIGNMENT_RIGHT, 102, 15, Menu.NAVY)
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	for j in range(64):
