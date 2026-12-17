@@ -4,6 +4,8 @@ const Session := preload("res://derny_session.gd")
 const Motor := preload("res://derny_motor.gd")
 var motor := Motor.new()
 const Visual := preload("res://derny_visual.gd")
+const StayerVisual := preload("res://stayer_visual.gd")
+const RiderVisual := preload("res://rider_visual.gd")
 const LOWEST_LANE := 1.18
 const BLUE_LINE := 3.55
 const LANE_RISE_MPS := .20
@@ -36,7 +38,8 @@ var too_close := false
 var save_status := ""
 var tempo_requests: Array[int] = []
 var call_elapsed := 0.0
-const FOLLOW_GAP := 2.8
+const FOLLOW_GAP := 2.8 # derny; the active value comes from session.follow_gap()
+var pilot_kind := ""
 const PASS_LATERAL := 1.1
 func _ready() -> void:
 	super._ready()
@@ -47,19 +50,38 @@ func _setup_session() -> void:
 	session = page.session
 	page.scene = self
 	store = game.setup_panel.training_store
-	pilot = Visual.new()
-	pilot.name = "DernyPilot"
-	add_child(pilot)
+	_use_pilot(session.motor_kind)
 	popup = preload("res://race_popup.gd").new()
 	game.setup_panel.add_child(popup)
-	session.gesture_requested.connect(pilot.gesture)
+	session.gesture_requested.connect(_pilot_gesture)
 	hud = preload("res://derny_hud.gd").new()
 	game.setup_panel.add_child(hud)
 	hud.stop_button.pressed.connect(func(): finish_session(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY"))))
 	hud.leave_button.pressed.connect(page.leave)
 	hud.hide()
+func _pilot_gesture(action: String) -> void:
+	if is_instance_valid(pilot): pilot.gesture(action)
+## Derny or stayer motor (heavy motorbike with roller). The stayer pacer wears the
+## player's national kit when one exists, otherwise his plain black kit with bib.
+func _use_pilot(kind: String) -> void:
+	if is_instance_valid(pilot) and pilot_kind == kind: return
+	if is_instance_valid(pilot):
+		remove_child(pilot)
+		pilot.queue_free()
+	pilot_kind = kind
+	pilot = StayerVisual.new() if kind == "stayer" else Visual.new()
+	pilot.name = "StayerPilot" if kind == "stayer" else "DernyPilot"
+	if kind == "stayer": pilot.set_country_kit(pacer_country_kit())
+	add_child(pilot)
+func pacer_country_kit() -> String:
+	var outfit: Dictionary = game.get_player_appearance_base()
+	for key in [str(outfit.get("country_kit", "")), str(outfit.get("country", ""))]:
+		var path := RiderVisual.national_kit_path(key, "skinsuit")
+		if not path.is_empty() and ResourceLoader.exists(path, "Texture2D"): return key.strip_edges().to_lower()
+	return ""
 func enter() -> void:
 	if active: leave()
+	_use_pilot(session.motor_kind)
 	_prepare_venue()
 	saved_camera = {"transform": game.camera.transform, "fov":game.camera.fov}
 	demo = not game.trainer_seen
@@ -83,7 +105,7 @@ func enter() -> void:
 	tempo_requests.clear()
 	call_elapsed = 0
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
-	activity = {"version":1, "id":stamp + "-%08x" % randi(), "kind":"derny", "title":String(TranslationServer.translate("TRAINING_HISTORY_DERNY_TRAINING")), "started_unix":int(Time.get_unix_time_from_system()), "started_local":Time.get_datetime_string_from_system(false,true), "demo":demo,"trainer_virtual":game.trainer_virtual}
+	activity = {"version":1, "id":stamp + "-%08x" % randi(), "kind":"derny", "motor":session.motor_kind, "title":String(TranslationServer.translate("TRAINING_HISTORY_STAYER_TRAINING" if session.motor_kind == "stayer" else "TRAINING_HISTORY_DERNY_TRAINING")), "started_unix":int(Time.get_unix_time_from_system()), "started_local":Time.get_datetime_string_from_system(false,true), "demo":demo,"trainer_virtual":game.trainer_virtual}
 	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
 	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	session.LAP = game.LAP
@@ -208,7 +230,7 @@ func _step(dt: float, power: float) -> void:
 		var gap_before := gap()
 		var following_lane := clampf(derny_lane_offset + player_lane_target * game.PLAYER_LANE_STEP_M,game.LANES[0],game.LANES[-1])
 		player_lane_offset = move_toward(player_lane_offset,following_lane,game.LANE_CHANGE_MPS*dt)
-		reduction = Session.draft_reduction(gap_before,player_lane_offset-derny_lane_offset)
+		reduction = session.shelter(gap_before,player_lane_offset-derny_lane_offset)
 		player_speed = Session.next_speed(player_speed,power,reduction,dt)
 		var forward: Vector3 = game._at(distance+player_speed*dt/game._path_metric(distance,player_lane_offset),player_lane_offset)
 		var side: Vector3 = game._at(distance,player_lane_offset)
@@ -216,16 +238,17 @@ func _step(dt: float, power: float) -> void:
 		distance += player_speed*dt/game._path_metric(distance,player_lane_offset)
 		session.advance(dt,game._path_metric(session.derny_distance,derny_lane_offset),distance,metric,motor.speed_mps)
 		# Hold the wheel despite excess watts. Deliberately move two lanes out to pass.
-		if gap_before > 0 and absf(player_lane_offset-derny_lane_offset) < PASS_LATERAL and gap() < FOLLOW_GAP + .06:
+		var follow_gap: float = session.follow_gap()
+		if gap_before > 0 and absf(player_lane_offset-derny_lane_offset) < PASS_LATERAL and gap() < follow_gap + .06:
 			player_speed = minf(player_speed,motor.speed_mps)
 			distance = minf(distance,before+player_speed*dt/game._path_metric(before,player_lane_offset))
-			if gap() < FOLLOW_GAP: distance = _behind_derny(FOLLOW_GAP)
+			if gap() < follow_gap: distance = _behind_derny(follow_gap)
 			too_close = true
-		elif gap() < FOLLOW_GAP + .15 and gap() > 0 and player_speed > motor.speed_mps + .02 and absf(player_lane_offset-derny_lane_offset) < PASS_LATERAL:
+		elif gap() < follow_gap + .15 and gap() > 0 and player_speed > motor.speed_mps + .02 and absf(player_lane_offset-derny_lane_offset) < PASS_LATERAL:
 			too_close = true
 	var current: Vector3 = game._at(distance,player_lane_offset)
 	road_grade = grade_filter.step(game.TrainerControl.route_grade(previous,current),dt)
-	reduction = Session.draft_reduction(gap(),player_lane_offset-derny_lane_offset)
+	reduction = session.shelter(gap(),player_lane_offset-derny_lane_offset)
 	total_elapsed += dt
 	total_distance += maxf(0,(distance-before)*game._path_metric(distance,player_lane_offset))
 func _present(dt: float) -> void:

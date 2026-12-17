@@ -980,6 +980,12 @@ Elke training wordt lokaal bewaard. Na afloop kun je naar Strava uploaden."
 "DERNY_SELECTED_PACER_UP_TO_60_AERODYNAMIC_BENEFIT_WHILE_DRAFTING_DEPENDING_O","Selected pacer. Up to 60% aerodynamic benefit while drafting, depending on distance and lateral position.","Geselecteerde gangmaker. Tot 60% aerovoordeel in het wiel, afhankelijk van afstand en zijwaartse positie."
 "DERNY_NOT_YET_AVAILABLE_THIS_MOTORBIKE_WILL_OFFER_MORE_AERODYNAMIC_SHELTER_T","Not yet available. This motorbike will offer more aerodynamic shelter than the current derny.","Nog niet beschikbaar. Deze motor zal meer aerodynamische beschutting bieden dan de huidige derny."
 "DERNY_HEAVY_MOTORBIKE","Heavy motorbike","Zware motor"
+"DERNY_STAYER_UP_TO_75_AERODYNAMIC_BENEFIT_0_80_KM_H","Up to 75% aerodynamic benefit
+0–80 km/h","Tot 75% aerovoordeel
+0–80 km/u"
+"DERNY_STAYER_SELECTED_PACER_UP_TO_75_AERODYNAMIC_BENEFIT_BEHIND_THE_ROLLER","Heavy stayer motorbike with roller. Up to 75% aerodynamic benefit right behind the roller, depending on distance and lateral position.","Zware stayermotor met rol. Tot 75% aerovoordeel vlak achter de rol, afhankelijk van afstand en zijwaartse positie."
+"DERNY_START_STAYER_TRAINING","Start stayer training","Start stayertraining"
+"TRAINING_HISTORY_STAYER_TRAINING","Stayer training","Stayertraining"
 "DERNY_MORE_AERODYNAMIC_BENEFIT_COMING_SOON","More aerodynamic benefit
 Coming soon","Meer aerovoordeel
 Binnenkort"

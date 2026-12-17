@@ -5,6 +5,7 @@ var fraction := 0.0
 var remaining := 60
 var approach := false
 var manual := false
+var caption := "Derny"
 func _ready() -> void:
 	custom_minimum_size = Vector2(0,260)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -15,7 +16,7 @@ func update_dial(speed: float, progress: float, seconds: int, runup: bool, manua
 func _draw() -> void:
 	draw_style_box(Style.panel(Color(.96,.945,.906,.78),Style.LINE,0,12),Rect2(Vector2.ZERO,size))
 	var font := get_theme_default_font()
-	draw_string(font,Vector2(20,30),"Derny",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Style.INK)
+	draw_string(font,Vector2(20,30),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Style.INK)
 	var center := Vector2(size.x*.5,140)
 	var radius := 78.0
 	draw_arc(center,radius,0,TAU,96,Style.LINE,10,true)

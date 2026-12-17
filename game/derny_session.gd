@@ -8,6 +8,16 @@ const MIN_START_KMH := 10
 const MAX_START_KMH := 60
 const STEP_SECONDS := 60.0
 const MAX_DRAFT := 0.60
+## Pacer vehicles; gaps are origin to origin. The stayer motor's roller ends 1.50 m behind
+## its origin and the rider's front tyre is 0.92 m ahead of the rider origin, so following at
+## 2.55 m leaves 13 cm between tyre and roller, as stayers ride.
+const MOTORS := {
+	"derny": {"max_draft": 0.60, "full_gap": 4.0, "end_gap": 14.0, "min_gap": 1.5, "follow_gap": 2.8, "max_start_kmh": 60},
+	"stayer": {"max_draft": 0.75, "full_gap": 4.5, "end_gap": 16.0, "min_gap": 1.3, "follow_gap": 2.55, "max_start_kmh": 80},
+}
+const MAX_SHELTER := 0.75
+var motor_kind := "derny"
+var max_draft := MAX_DRAFT
 const LOSS_GAP_M := 15.0
 const LOSS_SECONDS := 5.0
 var start_speed_kmh := DEFAULT_START_KMH
@@ -26,8 +36,16 @@ var announced_step := false
 var look_cooldown := 10.0
 
 func running() -> bool: return phase in ["RUNUP", "PACE"]
+func configure_motor(kind: String) -> void:
+	if running(): return
+	motor_kind = kind if MOTORS.has(kind) else "derny"
+	max_draft = MOTORS[motor_kind].max_draft
+func motor() -> Dictionary: return MOTORS[motor_kind]
+func follow_gap() -> float: return MOTORS[motor_kind].follow_gap
+func max_start_kmh() -> int: return MOTORS[motor_kind].max_start_kmh
+func shelter(gap: float, lateral: float) -> float: return draft_reduction(gap, lateral, MOTORS[motor_kind])
 func start(at: float, chosen_start_kmh: float = DEFAULT_START_KMH) -> void:
-	start_speed_kmh = clampi(roundi(chosen_start_kmh),MIN_START_KMH,MAX_START_KMH)
+	start_speed_kmh = clampi(roundi(chosen_start_kmh),MIN_START_KMH,max_start_kmh())
 	runup_start_kmh = minf(20.0,start_speed_kmh*2.0/3.0)
 	phase = "RUNUP"
 	derny_distance = at + 3.0
@@ -47,14 +65,16 @@ func stop(message: String) -> void:
 	phase = "RESULT"
 	reason = message
 
-static func draft_reduction(gap: float, lateral: float) -> float:
+static func draft_reduction(gap: float, lateral: float, spec: Dictionary = {}) -> float:
 	# Origin-to-origin spacing; no shelter beside or ahead of the motorbike.
-	if gap <= 1.5 or gap >= 14.0 or absf(lateral) >= 1.0: return 0.0
-	var longitudinal := minf(1.0, (14.0 - gap) / 10.0)
-	return MAX_DRAFT * longitudinal * pow(1.0 - absf(lateral), 2.0)
+	if spec.is_empty(): spec = MOTORS.derny
+	var end_gap: float = spec.end_gap
+	if gap <= spec.min_gap or gap >= end_gap or absf(lateral) >= 1.0: return 0.0
+	var longitudinal := minf(1.0, (end_gap - gap) / (end_gap - float(spec.full_gap)))
+	return float(spec.max_draft) * longitudinal * pow(1.0 - absf(lateral), 2.0)
 
 static func next_speed(speed: float, power: float, reduction: float, dt: float) -> float:
-	var drag := .5 * 1.20 * .334 * speed * speed * (1.0 - clampf(reduction, 0, MAX_DRAFT))
+	var drag := .5 * 1.20 * .334 * speed * speed * (1.0 - clampf(reduction, 0, MAX_SHELTER))
 	var rolling := .004 * 80.0 * 9.81
 	var drive := maxf(0.0, power) * .975 / maxf(speed, 2.5)
 	return maxf(0.0, speed + (drive - drag - rolling) / 80.0 * dt)
@@ -97,7 +117,7 @@ func advance(dt: float, metric: float, player_distance: float, player_metric: fl
 
 static func required_power(speed_mps: float, reduction: float, grade_pct: float = 0.0) -> float:
 	var v := maxf(0, speed_mps)
-	var aero := .5 * 1.20 * .334 * v * v * (1-clampf(reduction,0,MAX_DRAFT))
+	var aero := .5 * 1.20 * .334 * v * v * (1-clampf(reduction,0,MAX_SHELTER))
 	return maxf(0, (aero + .004 * 80 * 9.81 + 80 * 9.81 * grade_pct / 100) * v / .975)
 
 func take_manual_control() -> void:
