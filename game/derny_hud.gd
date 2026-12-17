@@ -60,11 +60,12 @@ func update_training(scene) -> void:
 	cadence_label.text = "%.0f rpm" % scene.game.cadence if not scene.demo and scene.game.setup_panel.ftp_page.live(scene.game._now_s()) and scene.game.cadence >= 0 else "— rpm"
 	gear_label.text = str(scene.game.trainer_gear) if not scene.demo else "PC-proefrit"
 	gear_label.get_parent().get_child(0).text = "HUD_GEAR" if not scene.demo else "DERNY_CONTROLS"
-	slipstream_bar.max_value = scene.session.MAX_DRAFT * 100
+	slipstream_bar.max_value = scene.session.max_draft * 100
 	slipstream_bar.value = scene.reduction * 100
 	slipstream_label.text = "%d%%" % roundi(scene.reduction*100)
 	var approach: bool = scene.session.phase == "RUNUP"
 	var progress: float = scene.session.runup_distance/scene.session.LAP if approach else scene.session.step_elapsed/60
+	dial.caption = "Stayer" if scene.session.motor_kind == "stayer" else "Derny"
 	dial.update_dial(scene.motor.speed_mps*3.6,progress,int(ceil(60-scene.session.step_elapsed)),approach,not scene.session.automatic_pacing)
 	phase_label.text = "DERNY_TOO_CLOSE_SPEED_LIMITED"
 	var status: String = scene.game.setup_panel.ftp_page.signal_state.status(scene.game._now_s()) if not scene.demo else ""
