@@ -389,10 +389,20 @@ func _apply_logo_hub_style() -> void:
 	page_header.add_child(hub_title)
 	page_header.move_child(hub_title, page_title.get_index())
 	hub_title.hide()
+	var active_player := label("", 21, MenuStyle.ICE)
+	active_player.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	active_player.custom_minimum_size.x = 320
+	active_player.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	active_player.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	active_player.hide()
+	page_header.add_child(active_player)
 	hub_page.visibility_changed.connect(func():
 		var active := hub_page.visible
 		sheet.add_theme_stylebox_override("panel", hub_sheet if active else original_sheet)
 		hub_title.visible = active
+		var player := preload("res://player_storage.gd").active_name
+		active_player.visible = active and not player.is_empty()
+		active_player.text = tr("PLAYER_ACTIVE_NAME") % player
 		page_title.visible = not active
 		footer_label.add_theme_color_override("font_color", MenuStyle.ICE if active else MUTED))
 

@@ -61,6 +61,12 @@ func did() -> String:
 	if not active_profile_did.is_empty(): return active_profile_did
 	return str(local.get_value("account", "did", ""))
 
+func account_handle(id: String) -> String:
+	if id.is_empty(): return ""
+	var account: Variant = status.get("account")
+	if account is Dictionary and account.get("did") == id: return str(account.get("handle", ""))
+	return str(local.get_value("account_handles", id, ""))
+
 func _select_activity_account() -> void:
 	if uploads == null: return
 	var id := did()
@@ -631,6 +637,10 @@ func _poll() -> void:
 			snapshot.rideConsent = ride_consent()
 		if status.get("rideConsent") != snapshot.get("rideConsent"): auto_scan_needed = true
 		status = snapshot
+		var handle := str(account.get("handle", "")) if account is Dictionary else ""
+		if not handle.is_empty() and handle != local.get_value("account_handles", current, ""):
+			local.set_value("account_handles", current, handle)
+			local.save(config_path)
 		if current != did():
 			local.set_value("account", "did", current)
 			_set_initial_ride_account(current)
