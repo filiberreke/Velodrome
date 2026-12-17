@@ -6,6 +6,8 @@ var step_panel: PanelContainer
 var step_rows: VBoxContainer
 var step_scroll: ScrollContainer
 var step_caption: Label
+var workout_speed_card: PanelContainer
+var workout_speed: Label
 var ramp_dial: Control
 const RampProtocol := preload("res://ftp_ramp.gd")
 var phase_caption: Label
@@ -47,6 +49,7 @@ func _ready() -> void:
 	# Standard top-left race panel supplies speed, heart rate, cadence, and gearing.
 	# The centre remains the unmodified race power meter with its red target arrow.
 	power_meter.show()
+	_build_workout_speed()
 	_build_dial()
 	_build_ftp()
 	_build_steps()
@@ -54,9 +57,27 @@ func _ready() -> void:
 	_build_stop()
 	workout_panel.visibility_changed.connect(_workout_layout_changed)
 
+func _build_workout_speed() -> void:
+	workout_speed_card = panel(self, Control.PRESET_CENTER_TOP, -558, 14, -416, 110)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 0)
+	workout_speed_card.add_child(column)
+	column.add_child(text("HUD_SPEED", 13, MUTED))
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	workout_speed = text("—", 24)
+	workout_speed.add_theme_font_override("font", MenuStyle.display())
+	row.add_child(workout_speed)
+	var unit := text("COMMON_SPEED_UNIT", 14, MUTED)
+	unit.size_flags_vertical = Control.SIZE_SHRINK_END
+	row.add_child(unit)
+	workout_speed_card.hide()
+
 func _build_dial() -> void:
 	ramp_dial = preload("res://ftp_ramp_dial.gd").new()
-	left_stack.add_child(ramp_dial)
+	var card := panel(left_stack, Control.PRESET_TOP_LEFT, 0, 0, 0, 0)
+	card.add_child(ramp_dial)
 
 func _build_steps() -> void:
 	step_panel = panel(self, Control.PRESET_TOP_RIGHT, -378, 367, -32, 685)
@@ -127,6 +148,8 @@ func _build_stop() -> void:
 	add_child(stop_test)
 
 func _workout_layout_changed() -> void:
+	workout_speed_card.visible = workout_panel.visible
+	power_panel.visible = not workout_panel.visible
 	if workout_panel.is_visible_in_tree():
 		place_workout_button(stop_test, 3)
 	else:
@@ -244,8 +267,7 @@ func update_workout(page) -> void:
 	step_panel.hide()
 	stop_test.text = "FTP_RAMP_HUD_STOP_TRAINING"
 	var fresh: bool = page.live(page.now_s())
-	speed_label.text = "%.1f" % page.last_speed_kmh if fresh else "—"
-	live_power_label.text = "%.0f W" % page.measured if fresh else "— W"
+	workout_speed.text = "%.1f" % page.last_speed_kmh if fresh else "—"
 	heart_label.text = "%d bpm" % roundi(page.heart_rate_bpm) if fresh and page.heart_rate_bpm > 0 else "— bpm"
 	cadence_label.text = page.cadence_text()
 	gear_label.text = str(page.gear) if fresh and page.gear > 0 else "—"
