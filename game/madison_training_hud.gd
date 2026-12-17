@@ -3,6 +3,8 @@ var exchange_hud: Control
 func _ready() -> void:
 	super._ready()
 	dial.hide()
+	# The exchange needs the whole lower half of the view; the result screen has the graph.
+	graph.hide()
 	exchange_hud = preload("res://madison_hud.gd").new(); add_child(exchange_hud)
 func update_training(scene) -> void:
 	var power: float = scene.demo_power if scene.demo else scene.game.setup_panel.ftp_page.measured

@@ -140,7 +140,8 @@ func _style_tile(button: Button, selected: bool) -> void:
 func select_motor(kind: String) -> void:
 	if session.running(): return
 	motor_kind = "stayer" if kind == "stayer" else "derny"
-	session.configure_motor(motor_kind)
+	# Piste exercises and the madison reuse this page with a session that has no motor.
+	if session.has_method("configure_motor"): session.configure_motor(motor_kind)
 	derny_motor_button.set_pressed_no_signal(motor_kind == "derny")
 	heavy_motor_button.set_pressed_no_signal(motor_kind == "stayer")
 	_style_tile(derny_motor_button, motor_kind == "derny")
@@ -149,7 +150,7 @@ func select_motor(kind: String) -> void:
 	start_button.text = "DERNY_START_STAYER_TRAINING" if motor_kind == "stayer" else "DERNY_START_DERNY_TRAINING"
 func begin() -> void:
 	if session.running(): return
-	session.configure_motor(motor_kind)
+	if session.has_method("configure_motor"): session.configure_motor(motor_kind)
 	prepare_new_training()
 	environment_requested.emit(true)
 	if session.running() and is_instance_valid(scene): scene.hud.stop_button.grab_focus()

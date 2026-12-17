@@ -37,6 +37,8 @@ func setup(owner_game: Node) -> void:
 	exit_button.tooltip_text = "EXIT_GAME"
 	exit_button.pressed.connect(show_quit)
 	exit_button.add_to_group(&"hud_toolbar")
+	# In trainings the exit button goes to the top-right corner instead of the bottom row.
+	exit_button.set_meta(&"hud_corner", true)
 	backdrop = ColorRect.new()
 	screen.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

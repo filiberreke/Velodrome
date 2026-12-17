@@ -37,6 +37,7 @@ func reset_for_session() -> void:
 
 func _ready() -> void:
 	super._ready()
+	exit_in_corner = true
 	for node in [map_panel, nearby_panel, points_panel, team_laps_panel, solo_panel, bottom_bar, developer_panel, signals]:
 		node.hide()
 	energy_panel.hide()

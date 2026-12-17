@@ -435,7 +435,7 @@ func _metric(parent_node: VBoxContainer, title: String, value: String) -> Label:
 
 func _build_nearby() -> void:
 	# The miniature track is drawn as the gold piste-O from the logo, without a panel behind it.
-	map_panel = panel(self, Control.PRESET_TOP_RIGHT, -364, 14, -24, 178)
+	map_panel = panel(self, Control.PRESET_TOP_RIGHT, -364, RIGHT_TOP, -24, RIGHT_TOP + 164)
 	var bare := StyleBoxEmpty.new()
 	bare.set_content_margin_all(0)
 	map_panel.add_theme_stylebox_override("panel", bare)
@@ -491,7 +491,7 @@ func _build_nearby() -> void:
 	nearby_others.hide()
 
 func _build_eliminated() -> void:
-	eliminated_panel = panel(self, Control.PRESET_TOP_RIGHT, -364, 196, -24, 724)
+	eliminated_panel = panel(self, Control.PRESET_TOP_RIGHT, -364, RIGHT_TOP + 182, -24, RIGHT_TOP + 710)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	eliminated_panel.add_child(column)
@@ -510,7 +510,7 @@ func _update_eliminated(data: Dictionary) -> void:
 	if not eliminated_panel.visible: return
 	var out: Array = data.get("eliminated", [])
 	eliminated_scroll.custom_minimum_size.y = minf(360.0, out.size() * 30.0)
-	eliminated_panel.offset_bottom = 196.0 + minf(528.0, 100.0 + out.size() * 30.0)
+	eliminated_panel.offset_bottom = RIGHT_TOP + 182.0 + minf(528.0, 100.0 + out.size() * 30.0)
 	while eliminated_rows.get_child_count() < out.size():
 		eliminated_rows.add_child(text("", 19))
 	for i in range(eliminated_rows.get_child_count()):
@@ -630,7 +630,7 @@ func _build_bottom() -> void:
 	position.add_child(pursuit_time_label)
 	pursuit_time_label.hide()
 	# Time trials: the running clock sits in a box under the piste-O, the prediction below it.
-	var solo_box := panel(self, Control.PRESET_TOP_RIGHT, -364, 196, -24, 360)
+	var solo_box := panel(self, Control.PRESET_TOP_RIGHT, -364, RIGHT_TOP + 182, -24, RIGHT_TOP + 346)
 	solo_box.name = "SoloClock"
 	solo_bottom = HBoxContainer.new()
 	solo_box.add_child(solo_bottom)
@@ -1107,15 +1107,25 @@ func update_race(data: Dictionary) -> void:
 
 ## While a race HUD is on screen the shared status, settings and exit buttons move to the
 ## bottom right (above the bottom bar when it is shown); they return when every HUD hides.
+## Trainings put the exit button in the top-right corner (8..60 px); races keep it at the
+## right end of the bottom row, where there is room.
+const HUD_CORNER_TOP := 8.0
+const RIGHT_TOP := 14.0
+## Set by training HUDs that want the exit button in the corner.
+var exit_in_corner := false
+
 func _place_toolbar() -> void:
 	if not is_inside_tree(): return
 	var active := false
 	var workout_hud: Control
+	var corner := false
 	for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
 		if hud is Control and hud.is_visible_in_tree():
 			active = true
 			if hud.has_method("place_workout_button"):
 				workout_hud = hud
+			if hud.get(&"exit_in_corner"):
+				corner = true
 	for item in get_tree().get_nodes_in_group(&"hud_toolbar"):
 		var control := item as Control
 		if control == null: continue
@@ -1130,6 +1140,13 @@ func _place_toolbar() -> void:
 			control.offset_bottom = home[3]
 			control.offset_left = home[4]
 			control.offset_right = home[5]
+		elif corner and control.has_meta(&"hud_corner"):
+			control.anchor_top = 0.0
+			control.anchor_bottom = 0.0
+			control.offset_top = HUD_CORNER_TOP
+			control.offset_bottom = HUD_CORNER_TOP + float(home[3]) - float(home[2])
+			control.offset_left = home[4]
+			control.offset_right = home[5]
 		else:
 			# A button can ask for the row height (Record is 44 px tall in the menus, 52 here).
 			var height: float = float(control.get_meta(&"hud_height", float(home[3]) - float(home[2])))
@@ -1139,8 +1156,10 @@ func _place_toolbar() -> void:
 			control.offset_top = -24.0 - height
 			# Buttons may name their own x position in the race row (room for Record).
 			var x: Array = control.get_meta(&"hud_x", [home[4], home[5]])
-			control.offset_left = x[0]
-			control.offset_right = x[1]
+			# Without the exit button at its end, the row moves right to the card margin.
+			var shift := 44.0 if corner and control.has_meta(&"hud_x") else 0.0
+			control.offset_left = float(x[0]) + shift
+			control.offset_right = float(x[1]) + shift
 		if workout_hud != null and control.has_meta(&"workout_row"):
 			workout_hud.call("place_workout_button", control, int(control.get_meta(&"workout_row")))
 		if control.has_method("refresh_hud_layout"): control.refresh_hud_layout()
