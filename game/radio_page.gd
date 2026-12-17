@@ -3,6 +3,8 @@ extends VBoxContainer
 signal back_requested
 const Style := preload("res://menu_theme.gd")
 const Manager := preload("res://radio_manager.gd")
+# Editorial show selection; separate from each player’s personal favourites.
+const CURATED_SHOWS := ["she rides", "la koers", "in de waaier", "de rode lantaarn"]
 var radio: Node
 var channels: OptionButton
 var channel_ids: Array[String] = []
@@ -232,7 +234,7 @@ func _filter() -> void:
 	var seen := {}
 	for episode in radio.library:
 		if seen.has(episode.id): continue
-		if id == "curated": continue # Editorial selections will come from an agreed feed.
+		if id == "curated" and not CURATED_SHOWS.has(str(episode.get("show", "")).strip_edges().to_lower()): continue
 		if id == "mine" and not radio.favourites.has(episode.id): continue
 		if id.begins_with("lang:") and not str(episode.language).begins_with(id.trim_prefix("lang:")): continue
 		if id.begins_with("show:") and episode.show != id.trim_prefix("show:"): continue
@@ -251,7 +253,7 @@ func _filter() -> void:
 	channel_button.disabled = shown.is_empty()
 	_update_selection()
 	if shown.is_empty():
-		title_label.text = "RADIO_CURATED_EMPTY" if id == "curated" else "RADIO_EMPTY"
+		title_label.text = "RADIO_EMPTY"
 
 func _select(index: int) -> void:
 	if index < 0 or index >= shown.size(): return

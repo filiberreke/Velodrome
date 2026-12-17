@@ -126,7 +126,20 @@ func run_test() -> void:
 	check(page.shown.size() == 1, "Language channel filters episodes")
 	page.channels.select(page.channel_ids.find("curated"))
 	page._filter()
-	check(page.shown.is_empty(), "Curated channel not populated with fake selections")
+	check(page.shown.is_empty(), "Curated channel excludes unrelated shows")
+	for show in ["She Rides", "La Koers", "In de waaier", "De Rode Lantaarn", "  DE RODE LANTAARN  ", "The Cycling Podcast"]:
+		var sample: Dictionary = parsed[0].duplicate(true)
+		sample["id"] = show.sha256_text()
+		sample["show"] = show
+		page.radio.library.append(sample)
+	page._rebuild()
+	check(page.shown.size() == 5, "Curated channel includes exactly the four editorial shows, regardless of case/whitespace")
+	if FileAccess.file_exists(live):
+		page.radio.library.assign(Feed.parse(FileAccess.get_file_as_bytes(live), Feed.WIELERPRAAT))
+		page._rebuild()
+		print("Vélodrome’s Favourites episodes in RSS: ", page.shown.size())
+		for entry in page.shown:
+			check(Page.CURATED_SHOWS.has(str(entry.show).strip_edges().to_lower()), "Real feed matches editorial selection")
 	page.queue_free()
 	await process_frame
 	print("Radio tests: ", "PASS" if failures == 0 else str(failures) + " failure(s)")

@@ -7,7 +7,7 @@ A standalone Radio menu page, powered by WielerPraat. The main menu tile and hea
 - The default RSS source is `https://wielerpraat.be/feed?type=podcast`.
 - Search and filter episodes by show, language, or personal favourites. Settings let the player add or remove custom HTTP(S) podcast RSS feeds (up to 12 including WielerPraat).
 - Select an episode to download and listen, or choose continuous playback / Play channel. A channel progresses through its displayed episodes and skips already completed episodes.
-- `Vélodrome’s Favourites` is reserved for the editorial selection; it deliberately remains empty until a curated feed is supplied.
+- `Vélodrome’s Favourites` is the editorial channel, currently filtering for She Rides, La Koers, In de waaier and De Rode Lantaarn. It is separate from personal favourites and updates with the available RSS episodes.
 - This prototype supports MP3 RSS enclosures only. It downloads the entire file before playing; it does not redistribute or proxy content, and no external codec or FFmpeg is needed at runtime.
 - Cached MP3 files support offline playback. Each profile has a 500 MiB automatic disk cache, with a 200 MiB maximum per episode. Older downloads may be evicted; progress and favourites are retained. The currently downloaded/playing file is protected.
 
