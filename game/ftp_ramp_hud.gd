@@ -52,6 +52,7 @@ func _ready() -> void:
 	_build_steps()
 	_build_profile()
 	_build_stop()
+	workout_panel.visibility_changed.connect(_workout_layout_changed)
 
 func _build_dial() -> void:
 	ramp_dial = preload("res://ftp_ramp_dial.gd").new()
@@ -124,6 +125,25 @@ func _build_stop() -> void:
 	stop_test.offset_bottom = 752
 	stop_test.pressed.connect(_stop_ramp)
 	add_child(stop_test)
+
+func _workout_layout_changed() -> void:
+	if workout_panel.is_visible_in_tree():
+		place_workout_button(stop_test, 3)
+	else:
+		stop_test.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		stop_test.offset_left = -310
+		stop_test.offset_right = -32
+		stop_test.offset_top = 702
+		stop_test.offset_bottom = 752
+	_place_toolbar()
+
+func place_workout_button(button: Control, row: int) -> void:
+	if not workout_panel.is_visible_in_tree(): return
+	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.offset_right = workout_panel.offset_right
+	button.offset_left = button.offset_right - 278
+	button.offset_bottom = workout_panel.offset_top - 12 - row * 60
+	button.offset_top = button.offset_bottom - 52
 
 func _stop_ramp() -> void:
 	if ftp_page != null: ftp_page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))

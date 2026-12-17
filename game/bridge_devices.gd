@@ -51,6 +51,7 @@ func _ready() -> void:
 	open_button.offset_bottom = 100
 	open_button.pressed.connect(open_page)
 	open_button.add_to_group(&"hud_toolbar")
+	open_button.set_meta(&"workout_row", 2)
 	open_button.set_meta(&"hud_x", [-921.0, -446.0])
 	toolbar.add_child(open_button)
 	panel_root = ColorRect.new()

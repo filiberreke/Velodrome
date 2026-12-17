@@ -1110,8 +1110,12 @@ func update_race(data: Dictionary) -> void:
 func _place_toolbar() -> void:
 	if not is_inside_tree(): return
 	var active := false
+	var workout_hud: Control
 	for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
-		if hud is Control and hud.is_visible_in_tree(): active = true
+		if hud is Control and hud.is_visible_in_tree():
+			active = true
+			if hud.has_method("place_workout_button"):
+				workout_hud = hud
 	for item in get_tree().get_nodes_in_group(&"hud_toolbar"):
 		var control := item as Control
 		if control == null: continue
@@ -1137,6 +1141,8 @@ func _place_toolbar() -> void:
 			var x: Array = control.get_meta(&"hud_x", [home[4], home[5]])
 			control.offset_left = x[0]
 			control.offset_right = x[1]
+		if workout_hud != null and control.has_meta(&"workout_row"):
+			workout_hud.call("place_workout_button", control, int(control.get_meta(&"workout_row")))
 		if control.has_method("refresh_hud_layout"): control.refresh_hud_layout()
 
 static func closest_race_ids(order: Array[int], positions: Array) -> Array[int]:

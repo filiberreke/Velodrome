@@ -32,6 +32,7 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	# During a race the Record button joins the bottom button row, between settings and exit.
 	row.add_to_group(&"hud_toolbar")
+	row.set_meta(&"workout_row", 0)
 	row.set_meta(&"hud_x", [-196.0, -68.0])
 	row.set_meta(&"hud_height", 52.0)
 	hud_row = row
@@ -41,6 +42,7 @@ func _ready() -> void:
 	row.add_child(indicator)
 	button = Button.new()
 	button.custom_minimum_size = Vector2(120, 44)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(game._toggle_video)
 	row.add_child(button)
