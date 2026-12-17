@@ -1,0 +1,32 @@
+# Vélodrome Radio – phase 1 (v0.5)
+
+A standalone Radio menu page, powered by WielerPraat. The main menu tile and headphone shortcut open the same page. This prototype does not play audio during races or training: leaving the Radio page stops playback and saves the position. The compact ride HUD and training notification behaviour are later phases.
+
+## Listening
+
+- The default RSS source is `https://wielerpraat.be/feed?type=podcast`.
+- Search and filter episodes by show, language, or personal favourites. Settings let the player add or remove custom HTTP(S) podcast RSS feeds (up to 12 including WielerPraat).
+- Select an episode to download and listen, or choose continuous playback / Play channel. A channel progresses through its displayed episodes and skips already completed episodes.
+- `Vélodrome’s Favourites` is reserved for the editorial selection; it deliberately remains empty until a curated feed is supplied.
+- This prototype supports MP3 RSS enclosures only. It downloads the entire file before playing; it does not redistribute or proxy content, and no external codec or FFmpeg is needed at runtime.
+- Cached MP3 files support offline playback. Each profile has a 500 MiB automatic disk cache, with a 200 MiB maximum per episode. Older downloads may be evicted; progress and favourites are retained. The currently downloaded/playing file is protected.
+
+## Storage and future sharing
+
+`radio_feed.gd` handles RSS parsing and stable IDs, `radio_manager.gd` owns the download/cache/playback state, and `radio_page.gd` provides the menu UI. The manager is created inside the active player's menu, uses a dedicated audio bus and captures the absolute profile-specific `user://radio` path once.
+
+Local `state.cfg` stores feed preferences, volume, continuous playback, favourites, episode metadata and listening progress (position/duration, completed status and update timestamp). The identifier is a SHA-256 of a URL GUID, otherwise the original source/feed URL plus GUID (or enclosure URL if no GUID). The original GUID remains in episode metadata. WielerPraat aggregate/show feeds with identical URL GUIDs deduplicate.
+
+Phase 2 will agree a shared media identity and private ATProto representation with the WielerPraat player, then sync only private listening state/preferences, not downloaded media. Phase 1 writes no ATProto records.
+
+## Tests
+
+Use Godot 4.7.2, matching CI. Import game assets first (exclude Blender source files from the headless import as the existing CI workflow does).
+
+```sh
+# Python 3 + ffmpeg are only needed to generate the synthetic test media.
+GODOT=/path/to/godot python game/tests/run_radio_tests.py
+/path/to/godot --headless --path game --script res://tests/test_radio_navigation.gd
+```
+
+The first suite starts a local HTTP server and checks RSS, fully-downloaded MP3 playback, seeking/pausing, persistence, offline resume, profile separation, continuous playback and invalid downloads. Optionally pass a downloaded WielerPraat RSS XML and MP3 to exercise real publisher media; these fixtures are not committed. The second test exercises the real menu, both entry points, controller back, layout bounds and hiding the player on exiting setup.
