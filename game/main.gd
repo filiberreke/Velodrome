@@ -740,8 +740,8 @@ func _ready() -> void:
 	Engine.max_fps = 90
 	# Riders, cameras and badges move in _physics_process at 60 Hz. Interpolate
 	# only those, so they move evenly at any frame rate; the arena and the UI
-	# animate themselves in _process and stay as they are.
-	get_tree().physics_interpolation = true
+	# animate themselves in _process and stay as they are. Enable interpolation
+	# in project.godot so one-shot menu previews inherit it before scene setup.
 	Engine.physics_jitter_fix = 0.0
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var interpolation_guard := InterpolationGuard.new()
@@ -2541,12 +2541,12 @@ func _update_visuals(dt: float) -> void:
 	if setup_panel != null and setup_panel.visible:
 		team_race.hide_badges()
 	if setup_panel != null and setup_panel.visible:
-		# Quiet architectural view, independent of riders and racing cameras.
+		# Keep the architectural view underneath the indoor canopy.
 		if venue.outdoor:
 			camera.position = _at(-54.0, -32.0) + Vector3.UP * 31.0
 			camera.look_at(_at(5.0, 2.0))
 		else:
-			camera.position = Vector3(10, 12, -40) if venue.id == "gent" else Vector3(46, 42, 66)
+			camera.position = Vector3(10, 12, -40) if venue.id == "gent" else Vector3(19, 13, 35)
 			camera.look_at(Vector3(-4.5, 1.0, -7) if venue.id == "gent" else Vector3(0, 1.0, 0))
 		camera.fov = 68.0
 		camera.rotation.z = 0.0

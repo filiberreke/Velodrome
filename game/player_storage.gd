@@ -7,6 +7,7 @@ static var original_custom_dir := bool(ProjectSettings.get_setting("application/
 static var original_dir_name := str(ProjectSettings.get_setting("application/config/custom_user_dir_name", ""))
 static var selection := ""
 static var local_id := ""
+static var active_name := ""
 
 static func shared_path(relative: String) -> String:
 	return original_root.path_join(relative)
@@ -20,6 +21,13 @@ static func profiles() -> Dictionary:
 		if id.length() == 32 and id.is_valid_hex_number(false):
 			result[id] = str(cfg.get_value("local", id))
 	return result
+
+static func local_name(id: String, name: String) -> String:
+	if id != LEGACY: return name
+	var cfg := ConfigFile.new()
+	cfg.load(shared_path("config/player_appearance.cfg"))
+	var rider := str(cfg.get_value("avatar", "name", "")).strip_edges()
+	return TranslationServer.translate(name) if rider.is_empty() or rider == "JIJ" else rider
 
 static func create_local(label: String) -> String:
 	var name := label.strip_edges()
@@ -62,6 +70,7 @@ static func clear_selection() -> void:
 	ProjectSettings.set_setting("application/config/use_custom_user_dir", original_custom_dir)
 	selection = ""
 	local_id = ""
+	active_name = ""
 
 static func migrate_owned_rides(did: String) -> bool:
 	var original := shared_path("activities")
