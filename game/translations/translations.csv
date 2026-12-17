@@ -1921,5 +1921,6 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "ERG_DIAL_FREE_TEST","20 min free test in %02d:%02d","Vrije 20′-test over %02d:%02d"
 "ERG_DIAL_FINISH","Workout ends in %02d:%02d","Training klaar over %02d:%02d"
 "ERG_DIAL_NEXT","Next step %s in %02d:%02d","Volgende stap %s over %02d:%02d"
-"PLAYER_CONNECTED_ACCOUNT","Connected ATProto account","Gekoppeld ATProto-account"
+"PLAYER_PROFILE_LOADING","Loading profile…","Profiel laden…"
+"PLAYER_PROFILE_UNAVAILABLE","Profile name unavailable","Profielnaam niet beschikbaar"
 "PLAYER_ACTIVE_NAME","Playing as %s","Je speelt als %s"

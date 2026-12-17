@@ -64,7 +64,8 @@ func did() -> String:
 func account_handle(id: String) -> String:
 	if id.is_empty(): return ""
 	var account: Variant = status.get("account")
-	if account is Dictionary and account.get("did") == id: return str(account.get("handle", ""))
+	if account is Dictionary and account.get("did") == id and not str(account.get("handle", "")).is_empty():
+		return str(account.handle)
 	return str(local.get_value("account_handles", id, ""))
 
 func _select_activity_account() -> void:
