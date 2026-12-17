@@ -27,7 +27,7 @@ func run() -> void:
 	hud.update_workout(page)
 	check(not hud.ftp_panel.visible and not hud.step_panel.visible,"Workout hides FTP and ramp-only statistics")
 	check(hud.power_meter.target_visible and hud.power_meter.target == 150.0,"Workout supplies current ERG target to race meter")
-	check(hud.ramp_dial.current_w == 150 and hud.ramp_dial.next_w == 0 and hud.ramp_dial.seconds_left == 20,"Countdown tracks actual block and upcoming free ride")
+	check(hud.timeline.is_visible_in_tree() and hud.timeline.watts == 150 and hud.timeline.active == 0 and hud.timeline.remaining == 20,"Countdown tracks actual block and upcoming free ride")
 	var graph = hud.workout_graph
 	check(graph.samples.size() == 41 and graph.workout_duration == 150 and graph.is_visible_in_tree() and not hud.profile_graph.is_visible_in_tree(),"Workout telemetry and full target profile reach the live analysis graph")
 	check(graph.targets == [Vector4(0, 60, 150, 150), Vector4(90, 150, 100, 240)],"Plan preserves free-ride gap, constant target and ramp")
@@ -37,10 +37,10 @@ func run() -> void:
 		root.get_texture().get_image().save_png("user://erg_hud.png")
 	page.test.elapsed = 70.0
 	hud.update_workout(page)
-	check(hud.ramp_dial.current_w == 0 and not hud.power_meter.target_visible,"FreeRide hides ERG arrow and shows free countdown")
+	check(hud.timeline.active == 1 and hud.timeline.watts == 0 and not hud.power_meter.target_visible,"FreeRide hides ERG arrow and shows free countdown")
 	page.test.elapsed = 100.0
 	hud.update_workout(page)
-	check(hud.ramp_dial.last_block and hud.ramp_dial.block_duration == 60,"Final ramp block uses its own countdown duration")
+	check(hud.timeline.active == 2 and hud.timeline.remaining == 50,"Final ramp block uses its own countdown duration")
 	for i in range(41):
 		page.activity_samples.append({"time_s":float(i),"distance_m":i*8.0,"power_w":180.0 if i < 20 else 240.0,"heart_rate_bpm":140.0+i/2.0,"cadence_rpm":90.0,"game_speed_kmh":35.0})
 	page.activity_distance = 320.0

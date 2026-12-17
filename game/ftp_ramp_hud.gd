@@ -8,6 +8,9 @@ var step_scroll: ScrollContainer
 var step_caption: Label
 var workout_speed_card: PanelContainer
 var workout_speed: Label
+var timeline := preload("res://erg_step_timeline.gd").new()
+var timeline_card: PanelContainer
+var timeline_message: Label
 var ramp_dial: Control
 const RampProtocol := preload("res://ftp_ramp.gd")
 var phase_caption: Label
@@ -55,7 +58,20 @@ func _ready() -> void:
 	_build_steps()
 	_build_profile()
 	_build_stop()
+	_build_timeline()
 	workout_panel.visibility_changed.connect(_workout_layout_changed)
+
+func _build_timeline() -> void:
+	timeline_card = panel(self, Control.PRESET_LEFT_WIDE, left_stack.offset_left, 112, left_stack.offset_right, workout_panel.offset_top - 12)
+	timeline_card.add_theme_stylebox_override("panel", style(Color(MenuStyle.ICE, 0.85)))
+	var column := VBoxContainer.new()
+	timeline_card.add_child(column)
+	timeline.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(timeline)
+	timeline_message = text("", 16, MenuStyle.NAVY)
+	timeline_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(timeline_message)
+	timeline_card.hide()
 
 func _build_workout_speed() -> void:
 	workout_speed_card = panel(self, Control.PRESET_CENTER_TOP, -558, 14, -416, 110)
@@ -148,6 +164,8 @@ func _build_stop() -> void:
 	add_child(stop_test)
 
 func _workout_layout_changed() -> void:
+	timeline_card.visible = workout_panel.visible
+	left_stack.visible = not workout_panel.visible
 	workout_speed_card.visible = workout_panel.visible
 	power_panel.visible = not workout_panel.visible
 	if workout_panel.is_visible_in_tree():
@@ -274,6 +292,7 @@ func update_workout(page) -> void:
 	var target: int = page.test.target(page.now_s())
 	power_meter.set_power(page.measured if fresh else 0.0,float(target),target > 0,"")
 	if not workout_panel.visible:
+		timeline.prepare(page.test)
 		workout_graph.prepare(page.test.blocks, page.test.ftp_w, page.test.duration())
 		workout_panel.show()
 	graph_panel.hide()
@@ -281,9 +300,7 @@ func update_workout(page) -> void:
 	var part: Dictionary = page.test.current()
 	if part.is_empty(): return
 	var remaining: float = float(part.block.duration)-float(part.seconds)
-	var following := 0
-	var index: int = int(part.index)+1
-	if index < page.test.blocks.size():
-		var block: Dictionary = page.test.blocks[index]
-		if block.kind != "FreeRide": following = roundi(float(block.power_low)*page.test.ftp_w)
-	ramp_dial.update_workout(target,following,remaining,float(part.block.duration),index >= page.test.blocks.size(),page.test.instruction(),page.signal_state.status(page.now_s()))
+	timeline.update_step(int(part.index), target, remaining)
+	var message: String = page.signal_state.status(page.now_s())
+	timeline_message.text = page.test.instruction() if message.is_empty() else message
+	timeline_message.visible = not timeline_message.text.is_empty()
