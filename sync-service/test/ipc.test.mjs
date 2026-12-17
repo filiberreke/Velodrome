@@ -8,6 +8,7 @@ import path from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { test } from 'node:test'
 import { Store } from '../dist/store.js'
+import { MediaStore } from '../dist/media.js'
 
 test('real sidecar starts locally, enforces IPC token and ignores stale pause updates', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'velodrome-ipc-'))
@@ -75,4 +76,17 @@ test('real sidecar starts locally, enforces IPC token and ignores stale pause up
   assert.match(saved.token, /^[0-9a-f-]{36}$/)
   assert.equal((await change('/ride-consent', {did, mode:'manual'})).status, 200)
   assert.deepEqual((await status()).rideConsent, {mode:'manual'})
+  const event = {$type:'be.wielerpraat.media.playback.event',id:'11111111-1111-4111-8111-111111111111',
+    changedAtMs:1000,change:{$type:'be.wielerpraat.media.playback.event#volume',permille:700}}
+  assert.equal((await change('/media-event',{did,event})).status,409)
+  await pause(false,4)
+  assert.equal((await call('/media-event',{method:'POST',body:JSON.stringify({did,event})})).status,401)
+  assert.equal((await change('/media-event',{did:'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb',event})).status,409)
+  assert.equal((await change('/media-event',{did,event:{...event,changedAtMs:-1}})).status,400)
+  // Staging is durable even with auto sync disabled / no active OAuth session.
+  assert.deepEqual(await change('/media-event',{did,event}).then(r=>r.json()),{accepted:true})
+  const media = new MediaStore(path.join(root,'media.sqlite'))
+  assert.deepEqual(media.latest(did),[event])
+  assert.equal(media.count(did),1)
+  media.db.close()
 })

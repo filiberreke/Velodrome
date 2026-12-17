@@ -78,7 +78,7 @@ func _ready() -> void:
 	continuous = CheckBox.new()
 	continuous.text = "RADIO_CONTINUOUS"
 	continuous.button_pressed = radio.continuous
-	continuous.toggled.connect(func(value): radio.continuous = value; radio.save())
+	continuous.toggled.connect(func(value): radio.set_continuous(value))
 	filters.add_child(continuous)
 	channel_button = _button(filters, "RADIO_PLAY_CHANNEL", _play_channel)
 	var body := _row(self)
@@ -185,7 +185,7 @@ func _visibility() -> void:
 	if not is_visible_in_tree():
 		# Phase 1 must not play audio in races/training or after logout.
 		radio.stop()
-	elif first_open:
+	elif first_open or radio.media_feed_dirty:
 		first_open = false
 		radio.refresh()
 
@@ -291,11 +291,14 @@ func _play_channel() -> void:
 
 func _update_player() -> void:
 	if radio == null: return
+	continuous.set_pressed_no_signal(radio.continuous)
+	volume_slider.set_value_no_signal(radio.volume)
 	refresh_button.disabled = radio.refreshing
 	toggle_button.disabled = radio.current.is_empty() or radio.downloading
 	toggle_button.text = "RADIO_PAUSE" if radio.player.playing and not radio.player.stream_paused else "RADIO_PLAY"
 	now_playing.text = "RADIO_NOT_PLAYING" if radio.current.is_empty() else str(radio.current.title)
-	state_label.text = radio.status if not radio.status.is_empty() else ("RADIO_REFRESHING" if radio.refreshing else "")
+	var sync_text: String = {"MissingPermission": "RADIO_SYNC_PERMISSION", "Ready": "RADIO_SYNC_READY", "Pending": "RADIO_SYNC_PENDING"}.get(radio.media_status, "RADIO_SYNC_LOCAL" if not radio.media_status.is_empty() else "")
+	state_label.text = radio.status if not radio.status.is_empty() else ("RADIO_REFRESHING" if radio.refreshing else sync_text)
 	download_bar.visible = radio.downloading
 	progress_slider.editable = radio.player.playing or radio.player.stream_paused
 	# Refresh downloaded/listened markers without rebuilding or stealing focus.

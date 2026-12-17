@@ -8,6 +8,7 @@ import path from 'node:path'
 import type { Store } from './store.js'
 import { readFileSync } from 'node:fs'
 import { PersonalSpace } from './space.js'
+import { MediaSpace } from './media.js'
 
 const exec = promisify(execFile)
 const metadata = JSON.parse(readFileSync(new URL('../oauth-client-metadata.json', import.meta.url), 'utf8'))
@@ -38,7 +39,11 @@ export async function forwardCallback(raw: string, directory = callbackDirectory
   if (!response.ok) throw new Error('CallbackRejected')
 }
 
-export function hasSyncPermissions(grantedScope: string, did: string): boolean {
+const mediaScope = 'space:be.wielerpraat.media.space.personal?'
+const scopeTokens = (metadata.scope as string).split(/\s+/)
+const trainingScopes = scopeTokens.filter(scope => !scope.startsWith(mediaScope))
+const mediaScopes = scopeTokens.filter(scope => scope.startsWith(mediaScope))
+function hasPermissions(grantedScope: string, did: string, required: string[]): boolean {
   function canonical(scope: string): string {
     if (!scope.startsWith('space:')) return scope
     const [type, query] = scope.split('?', 2)
@@ -50,8 +55,12 @@ export function hasSyncPermissions(grantedScope: string, did: string): boolean {
     return type + '?' + new URLSearchParams(entries)
   }
   const granted = new Set(grantedScope.split(/\s+/).map(canonical))
-  return metadata.scope.split(/\s+/).every((scope: string) => granted.has(canonical(scope)))
+  return required.every(scope => granted.has(canonical(scope)))
 }
+
+// Existing sessions with the original training scopes continue to work.
+export const hasSyncPermissions = (scope: string,did: string) => hasPermissions(scope,did,trainingScopes)
+export const hasMediaPermissions = (scope: string,did: string) => mediaScopes.length > 0 && hasPermissions(scope,did,mediaScopes)
 
 export class Auth {
   private oauth: NodeOAuthClient
@@ -115,7 +124,15 @@ export class Auth {
       })
       if (!identityInfo || !server.pushed_authorization_request_endpoint) throw new Error('ProviderUnsupported')
       this.expected = { handle: identityInfo.handle, did: identityInfo.did }
-      const url = await this.oauth.authorize(handle, { signal: AbortSignal.timeout(15_000) })
+      let url: URL
+      try {
+        url = await this.oauth.authorize(handle, { signal: AbortSignal.timeout(15_000) })
+      } catch (error) {
+        // A provider with an old hosted metadata document may reject the additional
+        // media scope. Retain the original login, never silently write public data.
+        if (!/invalid_scope|scope_not_allowed|unsupported_scope/i.test(String(error) + ' ' + String((error as {error?:string})?.error))) throw error
+        url = await this.oauth.authorize(handle, { scope: trainingScopes.join(' '), signal: AbortSignal.timeout(15_000) })
+      }
       if (url.protocol !== 'https:' || !url.searchParams.has('request_uri')) throw new Error('ProviderUnsupported')
       return url.toString()
     } finally { this.starting = false }
@@ -150,15 +167,17 @@ export class Auth {
       await session.signOut().catch(() => this.vault.del(session.did))
       throw new Error('MissingPermission')
     }
+    return scope
   }
 
-  async space(did: string, signal: AbortSignal): Promise<PersonalSpace> {
+  async spaces(did: string, signal: AbortSignal) {
     if (!await this.vault.get(did)) throw new Error('SignInAgain')
     signal.throwIfAborted()
     const session = await this.oauth.restore(did, false)
     signal.throwIfAborted()
-    await this.requireScope(session)
-    return new PersonalSpace(new Client(session))
+    const scope = await this.requireScope(session)
+    const client = new Client(session)
+    return { personal: new PersonalSpace(client), media: hasMediaPermissions(scope,session.did) ? new MediaSpace(client) : undefined }
   }
 
   async signOut(did: string): Promise<void> {

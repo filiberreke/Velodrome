@@ -1964,3 +1964,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "RADIO_DOWNLOAD_ERROR","Download or playback failed. Try again.","Downloaden of afspelen mislukt. Probeer opnieuw."
 "RADIO_REFRESHING","Loading podcasts…","Podcasts laden…"
 "RADIO_INVALID_FEED","Enter a new HTTP(S) RSS URL (max. 12 feeds).","Voer een nieuwe HTTP(S)-RSS-URL in (max. 12 feeds)."
+"RADIO_SYNC_PERMISSION","Sign out and sign in again to enable private Radio sync.","Meld af en meld opnieuw aan voor privé-radiosynchronisatie."
+"RADIO_SYNC_READY","Radio synced privately with ATProto.","Radio privé gesynchroniseerd via ATProto."
+"RADIO_SYNC_PENDING","Radio changes waiting to sync.","Radiowijzigingen wachten op synchronisatie."
+"RADIO_SYNC_LOCAL","Radio sync unavailable; listening state saved locally.","Radiosynchronisatie niet beschikbaar; luisterstatus lokaal bewaard."
