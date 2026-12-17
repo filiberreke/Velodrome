@@ -44,6 +44,13 @@ func _visual_checks() -> void:
 	check(pacer.set_bib_number(3) and pacer.bib.visible, "Bib can be worn over the national kit")
 	var numbered := pacer.bib.get_surface_override_material(0) as StandardMaterial3D
 	check(numbered != null and numbered.albedo_texture.resource_path.ends_with("stayer_bib_3.png"), "Bib number texture swaps")
+	pacer.bib_over_kit = false
+	pacer.set_jacket(true)
+	var jacket := pacer.jersey.get_surface_override_material(0) as StandardMaterial3D
+	check(jacket != null and jacket.albedo_texture.resource_path == StayerVisual.JACKET_PATH and not pacer.bib.visible and not pacer.piping.visible, "Jacket replaces the kit, without bib")
+	pacer.set_jacket(false)
+	check((pacer.jersey.get_surface_override_material(0) as StandardMaterial3D).albedo_texture.resource_path.ends_with("belgium/skinsuit.png"), "Taking the jacket off shows the national kit again")
+	pacer.bib_over_kit = true
 	check(pacer.set_country_kit("") and pacer.jersey.get_surface_override_material(0) == null and pacer.piping.visible, "Empty kit restores the plain kit")
 	var start_angle := pacer.roller_angle
 	pacer.roller_speed_mps = 10.0
@@ -90,7 +97,7 @@ func _training_checks() -> void:
 	check(scene != null and scene.active and page.session.phase == "RUNUP", "Stayer training starts with the approach lap")
 	check(scene.pilot is StayerVisual and scene.pilot.animator != null, "Stayer pacer replaces the derny")
 	check(scene.activity.get("motor", "") == "stayer", "Activity records the motorbike")
-	check(scene.pilot.country_kit == scene.pacer_country_kit(), "Pacer wears the player's national kit when there is one")
+	check(scene.pilot.jacket and (scene.pilot.jersey.get_surface_override_material(0) as StandardMaterial3D).albedo_texture.resource_path == StayerVisual.JACKET_PATH, "In the training the pacer wears his red/black jacket")
 	scene.advance(.1)
 	check(scene.reduction > .74 and scene.reduction <= .75, "Shelter behind the stayer is capped at 75 percent")
 	scene.demo_power = 0

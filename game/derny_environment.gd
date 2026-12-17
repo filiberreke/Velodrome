@@ -61,8 +61,9 @@ func _setup_session() -> void:
 	hud.hide()
 func _pilot_gesture(action: String) -> void:
 	if is_instance_valid(pilot): pilot.gesture(action)
-## Derny or stayer motor (heavy motorbike with roller). The stayer pacer wears the
-## player's national kit when one exists, otherwise his plain black kit with bib.
+## Derny or stayer motor (heavy motorbike with roller). In the training the stayer pacer
+## wears his own red/black motorbike jacket; pacer_country_kit() is there for races where
+## every rider gets a pacer in the national kit.
 func _use_pilot(kind: String) -> void:
 	if is_instance_valid(pilot) and pilot_kind == kind: return
 	if is_instance_valid(pilot):
@@ -71,7 +72,7 @@ func _use_pilot(kind: String) -> void:
 	pilot_kind = kind
 	pilot = StayerVisual.new() if kind == "stayer" else Visual.new()
 	pilot.name = "StayerPilot" if kind == "stayer" else "DernyPilot"
-	if kind == "stayer": pilot.set_country_kit(pacer_country_kit())
+	if kind == "stayer": pilot.set_jacket(true)
 	add_child(pilot)
 func pacer_country_kit() -> String:
 	var outfit: Dictionary = game.get_player_appearance_base()

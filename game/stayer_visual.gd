@@ -8,6 +8,8 @@ const CLIPS := {"ride":"SP_StayerRide", "look_back":"SP_StayerLookBack", "speed_
 const RiderVisual := preload("res://rider_visual.gd")
 const COVERAGE: Shader = preload("res://skinsuit_coverage.gdshader")
 const BIB_PATH := "res://assets/stayer/stayer_bib_%d.png"
+## Red/black motorbike jacket (assets/source_blender/make_stayer_jacket.py), same UV layout as the kits.
+const JACKET_PATH := "res://assets/stayer/stayer_jacket.png"
 ## Roller (rol) centre behind the origin and its radius; the rider's front tyre meets it here.
 const ROLLER_BEHIND_M := 1.46
 const ROLLER_RADIUS_M := 0.042
@@ -17,6 +19,8 @@ var animator: AnimationPlayer
 var last_gesture := "ride"
 var gesture_count := {"look_back":0, "speed_up":0, "slow_down":0}
 var country_kit := ""
+## The pacer's own motorbike jacket; worn over (instead of) a national kit while set.
+var jacket := false
 var bib_number := 5
 ## With a national kit the bib is hidden unless this is set; without a kit it is always shown.
 var bib_over_kit := false
@@ -79,6 +83,10 @@ func set_country_kit(country: String) -> bool:
 	_apply_outfit()
 	return true
 
+func set_jacket(on: bool) -> void:
+	jacket = on
+	_apply_outfit()
+
 func set_bib_number(number: int) -> bool:
 	if not ResourceLoader.exists(BIB_PATH % number, "Texture2D"): return false
 	bib_number = number
@@ -88,10 +96,11 @@ func set_bib_number(number: int) -> bool:
 func _apply_outfit() -> void:
 	if jersey == null: return
 	jersey.set_surface_override_material(0, null)
-	if not country_kit.is_empty():
-		var texture := load(RiderVisual.national_kit_path(country_kit, "skinsuit")) as Texture2D
-		if texture != null: jersey.set_surface_override_material(0, _kit_material(texture))
-	var plain := country_kit.is_empty()
+	var texture: Texture2D = null
+	if jacket: texture = load(JACKET_PATH) as Texture2D
+	elif not country_kit.is_empty(): texture = load(RiderVisual.national_kit_path(country_kit, "skinsuit")) as Texture2D
+	if texture != null: jersey.set_surface_override_material(0, _kit_material(texture, .42 if jacket else -1.0))
+	var plain := country_kit.is_empty() and not jacket
 	if piping != null: piping.visible = plain
 	if bib != null:
 		bib.visible = plain or bib_over_kit
@@ -103,9 +112,10 @@ func _apply_outfit() -> void:
 				numbered.albedo_texture = load(BIB_PATH % bib_number)
 				bib.set_surface_override_material(0, numbered)
 
-func _kit_material(texture: Texture2D) -> Material:
+func _kit_material(texture: Texture2D, roughness_override := -1.0) -> Material:
 	var source := jersey.mesh.surface_get_material(0) as StandardMaterial3D
 	var roughness := source.roughness if source != null else .55
+	if roughness_override >= 0.0: roughness = roughness_override
 	var image := texture.get_image()
 	if image != null and image.is_compressed(): image.decompress()
 	if image != null and image.detect_alpha() != Image.ALPHA_NONE:
