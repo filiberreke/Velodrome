@@ -1,0 +1,78 @@
+extends SceneTree
+
+const FIRST := "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa"
+const SECOND := "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb"
+
+class Chooser extends "res://player_startup.gd":
+	var response := {}
+
+	func _download(url: String, _limit: int) -> PackedByteArray:
+		var snapshot := response.duplicate()
+		await get_tree().process_frame
+		if url.begins_with("https://cdn.bsky.app/"):
+			var image := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+			image.fill(Color.BLUE)
+			return image.save_png_to_buffer()
+		return JSON.stringify(snapshot).to_utf8_buffer()
+
+var failed := false
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failed = true
+		push_error(message)
+
+func run() -> void:
+	var sync_client := root.get_node("AccountSync")
+	var storage := preload("res://player_storage.gd")
+	var original := storage.original_root
+	storage.original_root = original.path_join("identity-test-" + Crypto.new().generate_random_bytes(8).hex_encode())
+	DirAccess.make_dir_recursive_absolute(storage.original_root)
+	sync_client.config_path = storage.shared_path("test.cfg")
+	sync_client.local = ConfigFile.new()
+	sync_client.platform_available = false
+	sync_client.local.set_value("account", "did", FIRST)
+	var chooser := Chooser.new()
+	root.add_child(chooser)
+	chooser.response = {"did":FIRST, "handle":"alice.test", "avatar":"https://cdn.bsky.app/fixture"}
+	chooser.online_mode.set_pressed_no_signal(true)
+	chooser._mode_changed()
+	for i in 4: await process_frame
+	check(chooser.account_label.text == "@alice.test", "Public handle without display name or sidecar status")
+	check(chooser.avatar.texture != chooser.fallback_avatar, "Public avatar loaded")
+	sync_client.status.account = {"did":FIRST, "handle":"alice-updated.test"}
+	sync_client.changed.emit()
+	check(chooser.account_label.text == "@alice-updated.test", "Use the handle from a delayed service response")
+	sync_client.status.clear()
+	chooser.response = {"did":FIRST, "displayName":"Alice"}
+	chooser._load_public_profile(FIRST)
+	sync_client.local.set_value("account", "did", SECOND)
+	chooser.response = {"did":SECOND, "displayName":"Bob", "handle":"bob.test", "avatar":"https://cdn.bsky.app/fixture"}
+	sync_client.changed.emit()
+	check(chooser.avatar.texture == chooser.fallback_avatar, "Clear previous avatar immediately")
+	for i in 4: await process_frame
+	check(chooser.account_label.text == "Bob" and chooser.account_handle.text == "@bob.test", "Ignore stale profile response")
+	chooser.free()
+	sync_client.local.clear()
+	check(sync_client.local.load(sync_client.config_path) == OK, "Reload saved identity")
+	chooser = Chooser.new()
+	root.add_child(chooser)
+	chooser.online_mode.set_pressed_no_signal(true)
+	chooser._mode_changed()
+	check(chooser.account_label.text == "Bob" and chooser.avatar.texture != chooser.fallback_avatar, "Show saved identity immediately")
+	for i in 3: await process_frame
+	check(chooser.account_label.text == "Bob", "Keep saved name when lookup fails")
+	chooser.free()
+	for id in [FIRST, SECOND]:
+		var folder := storage.profile_root("atproto", id)
+		DirAccess.remove_absolute(folder.path_join("account-avatar.png"))
+		DirAccess.remove_absolute(folder)
+	DirAccess.remove_absolute(storage.shared_path("players"))
+	DirAccess.remove_absolute(sync_client.config_path)
+	DirAccess.remove_absolute(storage.original_root)
+	storage.original_root = original
+	if not failed: print("PASS ATProto profile identity")
+	quit(1 if failed else 0)

@@ -19,6 +19,9 @@ var avatar: TextureRect
 var fallback_avatar: Texture2D
 var identity_did := ""
 var display_name := ""
+var rider_name := ""
+var profile_loading := false
+var profile_request := 0
 var switching_account := false
 var sign_in: Button
 var continue_button: Button
@@ -149,7 +152,11 @@ func _create_local() -> void:
 
 func _mode_changed() -> void:
 	_show_notice("")
-	if online_mode.button_pressed: sync_client.request_service()
+	if online_mode.button_pressed:
+		var known := identity_did
+		sync_client.request_service()
+		if not known.is_empty() and known == identity_did and not profile_loading:
+			_load_public_profile(known)
 	else: switching_account = false
 	_refresh()
 
@@ -184,15 +191,31 @@ func _refresh() -> void:
 		if browser_pending:
 			_show_notice("" if account is Dictionary else "SYNC_SIGN_IN_FAILED")
 		browser_pending = false
-	var nickname: String = sync_client.account_handle(current)
-	if online and current != identity_did:
+	if current != identity_did:
+		profile_request += 1
 		identity_did = current
 		display_name = ""
+		rider_name = ""
+		profile_loading = false
 		avatar.texture = fallback_avatar
-		if not current.is_empty(): _load_public_profile(current)
+		if not current.is_empty():
+			var cfg := ConfigFile.new()
+			cfg.load(Storage.profile_root("atproto", current).path_join("config/player_appearance.cfg"))
+			rider_name = str(cfg.get_value("avatar", "name", "")).strip_edges()
+			if rider_name == "JIJ": rider_name = ""
+			display_name = str(sync_client.local.get_value("account_display_names", current, ""))
+			var cached := _avatar_path(current)
+			if FileAccess.file_exists(cached):
+				var image := Image.load_from_file(cached)
+				if image != null: avatar.texture = ImageTexture.create_from_image(image)
+			if online: _load_public_profile(current)
+	var nickname: String = sync_client.account_handle(current)
 	account_card.visible = not current.is_empty()
-	account_label.text = display_name if not display_name.is_empty() else (
-		"@" + nickname if not nickname.is_empty() else tr("PLAYER_CONNECTED_ACCOUNT"))
+	var title := display_name
+	if title.is_empty() and not nickname.is_empty(): title = "@" + nickname
+	if title.is_empty(): title = rider_name
+	if title.is_empty(): title = tr("PLAYER_PROFILE_LOADING" if profile_loading else "PLAYER_PROFILE_UNAVAILABLE")
+	account_label.text = title
 	account_handle.text = "@" + nickname if not nickname.is_empty() and not display_name.is_empty() else ""
 	account_handle.visible = not account_handle.text.is_empty()
 	handle.visible = current.is_empty() or switching_account
@@ -244,16 +267,35 @@ func _download(url: String, limit: int) -> PackedByteArray:
 	req.queue_free()
 	return result[3] if result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200 else PackedByteArray()
 
+func _avatar_path(id: String) -> String:
+	return Storage.profile_root("atproto", id).path_join("account-avatar.png")
+
 func _load_public_profile(id: String) -> void:
+	profile_request += 1
+	var request := profile_request
+	profile_loading = true
 	var body := await _download("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + id.uri_encode(), 65536)
 	var profile: Variant = JSON.parse_string(body.get_string_from_utf8()) if not body.is_empty() else null
-	if id != identity_did or not profile is Dictionary or profile.get("did") != id: return
+	if request != profile_request or id != sync_client.did(): return
+	profile_loading = false
+	if not profile is Dictionary or profile.get("did") != id:
+		_refresh()
+		return
 	display_name = str(profile.get("displayName", "")).strip_edges().left(64)
+	var nickname := str(profile.get("handle", "")).strip_edges()
+	if not nickname.is_empty() and nickname != "handle.invalid":
+		sync_client.local.set_value("account_handles", id, nickname)
+	sync_client.local.set_value("account_display_names", id, display_name)
+	sync_client.local.save(sync_client.config_path)
 	_refresh()
 	var url := str(profile.get("avatar", ""))
+	if url.is_empty():
+		avatar.texture = fallback_avatar
+		if FileAccess.file_exists(_avatar_path(id)): DirAccess.remove_absolute(_avatar_path(id))
+		return
 	if not url.begins_with("https://cdn.bsky.app/"): return
 	var bytes := await _download(url, 512 * 1024)
-	if id != identity_did or bytes.is_empty(): return
+	if request != profile_request or id != sync_client.did() or bytes.is_empty(): return
 	var image := Image.new()
 	var signature := bytes.slice(0, 12).hex_encode()
 	var error := ERR_FILE_UNRECOGNIZED
@@ -263,7 +305,12 @@ func _load_public_profile(id: String) -> void:
 		error = image.load_png_from_buffer(bytes)
 	elif signature.begins_with("52494646") and signature.ends_with("57454250"):
 		error = image.load_webp_from_buffer(bytes)
-	if error == OK: avatar.texture = ImageTexture.create_from_image(image)
+	if error != OK: return
+	image.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+	avatar.texture = ImageTexture.create_from_image(image)
+	var path := _avatar_path(id)
+	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) == OK and image.save_png(path + ".tmp.png") == OK:
+		DirAccess.rename_absolute(path + ".tmp.png", path)
 
 func _sign_in() -> void:
 	if sign_in.disabled: return
@@ -316,6 +363,8 @@ func _continue() -> void:
 		_show_notice("PLAYER_CREATE_FAILED")
 		return
 	Storage.active_name = names.get_item_text(names.selected) if kind == "local" else account_label.text
+	if kind == "atproto" and display_name.is_empty() and rider_name.is_empty() and sync_client.account_handle(id).is_empty():
+		Storage.active_name = ""
 	var uploads := get_node("/root/ActivityUploads")
 	uploads.load_player_profile()
 	uploads.set_process(true)
