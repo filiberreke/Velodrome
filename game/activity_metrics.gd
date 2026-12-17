@@ -5,6 +5,25 @@ const POWER_WINDOWS := [5, 30, 60, 120, 480, 1200]
 const POWER_MAX_GAP_S := 2.0
 const TIME_EPSILON := 0.000001
 
+static func trainer_distance_delta(previous: Dictionary, seconds: float) -> float:
+	if seconds <= 0 or seconds > preload("res://trainer_signal.gd").HOLD_SECONDS: return 0.0
+	return float(previous.game_speed_kmh) * seconds / 3.6
+
+## Native FTP/ERG recordings saved speed and timestamps even when distance was overcounted.
+static func restore_trainer_distances(rows: Array) -> bool:
+	if rows.size() < 2: return false
+	for row in rows:
+		if not row is Dictionary or not row.has("power_virtual"): return false
+		for field in ["time_s", "game_speed_kmh"]:
+			var v: Variant = row.get(field)
+			if not (v is float or v is int) or not is_finite(v) or v < 0: return false
+	var distance := 0.0
+	rows[0].distance_m = distance
+	for i in range(1, rows.size()):
+		distance += trainer_distance_delta(rows[i-1], float(rows[i].time_s) - float(rows[i-1].time_s))
+		rows[i].distance_m = distance
+	return true
+
 static func summary(samples: Array) -> Dictionary:
 	var result := {}
 	if samples.is_empty(): return result
