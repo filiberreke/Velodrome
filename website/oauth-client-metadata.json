@@ -15,5 +15,5 @@
   ],
   "token_endpoint_auth_method": "none",
   "dpop_bound_access_tokens": true,
-  "scope": "atproto space:be.wielerpraat.velodrome.temp.space.personal?authority=self&skey=self&collection=be.wielerpraat.velodrome.temp.sync.operation&collection=be.wielerpraat.velodrome.temp.sync.tombstone&collection=be.wielerpraat.velodrome.temp.activity.ride&collection=be.wielerpraat.velodrome.temp.activity.file&action=read_self&action=create&manage=create blob:application/octet-stream"
+  "scope": "atproto space:be.wielerpraat.velodrome.temp.space.personal?authority=self&skey=self&collection=be.wielerpraat.velodrome.temp.sync.operation&collection=be.wielerpraat.velodrome.temp.sync.tombstone&collection=be.wielerpraat.velodrome.temp.activity.ride&collection=be.wielerpraat.velodrome.temp.activity.file&action=read_self&action=create&manage=create blob:application/octet-stream space:be.wielerpraat.media.space.personal?authority=self&skey=self&collection=be.wielerpraat.media.playback.event&action=read_self&action=create&manage=create"
 }
