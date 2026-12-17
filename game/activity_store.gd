@@ -8,6 +8,7 @@ var index: Dictionary = {}
 var ordered: Array[Dictionary] = []
 var index_dirty := true
 
+const Storage := preload("res://player_storage.gd")
 const SyncRide := preload("res://atproto_ride.gd")
 const Metrics := preload("res://activity_metrics.gd")
 const Analysis := preload("res://ride_analysis.gd")
@@ -41,6 +42,7 @@ func load_activity(id: String) -> Dictionary:
 		if not FileAccess.file_exists(filename + suffix): continue
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename + suffix))
 		if data is Dictionary and data.get("version") == 1 and data.get("id") == id:
+			if Storage.local_id == Storage.LEGACY and not str(data.get("sync_owner", "")).is_empty(): return {}
 			if suffix == ".bak" and data.get("status") not in ["uploaded", "unavailable"] and str(data.get("upload_id", "")).is_empty():
 				data.status = "uncertain"
 				data["submitted_at"] = FileAccess.get_modified_time(filename + suffix)
@@ -139,6 +141,38 @@ func set_power_account(account: String, legacy_account: String) -> void:
 	power_account = account
 	legacy_power_account = legacy_account
 	power_records_folder = ""
+
+func migrate_profile_power(account: String, initial_account: String) -> bool:
+	var legacy := PlayerProfile.new()
+	legacy.path = Storage.shared_path("config/rider_profile.cfg")
+	if not FileAccess.file_exists(legacy.path):
+		legacy.path = Storage.shared_path("rider_profile.cfg")
+	var old_state := Storage.shared_path("activities/record-resets.state")
+	var exclusions: Variant = JSON.parse_string(FileAccess.get_file_as_string(old_state)) if FileAccess.file_exists(old_state) else {}
+	var key := POWER_RECORD_RESET + "_" + account.sha256_text()
+	var reset: Dictionary = exclusions.get(key, {}) if exclusions is Dictionary else {}
+	if reset.is_empty() and account == initial_account and exclusions is Dictionary:
+		reset = exclusions.get(POWER_RECORD_RESET, {})
+	var reset_ms := maxi(legacy.power_reset_at(account), roundi(float(reset.get("at", 0)) * 1000))
+	var records := legacy.all_time_power(account)
+	if records.is_empty() and reset_ms == 0: return true
+	if reset_ms > 0:
+		var scoped := record_exclusions()
+		var current: Dictionary = scoped.get(key, {})
+		if roundi(float(current.get("at", 0)) * 1000) < reset_ms:
+			scoped[key] = {"at":float(reset_ms) / 1000.0, "ids":reset.get("ids", {})}
+			if not _write_payload(folder.path_join("record-resets.state"), JSON.stringify(scoped).to_utf8_buffer()):
+				return false
+	var scoped_reset := roundi(float(record_exclusions().get(key, {}).get("at", 0)) * 1000)
+	var profile_reset := power_profile.power_reset_at(account)
+	if scoped_reset > reset_ms or profile_reset > reset_ms: return true
+	var combined := power_profile.all_time_power(account) if profile_reset == reset_ms else {}
+	for duration in records:
+		var effort: Dictionary = records[duration]
+		var current: Dictionary = combined.get(duration, {})
+		if roundi(float(effort.at) * 1000) < reset_ms: continue
+		if current.is_empty() or _power_record_precedes(effort, current): combined[duration] = effort
+	return power_profile.save_all_time_power(account, combined, reset_ms) == OK
 
 func _power_reset_key() -> String:
 	return POWER_RECORD_RESET if power_account.is_empty() else POWER_RECORD_RESET + "_" + power_account.sha256_text()

@@ -97,6 +97,9 @@ async function serve(root: string, rendezvous: string) {
     if (request.url === '/pause') {
       if (typeof data.paused !== 'boolean' || !Number.isSafeInteger(data.revision)) throw new RequestError(400, 'InvalidRequest')
       if (data.revision <= pauseRevision) return { accepted: true }
+      if (!data.paused && data.did !== undefined && (!account || data.did !== account.did || switching)) {
+        throw new RequestError(409, 'SignInAgain')
+      }
       pauseRevision = data.revision
       paused = data.paused
       if (paused) controller?.abort()
@@ -105,7 +108,7 @@ async function serve(root: string, rendezvous: string) {
       return { accepted: true }
     }
     if (request.url === '/signin') {
-      if (paused || switching || account) throw new RequestError(409, 'SignOutFirst')
+      if (switching || account) throw new RequestError(409, 'SignOutFirst')
       if (typeof data.handle !== 'string' || data.handle.length > 253 ||
           !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(data.handle)) throw new RequestError(400, 'InvalidHandle')
       try {

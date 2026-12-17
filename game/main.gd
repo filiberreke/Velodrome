@@ -1066,6 +1066,7 @@ func _final_start_speed_ok() -> bool:
 	return true
 
 func _input(event: InputEvent) -> void:
+	if video_quitting: return
 	var exchange = _madison_input_target()
 	if exchange != null and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A and (not event.pressed or _ride_context() in ["race", "piste"]):
 		exchange.grab_button("joy:%d" % event.device, event.pressed)
@@ -1209,15 +1210,30 @@ func _resume_race() -> void:
 
 func _quit_application() -> void:
 	if video_quitting: return
+	await _shutdown_player("MAIN_GAME_CLOSED")
+	get_tree().quit()
+
+func _logout_player() -> void:
+	if video_quitting: return
+	exit_menu.show_logging_out()
+	var sync_client := get_node("/root/AccountSync")
+	var uploads := get_node("/root/ActivityUploads")
+	sync_client.enter_profile_selection()
+	uploads.set_process(false)
+	await _shutdown_player("EXIT_PLAYER_LOGGED_OUT")
+	while sync_client.polling or uploads.busy or uploads.client.working or strava_client.working:
+		await get_tree().process_frame
+	get_tree().change_scene_to_file.call_deferred("res://player_startup.tscn")
+
+func _shutdown_player(reason: String) -> void:
 	video_quitting = true
 	video.stop()
 	if setup_panel != null and setup_panel.workout_play_page != null: setup_panel.workout_play_page.shutdown()
-	if piste_training != null and piste_training.active: piste_training.finish_session(String(TranslationServer.translate("MAIN_GAME_CLOSED")),false)
+	if piste_training != null and piste_training.active: piste_training.finish_session(tr(reason), false)
 	if setup_panel != null and setup_panel.ftp_page != null: setup_panel.ftp_page.shutdown()
 	trainer_control.close()
 	_save_recording("exit")
 	while video.busy(): await get_tree().process_frame
-	get_tree().quit()
 
 func _cycle_camera(direction: int) -> void:
 	camera_mode = posmod(camera_mode + direction, CAMERA_NAMES.size())

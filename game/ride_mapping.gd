@@ -63,6 +63,7 @@ func action_for(context: String, button: String) -> String:
 	return ""
 
 func save(path: String = PATH) -> Error:
+	if path == PATH: path = preload("res://player_storage.gd").shared_path(PATH.trim_prefix("user://"))
 	var error := validate(profiles)
 	if not error.is_empty(): return ERR_INVALID_DATA
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -75,6 +76,7 @@ func save(path: String = PATH) -> Error:
 	return DirAccess.rename_absolute(path + ".tmp", path)
 
 func load_settings(path: String = PATH, legacy_path: String = "") -> void:
+	if path == PATH: path = preload("res://player_storage.gd").shared_path(PATH.trim_prefix("user://"))
 	profiles = defaults()
 	customized = false
 	status = ""

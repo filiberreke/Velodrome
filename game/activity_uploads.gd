@@ -14,11 +14,28 @@ var settings_path := "user://activity_settings.cfg"
 var elapsed := 0.0
 
 func _ready() -> void:
-	settings.load(settings_path)
-	auto_upload = bool(settings.get_value("strava", "auto_upload", false))
 	client = preload("res://strava_client.gd").new()
 	add_child(client)
 	client.status_changed.connect(func(message: String): status_changed.emit(message))
+	load_player_profile()
+
+func suspend_player_profile() -> void:
+	set_process(false)
+	manual.clear()
+	settings.clear()
+	auto_upload = false
+	store = Store.new()
+	client.tokens.clear()
+	client.upload_path = ""
+	if is_instance_valid(client.pending_dialog): client.pending_dialog.queue_free()
+
+func load_player_profile() -> void:
+	store = Store.new()
+	settings.clear()
+	settings.load(settings_path)
+	auto_upload = bool(settings.get_value("strava", "auto_upload", false))
+	manual.clear()
+	client.load_profile_tokens()
 	migrate_training()
 	migrate_omniums(preload("res://omnium/omnium_store.gd").new().load_state())
 	for entry in store.all():

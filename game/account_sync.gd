@@ -6,6 +6,10 @@ const Ride := preload("res://atproto_ride.gd")
 const Configuration := preload("res://atproto_configuration.gd")
 const OmniumStore := preload("res://omnium/omnium_store.gd")
 const CONFIG := "user://atproto-sync.cfg"
+const Storage := preload("res://player_storage.gd")
+var config_path := Storage.shared_path("atproto-sync.cfg")
+var choosing_profile := false
+var active_profile_did := ""
 const Paths := preload("res://config_paths.gd")
 var status: Dictionary = {}
 var uploads
@@ -30,7 +34,7 @@ var ride_consent_revision := 0
 
 func _ready() -> void:
 	uploads = get_node("/root/ActivityUploads")
-	local.load(CONFIG)
+	local.load(config_path)
 	uploads.changed.connect(func(_id: String): auto_scan_needed = true)
 	_set_initial_ride_account(did())
 	platform_available = FileAccess.file_exists(_entry()) and FileAccess.file_exists(_node())
@@ -53,12 +57,14 @@ func _node() -> String:
 	return _layout().path_join("node.exe" if OS.get_name() == "Windows" else "node")
 
 func did() -> String:
+	if Storage.selection == "local": return ""
+	if not active_profile_did.is_empty(): return active_profile_did
 	return str(local.get_value("account", "did", ""))
 
 func _select_activity_account() -> void:
 	if uploads == null: return
 	var id := did()
-	var scoped := "" if id.is_empty() else "user://atproto-imports".path_join(id.sha256_text())
+	var scoped := "" if id.is_empty() else Storage.shared_path("atproto-imports").path_join(id.sha256_text())
 	if uploads.store.synced_folder != scoped:
 		uploads.store.synced_folder = scoped
 		seen_imports.clear()
@@ -69,13 +75,57 @@ func _select_activity_account() -> void:
 		uploads.store.prepare_power_records()
 		uploads.changed.emit("")
 
+func enter_profile_selection() -> void:
+	active_profile_did = ""
+	choosing_profile = true
+	wanted = false
+	set_gameplay(true)
+
+func enter_player_profile() -> void:
+	choosing_profile = false
+	active_profile_did = did() if Storage.selection == "atproto" else ""
+	if Storage.selection == "local":
+		wanted = false
+		_clear_child()
+		status.clear()
+	_select_activity_account()
+
+func initialize_online_profile(account: String) -> bool:
+	var marker := "user://atproto-profile.initialized"
+	if not FileAccess.file_exists(marker):
+		var snapshots: Dictionary = local.get_value("configuration_snapshot", account, {})
+		for field in snapshots:
+			var saved: Dictionary = snapshots[field]
+			if saved.get("value") is Dictionary and not Configuration.apply(field, saved.value): return false
+		if not _mark_profile_migration(marker, account): return false
+	var power_marker := "user://atproto-power.initialized"
+	if FileAccess.file_exists(power_marker): return true
+	return uploads.store.migrate_profile_power(account, str(local.get_value("ride_sync", "initial_account", ""))) \
+		and _mark_profile_migration(power_marker, account)
+
+func _mark_profile_migration(marker: String, account: String) -> bool:
+	var file := FileAccess.open(marker + ".tmp", FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(account)
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	return error == OK and DirAccess.rename_absolute(marker + ".tmp", marker) == OK
+
+func clear_startup_account() -> void:
+	if not choosing_profile: return
+	local.set_value("account", "did", "")
+	local.save(config_path)
+	status["account"] = null
+
 func request_service() -> void:
+	if Storage.selection == "local": return
 	wanted = platform_available
 	wait_until = 0
 	changed.emit()
 
 func set_gameplay(active: bool) -> void:
-	if active == gameplay: return
+	if active == gameplay or (choosing_profile and not active): return
 	gameplay = active
 	wait_until = 0
 	if port != 0:
@@ -85,9 +135,11 @@ func set_gameplay(active: bool) -> void:
 func _send_pause(active: bool) -> void:
 	pause_revision += 1
 	var revision := pause_revision
+	var payload := {"paused": active, "revision": revision}
+	if not active and not active_profile_did.is_empty(): payload.did = active_profile_did
 	for attempt in range(3):
-		var result := await _request("/pause", {"paused": active, "revision": revision})
-		if result.get("accepted", false) or revision != pause_revision or port == 0: break
+		var result := await _request("/pause", payload)
+		if result.get("accepted", false) or result.get("error") == "SignInAgain" or revision != pause_revision or port == 0: break
 		await get_tree().create_timer(0.1).timeout
 	wait_until = 0
 
@@ -99,7 +151,7 @@ func _process(_delta: float) -> void:
 		wait_until = now + 5000
 		status.error = "ServiceUnavailable"
 		changed.emit()
-	if child.is_empty() and not gameplay and now >= wait_until:
+	if child.is_empty() and (choosing_profile or not gameplay) and now >= wait_until:
 		_start()
 	if child.is_empty(): return
 	if port == 0:
@@ -113,13 +165,13 @@ func _process(_delta: float) -> void:
 			wait_until = now + 5000
 			status.error = "ServiceUnavailable"
 			changed.emit()
-	if port != 0 and not gameplay and not polling and now >= wait_until:
+	if port != 0 and (choosing_profile or not gameplay) and not polling and now >= wait_until:
 		_poll()
 
 func _start() -> void:
 	var crypto := Crypto.new()
 	token = crypto.generate_random_bytes(32).hex_encode()
-	var root := ProjectSettings.globalize_path("user://atproto-sync")
+	var root := Storage.shared_path("atproto-sync")
 	DirAccess.make_dir_recursive_absolute(root)
 	ready_file = root.path_join(crypto.generate_random_bytes(16).hex_encode() + ".port")
 	child = OS.execute_with_pipe(_node(), [_entry(), "--serve", root, ready_file], false)
@@ -189,7 +241,7 @@ func queue_change(fields: Dictionary) -> bool:
 	var row := fields.duplicate()
 	if not row.has("id"): row.id = _operation_id()
 	local.set_value("outbox", key, pending + [row])
-	if local.save(CONFIG) != OK:
+	if local.save(config_path) != OK:
 		local.set_value("outbox", key, pending)
 		return false
 	wait_until = 0
@@ -203,7 +255,7 @@ func enable_configuration() -> void:
 	local.set_value("configuration_enabled",did(),true)
 	if status.get("language") == null and TranslationServer.get_locale() in ["en","nl"]:
 		queue_change({"locale":TranslationServer.get_locale()})
-	local.save(CONFIG)
+	local.save(config_path)
 	wait_until = 0
 	changed.emit()
 
@@ -219,6 +271,7 @@ func configuration_conflict() -> Dictionary:
 
 func _sync_configuration(account: String, pending: Array) -> void:
 	if not configuration_enabled() or status.get("paused",true): return
+	if Storage.selection == "atproto" and (not status.get("spaceReady", false) or status.get("syncing", false)): return
 	var snapshot := Configuration.snapshot()
 	var known: Dictionary = local.get_value("configuration_snapshot",account,{})
 	var remote: Dictionary = status.get("configuration",{})
@@ -233,6 +286,12 @@ func _sync_configuration(account: String, pending: Array) -> void:
 		if failed is Dictionary and JSON.stringify(failed) == JSON.stringify(candidate): continue
 		var published: Dictionary = remote.get(field,{})
 		var previous: Dictionary = known.get(field,{})
+		if Storage.selection == "atproto" and previous.is_empty() and published.get("value") is Dictionary:
+			if not Configuration.apply(field, published.value): continue
+			known[field] = {"value":published.value, "basis":published.get("basis", [])}
+			configuration_applied.emit(field)
+			updated = true
+			continue
 		if previous.is_empty() or JSON.stringify(candidate) != JSON.stringify(previous.value):
 			var base: Array = [] if previous.is_empty() else previous.get("basis",[])
 			if published.get("conflict") is Dictionary:
@@ -254,7 +313,7 @@ func _sync_configuration(account: String, pending: Array) -> void:
 			if different: configuration_applied.emit(field)
 	if updated:
 		local.set_value("configuration_snapshot",account,known)
-		local.save(CONFIG)
+		local.save(config_path)
 
 func _sync_power_configuration(remote: Dictionary, pending: Array) -> void:
 	var store = uploads.store
@@ -276,7 +335,7 @@ func _sync_power_configuration(remote: Dictionary, pending: Array) -> void:
 func _set_initial_ride_account(account: String) -> void:
 	if account.is_empty() or local.has_section_key("ride_sync", "initial_account"): return
 	local.set_value("ride_sync", "initial_account", account)
-	local.save(CONFIG)
+	local.save(config_path)
 
 func ride_consent() -> Dictionary:
 	var account: Variant = status.get("account")
@@ -287,7 +346,7 @@ func _remember_completion_policy(account: String, consent: Dictionary) -> void:
 	var token := str(consent.get("token", "")) if consent.get("mode") == "new" else ""
 	if local.get_value("ride_completion_policy", account, "") == token: return
 	local.set_value("ride_completion_policy", account, token)
-	local.save(CONFIG)
+	local.save(config_path)
 
 func ride_completion_proof() -> String:
 	if did().is_empty() or ride_consent_changing == did(): return ""
@@ -351,7 +410,7 @@ func _remember_ride_failure(key: String, failed: bool) -> void:
 	if failed: failures.append(key)
 	else: failures.erase(key)
 	local.set_value("ride_failures", did(), failures)
-	local.save(CONFIG)
+	local.save(config_path)
 	changed.emit()
 
 func _queue_next_automatic_ride() -> void:
@@ -400,7 +459,7 @@ func queue_ride(id: String, automatic: bool = false) -> bool:
 			row.automatic = false
 			local.set_value("outbox", did(), pending)
 			wait_until = 0
-			return local.save(CONFIG) == OK
+			return local.save(config_path) == OK
 		return true
 	var submitted: Dictionary = local.get_value("submitted_rides", did(), {})
 	if submitted.has(id):
@@ -447,12 +506,12 @@ func queue_ride(id: String, automatic: bool = false) -> bool:
 	return queued
 
 func _stage(request: String) -> String:
-	var directory := "user://atproto-sync/staging".path_join(did().sha256_text()).path_join(request)
+	var directory := Storage.shared_path("atproto-sync/staging").path_join(did().sha256_text()).path_join(request)
 	DirAccess.make_dir_recursive_absolute(directory)
 	return directory
 
 func _received() -> String:
-	return "user://atproto-sync/received".path_join(did().sha256_text())
+	return Storage.shared_path("atproto-sync/received").path_join(did().sha256_text())
 
 func follow_omnium(tournament: Dictionary) -> bool:
 	if did().is_empty() or not tournament.get("attempt",{}).is_empty(): return false
@@ -474,7 +533,7 @@ func _queue_omnium(tournament: Dictionary, followed: Dictionary, manual: bool = 
 	if not queue_change({"id":request,"omnium":true,"manual":manual}): return false
 	followed[id] = digest
 	local.set_value("omniums",did(),followed)
-	return local.save(CONFIG) == OK
+	return local.save(config_path) == OK
 
 func synced_omniums() -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
@@ -508,8 +567,8 @@ func _finish_outbox(payload: Dictionary, account: String) -> void:
 		submitted[str(payload.localId)] = {"omnium":payload.get("omniumId",""),"attempt":payload.get("attemptId","")}
 		local.set_value("submitted_rides",account,submitted)
 	_remove_pending(payload.id, account)
-	if local.save(CONFIG) != OK: return
-	_clear_stage("user://atproto-sync/staging".path_join(account.sha256_text()).path_join(str(payload.id)))
+	if local.save(config_path) != OK: return
+	_clear_stage(Storage.shared_path("atproto-sync/staging").path_join(account.sha256_text()).path_join(str(payload.id)))
 
 func _clear_stage(directory: String) -> void:
 	for name in ["track.fit","track.samples","ride.json","omnium.json"]:
@@ -557,9 +616,17 @@ func _poll() -> void:
 	wait_until = Time.get_ticks_msec() + 2000
 	var consent_revision := ride_consent_revision
 	var snapshot := await _request("/status")
+	if Storage.selection == "local":
+		polling = false
+		return
 	if snapshot.has("paused"):
 		var account: Variant = snapshot.get("account")
 		var current := str(account.did) if account is Dictionary else ""
+		if not active_profile_did.is_empty() and current != active_profile_did:
+			status = {"paused": true, "error": "SignInAgain"}
+			changed.emit()
+			polling = false
+			return
 		if consent_revision != ride_consent_revision and current == did():
 			snapshot.rideConsent = ride_consent()
 		if status.get("rideConsent") != snapshot.get("rideConsent"): auto_scan_needed = true
@@ -567,9 +634,9 @@ func _poll() -> void:
 		if current != did():
 			local.set_value("account", "did", current)
 			_set_initial_ride_account(current)
-			local.save(CONFIG)
-			_select_activity_account()
-		if not gameplay and not current.is_empty():
+			local.save(config_path)
+			if not choosing_profile: _select_activity_account()
+		if not choosing_profile and not gameplay and not current.is_empty():
 			_set_initial_ride_account(current)
 			if ride_consent_changing.is_empty(): _remember_completion_policy(current, ride_consent())
 			var pending: Array = local.get_value("outbox", current, [])
@@ -601,7 +668,7 @@ func _poll() -> void:
 					rejected.append(payload)
 					local.set_value("rejected",current,rejected)
 					_remove_pending(payload.id, current)
-					local.save(CONFIG)
+					local.save(config_path)
 			else:
 				_apply_language(str(status.get("language", "")))
 			var activity := str(status.get("activity", ""))
