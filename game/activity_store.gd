@@ -46,6 +46,10 @@ func load_activity(id: String) -> Dictionary:
 			if suffix == ".bak" and data.get("status") not in ["uploaded", "unavailable"] and str(data.get("upload_id", "")).is_empty():
 				data.status = "uncertain"
 				data["submitted_at"] = FileAccess.get_modified_time(filename + suffix)
+			if data.get("trainer_distance_version", 0) == 0 and data.get("kind") in ["erg_workout", "ftp_test"]:
+				var rows := _native_samples(id)
+				if Metrics.restore_trainer_distances(rows):
+					data.distance_m = rows[-1].distance_m
 			return data
 	return {}
 
@@ -125,10 +129,19 @@ func save_samples(id: String, samples: Array) -> bool:
 	if written and FileAccess.file_exists(path(id, "analysis")): DirAccess.remove_absolute(path(id, "analysis"))
 	return written
 
-func samples_for(id: String) -> Array:
-	if FileAccess.file_exists(path(id, "samples")):
-		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path(id, "samples")))
+func _native_samples(id: String) -> Array:
+	var filename := path(id, "samples")
+	if FileAccess.file_exists(filename):
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename))
 		if data is Array: return data
+	return []
+
+func samples_for(id: String) -> Array:
+	var rows := _native_samples(id)
+	if not rows.is_empty():
+		if id.begins_with("erg_") or id.begins_with("ftp_"):
+			Metrics.restore_trainer_distances(rows)
+		return rows
 	return Metrics.fit_samples(path(id, "fit"))
 
 func best_power_for(entry: Dictionary) -> Dictionary:
@@ -302,6 +315,8 @@ func analysis_for(entry: Dictionary, samples: Variant = null, with_curve: bool =
 	if filename.is_empty(): return {}
 	var signature := [Analysis.VERSION, Analysis.references(entry), entry.get("power_source"),
 		entry.get("demo", false), entry.get("duration_s"), entry.get("best_power_w", {})]
+	if entry.get("kind") in ["erg_workout", "ftp_test"]:
+		signature.append("trainer_distance_v1")
 	for extension in ["samples", "fit"]:
 		var source := path(id, extension)
 		if FileAccess.file_exists(source):

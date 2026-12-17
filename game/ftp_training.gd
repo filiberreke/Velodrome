@@ -77,13 +77,12 @@ func _record_activity(at: float, power: float) -> void:
 	var speed := maxf(0.0,last_speed_kmh)
 	if not activity_samples.is_empty():
 		var dt: float = elapsed-float(activity_samples[-1].time_s)
-		if dt > 0.0 and dt <= TrainerSignal.HOLD_SECONDS:
-			activity_distance += dt*speed/3.6
-	if not activity_samples.is_empty() and elapsed-float(activity_samples[-1].time_s) < 1.0: return
+		if dt < 1.0: return
+		activity_distance += preload("res://activity_metrics.gd").trainer_distance_delta(activity_samples[-1], dt)
 	activity_samples.append({"time_s":elapsed,"distance_m":activity_distance,"game_speed_kmh":speed,"power_w":power,"power_virtual":activity_virtual,"cadence_rpm":cadence_rpm,"heart_rate_bpm":heart_rate_bpm if heart_rate_bpm > 0 else null})
 func _complete_activity() -> void:
 	if not selected_activity.is_empty() or activity_samples.size() < 2: return
-	selected_activity = {"version":1,"started_local":activity_started_local,"id":"ftp_%d" % activity_started_unix + "_%08x" % randi(),"kind":"ftp_test","demo":false,"training_title_key":"FTP_20_MINUTE_FTP" if twenty_mode else "MENU_FTP_RAMP_TEST_2","title":String(TranslationServer.translate("FTP_20_MINUTE_FTP")) if twenty_mode else String(TranslationServer.translate("MENU_FTP_RAMP_TEST_2")),"reason":test.reason,"started_unix":activity_started_unix,"duration_s":float(activity_samples[-1].time_s),"distance_m":activity_distance,"samples":activity_samples.duplicate(true),"ftp_w":test.ftp(),"ftp_reference_w":player_profile.ftp()}
+	selected_activity = {"version":1,"started_local":activity_started_local,"id":"ftp_%d" % activity_started_unix + "_%08x" % randi(),"kind":"ftp_test", "trainer_distance_version":1,"demo":false,"training_title_key":"FTP_20_MINUTE_FTP" if twenty_mode else "MENU_FTP_RAMP_TEST_2","title":String(TranslationServer.translate("FTP_20_MINUTE_FTP")) if twenty_mode else String(TranslationServer.translate("MENU_FTP_RAMP_TEST_2")),"reason":test.reason,"started_unix":activity_started_unix,"duration_s":float(activity_samples[-1].time_s),"distance_m":activity_distance,"samples":activity_samples.duplicate(true),"ftp_w":test.ftp(),"ftp_reference_w":player_profile.ftp()}
 	selected_activity.merge(activity_venue)
 	selected_activity["analysis_references"] = activity_analysis_references
 	selected_activity["power_source"] = activity_power_source()
