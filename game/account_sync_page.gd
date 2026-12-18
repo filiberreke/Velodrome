@@ -4,6 +4,7 @@ const Style := preload("res://menu_theme.gd")
 var handle: LineEdit
 var sign_in: Button
 var sign_out: Button
+var reauthorize: Button
 var auto: CheckButton
 var ride_choices: Button
 var ride_dialog: ConfirmationDialog
@@ -46,6 +47,7 @@ func _ready() -> void:
 	sign_in_row.add_child(handle)
 	sign_in = _button(sign_in_row, "SYNC_SIGN_IN", _sign_in)
 	sign_out = _button(sign_in_row, "SYNC_SIGN_OUT", func(): sync_client.action("/signout"))
+	reauthorize = _button(sign_in_row, "SYNC_REAUTHORIZE", func(): sync_client.reauthorize())
 	var sync_row := HBoxContainer.new()
 	sync_row.add_theme_constant_override("separation", 14)
 	add_child(sync_row)
@@ -136,7 +138,9 @@ func refresh() -> void:
 	sign_out.visible = connected and not startup_managed
 	handle.editable = transport and not connected and not browser_pending
 	sign_in.disabled = not handle.editable
-	sign_out.disabled = not transport or not connected
+	sign_out.disabled = not transport or not connected or sync_client.reauthorizing()
+	reauthorize.visible = not sync_client.did().is_empty()
+	reauthorize.disabled = not transport or sync_client.reauthorizing()
 	if connected and not sign_out.disabled and focused in [handle, sign_in]:
 		sign_out.grab_focus()
 	elif handle.editable and focused == sign_out:
@@ -175,7 +179,7 @@ func refresh() -> void:
 		space_label.text = "SYNC_SERVICE_MISSING"
 	elif sync_client.gameplay:
 		space_label.text = "SYNC_PAUSED"
-	elif browser_pending:
+	elif browser_pending or sync_client.reauthorizing():
 		space_label.text = "SYNC_BROWSER_PENDING"
 	else:
 		space_label.text = "SYNC_SPACE_READY" if state.get("spaceReady", false) else "SYNC_SPACE_WAITING"
@@ -191,7 +195,10 @@ func refresh() -> void:
 		messages.append(tr("SYNC_LANGUAGE_LOCAL"))
 	if state.get("syncing", false): messages.append(tr("SYNC_WORKING"))
 	if not sync_client.activity_error.is_empty(): messages.append(tr("SYNC_CONFIGURATION_REJECTED"))
-	if not error.is_empty(): messages.append(tr(_error_text(error)))
+	if not error.is_empty() and not sync_client.reauthorizing(): messages.append(tr(_error_text(error)))
+	if not sync_client.reauth_error.is_empty(): messages.append(tr(_error_text(sync_client.reauth_error)))
+	if state.get("mediaError") == "MissingPermission" and error != "MissingPermission" and not sync_client.reauthorizing():
+		messages.append(tr("RADIO_SYNC_PERMISSION"))
 	detail.text = "\n".join(messages)
 
 func _show_ride_consent() -> void:

@@ -65,7 +65,7 @@ export const hasMediaPermissions = (scope: string,did: string) => mediaScopes.le
 export class Auth {
   private oauth: NodeOAuthClient
   private state = new Map<string, {value: NodeSavedState, until: number}>()
-  private expected?: {handle: string, did: string}
+  private expected?: {handle: string, did: string, reauthorizing: boolean}
   private completing = false
   private starting = false
   private port = 0
@@ -101,44 +101,69 @@ export class Auth {
     if (this.state.delete(state)) await rm(path.join(callbackDirectory(), state), { force: true })
   }
 
-  async signIn(handle: string, port: number): Promise<string> {
-    if (this.starting || this.completing || this.store.account()) throw new Error('SignOutFirst')
+  get authorizationBusy() { return this.starting || this.completing }
+  get reauthorizing() {
+    return !!this.expected?.reauthorizing && (this.authorizationBusy ||
+      [...this.state.values()].some(entry => entry.until > Date.now()))
+  }
+
+  async cancelAuthorization() {
+    if (this.authorizationBusy) throw new Error('SyncBusy')
+    this.expected = undefined
+    for (const state of this.state.keys()) await this.drop(state)
+  }
+
+  private async registerCallback() {
+    if (process.platform === 'win32') {
+      const reg = path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32/reg.exe')
+      const root = 'HKCU\\Software\\Classes\\' + nativeScheme
+      const entry = path.resolve(process.argv[1])
+      await exec(reg, ['add', root, '/v', 'URL Protocol', '/d', '', '/f'], { windowsHide: true })
+      await exec(reg, ['add', root + '\\shell\\open\\command', '/ve', '/d',
+        '"' + process.execPath + '" "' + entry + '" --callback "%1"', '/f'], { windowsHide: true })
+    }
+    if (process.platform === 'darwin') {
+      const executable = path.resolve(import.meta.dirname, '../native/Velodrome OAuth.app/Contents/MacOS/VelodromeOAuth')
+      await exec(executable, ['--register'])
+    }
+  }
+
+  async signIn(handle: string, port: number, reauthorizeDid?: string): Promise<string> {
+    const current = this.store.account()
+    if (this.authorizationBusy || (current && current.did !== reauthorizeDid)) throw new Error('SignOutFirst')
+    if (reauthorizeDid && !this.store.knownAccount(reauthorizeDid)) throw new Error('WrongAccount')
     this.starting = true
     try {
-      if (process.platform === 'win32') {
-        const reg = path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32/reg.exe')
-        const root = 'HKCU\\Software\\Classes\\' + nativeScheme
-        const entry = path.resolve(process.argv[1])
-        await exec(reg, ['add', root, '/v', 'URL Protocol', '/d', '', '/f'], { windowsHide: true })
-        await exec(reg, ['add', root + '\\shell\\open\\command', '/ve', '/d',
-          '"' + process.execPath + '" "' + entry + '" --callback "%1"', '/f'], { windowsHide: true })
-      }
-      if (process.platform === 'darwin') {
-        const executable = path.resolve(import.meta.dirname, '../native/Velodrome OAuth.app/Contents/MacOS/VelodromeOAuth')
-        await exec(executable, ['--register'])
-      }
+      await this.registerCallback()
       for (const state of this.state.keys()) await this.drop(state)
       this.port = port
-      const { identityInfo, metadata: server } = await this.oauth.oauthResolver.resolve(handle, {
+      const identity = reauthorizeDid ?? handle
+      const { identityInfo, metadata: server } = await this.oauth.oauthResolver.resolve(identity, {
         signal: AbortSignal.timeout(15_000),
       })
       if (!identityInfo || !server.pushed_authorization_request_endpoint) throw new Error('ProviderUnsupported')
-      this.expected = { handle: identityInfo.handle, did: identityInfo.did }
+      if (reauthorizeDid && identityInfo.did !== reauthorizeDid) throw new Error('WrongAccount')
+      this.expected = { handle: identityInfo.handle, did: identityInfo.did, reauthorizing: !!reauthorizeDid }
       let url: URL
       try {
-        url = await this.oauth.authorize(handle, { signal: AbortSignal.timeout(15_000) })
+        url = await this.oauth.authorize(identity, { signal: AbortSignal.timeout(15_000), ...(reauthorizeDid ? {prompt: 'consent', scope: metadata.scope} : {}) })
       } catch (error) {
         // A provider with an old hosted metadata document may reject the additional
         // media scope. Retain the original login, never silently write public data.
+        if (reauthorizeDid) throw error
         if (!/invalid_scope|scope_not_allowed|unsupported_scope/i.test(String(error) + ' ' + String((error as {error?:string})?.error))) throw error
         url = await this.oauth.authorize(handle, { scope: trainingScopes.join(' '), signal: AbortSignal.timeout(15_000) })
       }
       if (url.protocol !== 'https:' || !url.searchParams.has('request_uri')) throw new Error('ProviderUnsupported')
       return url.toString()
+    } catch (error) {
+      this.expected = undefined
+      for (const state of this.state.keys()) await this.drop(state).catch(() => {})
+      throw error
     } finally { this.starting = false }
   }
 
-  async callback(raw: string): Promise<boolean> {
+  async callback(raw: string): Promise<false | {mediaAuthorized: boolean}> {
     const url = new URL(raw)
     const state = url.searchParams.get('state')
     const expected = this.expected
@@ -152,9 +177,9 @@ export class Auth {
         await session.signOut().catch(() => this.vault.del(session.did))
         throw new Error('WrongAccount')
       }
-      await this.requireScope(session)
+      const scope = await this.requireScope(session)
       this.store.activate(session.did, expected.handle)
-      return true
+      return {mediaAuthorized: hasMediaPermissions(scope,session.did)}
     } finally {
       this.expected = undefined
       this.completing = false

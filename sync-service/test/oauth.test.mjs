@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node'
-import { forwardCallback, hasSyncPermissions } from '../dist/auth.js'
+import { Auth, forwardCallback, hasSyncPermissions, hasMediaPermissions } from '../dist/auth.js'
+import { Store } from '../dist/store.js'
 import { localServer } from '../dist/ipc.js'
 
 const clientMetadata = JSON.parse(await readFile(new URL('../oauth-client-metadata.json', import.meta.url), 'utf8'))
@@ -68,11 +69,12 @@ test('official OAuth SDK uses native public metadata, PKCE S256, PAR and bound D
     return client
   }
   const client = oauth()
-  const authorization = await client.authorize('velodrome.test.invalid')
+  const authorization = await client.authorize('velodrome.test.invalid', {prompt:'consent',scope:clientMetadata.scope})
   assert.deepEqual([...authorization.searchParams.keys()].sort(), ['client_id','request_uri'])
   assert.equal(par.get('redirect_uri'), 'be.wielerpraat.velodrome:/callback')
   assert.equal(par.get('code_challenge_method'), 'S256')
   assert.equal(par.get('scope'), clientMetadata.scope)
+  assert.equal(par.get('prompt'), 'consent')
   const callback = new URLSearchParams({iss: service, state: par.get('state'), code: 'synthetic-code'})
   assert.equal((await client.callback(callback)).session.did, did)
   await assert.rejects(client.callback(callback), /Unknown authorization session/)
@@ -124,4 +126,79 @@ test('native callback forwards to the waiting sidecar and reports a rejected or 
   await rm(path.join(directory, state))
   await assert.rejects(forwardCallback(raw, directory), /CallbackExpired/)
   await assert.rejects(forwardCallback(service + '/invalid', directory), /CallbackInvalid/)
+})
+
+test('same-account renewal forces full consent and preserves the account on refusal, cancellation or a wrong DID', async t => {
+  const store = new Store(':memory:')
+  t.after(() => store.db.close())
+  const other = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'
+  store.activate(did, 'velodrome.test.invalid')
+  store.auto(did, false)
+  store.setRideConsent(did, 'manual')
+  const saved = new Map([[did, {old: true}]])
+  const auth = new Auth(store, asStore(saved))
+  // Exercise the real renewal state machine without registering OS callback handlers
+  // or using real credentials/network.
+  auth.registerCallback = async () => {}
+  auth.drop = async key => {auth.state.delete(key)}
+  let prompted, resultDid = did, grant = clientMetadata.scope, denied = false
+  let state = 0
+  auth.oauth = {
+    oauthResolver: {resolve: async input => {
+      assert.equal(input, did)
+      return {identityInfo:{did,handle:'velodrome.test.invalid'}, metadata:provider}
+    }},
+    authorize: async (input, options) => {
+      assert.equal(input, did)
+      prompted = options
+      const key = 'synthetic-state-for-renewal-' + (++state)
+      auth.state.set(key, {value:{},until:Date.now()+10000})
+      return new URL(service + '/authorize?request_uri=synthetic-' + state)
+    },
+    callback: async params => {
+      auth.state.delete(params.get('state'))
+      if (denied) throw Error('ConsentDenied')
+      return {session:{did:resultDid,getTokenInfo:async()=>({scope:grant}),signOut:async()=>{}}}
+    }
+  }
+  const callback = () => 'be.wielerpraat.velodrome:/callback?' + new URLSearchParams({
+    iss:service,state:[...auth.state.keys()][0],code:'synthetic'})
+  await assert.rejects(auth.signIn('velodrome.test.invalid',1234),/SignOutFirst/)
+  await assert.rejects(auth.signIn('',1234,other),/SignOutFirst/)
+  await auth.signIn('',1234,did)
+  assert.equal(prompted.prompt,'consent')
+  assert.equal(prompted.scope,clientMetadata.scope)
+  assert.equal(auth.reauthorizing,true)
+  const stale = callback()
+  await auth.cancelAuthorization()
+  assert.equal(await auth.callback(stale),false)
+  assert.equal(auth.reauthorizing,false)
+  assert.equal(store.account().did,did)
+  assert.deepEqual(saved.get(did),{old:true})
+  await auth.signIn('',1234,did)
+  denied=true
+  await assert.rejects(auth.callback(callback()),/ConsentDenied/)
+  assert.equal(auth.reauthorizing,false)
+  assert.equal(store.account().did,did)
+  denied=false
+  await auth.signIn('',1234,did)
+  resultDid=other
+  await assert.rejects(auth.callback(callback()),/WrongAccount/)
+  assert.equal(store.account().did,did)
+  resultDid=did
+  await auth.signIn('',1234,did)
+  grant=issuedScope
+  assert.deepEqual(await auth.callback(callback()),{mediaAuthorized:false})
+  await auth.signIn('',1234,did)
+  grant=clientMetadata.scope
+  assert.deepEqual(await auth.callback(callback()),{mediaAuthorized:true})
+  assert.equal(hasMediaPermissions(grant,did),true)
+  assert.equal(store.account().did,did)
+  assert.equal(store.account().auto,0)
+  assert.deepEqual(store.rideConsent(did),{mode:'manual'})
+  // Recover the same known player after an earlier sign-out without clearing data.
+  store.set('active','')
+  await auth.signIn('',1234,did)
+  assert.deepEqual(await auth.callback(callback()),{mediaAuthorized:true})
+  assert.equal(store.account().did,did)
 })

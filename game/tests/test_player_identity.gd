@@ -39,6 +39,15 @@ func run() -> void:
 	chooser.response = {"did":FIRST, "handle":"alice.test", "avatar":"https://cdn.bsky.app/fixture"}
 	root.add_child(chooser)
 	check(chooser.online_mode.button_pressed, "Offer the connected account on upgrade")
+	check(chooser.reauthorize.visible, "Remembered account offers explicit OAuth renewal")
+	sync_client.port = 1
+	chooser._refresh()
+	check(not chooser.reauthorize.disabled, "Renewal available from profile selection even while sync is paused")
+	sync_client.status["reauthorizing"] = true
+	chooser._refresh()
+	check(chooser.reauthorize.disabled and chooser.continue_button.disabled, "Wait for browser consent without changing player")
+	sync_client.status.erase("reauthorizing")
+	sync_client.port = 0
 	for i in 4: await process_frame
 	check(chooser.account_label.text == "@alice.test", "Public handle without display name or sidecar status")
 	check(chooser.avatar.texture != chooser.fallback_avatar, "Public avatar loaded")
@@ -75,6 +84,7 @@ func run() -> void:
 	chooser = Chooser.new()
 	root.add_child(chooser)
 	check(chooser.local_mode.button_pressed and chooser.names.get_selected_metadata() == player, "Recover last local player after sign-out")
+	check(not chooser.reauthorize.visible, "No renewal control when no ATProto account is remembered")
 	chooser.free()
 	DirAccess.remove_absolute(storage.shared_path(storage.REGISTRY))
 	for id in [FIRST, SECOND]:

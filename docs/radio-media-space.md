@@ -17,7 +17,7 @@ WielerPraat's own OAuth client should request **only** the scopes it needs. Medi
 atproto space:be.wielerpraat.media.space.personal?authority=self&skey=self&collection=be.wielerpraat.media.playback.event&action=read_self&action=create&manage=create
 ```
 
-Include the scope in the respective application's public OAuth metadata and authorization request. Vélodrome includes it alongside the existing training scopes. Previously granted training-only sessions continue working; sign in again to authorise media once the metadata is published. A private Space is not end-to-end encryption: the PDS and authorised applications can access these records. Never expose them through a public feed or public record, log sensitive URLs or send arbitrary users' DIDs to the interface.
+Include the scope in the respective application's public OAuth metadata and authorization request. Vélodrome includes it alongside the existing training scopes. Previously granted training-only sessions continue working; use **ATProto opnieuw machtigen / Renew ATProto permissions** in Account & sync or the player selection screen to authorise media once the metadata is published. This requests browser consent for the same DID and retains local pending changes. A private Space is not end-to-end encryption: the PDS and authorised applications can access these records. Never expose them through a public feed or public record, log sensitive URLs or send arbitrary users' DIDs to the interface.
 
 ## Episode identity
 
@@ -83,7 +83,7 @@ Vélodrome uses the existing OAuth session and official Space SDK (`sync-service
 
 Before the first cross-app test:
 
-1. Publish Vélodrome's updated native-client metadata and sign in again with an account on a PDS supporting private Spaces.
+1. Publish Vélodrome's updated native-client metadata and use **Renew ATProto permissions** (or sign in with a new account) on a PDS supporting private Spaces.
 2. Implement the shared Media Space and media identity in the WielerPraat web player and grant its own media scope.
 3. Listen to an episode on Vélodrome, pause, let sync finish and confirm that WielerPraat resumes there. Seek backward on the website, then confirm Vélodrome resumes at that position (rather than the highest previously played position).
 4. Finish the episode, check the listened status in both; replay and check the reset. Test favourite/feed removals and preferences both ways, offline replay/retry, and separate accounts.

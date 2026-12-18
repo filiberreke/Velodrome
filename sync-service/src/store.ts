@@ -106,8 +106,11 @@ export class Store {
   set(key: string, value: string): void {
     this.db.prepare('INSERT OR REPLACE INTO local VALUES (?, ?)').run(key, value)
   }
+  knownAccount(did: string): Account | undefined {
+    return this.db.prepare('SELECT * FROM accounts WHERE did = ?').get(did) as Account | undefined
+  }
   account(): Account | undefined {
-    return this.db.prepare('SELECT * FROM accounts WHERE did = ?').get(this.setting('active') ?? '') as Account | undefined
+    return this.knownAccount(this.setting('active') ?? '')
   }
   activate(did: string, handle: string): void {
     this.transaction(() => {

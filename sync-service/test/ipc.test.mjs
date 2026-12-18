@@ -79,6 +79,10 @@ test('real sidecar starts locally, enforces IPC token and ignores stale pause up
   const event = {$type:'be.wielerpraat.media.playback.event',id:'11111111-1111-4111-8111-111111111111',
     changedAtMs:1000,change:{$type:'be.wielerpraat.media.playback.event#volume',permille:700}}
   assert.equal((await change('/media-event',{did,event})).status,409)
+  assert.equal((await call('/reauthorize',{method:'POST',body:JSON.stringify({did})})).status,401)
+  assert.equal((await change('/reauthorize',{did:'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'})).status,409)
+  assert.equal((await status()).account.did,did)
+  assert.equal((await status()).reauthorizing,false)
   await pause(false,4)
   assert.equal((await call('/media-event',{method:'POST',body:JSON.stringify({did,event})})).status,401)
   assert.equal((await change('/media-event',{did:'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb',event})).status,409)

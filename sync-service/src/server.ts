@@ -53,7 +53,7 @@ async function serve(root: string, rendezvous: string) {
 
   const run = (manual = false) => {
     const account = store.account()
-    if (paused || !account || switching || progress || (!manual && !account.auto)) return
+    if (paused || !account || switching || auth.reauthorizing || progress || (!manual && !account.auto)) return
     controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)])
     accountError = ''
@@ -75,7 +75,7 @@ async function serve(root: string, rendezvous: string) {
       if (controller?.signal.aborted) return
       accountError = classify(error)
       if (accountError !== 'Offline') spaceReady = false
-      mediaReady = false; mediaError = accountError
+      mediaReady = false; mediaAuthorized = false; mediaError = accountError
     }).finally(() => { progress = undefined; controller = undefined })
   }
   const server = localServer(bootstrap, async (request) => {
@@ -86,7 +86,7 @@ async function serve(root: string, rendezvous: string) {
       const language = did ? store.language(did) : undefined
       return {
         account, paused, syncing: !!progress, spaceReady, error: accountError,
-        mediaReady, mediaAuthorized, mediaError, mediaPending: did ? mediaStore.count(did) : 0,
+        mediaReady, mediaAuthorized, mediaError, reauthorizing: auth.reauthorizing, mediaPending: did ? mediaStore.count(did) : 0,
         rideConsent: did ? store.rideConsent(did) : {mode:'unset'},
         rideFailures: did ? store.failedRides(did) : [],
         pending: account ? store.pending(account.did).length : 0,
@@ -137,12 +137,31 @@ async function serve(root: string, rendezvous: string) {
         throw new RequestError(502, accountError)
       }
     }
-    if (!account || data.did !== account.did || switching) throw new RequestError(409, 'SignInAgain')
-    const { did } = account
-    if (request.url === '/signout') {
+    if (request.url === '/reauthorize') {
+      // Only a previously known DID, never switch to a different player while in-game.
+      if (switching || auth.authorizationBusy || auth.reauthorizing || typeof data.did !== 'string' ||
+          (account && account.did !== data.did) || !store.knownAccount(data.did)) {
+        throw new RequestError(409, 'SignInAgain')
+      }
       switching = true
       controller?.abort()
       try {
+        await progress
+        accountError = ''
+        return {url: await auth.signIn('', (server.address() as AddressInfo).port, data.did)}
+      } catch (error) {
+        accountError = classify(error, 'SignInFailed')
+        throw new RequestError(502, accountError)
+      } finally { switching = false }
+    }
+    if (!account || data.did !== account.did || switching) throw new RequestError(409, 'SignInAgain')
+    const { did } = account
+    if (request.url === '/signout') {
+      if (auth.authorizationBusy) throw new RequestError(409, 'SyncBusy')
+      switching = true
+      controller?.abort()
+      try {
+        await auth.cancelAuthorization()
         store.set('active', '')
         await progress
         await auth.signOut(did).catch(() => { accountError = 'SignOutFailed' })
@@ -249,8 +268,13 @@ async function serve(root: string, rendezvous: string) {
   }, async raw => {
     try {
       const accepted = await auth.callback(raw)
-      if (accepted) run()
-      return accepted
+      if (accepted) {
+        accountError = ''; spaceReady = false; mediaReady = false
+        mediaAuthorized = accepted.mediaAuthorized
+        mediaError = mediaAuthorized ? '' : 'MissingPermission'
+        run()
+      }
+      return !!accepted
     } catch (error) {
       accountError = classify(error, 'SignInFailed')
       return false
@@ -275,6 +299,7 @@ function classify(error: unknown, fallback = 'SyncFailed'): string {
   if (['InvalidHandle', 'WrongAccount', 'MissingPermission', 'UnsafeSpace', 'CredentialStoreUnavailable',
     'ProviderUnsupported', 'SignInAgain', 'RecordCollision', 'OperationCollision', 'BlobIntegrity'].includes(name)) return name
   if (['MethodNotFound', 'MethodNotImplemented', 'UnsupportedPolicy', 'UnsupportedEndpoint', 'XRPCNotSupported'].includes(code)) return 'ProviderUnsupported'
+  if (['invalid_scope', 'scope_not_allowed', 'unsupported_scope'].includes(code)) return 'MissingPermission'
   if (['InvalidToken', 'ExpiredToken', 'invalid_grant', 'AuthRequired', 'AuthenticationRequired'].includes(code)) return 'SignInAgain'
   if (['PayloadTooLarge', 'BlobTooLarge', 'StorageLimitExceeded', 'QuotaExceeded'].includes(code) ||
       (error as {status?: number} | null)?.status === 413) return 'StorageLimit'

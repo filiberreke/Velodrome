@@ -24,6 +24,7 @@ var profile_loading := false
 var profile_request := 0
 var switching_account := false
 var sign_in: Button
+var reauthorize: Button
 var continue_button: Button
 var notice: Label
 var browser_pending := false
@@ -96,6 +97,7 @@ func _ready() -> void:
 	handle.text_submitted.connect(func(_value: String): _sign_in())
 	online_options.add_child(handle)
 	sign_in = _button(online_options, "SYNC_SIGN_IN", _sign_in)
+	reauthorize = _button(online_options, "SYNC_REAUTHORIZE", _reauthorize)
 	continue_button = _button(box, "PLAYER_CONTINUE", _continue)
 	continue_button.custom_minimum_size.y = 56
 	Style.primary(continue_button)
@@ -224,10 +226,15 @@ func _refresh() -> void:
 	account_handle.visible = not account_handle.text.is_empty()
 	handle.visible = current.is_empty() or switching_account
 	sign_in.text = "SYNC_SIGN_IN" if handle.visible else "PLAYER_SWITCH_ATPROTO"
-	sign_in.disabled = sync_client.port == 0 or browser_pending or sending_request
+	sign_in.disabled = sync_client.port == 0 or browser_pending or sending_request or sync_client.reauthorizing()
+	reauthorize.visible = not current.is_empty() and not switching_account
+	reauthorize.disabled = sync_client.port == 0 or browser_pending or sending_request or sync_client.reauthorizing()
 	continue_button.visible = not online or not current.is_empty()
-	continue_button.disabled = sending_request or (online and (current.is_empty() or browser_pending))
+	continue_button.disabled = sending_request or (online and (current.is_empty() or browser_pending or sync_client.reauthorizing()))
 	if online and not sync_client.platform_available: _show_notice("SYNC_SERVICE_MISSING")
+	elif online and sync_client.reauthorizing(): _show_notice("SYNC_BROWSER_PENDING")
+	elif online and notice.text == "SYNC_BROWSER_PENDING" and not browser_pending and not sending_request:
+		_show_notice("SYNC_SIGN_IN_FAILED" if not str(sync_client.status.get("error", "")).is_empty() else "")
 
 func _build_account_card() -> void:
 	account_card = PanelContainer.new()
@@ -315,6 +322,11 @@ func _load_public_profile(id: String) -> void:
 	var path := _avatar_path(id)
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) == OK and image.save_png(path + ".tmp.png") == OK:
 		DirAccess.rename_absolute(path + ".tmp.png", path)
+
+func _reauthorize() -> void:
+	if reauthorize.disabled: return
+	if not await sync_client.reauthorize(): _show_notice("SYNC_SIGN_IN_FAILED")
+	_refresh()
 
 func _sign_in() -> void:
 	if sign_in.disabled: return

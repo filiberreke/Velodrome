@@ -4,8 +4,17 @@ class TestClient extends "res://account_sync.gd":
 	var remote_accounts := {}
 	var sent: Array[Dictionary] = []
 	var actor := ""
+	var authorized_did := ""
+	var authorize_url := ""
+	var auth_response := {"url": "https://oauth.test.invalid/authorize"}
+	func _open_authorization(url: String) -> bool:
+		authorize_url = url
+		return url.begins_with("https://")
 	func _request(route: String, data: Variant = null) -> Dictionary:
 		match route:
+			"/reauthorize":
+				authorized_did = data.did
+				return auth_response
 			"/status":
 				return {"paused":false, "account":{"did":actor,"handle":"fixture.example","auto":true},
 					"rideConsent":remote_accounts.get(actor, {"mode":"unset"}), "autoRides":true}
@@ -57,7 +66,40 @@ func run_test() -> void:
 	client.local.set_value("account", "did", client.status.account.did)
 	account_page.refresh()
 	check(not account_page.handle.visible and not account_page.sign_in.visible and account_page.sign_out.visible,
-		"Signed-in accounts show only the sign-out control")
+		"Signed-in unmanaged accounts show sign-out instead of sign-in")
+	check(account_page.reauthorize.visible and not account_page.reauthorize.disabled, "Connected account always offers OAuth renewal")
+	var storage := preload("res://player_storage.gd")
+	var old_selection := storage.selection
+	storage.selection = "atproto"
+	client.status.error = "SignInAgain"
+	account_page.refresh()
+	check(account_page.reauthorize.visible and not account_page.reauthorize.disabled and not account_page.sign_out.visible,
+		"Managed ATProto profile can recover missing access without signing out")
+	var original_available: bool = client.platform_available
+	client.platform_available = true
+	client.status.reauthorizing = true
+	account_page.refresh()
+	check(account_page.reauthorize.disabled and account_page.space_label.text == "SYNC_BROWSER_PENDING", "Browser consent blocks duplicate renewal")
+	client.status.erase("reauthorizing")
+	client.platform_available = original_available
+	client.status.erase("error")
+	storage.selection = old_selection
+	account_page.refresh()
+	var renew := TestClient.new()
+	renew.local.set_value("account", "did", client.did())
+	renew.active_profile_did = client.did()
+	renew.local.set_value("outbox", client.did(), [{"id":"saved-training"}])
+	renew.port = 1
+	renew.gameplay = false
+	check(await renew.reauthorize(), "Open the returned authorisation URL")
+	check(renew.authorized_did == client.did() and renew.did() == client.did() and renew.reauthorizing(),
+		"Renewal is scoped to the current player without clearing the identity")
+	check(renew.local.get_value("outbox",client.did()).size() == 1, "Renewal preserves the durable local queue")
+	renew.status.clear()
+	renew.auth_response = {"error":"SignInFailed"}
+	check(not await renew.reauthorize() and renew.reauth_error == "SignInFailed" and renew.did() == client.did(),
+		"Failed browser request leaves the player and queue intact")
+	renew.free()
 	check(account_page.ride_dialog.visible and "rider.example" in account_page.ride_dialog.dialog_text
 		and client.did() in account_page.ride_dialog.dialog_text, "The choice names the signed-in account")
 	account_page.ride_dialog.close_requested.emit()

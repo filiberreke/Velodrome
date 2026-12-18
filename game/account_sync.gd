@@ -21,6 +21,8 @@ var ready_file := ""
 var timeout_at := 0
 var wait_until := 0
 var polling := false
+var reauth_request := false
+var reauth_error := ""
 var gameplay := true
 var pause_revision := 0
 var wanted := false
@@ -210,7 +212,7 @@ func _exit_tree() -> void:
 func _request(route: String, data: Variant = null) -> Dictionary:
 	if port == 0: return {}
 	var http := HTTPRequest.new()
-	http.timeout = 20.0 if route == "/signin" else 4.0
+	http.timeout = 60.0 if route == "/reauthorize" else (20.0 if route == "/signin" else 4.0)
 	http.body_size_limit = 131072
 	add_child(http)
 	var headers := PackedStringArray(["Authorization: Bearer " + token, "Content-Type: application/json"])
@@ -230,6 +232,31 @@ func action(route: String, fields: Dictionary = {}) -> Dictionary:
 	var result := await _request(route, payload)
 	wait_until = 0
 	return result
+
+# Same-account OAuth renewal. Do not clear the selected player's DID, settings
+# or durable outboxes; the sidecar verifies the returned identity.
+func reauthorizing() -> bool:
+	return reauth_request or bool(status.get("reauthorizing", false))
+
+func _open_authorization(url: String) -> bool:
+	return url.begins_with("https://") and OS.shell_open(url) == OK
+
+func reauthorize() -> bool:
+	if did().is_empty() or port == 0 or (gameplay and not choosing_profile) or reauthorizing(): return false
+	var owner := did()
+	reauth_request = true
+	reauth_error = ""
+	changed.emit()
+	var response := await action("/reauthorize")
+	var url := str(response.get("url", ""))
+	var opened := did() == owner and _open_authorization(url)
+	reauth_request = false
+	if opened:
+		status["reauthorizing"] = true
+	else:
+		reauth_error = str(response.get("error", "SignInFailed"))
+	changed.emit()
+	return opened
 
 func resolve_language_conflict(version: String, choice: String) -> Dictionary:
 	return await action("/language-conflict", {"version": version, "choice": choice, "id": _operation_id()})
@@ -630,7 +657,7 @@ func _poll() -> void:
 		var account: Variant = snapshot.get("account")
 		var current := str(account.did) if account is Dictionary else ""
 		if not active_profile_did.is_empty() and current != active_profile_did:
-			status = {"paused": true, "error": "SignInAgain"}
+			status = {"paused": true, "error": "SignInAgain", "reauthorizing": snapshot.get("reauthorizing", false)}
 			changed.emit()
 			polling = false
 			return

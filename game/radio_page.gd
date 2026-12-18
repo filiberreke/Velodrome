@@ -746,7 +746,7 @@ func _update_player() -> void:
 	now_show.text = str(radio.current.get("show", "")).to_upper()
 	now_cover.visible = not radio.current.is_empty()
 	if not radio.current.is_empty(): now_cover.setup(str(radio.current.get("show", "")), str(radio.current.get("art", "")), radio.art)
-	var sync_text: String = {"MissingPermission": "RADIO_SYNC_PERMISSION", "Ready": "RADIO_SYNC_READY", "Pending": "RADIO_SYNC_PENDING"}.get(radio.media_status, "RADIO_SYNC_LOCAL" if not radio.media_status.is_empty() else "")
+	var sync_text: String = {"MissingPermission": "RADIO_SYNC_PERMISSION", "SignInAgain": "RADIO_SYNC_PERMISSION", "Ready": "RADIO_SYNC_READY", "Pending": "RADIO_SYNC_PENDING"}.get(radio.media_status, "RADIO_SYNC_LOCAL" if not radio.media_status.is_empty() else "")
 	state_label.text = tr(radio.status) if not radio.status.is_empty() else tr("RADIO_REFRESHING" if radio.refreshing else sync_text)
 	download_bar.visible = radio.downloading
 	progress_slider.editable = radio.player.playing or radio.player.stream_paused
