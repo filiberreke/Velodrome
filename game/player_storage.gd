@@ -43,6 +43,16 @@ static func register_local(id: String, name: String) -> bool:
 	cfg.set_value("local", id, name.left(48))
 	return cfg.save(path + ".tmp") == OK and DirAccess.rename_absolute(path + ".tmp", path) == OK
 
+static func remember_player(kind: String, id: String) -> bool:
+	var cfg := ConfigFile.new()
+	var path := shared_path(REGISTRY)
+	var result := cfg.load(path)
+	if result != OK and result != ERR_FILE_NOT_FOUND: return false
+	# AccountSync owns the active DID. Remember only the mode and last local player here.
+	cfg.set_value("startup", "mode", kind)
+	if kind == "local": cfg.set_value("startup", "local_id", id)
+	return cfg.save(path + ".tmp") == OK and DirAccess.rename_absolute(path + ".tmp", path) == OK
+
 static func profile_root(kind: String, id: String) -> String:
 	if kind == "local" and id == LEGACY: return original_root
 	return shared_path("players").path_join(kind + "-" + id.sha256_text())

@@ -30,7 +30,6 @@ var browser_pending := false
 var sending_request := false
 
 func _ready() -> void:
-	var previous_player := Storage.local_id
 	get_tree().auto_accept_quit = true
 	get_window().content_scale_size = Vector2i(1920, 1080)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -65,7 +64,6 @@ func _ready() -> void:
 	var group := ButtonGroup.new()
 	local_mode = _radio(modes, group, "PLAYER_LOCAL_ACCOUNT")
 	online_mode = _radio(modes, group, "PLAYER_ATPROTO_ACCOUNT")
-	local_mode.set_pressed_no_signal(true)
 	local_options = VBoxContainer.new()
 	local_options.add_theme_constant_override("separation", 10)
 	box.add_child(local_options)
@@ -105,9 +103,15 @@ func _ready() -> void:
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(notice)
 	notice.hide()
-	_load_profiles(previous_player)
-	_refresh()
-	local_mode.grab_focus()
+	var preferences := ConfigFile.new()
+	preferences.load(Storage.shared_path(Storage.REGISTRY))
+	_load_profiles(str(preferences.get_value("startup", "local_id", Storage.LEGACY)))
+	var connected: bool = not sync_client.did().is_empty()
+	var online: bool = connected and preferences.get_value("startup", "mode", "atproto") == "atproto"
+	var selected := online_mode if online else local_mode
+	selected.set_pressed_no_signal(true)
+	_mode_changed()
+	selected.grab_focus()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Style.NAVY)
@@ -370,4 +374,6 @@ func _continue() -> void:
 	uploads.set_process(true)
 	preload("res://display_settings.gd").restore_language()
 	sync_client.enter_player_profile()
-	get_tree().change_scene_to_file("res://game_window.tscn")
+	if get_tree().change_scene_to_file("res://game_window.tscn") == OK:
+		if not Storage.remember_player(kind, id):
+			push_warning("Could not save the last player selection.")

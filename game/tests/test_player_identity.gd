@@ -36,10 +36,9 @@ func run() -> void:
 	sync_client.platform_available = false
 	sync_client.local.set_value("account", "did", FIRST)
 	var chooser := Chooser.new()
-	root.add_child(chooser)
 	chooser.response = {"did":FIRST, "handle":"alice.test", "avatar":"https://cdn.bsky.app/fixture"}
-	chooser.online_mode.set_pressed_no_signal(true)
-	chooser._mode_changed()
+	root.add_child(chooser)
+	check(chooser.online_mode.button_pressed, "Offer the connected account on upgrade")
 	for i in 4: await process_frame
 	check(chooser.account_label.text == "@alice.test", "Public handle without display name or sidecar status")
 	check(chooser.avatar.texture != chooser.fallback_avatar, "Public avatar loaded")
@@ -56,16 +55,28 @@ func run() -> void:
 	for i in 4: await process_frame
 	check(chooser.account_label.text == "Bob" and chooser.account_handle.text == "@bob.test", "Ignore stale profile response")
 	chooser.free()
+	var player := storage.create_local("Noor")
+	check(storage.remember_player("local", player), "Save local selection")
+	chooser = Chooser.new()
+	root.add_child(chooser)
+	check(chooser.local_mode.button_pressed and chooser.names.get_selected_metadata() == player, "Remember local player despite a linked account")
+	chooser.free()
+	check(storage.remember_player("atproto", SECOND), "Save ATProto selection")
 	sync_client.local.clear()
 	check(sync_client.local.load(sync_client.config_path) == OK, "Reload saved identity")
 	chooser = Chooser.new()
 	root.add_child(chooser)
-	chooser.online_mode.set_pressed_no_signal(true)
-	chooser._mode_changed()
+	check(chooser.online_mode.button_pressed and sync_client.choosing_profile and sync_client.gameplay, "Offer ATProto with sync paused")
 	check(chooser.account_label.text == "Bob" and chooser.avatar.texture != chooser.fallback_avatar, "Show saved identity immediately")
 	for i in 3: await process_frame
 	check(chooser.account_label.text == "Bob", "Keep saved name when lookup fails")
 	chooser.free()
+	sync_client.local.set_value("account", "did", "")
+	chooser = Chooser.new()
+	root.add_child(chooser)
+	check(chooser.local_mode.button_pressed and chooser.names.get_selected_metadata() == player, "Recover last local player after sign-out")
+	chooser.free()
+	DirAccess.remove_absolute(storage.shared_path(storage.REGISTRY))
 	for id in [FIRST, SECOND]:
 		var folder := storage.profile_root("atproto", id)
 		DirAccess.remove_absolute(folder.path_join("account-avatar.png"))
