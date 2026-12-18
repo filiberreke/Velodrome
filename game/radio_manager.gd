@@ -43,6 +43,16 @@ var downloading := false
 var refreshing := false
 var continuous := false
 var queue: Array[Dictionary] = []
+## Every WielerPraat show (Feed.parse_directory), newest episode first. Kept between sessions.
+var directory: Array[Dictionary] = []
+var directory_request: HTTPRequest
+## Opening a show that is not followed loads its own feed (Feed.SHOW_FEED, no start date)
+## for this session. browsed/browse_failed are keyed by that feed URL.
+var browse_request: HTTPRequest
+var browsing := ""
+var browse_next := ""
+var browsed := {}
+var browse_failed := {}
 var player: AudioStreamPlayer
 var feed_request: HTTPRequest
 var media_request: HTTPRequest
@@ -90,6 +100,18 @@ func _ready() -> void:
 	playlist_request.body_size_limit = 4 * 1024 * 1024
 	add_child(playlist_request)
 	playlist_request.request_completed.connect(_playlist_feed_done)
+	directory_request = HTTPRequest.new()
+	directory_request.use_threads = true
+	directory_request.timeout = 20
+	directory_request.body_size_limit = 2 * 1024 * 1024
+	add_child(directory_request)
+	directory_request.request_completed.connect(_directory_done)
+	browse_request = HTTPRequest.new()
+	browse_request.use_threads = true
+	browse_request.timeout = 20
+	browse_request.body_size_limit = 4 * 1024 * 1024
+	add_child(browse_request)
+	browse_request.request_completed.connect(_browse_done)
 	sync_client = get_node_or_null("/root/AccountSync")
 	if media_did.is_empty() and Storage.selection == "atproto" and sync_client != null:
 		media_did = sync_client.did()
@@ -120,8 +142,13 @@ func _load() -> void:
 	if data is Array:
 		for episode in data:
 			if episode is Dictionary and episode.get("feed") == Feed.LEGACY_WIELERPRAAT: episode["feed"] = Feed.WIELERPRAAT
-			if episode is Dictionary and str(episode.get("id", "")).length() == 64 and str(episode.id).is_valid_hex_number(false) and Feed.web_url(str(episode.get("url", ""))) and feeds.has(str(episode.get("feed", ""))):
+			if episode is Dictionary and str(episode.get("id", "")).length() == 64 and str(episode.id).is_valid_hex_number(false) and Feed.web_url(str(episode.get("url", ""))) and (feeds.has(str(episode.get("feed", ""))) or (not Feed.show_feed(str(episode.get("feed", ""))).is_empty() and (progress.has(episode.id) or favourites.has(episode.id)))):
 				library.append(episode)
+	data = cfg.get_value("radio", "directory", [])
+	if data is Array:
+		for show in data:
+			if show is Dictionary and show.get("name") is String and not str(show.name).is_empty() and show.get("feed") is String and not Feed.show_feed(show.feed).is_empty():
+				directory.append(show)
 	if not media_did.is_empty():
 		var saved_private: Variant = cfg.get_value("radio", "private_media", {})
 		if saved_private is Dictionary and not str(saved_private.get("owner", "")).is_empty() and saved_private.owner != media_did:
@@ -155,7 +182,7 @@ func _migrate_private() -> void:
 func save() -> void:
 	if storage_root.is_empty(): return
 	var cfg := ConfigFile.new()
-	for key in ["feeds", "progress", "favourites", "volume", "continuous", "library", "playlist"]:
+	for key in ["feeds", "progress", "favourites", "volume", "continuous", "library", "playlist", "directory"]:
 		cfg.set_value("radio", key, get(key))
 	if not media_did.is_empty(): cfg.set_value("radio", "private_media", private_state.serialize())
 	var path := storage_root.path_join("state.cfg")
@@ -192,8 +219,62 @@ func refresh() -> void:
 	media_feed_dirty = false
 	refreshing = true
 	feed_errors = 0
+	browse_failed.clear()
+	# Episodes of shows browsed earlier go, unless they hold progress, a download or a mark.
+	library = library.filter(func(episode): return feeds.has(episode.feed) or browsed.has(episode.feed) or _kept(episode))
+	if directory_request.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		directory_request.request(Feed.DIRECTORY)
 	pending.assign(feeds)
 	_next_feed()
+
+func _kept(episode: Dictionary) -> bool:
+	return cached(episode) or progress.has(episode.id) or favourites.has(episode.id) or in_playlist(str(episode.id))
+
+func _directory_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200: return
+	var shows := Feed.parse_directory(body)
+	if shows.is_empty(): return
+	directory = shows
+	save()
+	library_changed.emit()
+
+## The show's entry in WielerPraat's list, or {} (own RSS feeds are not in it).
+func directory_entry(show: String) -> Dictionary:
+	var key := show.strip_edges().to_lower()
+	for entry in directory:
+		if str(entry.name).to_lower() == key: return entry
+	return {}
+
+## Loads every episode of a WielerPraat show (its own feed), e.g. one without recent episodes.
+func browse_show(show: String) -> void:
+	var entry := directory_entry(show)
+	if entry.is_empty() or browsed.has(entry.feed) or browse_failed.has(entry.feed) or feeds.has(entry.feed) or browsing == show: return
+	if not browsing.is_empty():
+		browse_next = show
+		return
+	browsing = show
+	if browse_request.request(entry.feed) != OK:
+		browsing = ""
+		browse_failed[entry.feed] = true
+	state_changed.emit()
+
+func _browse_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var entry := directory_entry(browsing)
+	browsing = ""
+	if not entry.is_empty():
+		var episodes := Feed.parse(body, entry.feed) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else []
+		if episodes.is_empty(): browse_failed[entry.feed] = true
+		else: browsed[entry.feed] = true
+		var have := {}
+		for episode in library: have[episode.id] = true
+		for episode in episodes:
+			if not have.has(episode.id): library.append(episode)
+	library_changed.emit()
+	state_changed.emit()
+	if not browse_next.is_empty():
+		var next := browse_next
+		browse_next = ""
+		browse_show(next)
 
 func _next_feed() -> void:
 	if pending.is_empty():

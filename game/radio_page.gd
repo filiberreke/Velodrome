@@ -644,7 +644,9 @@ func new_favourite_count() -> int:
 	return seen.size()
 
 func _day(episode: Dictionary) -> String:
-	var stamp := published(episode)
+	return _date(published(episode))
+
+func _date(stamp: int) -> String:
 	if stamp <= 0: return ""
 	var today := int(Time.get_unix_time_from_system()) / 86400
 	var day := stamp / 86400
@@ -672,6 +674,11 @@ func _rebuild() -> void:
 		if not show.is_empty() and not channel_feeds.has(show):
 			channel_feeds[show] = episode
 			_add_channel("show:" + show, show)
+	# Shows without a recent episode come from WielerPraat's list of every show.
+	for entry in radio.directory:
+		if not channel_feeds.has(entry.name):
+			channel_feeds[entry.name] = {}
+			_add_channel("show:" + str(entry.name), str(entry.name))
 	channels.select(maxi(0, channel_ids.find(previous)))
 	feed_picker.clear()
 	picker_urls.clear()
@@ -720,6 +727,8 @@ func _filter() -> void:
 		if not search.text.is_empty() and not (str(episode.title) + " " + str(episode.show)).to_lower().contains(search.text.to_lower()): continue
 		seen[episode.id] = true
 		shown.append(episode)
+	# A show without (all) its episodes here: load its own WielerPraat feed.
+	if id.begins_with("show:"): radio.browse_show(id.trim_prefix("show:"))
 	if id != "playlist" and shown.size() > 1 and published(shown[0]) > 0:
 		shown.sort_custom(func(a, b): return published(a) > published(b))
 	selected = {}
@@ -737,7 +746,8 @@ func _filter() -> void:
 func _build_latest_rows() -> void:
 	for child in latest_rows.get_children(): child.queue_free()
 	if shown.is_empty():
-		_label(latest_rows, "RADIO_EMPTY", 18, Style.SLATE)
+		var loading: bool = not radio.browsing.is_empty() and channel_ids[channels.selected] == "show:" + radio.browsing
+		_label(latest_rows, "RADIO_LOADING_SHOW" if loading else "RADIO_EMPTY", 18, Style.SLATE)
 		return
 	for i in mini(shown.size(), 60):
 		latest_rows.add_child(_episode_row(shown[i], i))
@@ -881,12 +891,10 @@ func _build_mine_rows() -> void:
 	# Followed podcasts (and own feeds) as tiles, newest episode first.
 	var newest: Dictionary = {}
 	var order: Array[String] = []
-	for episode in radio.library:
-		var show := str(episode.get("show", ""))
-		if not radio.favourite_show(show): continue
-		if not newest.has(show): order.append(show)
-		if not newest.has(show) or published(episode) > published(newest[show]): newest[show] = episode
-	order.sort_custom(func(a, b): return published(newest[a]) > published(newest[b]))
+	for entry in _all_shows():
+		if not radio.favourite_show(entry.name): continue
+		order.append(entry.name)
+		newest[entry.name] = entry
 	mine_count.text = str(order.size()) if not order.is_empty() else ""
 	if order.is_empty():
 		var hint := _label(mine_rows, "RADIO_MY_FAVOURITES_EMPTY", 15, Style.SLATE)
@@ -899,7 +907,7 @@ func _build_mine_rows() -> void:
 		var fresh := 0
 		for item in radio.library:
 			if item.get("show", "") == show and is_new(item, radio.progress): fresh += 1
-		var tile := _show_tile(tiles, show, newest[show], 150)
+		var tile := _show_tile(tiles, show, {"art": newest[show].art}, 150)
 		var cover: Control = tile.get_meta("cover")
 		if fresh > 0:
 			var note := _data_label(cover, 13, Style.NAVY, true)
@@ -953,26 +961,10 @@ func _open_show(show: String) -> void:
 func _build_show_grid() -> void:
 	for child in shows_grid.get_children(): child.queue_free()
 	# Every podcast as a tile, most recent episode first, filtered by language.
-	var newest: Dictionary = {}
-	var count: Dictionary = {}
-	var langs: Dictionary = {}
-	for episode in radio.library:
-		var show := str(episode.get("show", ""))
-		if show.is_empty(): continue
-		count[show] = int(count.get(show, 0)) + 1
-		var code := _language(episode)
-		if not langs.has(show): langs[show] = {}
-		langs[show][code] = int(langs[show].get(code, 0)) + 1
-		if not newest.has(show) or published(episode) > published(newest[show]): newest[show] = episode
-	var order: Array = newest.keys()
-	order.sort_custom(func(a, b): return published(newest[a]) > published(newest[b]))
 	var side := _tile_side()
-	for show in order:
-		var lang := ""
-		for code in langs[show]:
-			if lang.is_empty() or langs[show][code] > langs[show][lang]: lang = code
+	for entry in _all_shows():
+		var lang: String = entry.language
 		if lang_filter != "all" and lang != lang_filter: continue
-		var episode: Dictionary = newest[show]
 		var card := VBoxContainer.new()
 		card.add_theme_constant_override("separation", 6)
 		card.custom_minimum_size.x = side
@@ -985,11 +977,48 @@ func _build_show_grid() -> void:
 		var skin := _round(Style.ICE, 7, Style.LOGO_BLUE, 2)
 		skin.content_margin_left = 7; skin.content_margin_right = 7
 		chip.add_theme_stylebox_override("normal", skin)
-		_show_tile(card, str(show), episode, side)
+		_show_tile(card, str(entry.name), {"art": entry.art}, side)
 		var latest := _data_label(card, 14, Style.SLATE)
-		latest.text = str(episode.get("title", ""))
+		latest.text = str(entry.latest_title)
 		var meta := _data_label(card, 13, Style.SLATE)
-		meta.text = "%s · %s" % [_day(episode), tr("RADIO_EPISODE_COUNT") % int(count[show])]
+		meta.text = "%s · %s" % [_date(int(entry.latest)), tr("RADIO_EPISODE_COUNT") % int(entry.episodes)]
+
+## Every show: WielerPraat's full list, plus shows only known from episodes here
+## (own RSS feeds). {name, art, language (2 letters), latest (Unix), latest_title, episodes},
+## newest episode first.
+func _all_shows() -> Array[Dictionary]:
+	var shows: Dictionary = {}
+	var langs: Dictionary = {}
+	for entry in radio.directory:
+		shows[str(entry.name).to_lower()] = {"name": str(entry.name), "art": str(entry.get("art", "")), "language": str(entry.get("language", "")).left(2),
+			"latest": int(entry.get("latest", 0)), "latest_title": str(entry.get("latest_title", "")), "episodes": int(entry.get("episodes", 0)), "listed": true}
+	for episode in radio.library:
+		var name := str(episode.get("show", ""))
+		if name.is_empty(): continue
+		var key := name.to_lower()
+		if not shows.has(key):
+			shows[key] = {"name": name, "art": "", "language": "", "latest": 0, "latest_title": "", "episodes": 0, "listed": false}
+		var show: Dictionary = shows[key]
+		if show.art.is_empty(): show.art = str(episode.get("art", ""))
+		if show.listed: continue
+		# Not in WielerPraat's list: count what is here, newest episode wins.
+		show.episodes += 1
+		if published(episode) >= show.latest:
+			show.latest = published(episode)
+			show.latest_title = str(episode.get("title", ""))
+			if not str(episode.get("art", "")).is_empty(): show.art = str(episode.art)
+		if not langs.has(key): langs[key] = {}
+		var code := _language(episode)
+		langs[key][code] = int(langs[key].get(code, 0)) + 1
+	for key in langs:
+		var best := ""
+		for code in langs[key]:
+			if best.is_empty() or langs[key][code] > langs[key][best]: best = code
+		shows[key].language = best
+	var result: Array[Dictionary] = []
+	result.assign(shows.values())
+	result.sort_custom(func(a, b): return a.latest > b.latest or (a.latest == b.latest and a.name < b.name))
+	return result
 
 ## Six tiles per row, filling the width of the page (the card adds 64 px of frame and padding).
 func _tile_side() -> float:
@@ -1046,9 +1075,10 @@ static func _language(episode: Dictionary) -> String:
 
 func _build_lang_chips() -> void:
 	for child in lang_row.get_children(): child.queue_free()
+	# Languages of every show (WielerPraat's list included), most shows first.
 	var counts := {}
-	for episode in radio.library:
-		var code := _language(episode)
+	for entry in _all_shows():
+		var code: String = entry.language
 		if code.length() == 2: counts[code] = int(counts.get(code, 0)) + 1
 	var codes: Array = counts.keys()
 	codes.sort_custom(func(a, b): return counts[a] > counts[b] or (counts[a] == counts[b] and a < b))

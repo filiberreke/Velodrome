@@ -133,6 +133,54 @@ func run_test() -> void:
 	page._toggle_playlist(own)
 	check(not page.radio.in_playlist(own.id), "Row button removes from playlist")
 	page.queue_free()
+
+	# WielerPraat's OPML list of every show: tiles, language chips and channels for shows
+	# without a recent episode; opening one loads its own feed.
+	var opml := '<?xml version="1.0" encoding="UTF-8"?><opml version="2.0"><head><title>WP</title></head><body>' + \
+		'<outline type="rss" text="Kopstukken &amp; Co" title="Kopstukken &amp; Co" xmlUrl="%skopstukken-co" imageUrl="https://img.example/k.jpg" language="nl" latestEpisode="Wed, 16 Dec 2026 05:00:00 +0000" latestEpisodeTitle="Laatste" episodes="120" showId="%s"/>' % [Feed.SHOW_FEED, "a".repeat(64)] + \
+		'<outline type="rss" text="Ciclismo a Fondo" xmlUrl="%sciclismo-a-fondo" language="es" latestEpisode="Tue, 01 Sep 2026 10:00:00 +0000" episodes="7"/>' % Feed.SHOW_FEED + \
+		'<outline type="rss" text="Elders" xmlUrl="https://example.test/rss"/><outline text="Map"/></body></opml>'
+	var shows := Feed.parse_directory(opml.to_utf8_buffer())
+	check(shows.size() == 2, "Only WielerPraat show feeds from the OPML list: %d" % shows.size())
+	check(shows[0].name == "Kopstukken & Co" and shows[0].art == "https://img.example/k.jpg" and shows[0].language == "nl" and shows[0].episodes == 120 and shows[0].latest == 1797397200 and shows[0].latest_title == "Laatste", "OPML attributes: %s" % [shows[0]])
+	check(shows[1].art == "" and shows[1].language == "es" and shows[1].latest_title == "", "Missing OPML attributes stay empty")
+	page = Page.new()
+	page.hide()
+	root.add_child(page)
+	page.radio.storage_root = data_dir.path_join("dir")
+	DirAccess.make_dir_recursive_absolute(page.radio.storage_root)
+	page.radio.private_state.configure("did:plc:dir", {})
+	page.radio.library.assign([episode("k1", "Kopstukken & Co", Feed.WIELERPRAAT, "Wed, 16 Dec 2026 05:00:00 +0000")])
+	page.radio._directory_done(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), opml.to_utf8_buffer())
+	check(page.radio.directory.size() == 2, "Show list kept")
+	check(page.channel_ids.has("show:Ciclismo a Fondo"), "A show without recent episodes is a channel")
+	var names := page._all_shows().map(func(e): return e.name)
+	check(names == ["Kopstukken & Co", "Ciclismo a Fondo"], "Every show once, newest first: %s" % [names])
+	check(page.shows_grid.get_children().filter(func(c): return not c.is_queued_for_deletion()).size() == 2, "A tile per show")
+	var chips := page.lang_row.get_children().filter(func(c): return not c.is_queued_for_deletion()).map(func(c): return c.text)
+	check(chips.has("ES") and chips.has("NL"), "Language chips from the show list: %s" % [chips])
+	page._set_language("es")
+	check(page.shows_grid.get_children().filter(func(c): return not c.is_queued_for_deletion()).size() == 1, "Language filter on the show list")
+	page._set_language("all")
+	# Opening the show loads its own feed; the episodes join the library.
+	page.radio.browse_request.cancel_request()
+	page.radio.browse_show("Ciclismo a Fondo")
+	check(page.radio.browsing == "Ciclismo a Fondo", "Opening an unlisted show loads its feed")
+	page.radio.browse_request.cancel_request()
+	var show_rss := '<?xml version="1.0"?><rss version="2.0"><channel><title>WP</title><item><title>Oud</title><guid isPermaLink="false">%sc01</guid><source url="https://x">Ciclismo a Fondo</source><pubDate>Tue, 01 Sep 2026 10:00:00 +0000</pubDate><dc:language>es</dc:language><enclosure url="https://cdn.example/c01.mp3" type="audio/mpeg"/></item></channel></rss>' % Feed.WP_GUID
+	page.radio._browse_done(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), show_rss.to_utf8_buffer())
+	page._choose_channel("show:Ciclismo a Fondo")
+	check(page.shown.size() == 1 and page.shown[0].title == "Oud", "Browsed show lists its episodes")
+	check(page.radio.browsed.has(Feed.SHOW_FEED + "ciclismo-a-fondo") and page.radio.browsing.is_empty(), "Browsed once per session")
+	# A refresh keeps the browsed show; without progress it is not saved in the library.
+	page.radio.save()
+	var reloaded := Manager.new()
+	reloaded.storage_root = page.radio.storage_root
+	reloaded._load()
+	check(reloaded.directory.size() == 2, "Show list survives a restart")
+	check(not reloaded.library.any(func(e): return e.title == "Oud"), "Browsed episodes without progress are not kept")
+	reloaded.free()
+	page.queue_free()
 	radio._remove_feed_local(since_url)
 	check(not radio.show_since.has("she-rides") and not radio.completed(edge), "Start date ends with its feed")
 	radio.queue_free()

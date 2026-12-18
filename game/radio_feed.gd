@@ -8,6 +8,10 @@ const LEGACY_WIELERPRAAT := "https://wielerpraat.be/feed?type=podcast"
 const SHOW_FEED := "https://www.wielerpraat.be/feed?show="
 ## Public WielerPraat feed with exactly these episode ids, to resolve playlist entries.
 const IDS_FEED := "https://www.wielerpraat.be/feed?ids="
+## Every WielerPraat podcast show as OPML. The RSS feed above only carries the latest
+## 50 episodes; this list names every show with its image, language and own feed.
+const DIRECTORY := "https://www.wielerpraat.be/feed?format=opml"
+const MAX_SHOWS := 500
 ## GUID prefix of every WielerPraat episode; the rest is the episode id.
 const WP_GUID := "https://www.wielerpraat.be/artikel/"
 const MAX_ITEMS := 200
@@ -33,6 +37,34 @@ static func show_feed(url: String) -> Dictionary:
 		if iso.length() == 20 and iso.ends_with("Z"):
 			since = maxi(0, int(Time.get_unix_time_from_datetime_string(iso.trim_suffix("Z"))))
 	return {"slug": slug, "since": since}
+
+## Shows from WielerPraat's OPML list, in its order (newest episode first):
+## {name, title, feed, link, art, language, latest (Unix time), latest_title, episodes, show_id}.
+## "name" matches the episodes' <source>. Only WielerPraat show feeds are kept,
+## so opening a show never fetches from another site.
+static func parse_directory(bytes: PackedByteArray) -> Array[Dictionary]:
+	var parser := XMLParser.new()
+	var result: Array[Dictionary] = []
+	if parser.open_buffer(bytes) != OK: return result
+	var seen := {}
+	while parser.read() == OK:
+		if parser.get_node_type() != XMLParser.NODE_ELEMENT or parser.get_node_name() != "outline": continue
+		var feed := parser.get_named_attribute_value_safe("xmlUrl").strip_edges()
+		var name := parser.get_named_attribute_value_safe("text").strip_edges().left(200)
+		if name.is_empty() or show_feed(feed).is_empty() or seen.has(name.to_lower()): continue
+		seen[name.to_lower()] = true
+		var art := parser.get_named_attribute_value_safe("imageUrl").strip_edges()
+		var link := parser.get_named_attribute_value_safe("htmlUrl").strip_edges()
+		var count := parser.get_named_attribute_value_safe("episodes").strip_edges()
+		result.append({"name": name, "title": parser.get_named_attribute_value_safe("title").strip_edges().left(200),
+			"feed": feed, "link": link if web_url(link) else "", "art": art if web_url(art) else "",
+			"language": parser.get_named_attribute_value_safe("language").strip_edges().to_lower().left(8),
+			"latest": published_unix(parser.get_named_attribute_value_safe("latestEpisode")),
+			"latest_title": parser.get_named_attribute_value_safe("latestEpisodeTitle").strip_edges().left(500),
+			"episodes": maxi(0, int(count)) if count.is_valid_int() else 0,
+			"show_id": parser.get_named_attribute_value_safe("showId").strip_edges().left(64)})
+		if result.size() >= MAX_SHOWS: break
+	return result
 
 ## WielerPraat's show slug: lower case, accents removed, other characters → "-".
 static func slug(name: String) -> String:

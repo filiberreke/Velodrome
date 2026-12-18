@@ -2012,3 +2012,4 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "RADIO_MOVE_UP","Move up","Naar boven"
 "RADIO_REMAINING","%s left","nog %s"
 "RADIO_EPISODE_COUNT","%d episodes","%d afleveringen"
+"RADIO_LOADING_SHOW","Loading this podcast's episodes…","Afleveringen van deze podcast laden…"
