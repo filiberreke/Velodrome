@@ -40,12 +40,24 @@ func run() -> void:
 	root.add_child(chooser)
 	check(chooser.online_mode.button_pressed, "Offer the connected account on upgrade")
 	check(chooser.reauthorize.visible, "Remembered account offers explicit OAuth renewal")
+	check(not chooser.progress.visible, "Missing service does not show endless progress")
+	sync_client.platform_available = true
+	chooser._refresh()
+	check(chooser.progress.visible and chooser.loading_label.text == "PLAYER_SERVICE_START", "Show service startup")
+	check(not chooser.continue_button.disabled, "Allow offline play while the service starts")
+	sync_client.status.error = "ServiceUnavailable"
+	chooser._refresh()
+	check(chooser.loading_label.text == "PLAYER_SERVICE_RETRY", "Show retry after failed startup")
+	sync_client.status.clear()
 	sync_client.port = 1
 	chooser._refresh()
+	check(not chooser.progress.visible, "Stop progress when ready")
 	check(not chooser.reauthorize.disabled, "Renewal available from profile selection even while sync is paused")
 	sync_client.status["reauthorizing"] = true
 	chooser._refresh()
 	check(chooser.reauthorize.disabled and chooser.continue_button.disabled, "Wait for browser consent without changing player")
+	check(chooser.progress.visible, "Show progress while awaiting browser consent")
+	sync_client.platform_available = false
 	sync_client.status.erase("reauthorizing")
 	sync_client.port = 0
 	for i in 4: await process_frame

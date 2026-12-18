@@ -27,6 +27,10 @@ var sign_in: Button
 var reauthorize: Button
 var continue_button: Button
 var notice: Label
+var choices: VBoxContainer
+var loading_label: Label
+var progress: ProgressBar
+var opening_game := false
 var browser_pending := false
 var sending_request := false
 var renewal_notice := false
@@ -52,23 +56,26 @@ func _ready() -> void:
 	panel.custom_minimum_size.x = 620
 	panel.add_theme_stylebox_override("panel", Style.logo_card(Style.PAPER, Style.NAVY, 3, Style.LOGO_BLUE, 24, 8, 28))
 	column.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
-	panel.add_child(box)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	panel.add_child(content)
+	choices = VBoxContainer.new()
+	choices.add_theme_constant_override("separation", 16)
+	content.add_child(choices)
 	var title := Label.new()
 	title.text = "PLAYER_CHOOSE_PROFILE"
 	title.add_theme_font_override("font", Style.display())
 	title.add_theme_font_size_override("font_size", 36)
-	box.add_child(title)
+	choices.add_child(title)
 	var modes := HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 22)
-	box.add_child(modes)
+	choices.add_child(modes)
 	var group := ButtonGroup.new()
 	local_mode = _radio(modes, group, "PLAYER_LOCAL_ACCOUNT")
 	online_mode = _radio(modes, group, "PLAYER_ATPROTO_ACCOUNT")
 	local_options = VBoxContainer.new()
 	local_options.add_theme_constant_override("separation", 10)
-	box.add_child(local_options)
+	choices.add_child(local_options)
 	names = OptionButton.new()
 	names.custom_minimum_size.y = 42
 	local_options.add_child(names)
@@ -89,7 +96,7 @@ func _ready() -> void:
 	_button(backup_row, "PLAYER_RESTORE_BACKUP", _backup.bind(true)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	online_options = VBoxContainer.new()
 	online_options.add_theme_constant_override("separation", 10)
-	box.add_child(online_options)
+	choices.add_child(online_options)
 	_build_account_card()
 
 	handle = LineEdit.new()
@@ -99,13 +106,24 @@ func _ready() -> void:
 	online_options.add_child(handle)
 	sign_in = _button(online_options, "SYNC_SIGN_IN", _sign_in)
 	reauthorize = _button(online_options, "SYNC_REAUTHORIZE", _reauthorize)
-	continue_button = _button(box, "PLAYER_CONTINUE", _continue)
+	continue_button = _button(choices, "PLAYER_CONTINUE", _continue)
 	continue_button.custom_minimum_size.y = 56
 	Style.primary(continue_button)
 	notice = Label.new()
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(notice)
+	choices.add_child(notice)
 	notice.hide()
+	loading_label = Label.new()
+	loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(loading_label)
+	progress = ProgressBar.new()
+	progress.custom_minimum_size.y = 10
+	progress.show_percentage = false
+	progress.indeterminate = true
+	progress.add_theme_stylebox_override("background", Style.panel(Style.ICE, Color.TRANSPARENT, 0, 5))
+	progress.add_theme_stylebox_override("fill", Style.panel(Style.LOGO_BLUE, Color.TRANSPARENT, 0, 5))
+	content.add_child(progress)
 	var preferences := ConfigFile.new()
 	preferences.load(Storage.shared_path(Storage.REGISTRY))
 	_load_profiles(str(preferences.get_value("startup", "local_id", Storage.LEGACY)))
@@ -188,7 +206,13 @@ func _backup(restore: bool) -> void:
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(850, 560))
 
+func _show_progress(message: String, busy: bool) -> void:
+	loading_label.text = message
+	loading_label.visible = not message.is_empty()
+	progress.visible = busy
+
 func _refresh() -> void:
+	if opening_game: return
 	var online := online_mode.button_pressed
 	local_options.visible = not online
 	online_options.visible = online
@@ -232,8 +256,14 @@ func _refresh() -> void:
 	reauthorize.disabled = sync_client.port == 0 or browser_pending or sending_request or sync_client.reauthorizing()
 	continue_button.visible = not online or not current.is_empty()
 	continue_button.disabled = sending_request or (online and (current.is_empty() or browser_pending or sync_client.reauthorizing()))
-	if online and not sync_client.platform_available: _show_notice("SYNC_SERVICE_MISSING")
-	elif online and not sync_client.reauth_message().is_empty():
+	if online and not sync_client.platform_available:
+		_show_progress("SYNC_SERVICE_MISSING", false)
+	elif online and sync_client.port == 0:
+		var retrying: bool = sync_client.status.get("error") == "ServiceUnavailable"
+		_show_progress("PLAYER_SERVICE_RETRY" if retrying else "PLAYER_SERVICE_START", true)
+	else:
+		_show_progress("", online and (sending_request or browser_pending or sync_client.reauthorizing()))
+	if online and not sync_client.reauth_message().is_empty():
 		renewal_notice = true
 		_show_notice(sync_client.reauth_message())
 	elif renewal_notice:
@@ -344,7 +374,7 @@ func _sign_in() -> void:
 		handle.grab_focus()
 		return
 	sending_request = true
-	_show_notice("SYNC_BROWSER_PENDING")
+	_show_notice("SYNC_REAUTH_PREPARING")
 	_refresh()
 	# While the chooser is open the sidecar remains paused, even during OAuth.
 	if not sync_client.did().is_empty():
@@ -362,6 +392,8 @@ func _sign_in() -> void:
 	sending_request = false
 	switching_account = false
 	browser_pending = true
+	_show_notice("SYNC_BROWSER_PENDING")
+	_refresh()
 	get_tree().create_timer(300).timeout.connect(func():
 		if browser_pending: _sign_in_failed())
 
@@ -371,25 +403,59 @@ func _sign_in_failed() -> void:
 	_show_notice("SYNC_SIGN_IN_FAILED")
 	_refresh()
 
+func _loading_stage(message: String) -> void:
+	_show_progress(message, true)
+	# Paint the stage before synchronous profile work or scene initialization.
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+func _open_failed(message: String) -> void:
+	Storage.clear_selection()
+	opening_game = false
+	choices.show()
+	_refresh()
+	_show_notice(message)
+
 func _continue() -> void:
-	if continue_button.disabled: return
+	if opening_game or continue_button.disabled: return
 	var kind := "atproto" if online_mode.button_pressed else "local"
 	var id: String = sync_client.did() if kind == "atproto" else str(names.get_selected_metadata())
+	opening_game = true
+	choices.hide()
+	await _loading_stage("PLAYER_LOADING_GAME")
+	const GAME := "res://game_window.tscn"
+	if ResourceLoader.load_threaded_request(GAME, "PackedScene") != OK:
+		_open_failed("PLAYER_GAME_LOAD_FAILED")
+		return
+	while ResourceLoader.load_threaded_get_status(GAME) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	if ResourceLoader.load_threaded_get_status(GAME) != ResourceLoader.THREAD_LOAD_LOADED:
+		_open_failed("PLAYER_GAME_LOAD_FAILED")
+		return
+	var scene := ResourceLoader.load_threaded_get(GAME) as PackedScene
+	await _loading_stage("PLAYER_LOADING_DATA")
+	if kind == "atproto" and sync_client.did() != id:
+		_open_failed("SYNC_SIGN_IN_FAILED")
+		return
 	if not Storage.activate(kind, id):
-		_show_notice("PLAYER_CREATE_FAILED")
+		_open_failed("PLAYER_CREATE_FAILED")
 		return
 	if kind == "atproto" and (not Storage.migrate_owned_rides(id) or not sync_client.initialize_online_profile(id)):
-		Storage.clear_selection()
-		_show_notice("PLAYER_CREATE_FAILED")
+		_open_failed("PLAYER_CREATE_FAILED")
 		return
 	Storage.active_name = names.get_item_text(names.selected) if kind == "local" else account_label.text
 	if kind == "atproto" and display_name.is_empty() and rider_name.is_empty() and sync_client.account_handle(id).is_empty():
 		Storage.active_name = ""
 	var uploads := get_node("/root/ActivityUploads")
 	uploads.load_player_profile()
-	uploads.set_process(true)
 	preload("res://display_settings.gd").restore_language()
 	sync_client.enter_player_profile()
-	if get_tree().change_scene_to_file("res://game_window.tscn") == OK:
-		if not Storage.remember_player(kind, id):
-			push_warning("Could not save the last player selection.")
+	await _loading_stage("PLAYER_LOADING_ARENA")
+	if get_tree().change_scene_to_packed(scene) != OK:
+		sync_client.enter_profile_selection()
+		uploads.suspend_player_profile()
+		_open_failed("PLAYER_GAME_LOAD_FAILED")
+		return
+	uploads.set_process(true)
+	if not Storage.remember_player(kind, id):
+		push_warning("Could not save the last player selection.")
