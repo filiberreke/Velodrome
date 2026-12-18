@@ -513,7 +513,7 @@ func _refresh_radio_tile() -> void:
 		var episode: Dictionary = picks[i] if i < picks.size() else {"show": "WielerPraat"}
 		covers[i].visible = i < picks.size() or i == 0
 		covers[i].setup(str(episode.get("show", "")), str(episode.get("art", "")), radio.art)
-	var fresh: int = radio_page.new_count(radio.library, radio.progress)
+	var fresh: int = radio_page.new_favourite_count()
 	radio_tile_badge.text = (tr("RADIO_NEW_COUNT") % fresh).to_upper()
 	radio_tile_badge.visible = fresh > 0
 
@@ -978,6 +978,7 @@ func _back_from_radio() -> void:
 
 func show_hub() -> void:
 	_refresh_configuration_art()
+	_refresh_radio_tile()
 	_show_section(0, "MENU_WELCOME_TO_VELODROME", hub_page)
 
 func show_configuration() -> void:

@@ -434,11 +434,14 @@ static func is_new(episode: Dictionary, progress: Dictionary) -> bool:
 	var stamp := published(episode)
 	return stamp > 0 and Time.get_unix_time_from_system() - stamp <= NEW_DAYS * 86400 and not progress.has(episode.get("id", ""))
 
-static func new_count(library: Array[Dictionary], progress: Dictionary) -> int:
-	var count := 0
-	for episode in library:
-		if is_new(episode, progress): count += 1
-	return count
+func new_favourite_count() -> int:
+	# The hub badge represents the player's followed shows, not the editorial
+	# favourites or the whole catalog. Count a shared RSS episode only once.
+	var seen := {}
+	for episode in radio.library:
+		if radio.favourite_show(str(episode.get("show", ""))) and is_new(episode, radio.progress):
+			seen[episode.id] = true
+	return seen.size()
 
 func _day(episode: Dictionary) -> String:
 	var stamp := published(episode)

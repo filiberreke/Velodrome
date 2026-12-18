@@ -13,6 +13,11 @@ func check(ok: bool, message: String) -> void:
 func settle() -> void:
 	for i in range(5): await process_frame
 
+func test_episode(id: String, show: String, days_ago: int) -> Dictionary:
+	var day := Time.get_date_dict_from_unix_time(int(Time.get_unix_time_from_system()) - days_ago * 86400)
+	var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+	return {"id": id.sha256_text(), "title": id, "show": show, "pubDate": "%d %s %d 12:00:00 +0000" % [day.day, months[day.month - 1], day.year], "duration": 120, "language": "nl", "url": "https://example.test/episode.mp3"}
+
 func run_test() -> void:
 	root.size = Vector2i(1920, 1080)
 	var game := Game.new()
@@ -26,6 +31,28 @@ func run_test() -> void:
 	menu.show_hub()
 	await settle()
 	check(menu.radio_tile.is_visible_in_tree() and menu.radio_tile.get_parent().get_child_count() == 4, "Radio tile added without removing existing personal tiles")
+	# Model a followed show, an editorial pick that is not followed, an older
+	# episode, an episode already started, and a duplicate across two feeds.
+	radio.radio.library.clear()
+	radio.radio.progress.clear()
+	radio.radio.favourites.clear()
+	var fresh := test_episode("fresh", "She Rides", 1)
+	var started := test_episode("started", "She Rides", 1)
+	for episode in [fresh, fresh.duplicate(), started, test_episode("old", "She Rides", 9), test_episode("curated", "La Koers", 1), test_episode("other", "Other Podcast", 2)]:
+		radio.radio.library.append(episode)
+	radio.radio.progress[started.id] = {"position": 30.0, "duration": 120.0, "completed": false}
+	radio.radio.library_changed.emit()
+	check(not menu.radio_tile_badge.visible, "Hide new badge without personal favourites")
+	radio.radio.toggle_show_favourite("she rides")
+	check(menu.radio_tile_badge.visible and menu.radio_tile_badge.text == (tr("RADIO_NEW_COUNT") % 1).to_upper(), "Count only new, unique and unstarted episodes of followed shows")
+	radio.radio.toggle_show_favourite("La Koers")
+	check(menu.radio_tile_badge.text == (tr("RADIO_NEW_COUNT") % 2).to_upper(), "Following another show immediately updates the badge")
+	radio.radio.toggle_show_favourite("La Koers")
+	radio.radio.toggle_show_favourite("She Rides")
+	check(not menu.radio_tile_badge.visible, "Unfollowing removes the count and hides an empty badge")
+	radio.radio.library.clear()
+	radio.radio.progress.clear()
+	radio.radio.library_changed.emit()
 	var shortcut := menu.find_child("RadioShortcut", true, false) as Button
 	check(shortcut != null and shortcut.is_visible_in_tree(), "Radio header shortcut")
 	menu.radio_tile.pressed.emit()
