@@ -15,7 +15,7 @@
           "change": {
             "type": "union",
             "closed": true,
-            "refs": ["#progress", "#favourite", "#feed", "#volume", "#continuous"]
+            "refs": ["#progress", "#favourite", "#feed", "#volume", "#continuous", "#queue"]
           }
         }
       }
@@ -57,6 +57,26 @@
       "type": "object",
       "required": ["enabled"],
       "properties": {"enabled": {"type": "boolean"}}
+    },
+    "queue": {
+      "type": "object",
+      "description": "The owner's single shared playlist, in play order. The whole list is replaced on every change; players remove an episode once it is completed.",
+      "required": ["items"],
+      "properties": {
+        "items": {"type": "array", "maxLength": 100, "items": {"type": "ref", "ref": "#queueItem"}}
+      }
+    },
+    "queueItem": {
+      "type": "object",
+      "description": "An episode in the playlist. guid is the permalink GUID of a WielerPraat episode; episodes from other feeds carry their MP3 URL, title and show so any player can still play them.",
+      "required": ["mediaId"],
+      "properties": {
+        "mediaId": {"type": "string", "minLength": 64, "maxLength": 64},
+        "guid": {"type": "string", "maxLength": 4096},
+        "audioUrl": {"type": "string", "maxLength": 4096},
+        "title": {"type": "string", "maxLength": 1000, "maxGraphemes": 500},
+        "show": {"type": "string", "maxLength": 400, "maxGraphemes": 200}
+      }
     }
   }
 }

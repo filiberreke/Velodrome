@@ -14,6 +14,8 @@ const hex = /^[0-9a-f]{64}$/
 type Head = { rev: string, state: Uint8Array }
 type Row = { body: string }
 const same = (a: MediaEvent, b: MediaEvent) => isDeepStrictEqual(lexToJson(a), lexToJson(b))
+const webUrl = (url: unknown) => typeof url === 'string' && /^https?:\/\//.test(url) && !/\s/.test(url) &&
+  URL.canParse(url) && Buffer.byteLength(url,'utf8') <= 4096
 export function validateMedia(key: string, value: unknown): MediaEvent {
   const item = event.main.parse(value)
   if (item.id !== key || !uuid.test(key) || !Number.isSafeInteger(item.changedAtMs)) throw new Error('InvalidMedia')
@@ -26,6 +28,17 @@ export function validateMedia(key: string, value: unknown): MediaEvent {
     const parsed = URL.parse(change.url)
     if (!parsed || !/^https?:\/\//.test(change.url) || !['https:', 'http:'].includes(parsed.protocol) || change.url.trim() !== change.url || parsed.username || parsed.password || Buffer.byteLength(change.url,'utf8') > 4096 ||
         /\s/.test(change.url)) throw new Error('InvalidMedia')
+  }
+  if (change.$type === event.queue.$type) {
+    // The shared playlist: each episode once, playable through a WielerPraat GUID or its MP3 URL.
+    const seen = new Set<string>()
+    for (const entry of change.items) {
+      if (!hex.test(entry.mediaId) || seen.has(entry.mediaId)) throw new Error('InvalidMedia')
+      seen.add(entry.mediaId)
+      if (entry.guid !== undefined && !webUrl(entry.guid)) throw new Error('InvalidMedia')
+      if (entry.audioUrl !== undefined && !webUrl(entry.audioUrl)) throw new Error('InvalidMedia')
+      if (entry.guid === undefined && entry.audioUrl === undefined) throw new Error('InvalidMedia')
+    }
   }
   return item
 }
@@ -159,7 +172,10 @@ export class MediaSpace {
     const entries = pulled.type === 'snapshot' ? pulled.records : pulled.type === 'changes' ? pulled.changes : []
     const records: MediaEvent[] = []
     for (const {collection,rkey,cid,record} of entries) {
-      if (collection === event.main.$type && cid) records.push(validateMedia(rkey,record))
+      if (collection !== event.main.$type || !cid) continue
+      // A record from a newer contract (or an invalid one) must not stop all other media sync.
+      try { records.push(validateMedia(rkey,record)) }
+      catch { console.warn('media: skipped unknown or invalid record', rkey) }
     }
     signal.throwIfAborted()
     store.savePull(this.did,pulled.type !== 'changes',pulled.type === 'empty' ? undefined : pulled.head,

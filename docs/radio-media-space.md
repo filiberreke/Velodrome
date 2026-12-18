@@ -1,6 +1,6 @@
 # Shared private media state – WielerPraat and Vélodrome
 
-## Contract (v0.5)
+## Contract (v0.6)
 
 Both applications should use the same logged-in account DID and the owner-only Space described by the two lexicons in `lexicons/be/wielerpraat/media/`. These are shared, application-independent identifiers, not Vélodrome's temporary training lexicons. The schemas are vendored here; no public lexicon registry/DNS publication is assumed yet.
 
@@ -76,12 +76,22 @@ All times and positions are integer milliseconds. Use a valid decoded duration; 
 | `#feed` | `url`, `enabled` | exact RSS URL |
 | `#volume` | `permille` (0–1000) | volume |
 | `#continuous` | `enabled` | continuous playback |
+| `#queue` | `items` (max. 100 `queueItem`) | the single shared playlist |
 
 Resolve conflicts by selecting the event with the greatest tuple **(changedAtMs, id)** per merge key, with lexical UUID comparison. The greatest position is not necessarily the most recent listening position. On an explicit local change use max(current Unix milliseconds, last observed timestamp for the same field + 1). Do not publish a new event merely because a remote event was applied. False is an explicit removal for feeds/favourites, not the absence of a record. Retain the winning removal during future merges.
 
 Use a durable local outbox, coalesce unsent events for each field, and pull before pushing. If an event's record already exists under its key, verify that its contents match and treat it as acknowledged. Use the same key on retry. Do not delete historic records or reuse IDs. The initial prototype uses append-only history; record compaction and coordinated account-wide deletion are future work. Vélodrome saves local playback every 15 seconds and batches automatic checkpoints about once a minute, plus pause, stop, seek and completion.
 
-Vélodrome imports legacy progress using its original last-update time; untimestamped non-default preferences use epoch time so newer remote values win. Only actual changes are emitted afterwards. Local profiles never upload. RSS media contents, titles, artwork, downloaded files, queues and editorial favourites remain outside the media records. Custom feed URLs, including any query tokens, are readable by authorised applications; URLs with explicit basic-auth credentials are not synced. The default WielerPraat feed is built in; Vélodrome shows at most 30 custom feeds (newest active subscriptions if there are more).
+Vélodrome imports legacy progress using its original last-update time; untimestamped non-default preferences use epoch time so newer remote values win. Only actual changes are emitted afterwards. Local profiles never upload. RSS media contents, artwork, downloaded files and editorial favourites remain outside the media records; the only titles are those in playlist entries for episodes outside WielerPraat (see below). Custom feed URLs, including any query tokens, are readable by authorised applications; URLs with explicit basic-auth credentials are not synced. The default WielerPraat feed (`https://www.wielerpraat.be/feed?type=podcast`) is built in; Vélodrome shows at most 30 custom feeds (newest active subscriptions if there are more). A WielerPraat show feed `https://www.wielerpraat.be/feed?show=<slug>&since=YYYY-MM-DDTHH:MM:SSZ` carries the start date of a favourite show: without own progress, an episode of that show published at or before the start date counts as listened, in both applications. The slug is the show name in lower case with accents removed (Unicode NFD) and every run of other characters replaced by `-`. Such feeds are managed on WielerPraat and are not listed in Vélodrome's feed settings.
+
+## Shared playlist (v0.6)
+
+`#queue` holds the owner's one current playlist in play order; every change replaces the whole list and the newest event wins. Each `queueItem` has the episode `mediaId` and at least one way to play it:
+
+- `guid`: the permalink GUID of a WielerPraat episode (`https://www.wielerpraat.be/artikel/<id>`). A player that does not have the episode in its library fetches `https://www.wielerpraat.be/feed?ids=<id>,<id>` (at most 100 ids, public data, same RSS item format and GUIDs as the other WielerPraat feeds).
+- `audioUrl`, optional `title` (max. 500 characters) and `show` (max. 200): for episodes from other feeds, so a player that does not know the feed can still play them and records progress under the same `mediaId`.
+
+Each `mediaId` appears once. A player removes an episode from the playlist when it completes it (and hides entries that are already completed). A record with a change type or field a player does not understand is skipped during pull instead of stopping the sync; it is not retried after a later upgrade without a full pull.
 
 ## Implementation and integration check
 

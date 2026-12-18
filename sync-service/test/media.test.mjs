@@ -113,3 +113,26 @@ test('two clients converge per field, including backward seek, completion, offli
     assert.equal(a.pending(owner).length,0)
   }finally{a.db.close();b.db.close();await rm(dir,{recursive:true,force:true})}
 })
+
+test('shared playlist: one entry per episode, playable via WielerPraat GUID or MP3 URL; unknown records are skipped',async()=>{
+  const queue=items=>build(event.queue.$build({items}),5)
+  const ok=queue([{mediaId,guid:'https://www.wielerpraat.be/artikel/abc'},{mediaId:'c'.repeat(64),audioUrl:'https://own.example/ep.mp3',title:'Own',show:'Club'}])
+  assert.equal(validateMedia(ok.id,ok).change.items.length,2)
+  assert.equal(mediaField(ok),'queue')
+  for (const items of [[{mediaId}],[{mediaId,guid:'not a url'}],[{mediaId,guid:'https://a'},{mediaId,guid:'https://b'}],[{mediaId:'X'.repeat(64),guid:'https://a'}]]) {
+    const bad=queue(items)
+    assert.throws(()=>validateMedia(bad.id,bad),/InvalidMedia|Error/)
+  }
+  const dir=await mkdtemp(path.join(tmpdir(),'media-')), store=new MediaStore(path.join(dir,'m.db'))
+  const good=progress(1000,5), id='11111111-1111-4111-8111-111111111111'
+  const unknown={$type:event.main.$type,id,changedAtMs:6,change:{$type:event.main.$type+'#future',x:1}}
+  const space=Object.create(MediaSpace.prototype)
+  space.did=owner
+  space.space={pullRepo:async()=>({type:'snapshot',head:{rev:'r1',state:new Uint8Array([1])},
+    records:[{collection:event.main.$type,rkey:good.id,cid:'c1',record:good},{collection:event.main.$type,rkey:id,cid:'c2',record:unknown}]})}
+  const warn=console.warn; console.warn=()=>{}
+  try { await space.pull(store,signal) } finally { console.warn=warn }
+  assert.equal(store.read(owner,good.id)?.id,good.id)
+  assert.equal(store.read(owner,id),undefined)
+  await rm(dir,{recursive:true,force:true})
+})

@@ -25,6 +25,17 @@ var feeds: Array[String] = [Feed.WIELERPRAAT]
 var library: Array[Dictionary] = []
 var progress: Dictionary = {}
 var favourites: Dictionary = {}
+## Start date (Unix time) per WielerPraat show slug, from enabled show feeds with &since=.
+var show_since: Dictionary = {}
+## Shows (lower case) that come from the player's own RSS feeds. They are always
+## among the favourites, marked as custom, and managed in the feed settings.
+var custom_shows: Dictionary = {}
+## The shared playlist (#queue in the media Space): entries {mediaId, guid?, audioUrl?,
+## title?, show?} in play order. A completed episode leaves the playlist.
+var playlist: Array = []
+var playlist_request: HTTPRequest
+var playlist_fetching := false
+var playlist_tried := {}
 var volume := 0.8
 var current: Dictionary = {}
 var status := ""
@@ -73,6 +84,12 @@ func _ready() -> void:
 	media_request.body_size_limit = EPISODE_LIMIT
 	add_child(media_request)
 	media_request.request_completed.connect(_download_done)
+	playlist_request = HTTPRequest.new()
+	playlist_request.use_threads = true
+	playlist_request.timeout = 20
+	playlist_request.body_size_limit = 4 * 1024 * 1024
+	add_child(playlist_request)
+	playlist_request.request_completed.connect(_playlist_feed_done)
 	sync_client = get_node_or_null("/root/AccountSync")
 	if media_did.is_empty() and Storage.selection == "atproto" and sync_client != null:
 		media_did = sync_client.did()
@@ -90,16 +107,19 @@ func _load() -> void:
 	var saved_feeds: Variant = cfg.get_value("radio", "feeds", [])
 	if saved_feeds is Array:
 		for url in saved_feeds:
-			if url is String and Feed.web_url(url) and not feeds.has(url) and feeds.size() < MAX_FEEDS: feeds.append(url)
+			if url is String and url != Feed.LEGACY_WIELERPRAAT and Feed.web_url(url) and not feeds.has(url) and feeds.size() < MAX_FEEDS: feeds.append(url)
 	var data: Variant = cfg.get_value("radio", "progress", {})
 	if data is Dictionary: progress = data
 	data = cfg.get_value("radio", "favourites", {})
 	if data is Dictionary: favourites = data
 	volume = clampf(float(cfg.get_value("radio", "volume", 0.8)), 0.0, 1.0)
 	continuous = bool(cfg.get_value("radio", "continuous", false))
+	data = cfg.get_value("radio", "playlist", [])
+	if data is Array and PrivateState.valid_queue(data): playlist = data
 	data = cfg.get_value("radio", "library", [])
 	if data is Array:
 		for episode in data:
+			if episode is Dictionary and episode.get("feed") == Feed.LEGACY_WIELERPRAAT: episode["feed"] = Feed.WIELERPRAAT
 			if episode is Dictionary and str(episode.get("id", "")).length() == 64 and str(episode.id).is_valid_hex_number(false) and Feed.web_url(str(episode.get("url", ""))) and feeds.has(str(episode.get("feed", ""))):
 				library.append(episode)
 	if not media_did.is_empty():
@@ -110,11 +130,14 @@ func _load() -> void:
 			library.clear()
 			progress.clear()
 			favourites.clear()
+			playlist.clear()
 			volume = 0.8
 			continuous = false
 		if not private_state.configure(media_did, saved_private):
 			_migrate_private()
 			save()
+	_update_show_since()
+	_update_custom_shows()
 
 func _migrate_private() -> void:
 	# Legacy progress has its real timestamp; preferences without a timestamp
@@ -132,7 +155,7 @@ func _migrate_private() -> void:
 func save() -> void:
 	if storage_root.is_empty(): return
 	var cfg := ConfigFile.new()
-	for key in ["feeds", "progress", "favourites", "volume", "continuous", "library"]:
+	for key in ["feeds", "progress", "favourites", "volume", "continuous", "library", "playlist"]:
 		cfg.set_value("radio", key, get(key))
 	if not media_did.is_empty(): cfg.set_value("radio", "private_media", private_state.serialize())
 	var path := storage_root.path_join("state.cfg")
@@ -142,6 +165,7 @@ func add_feed(url: String) -> bool:
 	url = url.strip_edges()
 	if not Feed.web_url(url) or feeds.has(url) or feeds.size() >= MAX_FEEDS: return false
 	feeds.append(url)
+	_update_show_since()
 	private_state.record(PrivateState.change("feed", {"url": url, "enabled": true}))
 	save()
 	if refreshing: pending.append(url)
@@ -157,9 +181,11 @@ func remove_feed(url: String) -> void:
 
 func _remove_feed_local(url: String) -> void:
 	feeds.erase(url)
+	_update_show_since()
 	pending.erase(url)
 	library = library.filter(func(episode): return episode.feed != url)
 	queue = queue.filter(func(episode): return episode.feed != url)
+	_update_custom_shows()
 
 func refresh() -> void:
 	if refreshing: return
@@ -172,6 +198,7 @@ func refresh() -> void:
 func _next_feed() -> void:
 	if pending.is_empty():
 		refreshing = false
+		_update_custom_shows()
 		status = "RADIO_FEED_ERROR" if feed_errors > 0 else ""
 		save()
 		library_changed.emit()
@@ -185,8 +212,10 @@ func _next_feed() -> void:
 
 func _feed_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if feeds.has(active_feed):
-		var episodes := Feed.parse(body, active_feed) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else []
-		if episodes.is_empty():
+		var ok := result == HTTPRequest.RESULT_SUCCESS and code == 200
+		var episodes := Feed.parse(body, active_feed) if ok else []
+		# A WielerPraat show feed with a recent start date may simply be empty.
+		if episodes.is_empty() and not (ok and not Feed.show_feed(active_feed).is_empty()):
 			feed_errors += 1
 		else:
 			var previous := library.filter(func(episode): return episode.feed == active_feed)
@@ -196,7 +225,7 @@ func _feed_done(result: int, code: int, _headers: PackedStringArray, body: Packe
 			var ids := {}
 			for episode in episodes: ids[episode.id] = true
 			for episode in previous:
-				if not ids.has(episode.id) and (cached(episode) or progress.has(episode.id) or favourites.has(episode.id)):
+				if not ids.has(episode.id) and (cached(episode) or progress.has(episode.id) or favourites.has(episode.id) or in_playlist(str(episode.id))):
 					library.append(episode)
 	_next_feed.call_deferred()
 
@@ -361,11 +390,127 @@ func _set_volume() -> void:
 static func show_id(show: String) -> String:
 	return ("show:" + show.strip_edges().to_lower()).sha256_text()
 
+## Favourite: followed with the heart (synced with WielerPraat), or from an own RSS feed.
 func favourite_show(show: String) -> bool:
+	return followed_show(show) or custom_show(show)
+
+func followed_show(show: String) -> bool:
 	return not show.strip_edges().is_empty() and favourites.has(show_id(show))
 
+## A feed the player added (not the WielerPraat feed or a WielerPraat show feed).
+static func custom_feed(url: String) -> bool:
+	return url != Feed.WIELERPRAAT and url != Feed.LEGACY_WIELERPRAAT and Feed.show_feed(url).is_empty()
+
+func custom_show(show: String) -> bool:
+	return custom_shows.has(show.strip_edges().to_lower())
+
+func _update_custom_shows() -> void:
+	custom_shows.clear()
+	for episode in library:
+		if custom_feed(str(episode.get("feed", ""))):
+			var show := str(episode.get("show", "")).strip_edges().to_lower()
+			if not show.is_empty(): custom_shows[show] = true
+
+## Listened: the episode's own progress if any; otherwise an episode of a favourite
+## WielerPraat show published at or before that show's start date (as on WielerPraat).
+func completed(episode: Dictionary) -> bool:
+	var row: Variant = progress.get(episode.get("id", ""), null)
+	if row is Dictionary: return bool(row.get("completed", false))
+	var show := str(episode.get("show", ""))
+	if show_since.is_empty() or not followed_show(show): return false
+	var since := int(show_since.get(Feed.slug(show), 0))
+	if since <= 0: return false
+	var stamp := Feed.published_unix(str(episode.get("pubDate", "")))
+	return stamp > 0 and stamp <= since
+
+func in_playlist(id: String) -> bool:
+	for entry in playlist:
+		if entry.get("mediaId") == id: return true
+	return false
+
+## A playlist entry: WielerPraat episodes by GUID, others with MP3 URL, title and show
+## so that WielerPraat (which does not know the feed) can still play them.
+func playlist_entry(episode: Dictionary) -> Dictionary:
+	var guid := str(episode.get("guid", "")).strip_edges()
+	if guid.begins_with(Feed.WP_GUID): return {"mediaId": str(episode.id), "guid": guid}
+	var entry := {"mediaId": str(episode.id), "audioUrl": str(episode.get("url", ""))}
+	var title := str(episode.get("title", "")).strip_edges().left(500)
+	var show := str(episode.get("show", "")).strip_edges().left(200)
+	if not title.is_empty(): entry["title"] = title
+	if not show.is_empty(): entry["show"] = show
+	return entry
+
+func playlist_add(episode: Dictionary, next := false) -> bool:
+	var entry := playlist_entry(episode)
+	var items: Array = playlist.filter(func(item): return item.get("mediaId") != entry.mediaId)
+	if items.size() >= 100 or not PrivateState.valid_queue([entry]): return false
+	if next: items.push_front(entry)
+	else: items.append(entry)
+	_set_playlist(items)
+	return true
+
+func playlist_remove(id: String) -> void:
+	if not id.is_empty() and in_playlist(id):
+		_set_playlist(playlist.filter(func(item): return item.get("mediaId") != id))
+
+func _set_playlist(items: Array) -> void:
+	playlist = items
+	private_state.record(PrivateState.change("queue", {"items": items.duplicate(true)}))
+	save()
+	library_changed.emit()
+
+## Playlist entries as playable episodes, in order, without listened ones. WielerPraat
+## episodes that are not in the library are fetched through the public ids feed.
+func playlist_episodes() -> Array[Dictionary]:
+	var by_id := {}
+	for episode in library: by_id[episode.id] = episode
+	var result: Array[Dictionary] = []
+	var missing: Array[String] = []
+	for entry in playlist:
+		var id := str(entry.get("mediaId", ""))
+		var episode: Dictionary = by_id.get(id, {})
+		var url := str(entry.get("audioUrl", ""))
+		if episode.is_empty() and Feed.web_url(url):
+			var title := str(entry.get("title", ""))
+			episode = {"id": id, "url": url, "title": title if not title.is_empty() else url.get_file(), "show": str(entry.get("show", "")), "feed": "", "duration": 0, "language": ""}
+		if episode.is_empty():
+			var guid := str(entry.get("guid", ""))
+			if guid.begins_with(Feed.WP_GUID): missing.append(guid.trim_prefix(Feed.WP_GUID).get_slice("?", 0).get_slice("#", 0))
+			continue
+		if not completed(episode): result.append(episode)
+	if not missing.is_empty(): _fetch_playlist(missing)
+	return result
+
+func _fetch_playlist(ids: Array[String]) -> void:
+	var key := ",".join(ids.slice(0, 100))
+	if playlist_fetching or playlist_tried.has(key) or playlist_request == null: return
+	playlist_tried[key] = true
+	playlist_fetching = playlist_request.request(Feed.IDS_FEED + key) == OK
+
+func _playlist_feed_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	playlist_fetching = false
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200: return
+	var known := {}
+	for episode in library: known[episode.id] = true
+	var added := false
+	for episode in Feed.parse(body, Feed.WIELERPRAAT):
+		if not known.has(episode.id):
+			library.append(episode)
+			added = true
+	if added:
+		save()
+		library_changed.emit()
+
+func _update_show_since() -> void:
+	show_since.clear()
+	for url in feeds:
+		var info := Feed.show_feed(url)
+		if not info.is_empty() and int(info.since) > 0:
+			show_since[info.slug] = maxi(int(info.since), int(show_since.get(info.slug, 0)))
+
 func toggle_show_favourite(show: String) -> void:
-	if show.strip_edges().is_empty(): return
+	# Shows from own feeds stay favourites while the feed exists; they have no heart.
+	if show.strip_edges().is_empty() or (custom_show(show) and not followed_show(show)): return
 	toggle_favourite({"id": show_id(show)})
 
 func toggle_favourite(episode: Dictionary) -> void:
@@ -377,13 +522,14 @@ func toggle_favourite(episode: Dictionary) -> void:
 
 func _finished() -> void:
 	_remember(true)
+	playlist_remove(str(current.get("id", "")))
 	player.stream = null
 	if continuous:
 		var next := queue.find_custom(func(episode): return episode.id == current.id)
 		if next >= 0:
 			var items := queue.duplicate()
 			for i in range(next + 1, items.size()):
-				if not progress.get(items[i].id, {}).get("completed", false):
+				if not completed(items[i]):
 					select_episode(items[i], items)
 					return
 	state_changed.emit()
@@ -467,6 +613,10 @@ func _apply_private(snapshot: Dictionary) -> void:
 				volume = float(change.permille) / 1000.0
 				_set_volume()
 			"continuous": continuous = bool(change.enabled)
+			"queue":
+				playlist = change.items.duplicate(true)
+				for entry in playlist: entry.erase("$type")
+				playlist_tried.clear()
 	if feeds_changed: feeds_changed = _reconcile_media_feeds()
 	save()
 	library_changed.emit()
@@ -483,7 +633,7 @@ func _reconcile_media_feeds() -> bool:
 	# Non-syncable local URLs (e.g. explicit credentials) stay device-local.
 	for url in feeds:
 		if url != Feed.WIELERPRAAT and not PrivateState.safe_feed(url) and target.size() < MAX_FEEDS: target.append(url)
-	var values: Array = private_state.events.values().filter(func(item): return item.change["$type"] == PrivateState.TYPE + "#feed" and item.change.enabled and item.change.url != Feed.WIELERPRAAT)
+	var values: Array = private_state.events.values().filter(func(item): return item.change["$type"] == PrivateState.TYPE + "#feed" and item.change.enabled and item.change.url != Feed.WIELERPRAAT and item.change.url != Feed.LEGACY_WIELERPRAAT)
 	values.sort_custom(func(a,b): return PrivateState.newer(a,b))
 	for item in values:
 		if target.size() >= MAX_FEEDS: break
@@ -492,6 +642,7 @@ func _reconcile_media_feeds() -> bool:
 	for url in previous:
 		if not target.has(url): _remove_feed_local(url)
 	feeds.assign(target)
+	_update_show_since()
 	return previous != feeds
 
 func _notification(what: int) -> void:

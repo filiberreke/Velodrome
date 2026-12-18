@@ -16,6 +16,15 @@ var radio: Node
 var channels: OptionButton
 var channel_ids: Array[String] = []
 var channel_feeds: Dictionary = {}
+## Feed URLs in the order of feed_picker (WielerPraat show feeds are not listed:
+## their episodes are already in the WielerPraat feed and they are managed there).
+var picker_urls: Array[String] = []
+const RadioFeed := preload("res://radio_feed.gd")
+## Marks a show from the player's own RSS feed (instead of the heart).
+const CUSTOM_ICON := '<path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" fill="none" stroke="#ff6600" stroke-width="2.6" stroke-linecap="round"/><circle cx="6" cy="18" r="2" fill="#ff6600"/>'
+const PLAYLIST_ADD := '<path d="M4 6h12M4 11h12M4 16h7" fill="none" stroke="#0a1b49" stroke-width="2" stroke-linecap="round"/><path d="M18 13v7M14.5 16.5h7" fill="none" stroke="#0a1b49" stroke-width="2" stroke-linecap="round"/>'
+const PLAYLIST_ON := '<path d="M4 6h12M4 11h12M4 16h7" fill="none" stroke="#0a1b49" stroke-width="2" stroke-linecap="round"/><path d="M14 16.5l2.4 2.4 4.6-5" fill="none" stroke="#ff6600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+const CUSTOM_BADGE := '<circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#0a1b49" stroke-width="2"/><path d="M8 12.5a4.5 4.5 0 0 1 4.5 4.5M8 8.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="#ff6600" stroke-width="2" stroke-linecap="round"/><circle cx="8.8" cy="16.2" r="1.3" fill="#ff6600"/>'
 var shown: Array[Dictionary] = []
 var selected: Dictionary = {}
 var search: LineEdit
@@ -413,11 +422,11 @@ func _add_feed() -> void:
 
 func _remove_feed() -> void:
 	var index := feed_picker.selected
-	if index > 0 and index < radio.feeds.size():
-		radio.remove_feed(radio.feeds[index])
+	if index >= 0 and index < picker_urls.size():
+		radio.remove_feed(picker_urls[index])
 
 func _update_remove() -> void:
-	remove_button.disabled = feed_picker.selected <= 0
+	remove_button.disabled = picker_urls.is_empty() or feed_picker.selected < 0
 
 static func published(episode: Dictionary) -> int:
 	# RSS pubDate, e.g. "Mon, 15 Dec 2026 08:00:00 +0000" (time zone ignored).
@@ -465,7 +474,7 @@ func _rebuild() -> void:
 	channels.clear()
 	channel_ids.clear()
 	channel_feeds.clear()
-	for entry in [["all", "RADIO_ALL"], ["curated", "RADIO_EDITORS_FAVOURITES"], ["mine", "RADIO_MY_FAVOURITES"], ["lang:nl", "RADIO_DUTCH"], ["lang:en", "RADIO_ENGLISH"], ["lang:fr", "RADIO_FRENCH"]]:
+	for entry in [["all", "RADIO_ALL"], ["curated", "RADIO_EDITORS_FAVOURITES"], ["mine", "RADIO_MY_FAVOURITES"], ["playlist", "RADIO_PLAYLIST"], ["lang:nl", "RADIO_DUTCH"], ["lang:en", "RADIO_ENGLISH"], ["lang:fr", "RADIO_FRENCH"]]:
 		_add_channel(entry[0], tr(entry[1]))
 	for episode in radio.library:
 		var show: String = episode.get("show", "")
@@ -474,7 +483,16 @@ func _rebuild() -> void:
 			_add_channel("show:" + show, show)
 	channels.select(maxi(0, channel_ids.find(previous)))
 	feed_picker.clear()
-	for url in radio.feeds: feed_picker.add_item("WielerPraat" if url == preload("res://radio_feed.gd").WIELERPRAAT else url)
+	picker_urls.clear()
+	# Feed settings list only the player's own feeds; WielerPraat feeds are built in
+	# or managed on WielerPraat (show feeds with a start date).
+	for url in radio.feeds:
+		if not radio.custom_feed(url): continue
+		picker_urls.append(url)
+		feed_picker.add_item(url)
+	if picker_urls.is_empty():
+		feed_picker.add_item(tr("RADIO_NO_CUSTOM_FEEDS"))
+		feed_picker.set_item_disabled(0, true)
 	_update_remove()
 	_build_favourite_cards()
 	_build_mine_rows()
@@ -496,7 +514,9 @@ func _filter() -> void:
 	var old: String = selected.get("id", "")
 	shown.clear()
 	var seen := {}
-	for episode in radio.library:
+	# The playlist keeps its own order (not sorted by date) and may hold episodes outside the library.
+	var source: Array[Dictionary] = radio.playlist_episodes() if id == "playlist" else radio.library
+	for episode in source:
 		if seen.has(episode.id): continue
 		if id == "curated" and not CURATED_SHOWS.has(str(episode.get("show", "")).strip_edges().to_lower()): continue
 		if id == "mine" and not radio.favourite_show(str(episode.get("show", ""))): continue
@@ -505,14 +525,14 @@ func _filter() -> void:
 		if not search.text.is_empty() and not (str(episode.title) + " " + str(episode.show)).to_lower().contains(search.text.to_lower()): continue
 		seen[episode.id] = true
 		shown.append(episode)
-	if shown.size() > 1 and published(shown[0]) > 0:
+	if id != "playlist" and shown.size() > 1 and published(shown[0]) > 0:
 		shown.sort_custom(func(a, b): return published(a) > published(b))
 	selected = {}
 	for episode in shown:
 		if episode.id == old: selected = episode
 	latest_title.text = tr("RADIO_LATEST") if id == "all" and search.text.is_empty() else channels.get_item_text(channels.selected)
 	channel_button.disabled = shown.is_empty()
-	follow_button.visible = id.begins_with("show:")
+	follow_button.visible = id.begins_with("show:") and not radio.custom_show(id.trim_prefix("show:"))
 	if follow_button.visible:
 		var loved: bool = radio.favourite_show(id.trim_prefix("show:"))
 		follow_button.text = "RADIO_UNFOLLOW_SHOW" if loved else "RADIO_FOLLOW_SHOW"
@@ -554,7 +574,7 @@ func _episode_row(episode: Dictionary, index: int) -> Button:
 	var info: Dictionary = radio.progress.get(episode.id, {})
 	var chip_text := ""
 	var chip := Style.TRACK_GOLD
-	if info.get("completed", false): chip_text = tr("RADIO_COMPLETED"); chip = Color("e5f6ec")
+	if radio.completed(episode): chip_text = tr("RADIO_COMPLETED"); chip = Color("e5f6ec")
 	elif float(info.get("position", 0.0)) > 0.0: chip_text = tr("RADIO_RESUME_AT") % _clock(float(info.get("position", 0.0))); chip = Style.ICE
 	elif radio.downloading and playing_now: chip_text = tr("RADIO_DOWNLOADING")
 	elif is_new(episode, radio.progress): chip_text = tr("RADIO_NEW").to_upper()
@@ -575,7 +595,30 @@ func _episode_row(episode: Dictionary, index: int) -> Button:
 	length.text = _clock(float(episode.get("duration", 0))) if int(episode.get("duration", 0)) > 0 else ""
 	length.custom_minimum_size.x = 64
 	length.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if radio.custom_show(str(episode.get("show", ""))):
+		var custom := TextureRect.new()
+		custom.texture = preload("res://radio_dock.gd").svg(CUSTOM_ICON, 20)
+		custom.custom_minimum_size = Vector2(42, 42)
+		custom.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		custom.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		custom.tooltip_text = "RADIO_CUSTOM_FEED"
+		custom.mouse_filter = Control.MOUSE_FILTER_PASS
+		line.add_child(custom)
+	var listed: bool = radio.in_playlist(str(episode.id))
+	var add := Button.new()
+	add.custom_minimum_size = Vector2(42, 42)
+	add.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	add.focus_mode = Control.FOCUS_NONE
+	add.icon = preload("res://radio_dock.gd").svg(PLAYLIST_ON if listed else PLAYLIST_ADD, 20)
+	add.tooltip_text = "RADIO_REMOVE_FROM_PLAYLIST" if listed else "RADIO_ADD_TO_PLAYLIST"
+	add.add_theme_stylebox_override("normal", _round(Color.TRANSPARENT, 10, Color("cfe8f7"), 2))
+	add.add_theme_stylebox_override("hover", _round(Color.WHITE, 10, Color("cfe8f7"), 2))
+	add.add_theme_stylebox_override("pressed", _round(Color.WHITE, 10, Color("cfe8f7"), 2))
+	add.pressed.connect(func(): _toggle_playlist(episode))
+	add.mouse_filter = Control.MOUSE_FILTER_STOP
+	line.add_child(add)
 	var heart := Button.new()
+	heart.visible = not radio.custom_show(str(episode.get("show", "")))
 	heart.custom_minimum_size = Vector2(42, 42)
 	heart.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	heart.focus_mode = Control.FOCUS_NONE
@@ -680,6 +723,14 @@ func _build_mine_rows() -> void:
 		line.add_child(copy)
 		_data_label(copy, 16, Style.NAVY, true).text = show
 		_data_label(copy, 14, Style.SLATE).text = str(episode.title)
+		if radio.custom_show(show):
+			var custom := TextureRect.new()
+			custom.texture = preload("res://radio_dock.gd").svg(CUSTOM_ICON, 18)
+			custom.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			custom.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			custom.tooltip_text = "RADIO_CUSTOM_FEED"
+			custom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.add_child(custom)
 		if fresh > 0:
 			var note := _data_label(line, 13, Style.NAVY, true)
 			note.clip_text = false
@@ -709,13 +760,25 @@ func _build_show_grid() -> void:
 		cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		tile.add_child(cover)
 		cover.setup(str(show), str(episode.get("art", "")), radio.art)
-		if radio.favourite_show(str(show)):
+		if radio.custom_show(str(show)):
+			var badge := TextureRect.new()
+			badge.texture = preload("res://radio_dock.gd").svg(CUSTOM_BADGE, 30)
+			badge.tooltip_text = "RADIO_CUSTOM_FEED"
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			badge.offset_left = -24; badge.offset_top = -6; badge.offset_right = 6; badge.offset_bottom = 24
+			tile.add_child(badge)
+		elif radio.favourite_show(str(show)):
 			var heart := TextureRect.new()
 			heart.texture = preload("res://radio_dock.gd").svg('<circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#0a1b49" stroke-width="2"/><path d="M12 18C7.6 15.1 6 12.7 6 10.6 6 8.9 7.4 7.5 9 7.5c1.2 0 2.2.6 3 1.6.8-1 1.8-1.6 3-1.6 1.6 0 3 1.4 3 3.1 0 2.1-1.6 4.5-6 7.4z" fill="#dc140c"/>', 30)
 			heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			heart.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 			heart.offset_left = -24; heart.offset_top = -6; heart.offset_right = 6; heart.offset_bottom = 24
 			tile.add_child(heart)
+
+func _toggle_playlist(episode: Dictionary) -> void:
+	if radio.in_playlist(str(episode.id)): radio.playlist_remove(str(episode.id))
+	else: radio.playlist_add(episode)
 
 func _select(index: int) -> void:
 	if index < 0 or index >= shown.size(): return
@@ -731,7 +794,7 @@ func _play_list(list: Array[Dictionary]) -> void:
 	list.sort_custom(func(a, b): return published(a) > published(b))
 	var start := list[0]
 	for episode in list:
-		if not radio.progress.get(episode.id, {}).get("completed", false):
+		if not radio.completed(episode):
 			start = episode
 			break
 	radio.select_episode(start, list)

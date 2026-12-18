@@ -1985,3 +1985,8 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "RADIO_MY_FAVOURITES_EMPTY","Use the heart to add a podcast to your favourites.","Gebruik het hartje om een podcast aan je favorieten toe te voegen."
 "RADIO_FOLLOW_SHOW","Add this podcast to favourites","Deze podcast aan favorieten toevoegen"
 "RADIO_UNFOLLOW_SHOW","Remove this podcast from favourites","Deze podcast uit favorieten verwijderen"
+"RADIO_CUSTOM_FEED","Your own RSS feed: manage it under the feeds","Eigen RSS-feed: beheer je bij de feeds"
+"RADIO_NO_CUSTOM_FEEDS","No feeds of your own yet","Nog geen eigen feeds"
+"RADIO_PLAYLIST","Playlist","Afspeellijst"
+"RADIO_ADD_TO_PLAYLIST","Add to playlist","Toevoegen aan afspeellijst"
+"RADIO_REMOVE_FROM_PLAYLIST","Remove from playlist","Verwijderen uit afspeellijst"

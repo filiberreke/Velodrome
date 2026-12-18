@@ -16,7 +16,7 @@ static func key(change: Dictionary) -> String:
 	match kind:
 		"progress", "favourite": return kind + ":" + str(change.get("mediaId", ""))
 		"feed": return kind + ":" + str(change.get("url", ""))
-		"volume", "continuous": return kind
+		"volume", "continuous", "queue": return kind
 	return ""
 
 static func valid(item: Dictionary) -> bool:
@@ -35,7 +35,30 @@ static func valid(item: Dictionary) -> bool:
 		"feed": return safe_feed(str(change.get("url", ""))) and change.get("enabled") is bool
 		"volume": return _integer(change.get("permille"),0,1000)
 		"continuous": return change.get("enabled") is bool
+		"queue": return valid_queue(change.get("items"))
 	return false
+
+## The shared playlist: at most 100 entries, each episode once, playable through a
+## WielerPraat GUID or an MP3 URL (with optional title and show for other players).
+static func valid_queue(items: Variant) -> bool:
+	if not items is Array or items.size() > 100: return false
+	var seen := {}
+	for entry in items:
+		if not entry is Dictionary or not media_id(str(entry.get("mediaId", ""))) or seen.has(entry.mediaId): return false
+		seen[entry.mediaId] = true
+		for field in entry:
+			if not field in ["$type", "mediaId", "guid", "audioUrl", "title", "show"]: return false
+		var guid: Variant = entry.get("guid")
+		var url: Variant = entry.get("audioUrl")
+		if guid == null and url == null: return false
+		for value in [guid, url]:
+			if value != null and (not value is String or not safe_url(value)): return false
+		if entry.get("title") != null and (not entry.title is String or entry.title.length() > 500): return false
+		if entry.get("show") != null and (not entry.show is String or entry.show.length() > 200): return false
+	return true
+
+static func safe_url(url: String) -> bool:
+	return preload("res://radio_feed.gd").web_url(url) and url.to_utf8_buffer().size() <= 4096 and not url.contains("\n") and not url.contains("\r") and not url.contains("\t")
 
 static func _integer(value: Variant, low: int, high: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) == floorf(float(value)) and value >= low and value <= high
