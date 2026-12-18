@@ -246,8 +246,8 @@ jobs:
             if ($log -match 'Bad header|Compressed texture file is corrupt|SCRIPT ERROR|Parse Error|Failed loading resource|Failed to load script') {
               throw 'Exported Windows game reported a fatal resource or script error.'
             }
-            if ($log -notmatch 'Loading resource: res://main.gdc|Loading resource: res://main.gd') {
-              throw 'Exported game did not reach loading of the main script.'
+            if ($log -notmatch 'Loading resource: res://player_startup\.gd') {
+              throw 'Exported game did not reach the profile chooser.'
             }
           }
 

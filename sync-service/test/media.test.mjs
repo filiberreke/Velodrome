@@ -130,9 +130,15 @@ test('shared playlist: one entry per episode, playable via WielerPraat GUID or M
   space.did=owner
   space.space={pullRepo:async()=>({type:'snapshot',head:{rev:'r1',state:new Uint8Array([1])},
     records:[{collection:event.main.$type,rkey:good.id,cid:'c1',record:good},{collection:event.main.$type,rkey:id,cid:'c2',record:unknown}]})}
-  const warn=console.warn; console.warn=()=>{}
-  try { await space.pull(store,signal) } finally { console.warn=warn }
-  assert.equal(store.read(owner,good.id)?.id,good.id)
-  assert.equal(store.read(owner,id),undefined)
-  await rm(dir,{recursive:true,force:true})
+  const warn = console.warn
+  try {
+    console.warn = () => {}
+    await space.pull(store, signal)
+    assert.equal(store.read(owner, good.id)?.id, good.id)
+    assert.equal(store.read(owner, id), undefined)
+  } finally {
+    console.warn = warn
+    store.db.close()
+    await rm(dir, {recursive: true, force: true})
+  }
 })
