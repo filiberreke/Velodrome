@@ -32,6 +32,19 @@ func run_test() -> void:
 	await settle()
 	check(menu.page == menu.RADIO_PAGE and radio.is_visible_in_tree() and not menu.hub_page.visible, "Radio tile opens standalone page")
 	check(root.gui_get_focus_owner() == radio.back_button, "Radio opens with focused back button")
+	# The selected and hovered-selected check button must remain legible on
+	# its pale fill, including when a remote preference updates the UI.
+	radio.radio.set_continuous(true)
+	radio._update_player()
+	check(radio.continuous.button_pressed, "Continuous preference reflected in the player")
+	for state in ["pressed", "hover_pressed"]:
+		var fill: StyleBoxFlat = radio.continuous.get_theme_stylebox(state)
+		var ink: Color = radio.continuous.get_theme_color("font_" + state + "_color")
+		var contrast := (fill.bg_color.srgb_to_linear().get_luminance() + 0.05) / (ink.srgb_to_linear().get_luminance() + 0.05)
+		check(contrast >= 4.5, "Continuous playback text contrasts in " + state)
+	radio.radio.set_continuous(false)
+	radio._update_player()
+	check(not radio.continuous.button_pressed and radio.continuous.get_theme_color("font_color").get_luminance() > 0.6, "Unselected continuous playback text remains visible on navy")
 	var entries := preload("res://ride_navigation.gd").controls(menu)
 	check(entries.has(radio.back_button) and entries.has(radio.channels), "Radio controls are available to controller navigation")
 	check(radio.get_global_rect().end.x <= root.size.x + 1.0 and radio.get_global_rect().end.y <= root.size.y + 1.0, "Radio page fits 1920x1080")

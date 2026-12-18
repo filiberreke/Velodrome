@@ -42,6 +42,12 @@ async function mediaId(guid, sourceUrl, feedUrl, enclosureUrl) {
 }
 ```
 
+## Podcast/show favourite identity
+
+Since the redesigned Radio page, Vélodrome follows **shows**, not individual episodes. The existing `#favourite` event accepts the same 64-character `mediaId`, but for show favourites the ID now identifies the show, not an episode. To interoperate with the current Vélodrome implementation, use the title from the RSS item's `<source>` text (the channel title if absent), trimmed and limited to 200 characters, then trimmed and lowercased again. Prefix the resulting title with `show:` (no extra space) and SHA-256 hash its UTF-8 bytes. Do not use the episode GUID, enclosure URL, feed URL or a database ID as the input for a show favourite.
+
+For example, `She Rides` becomes `show:she rides` and hashes to `0eb5117fb475930100ca1c0ef0af845a3ef8b9bbb26dffe1aca6d425ef1f07d6`. Vélodrome uses this ID for both following and unfollowing the show (`enabled: true` and `enabled: false`). Episode progress continues to use the episode identity described above. Existing individual episode favourites are distinct records, not automatically converted to show favourites. A change to show titles or identity rules would require coordinated migration across the players.
+
 ## Events
 
 Create records only within the private Space. The change union is defined by the shared lexicon. Example checkpoint:
@@ -66,7 +72,7 @@ All times and positions are integer milliseconds. Use a valid decoded duration; 
 | Change type suffix | Fields | Independent merge key |
 | --- | --- | --- |
 | `#progress` | `mediaId`, `positionMs`, `durationMs`, `completed` | episode, progress |
-| `#favourite` | `mediaId`, `enabled` | episode, personal favourite |
+| `#favourite` | `mediaId`, `enabled` | show, personal favourite (see show identity above); legacy episode favourites remain distinct |
 | `#feed` | `url`, `enabled` | exact RSS URL |
 | `#volume` | `permille` (0–1000) | volume |
 | `#continuous` | `enabled` | continuous playback |

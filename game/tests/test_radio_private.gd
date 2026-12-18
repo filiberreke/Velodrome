@@ -101,6 +101,21 @@ func run_test() -> void:
 	reopened.toggle_favourite({"id": MEDIA_ID})
 	await reopened._poll_private()
 	check(reopened.private_state.outbox.is_empty(), "Durable sidecar acknowledgement clears only submitted events and replacement can be sent")
+	# Independent known hash from SHA-256(UTF-8("show:she rides")); the web
+	# player must use this show key, not the episode hash or feed URL.
+	const SHOW_ID := "0eb5117fb475930100ca1c0ef0af845a3ef8b9bbb26dffe1aca6d425ef1f07d6"
+	check(Manager.show_id("  She Rides  ") == SHOW_ID, "Stable case-insensitive show identity")
+	check(SHOW_ID != MEDIA_ID, "Show favourite independent of episode progress")
+	remote_change(remote,"favourite",{"mediaId": SHOW_ID,"enabled": true},30000)
+	reopened._apply_private({"did": DID,"events": remote.events.values()})
+	check(reopened.favourite_show("She Rides") and not reopened.private_state.outbox.has("favourite:" + SHOW_ID), "Remote show favourite applied without echo")
+	reopened.toggle_show_favourite("SHE RIDES")
+	check(not reopened.favourite_show("She Rides") and not reopened.private_state.outbox["favourite:" + SHOW_ID].change.enabled, "Unfollow emits explicit removal for matching show key")
+	await reopened._poll_private()
+	check(mock.sent.back().change.mediaId == SHOW_ID and not mock.sent.back().change.enabled, "Send show removal through private media IPC")
+	reopened.toggle_show_favourite("She Rides")
+	await reopened._poll_private()
+	check(mock.sent.back().change.mediaId == SHOW_ID and mock.sent.back().change.enabled, "Send show favourite through private media IPC")
 	Storage.selection = old_selection
 	reopened.queue_free()
 	mock.queue_free()
