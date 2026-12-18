@@ -69,6 +69,7 @@ var hero_progress: HSlider
 var hero_time: Label
 var hero_length: Label
 var hero_dragging := false
+var hero_episode: Dictionary = {}
 var minimized := false
 var mini_bar: PanelContainer
 var queue_button: Button
@@ -1023,9 +1024,16 @@ func _hero_play() -> void:
 	if not radio.current.is_empty():
 		radio.toggle()
 		return
+	var episode := _idle_episode()
+	if episode.is_empty():
+		if not shown.is_empty(): _play_list(shown.duplicate())
+		return
+	# Resume where you left off, then carry on with the playlist.
 	var queued: Array[Dictionary] = radio.playlist_episodes()
-	if not queued.is_empty(): radio.select_episode(queued[0], queued)
-	elif not shown.is_empty(): _play_list(shown.duplicate())
+	var list: Array[Dictionary] = [episode]
+	for item in queued:
+		if item.id != episode.id: list.append(item)
+	radio.select_episode(episode, list)
 
 func _set_language(code: String) -> void:
 	lang_filter = code
@@ -1146,8 +1154,8 @@ func _playlist_row(episode: Dictionary, index: int, queued: Array[Dictionary]) -
 		line.add_child(small)
 	return row
 
-func _build_continue_rows() -> void:
-	for child in continue_rows.get_children(): child.queue_free()
+## Episodes started but not finished, the most recently listened first.
+func _started() -> Array[Dictionary]:
 	var started: Array[Dictionary] = []
 	var seen := {}
 	for episode in radio.library:
@@ -1156,6 +1164,19 @@ func _build_continue_rows() -> void:
 		seen[episode.id] = true
 		started.append(episode)
 	started.sort_custom(func(a, b): return float(radio.progress[a.id].get("updated_at", 0.0)) > float(radio.progress[b.id].get("updated_at", 0.0)))
+	return started
+
+## What the large player offers while nothing is loaded, as on WielerPraat:
+## the episode you were last listening to, else the first one in the playlist.
+func _idle_episode() -> Dictionary:
+	var started := _started()
+	if not started.is_empty(): return started[0]
+	var queued: Array[Dictionary] = radio.playlist_episodes()
+	return queued[0] if not queued.is_empty() else {}
+
+func _build_continue_rows() -> void:
+	for child in continue_rows.get_children(): child.queue_free()
+	var started := _started()
 	if started.is_empty():
 		var hint := _label(continue_rows, "RADIO_CONTINUE_EMPTY", 15, Style.SLATE)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1238,22 +1259,23 @@ func _update_player() -> void:
 	continuous.set_pressed_no_signal(radio.continuous)
 	volume_slider.set_value_no_signal(radio.volume)
 	refresh_button.disabled = radio.refreshing
-	var queued: Array[Dictionary] = radio.playlist_episodes() if radio.current.is_empty() else []
-	var can_play: bool = not radio.current.is_empty() or not queued.is_empty() or not shown.is_empty()
+	hero_episode = radio.current if not radio.current.is_empty() else _idle_episode()
+	var can_play: bool = not hero_episode.is_empty() or not shown.is_empty()
 	toggle_button.disabled = radio.downloading or not can_play
 	hero_toggle.disabled = toggle_button.disabled
 	var dock := preload("res://radio_dock.gd")
 	for button in [toggle_button, hero_toggle]:
 		button.icon = dock.svg(dock.PAUSE % ["0a1b49", "0a1b49"] if _playing() else dock.PLAY % "0a1b49", 34 if button == hero_toggle else 26)
 		button.tooltip_text = "RADIO_PAUSE" if _playing() else "RADIO_PLAY"
-	# The large player shows what plays, else the first playlist entry.
-	var shown_episode: Dictionary = radio.current if not radio.current.is_empty() else (queued[0] if not queued.is_empty() else {})
-	now_playing.text = "RADIO_NOT_PLAYING" if radio.current.is_empty() else str(radio.current.title)
-	now_playing.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS if radio.current.is_empty() else Node.AUTO_TRANSLATE_MODE_DISABLED
-	now_show.text = str(radio.current.get("show", "")).to_upper()
-	now_cover.visible = not radio.current.is_empty()
-	if not radio.current.is_empty(): now_cover.setup(str(radio.current.get("show", "")), str(radio.current.get("art", "")), radio.art)
-	hero_label.text = "RADIO_NOW_PLAYING" if not radio.current.is_empty() else ("RADIO_PLAYLIST_NEXT" if not shown_episode.is_empty() else "RADIO_NOTHING_PLAYING")
+	var shown_episode := hero_episode
+	# The slim bar offers the same episode as the large player.
+	now_playing.text = "RADIO_NOT_PLAYING" if hero_episode.is_empty() else str(hero_episode.get("title", ""))
+	now_playing.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS if hero_episode.is_empty() else Node.AUTO_TRANSLATE_MODE_DISABLED
+	now_show.text = str(hero_episode.get("show", "")).to_upper()
+	now_cover.visible = not hero_episode.is_empty()
+	if not hero_episode.is_empty(): now_cover.setup(str(hero_episode.get("show", "")), str(hero_episode.get("art", "")), radio.art)
+	var resuming: bool = radio.current.is_empty() and radio.progress.has(shown_episode.get("id", "")) and not bool(radio.progress[shown_episode.id].get("completed", false))
+	hero_label.text = "RADIO_NOW_PLAYING" if not radio.current.is_empty() else ("RADIO_CONTINUE" if resuming else ("RADIO_PLAYLIST_NEXT" if not shown_episode.is_empty() else "RADIO_NOTHING_PLAYING"))
 	hero_title.text = "RADIO_NOT_PLAYING" if shown_episode.is_empty() else str(shown_episode.get("title", ""))
 	hero_title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS if shown_episode.is_empty() else Node.AUTO_TRANSLATE_MODE_DISABLED
 	hero_show.text = str(shown_episode.get("show", ""))
@@ -1290,12 +1312,17 @@ func _process(_delta: float) -> void:
 	if not dragging:
 		progress_slider.max_value = length
 		progress_slider.set_value_no_signal(radio.position())
+	# While nothing is loaded, show where the offered episode was left off.
+	var saved: Dictionary = radio.progress.get(hero_episode.get("id", ""), {}) if radio.current.is_empty() else {}
 	if not hero_dragging:
-		hero_progress.max_value = length
-		hero_progress.set_value_no_signal(radio.position())
-	time_label.text = "%s / %s" % [_clock(progress_slider.value), _clock(radio.length())]
+		hero_progress.max_value = maxf(float(saved.get("duration", 0.0)), 1.0) if not saved.is_empty() else length
+		hero_progress.set_value_no_signal(float(saved.get("position", 0.0)) if not saved.is_empty() else radio.position())
+	if not dragging and not saved.is_empty():
+		progress_slider.max_value = hero_progress.max_value
+		progress_slider.set_value_no_signal(hero_progress.value)
 	hero_time.text = _clock(hero_progress.value)
-	hero_length.text = _clock(radio.length()) if radio.length() > 0.0 else _clock(float(radio.current.get("duration", 0)))
+	hero_length.text = _clock(radio.length()) if radio.length() > 0.0 and saved.is_empty() else _clock(float(saved.get("duration", hero_episode.get("duration", 0))))
+	time_label.text = "%s / %s" % [_clock(progress_slider.value), hero_length.text if not saved.is_empty() else _clock(radio.length())]
 
 func _clock(seconds: float) -> String:
 	var total := maxi(0, int(seconds))
