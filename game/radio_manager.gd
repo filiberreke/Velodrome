@@ -43,6 +43,8 @@ var save_clock := 0.0
 var paused_position := 0.0
 var cache_limit := CACHE_LIMIT
 var audio_bus: StringName = &"VelodromeRadio"
+## Cover art cache (radio_art.gd), shared by the page and the HUD player.
+var art: Node
 
 func _ready() -> void:
 	if storage_root.is_empty(): storage_root = ProjectSettings.globalize_path("user://radio")
@@ -52,6 +54,9 @@ func _ready() -> void:
 	if idx < 0:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, audio_bus)
+	art = preload("res://radio_art.gd").new()
+	art.folder = storage_root.path_join("art")
+	add_child(art)
 	player = AudioStreamPlayer.new()
 	player.bus = audio_bus
 	add_child(player)
@@ -349,6 +354,19 @@ func _set_volume() -> void:
 	var idx := AudioServer.get_bus_index(audio_bus)
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(idx, volume == 0.0)
+
+## Favourites are podcasts (shows), not single episodes. A show is stored and
+## synced under the SHA-256 of its normalised name, the same 64-hex form as a
+## media id, so the private ATProto sync needs no new record type.
+static func show_id(show: String) -> String:
+	return ("show:" + show.strip_edges().to_lower()).sha256_text()
+
+func favourite_show(show: String) -> bool:
+	return not show.strip_edges().is_empty() and favourites.has(show_id(show))
+
+func toggle_show_favourite(show: String) -> void:
+	if show.strip_edges().is_empty(): return
+	toggle_favourite({"id": show_id(show)})
 
 func toggle_favourite(episode: Dictionary) -> void:
 	if favourites.has(episode.id): favourites.erase(episode.id)

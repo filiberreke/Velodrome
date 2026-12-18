@@ -53,7 +53,8 @@ func run_test() -> void:
 	check(radio.is_visible_in_tree() and not menu.choice_page.visible, "Header opens Radio from another menu")
 	menu.hide()
 	await settle()
-	check(not radio.is_visible_in_tree() and not radio.radio.player.playing and not radio.radio.downloading, "Radio hidden and stopped when leaving setup")
+	# Playback now continues in races and trainings: the radio bar (radio_dock.gd) takes over.
+	check(not radio.is_visible_in_tree() and menu.radio_dock != null, "Radio page hidden when leaving setup; the radio bar stays available")
 	game.queue_free()
 	await settle()
 	print("RADIO_NAVIGATION failures=", failures)

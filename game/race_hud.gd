@@ -1118,17 +1118,24 @@ func _place_toolbar() -> void:
 	if not is_inside_tree(): return
 	var active := false
 	var workout_hud: Control
+	var radio_hud: Control
 	var corner := false
 	for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
 		if hud is Control and hud.is_visible_in_tree():
 			active = true
 			if hud.has_method("place_workout_button"):
 				workout_hud = hud
+			if hud.has_method("place_radio_dock"):
+				radio_hud = hud
 			if hud.get(&"exit_in_corner"):
 				corner = true
 	for item in get_tree().get_nodes_in_group(&"hud_toolbar"):
 		var control := item as Control
 		if control == null: continue
+		# Vélodrome Radio chooses its own spot (radio_dock.gd), with the HUD's help.
+		if control.has_meta(&"radio_dock"):
+			control.get_meta(&"radio_dock").place(active, radio_hud)
+			continue
 		if not control.has_meta(&"menu_offsets"):
 			control.set_meta(&"menu_offsets", [control.anchor_top, control.anchor_bottom, control.offset_top, control.offset_bottom, control.offset_left, control.offset_right])
 		var home: Array = control.get_meta(&"menu_offsets")
@@ -1163,6 +1170,12 @@ func _place_toolbar() -> void:
 		if workout_hud != null and control.has_meta(&"workout_row"):
 			workout_hud.call("place_workout_button", control, int(control.get_meta(&"workout_row")))
 		if control.has_method("refresh_hud_layout"): control.refresh_hud_layout()
+
+## True while the Vélodrome Radio bar is shown in a race or training.
+func radio_bar_shown() -> bool:
+	if not is_inside_tree(): return false
+	var radio_bar := get_tree().get_first_node_in_group(&"radio_dock_bar") as Control
+	return radio_bar != null and radio_bar.visible
 
 static func closest_race_ids(order: Array[int], positions: Array) -> Array[int]:
 	var close: Array[int] = order.duplicate()

@@ -95,6 +95,9 @@ var difficulty_preferences_path := "user://config/race_difficulty.cfg"
 var race_settings: VBoxContainer
 var radio_page: VBoxContainer
 var radio_tile: Button
+var radio_dock: CanvasLayer
+var radio_tile_covers: Control
+var radio_tile_badge: Label
 var hub_page: VBoxContainer
 var avatar_game: Node
 var configuration_page: VBoxContainer
@@ -303,6 +306,16 @@ func _ready() -> void:
 	radio_page.hide()
 	radio_page.back_requested.connect(_back_from_radio)
 	layout.add_child(radio_page)
+	# The radio keeps playing outside this page; the dock shows it in menus and HUDs.
+	radio_dock = preload("res://radio_dock.gd").new()
+	radio_dock.radio = radio_page.radio
+	radio_dock.page = radio_page
+	radio_dock.menu_anchor = find_child("AccountCloudStatus", true, false)
+	add_child(radio_dock)
+	if radio_tile != null:
+		radio_page.radio.library_changed.connect(_refresh_radio_tile)
+		radio_page.radio.state_changed.connect(_refresh_radio_tile)
+		_refresh_radio_tile()
 	show_hub()
 
 func _hub_button(parent: Container, caption: String, action: Callable) -> Button:
@@ -422,6 +435,88 @@ func _apply_logo_hub_style() -> void:
 		footer_label.add_theme_color_override("font_color", MenuStyle.ICE if active else MUTED))
 
 ## Chunky tile in the logo style: navy rim with a blue drop; blue with a gold rim when selected.
+## The Vélodrome Radio tile: WielerPraat blue, white logo lettering, the
+## microphone credit, two podcast covers and a badge with the new episodes.
+func _style_radio_tile() -> void:
+	var blue := Color("0a58b3")
+	radio_tile.add_theme_stylebox_override("normal", MenuStyle.logo_card(blue))
+	var lit := MenuStyle.logo_card(blue, MenuStyle.TRACK_GOLD, 4, MenuStyle.NAVY)
+	for state in ["hover", "pressed", "focus"]: radio_tile.add_theme_stylebox_override(state, lit)
+	var title := radio_tile.get_meta(&"logo_title") as Label
+	var detail := radio_tile.get_meta(&"logo_detail") as Label
+	# Same text colours in every state, so the tile no longer repaints on focus.
+	radio_tile.remove_meta(&"logo_title")
+	radio_tile.remove_meta(&"logo_detail")
+	title.add_theme_color_override("font_color", Color.WHITE)
+	MenuStyle.logo_lettering(title, 8, 4)
+	detail.add_theme_color_override("font_color", MenuStyle.ICE)
+	var credit := HBoxContainer.new()
+	credit.add_theme_constant_override("separation", 6)
+	credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.get_parent().add_child(credit)
+	var mic := TextureRect.new()
+	mic.texture = preload("res://assets/radio/wielerpraat-mic.png")
+	mic.custom_minimum_size = Vector2(20, 20)
+	mic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credit.add_child(mic)
+	var powered := label("RADIO_CREDIT", 15, Color("ffb27a"))
+	powered.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credit.add_child(powered)
+	var artwork: Control = radio_tile.get_child(0).get_child(1)
+	for child in artwork.get_children(): child.queue_free()
+	artwork.custom_minimum_size.x = 116
+	radio_tile_covers = Control.new()
+	radio_tile_covers.custom_minimum_size = Vector2(116, 80)
+	radio_tile_covers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	radio_tile_covers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	artwork.add_child(radio_tile_covers)
+	for i in 2:
+		var cover := preload("res://radio_cover.gd").new()
+		cover.position = Vector2(i * 40, 8 - i * 8)
+		cover.size = Vector2(72, 72)
+		radio_tile_covers.add_child(cover)
+	radio_tile_badge = Label.new()
+	radio_tile_badge.add_theme_font_override("font", MenuStyle.display())
+	radio_tile_badge.add_theme_font_size_override("font_size", 14)
+	radio_tile_badge.add_theme_color_override("font_color", MenuStyle.NAVY)
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = MenuStyle.TRACK_GOLD
+	badge.border_color = MenuStyle.NAVY
+	badge.set_border_width_all(2)
+	badge.set_corner_radius_all(7)
+	badge.content_margin_left = 9; badge.content_margin_right = 9
+	radio_tile_badge.add_theme_stylebox_override("normal", badge)
+	radio_tile_badge.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	radio_tile_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radio_tile_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	radio_tile_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	radio_tile_badge.offset_right = -14
+	radio_tile_badge.offset_top = -12
+	radio_tile.add_child(radio_tile_badge)
+
+func _refresh_radio_tile() -> void:
+	if radio_tile_covers == null or radio_page == null or radio_page.radio == null: return
+	var radio = radio_page.radio
+	var picks: Array[Dictionary] = []
+	var seen := {}
+	for pass_curated in [true, false]:
+		for episode in radio.library:
+			var show := str(episode.get("show", "")).strip_edges()
+			if show.is_empty() or seen.has(show.to_lower()) or picks.size() >= 2: continue
+			if pass_curated and not radio_page.CURATED_SHOWS.has(show.to_lower()): continue
+			seen[show.to_lower()] = true
+			picks.append(episode)
+	var covers := radio_tile_covers.get_children()
+	for i in covers.size():
+		var episode: Dictionary = picks[i] if i < picks.size() else {"show": "WielerPraat"}
+		covers[i].visible = i < picks.size() or i == 0
+		covers[i].setup(str(episode.get("show", "")), str(episode.get("art", "")), radio.art)
+	var fresh: int = radio_page.new_count(radio.library, radio.progress)
+	radio_tile_badge.text = (tr("RADIO_NEW_COUNT") % fresh).to_upper()
+	radio_tile_badge.visible = fresh > 0
+
 func _logo_tile(tile: Button, title: Label, detail: Label = null) -> void:
 	tile.add_theme_stylebox_override("normal", MenuStyle.logo_card())
 	var lit := MenuStyle.logo_card(MenuStyle.LOGO_BLUE, MenuStyle.TRACK_GOLD, 4, MenuStyle.NAVY)
@@ -576,7 +671,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 		for tile in tile_row.get_children():
 			var artwork: Control = tile.get_child(0).get_child(1)
 			artwork.custom_minimum_size = Vector2(140 if tile_row == personal_row else 280, 168 if tile_row == personal_row else 200)
-			if tile == radio_tile: artwork.custom_minimum_size.x = 72
+			if tile == radio_tile: artwork.custom_minimum_size.x = 116
 			artwork.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			for preview in artwork.get_children():
 				preview.custom_minimum_size = artwork.custom_minimum_size
@@ -584,6 +679,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 				var title: Label = tile.get_child(0).get_child(0).get_child(0)
 				title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				title.add_theme_font_size_override("font_size", 28)
+	_style_radio_tile()
 	_apply_logo_hub_style()
 	races_back = _hub_button(choice_page, "RACE_MENU_MAIN_MENU", show_hub)
 	races_back.reparent(page_header)

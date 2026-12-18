@@ -73,6 +73,13 @@ func place_workout_button(button: Control, row: int) -> void:
 	button.offset_bottom = graph.offset_top - 12 - row * 60
 	button.offset_top = button.offset_bottom - 52
 
+## With the graph on screen, Vélodrome Radio sits above its left end (the
+## buttons stack above the right end).
+func place_radio_dock(radio_bar: Control) -> void:
+	if not graph.is_visible_in_tree(): return
+	radio_bar.offset_bottom = graph.offset_top - 12
+	radio_bar.offset_top = radio_bar.offset_bottom - 52
+
 func update_training(scene) -> void:
 	show_live_graph(true)
 	var power: float = scene.demo_power if scene.demo else scene.game.setup_panel.ftp_page.measured

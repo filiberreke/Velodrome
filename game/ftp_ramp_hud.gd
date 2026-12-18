@@ -181,11 +181,27 @@ func _workout_layout_changed() -> void:
 
 func place_workout_button(button: Control, row: int) -> void:
 	if not workout_panel.is_visible_in_tree(): return
+	# The radio bar takes the lowest row of the stack, the buttons move up one.
+	if radio_bar_shown(): row += 1
 	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	button.offset_right = workout_panel.offset_right
 	button.offset_left = button.offset_right - 278
 	button.offset_bottom = workout_panel.offset_top - 12 - row * 60
 	button.offset_top = button.offset_bottom - 52
+
+func _place_toolbar() -> void:
+	super._place_toolbar()
+	# Stop is not a toolbar button, but it shares the stack (and moves with Radio).
+	if workout_panel != null and workout_panel.is_visible_in_tree(): place_workout_button(stop_test, 3)
+
+## Vélodrome Radio sits under the button stack, right above the workout profile.
+func place_radio_dock(radio_bar: Control) -> void:
+	if not workout_panel.is_visible_in_tree(): return
+	radio_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	radio_bar.offset_right = workout_panel.offset_right
+	radio_bar.offset_left = radio_bar.offset_right - 460
+	radio_bar.offset_bottom = workout_panel.offset_top - 12
+	radio_bar.offset_top = radio_bar.offset_bottom - 52
 
 func _stop_ramp() -> void:
 	if ftp_page != null: ftp_page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))
