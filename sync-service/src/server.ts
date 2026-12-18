@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline'
 import type { AddressInfo } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
 import { Store } from './store.js'
-import { Auth, forwardCallback } from './auth.js'
+import { Auth, forwardCallback, type AuthorizationDiagnostic } from './auth.js'
 import { desktopVault } from './vault.js'
 import { localServer, body, RequestError } from './ipc.js'
 import { completedRide, deletedRide, fileKinds, fixtureRide, uuid, recordId, op } from './model.js'
@@ -50,6 +50,7 @@ async function serve(root: string, rendezvous: string) {
   let mediaError = ''
   let accountError = ''
   let switching = false
+  let renewalFailure: {did:string,error:string,diagnostic:AuthorizationDiagnostic}|undefined
 
   const run = (manual = false) => {
     const account = store.account()
@@ -86,7 +87,8 @@ async function serve(root: string, rendezvous: string) {
       const language = did ? store.language(did) : undefined
       return {
         account, paused, syncing: !!progress, spaceReady, error: accountError,
-        mediaReady, mediaAuthorized, mediaError, reauthorizing: auth.reauthorizing, mediaPending: did ? mediaStore.count(did) : 0,
+        mediaReady, mediaAuthorized, mediaError, reauthorizeSupported: true, reauthorizing: auth.reauthorizing,
+        renewalFailure: renewalFailure && (!did || renewalFailure.did === did) ? renewalFailure : null, mediaPending: did ? mediaStore.count(did) : 0,
         rideConsent: did ? store.rideConsent(did) : {mode:'unset'},
         rideFailures: did ? store.failedRides(did) : [],
         pending: account ? store.pending(account.did).length : 0,
@@ -139,10 +141,13 @@ async function serve(root: string, rendezvous: string) {
     }
     if (request.url === '/reauthorize') {
       // Only a previously known DID, never switch to a different player while in-game.
-      if (switching || auth.authorizationBusy || auth.reauthorizing || typeof data.did !== 'string' ||
-          (account && account.did !== data.did) || !store.knownAccount(data.did)) {
-        throw new RequestError(409, 'SignInAgain')
+      if (switching || auth.authorizationBusy || auth.reauthorizing) {
+        throw new RequestError(409, 'SyncBusy', {phase:'Prepare',reason:'SyncBusy'})
       }
+      if (typeof data.did !== 'string' || (account && account.did !== data.did) || !store.knownAccount(data.did)) {
+        throw new RequestError(409, 'SignInAgain', {phase:'Prepare',reason:'WrongAccount'})
+      }
+      renewalFailure = undefined
       switching = true
       controller?.abort()
       try {
@@ -150,9 +155,18 @@ async function serve(root: string, rendezvous: string) {
         accountError = ''
         return {url: await auth.signIn('', (server.address() as AddressInfo).port, data.did)}
       } catch (error) {
-        accountError = classify(error, 'SignInFailed')
-        throw new RequestError(502, accountError)
+        const diagnostic = auth.diagnostic(error)
+        accountError = ['invalid_scope','scope_not_allowed','unsupported_scope'].includes(diagnostic.reason) ?
+          'MissingPermission' : classify(error, 'SignInFailed')
+        renewalFailure = {did:data.did,error:accountError,diagnostic}
+        throw new RequestError(502, accountError, diagnostic)
       } finally { switching = false }
+    }
+    if (request.url === '/cancel-reauthorize') {
+      if (switching || auth.authorizationBusy || auth.reauthorizationDid !== data.did || !auth.reauthorizationDid)
+        throw new RequestError(409, 'SignInAgain')
+      await auth.cancelAuthorization()
+      return {accepted:true}
     }
     if (!account || data.did !== account.did || switching) throw new RequestError(409, 'SignInAgain')
     const { did } = account
@@ -266,9 +280,11 @@ async function serve(root: string, rendezvous: string) {
     }
     throw new RequestError(400, 'InvalidRequest')
   }, async raw => {
+    const renewalDid = auth.reauthorizationDid
     try {
       const accepted = await auth.callback(raw)
       if (accepted) {
+        renewalFailure = undefined
         accountError = ''; spaceReady = false; mediaReady = false
         mediaAuthorized = accepted.mediaAuthorized
         mediaError = mediaAuthorized ? '' : 'MissingPermission'
@@ -277,6 +293,7 @@ async function serve(root: string, rendezvous: string) {
       return !!accepted
     } catch (error) {
       accountError = classify(error, 'SignInFailed')
+      if (renewalDid) renewalFailure = {did:renewalDid,error:accountError,diagnostic:auth.diagnostic(error)}
       return false
     }
   })
