@@ -13,6 +13,7 @@ var media_poll_clock := 0.0
 var cloud_progress_clock := 0.0
 var defer_progress := false
 var media_polling := false
+var media_feed_dirty := false
 var media_snapshot_hash := ""
 var media_status := ""
 var media_rejected: Dictionary = {}
@@ -157,6 +158,7 @@ func _remove_feed_local(url: String) -> void:
 
 func refresh() -> void:
 	if refreshing: return
+	media_feed_dirty = false
 	refreshing = true
 	feed_errors = 0
 	pending.assign(feeds)
@@ -452,6 +454,7 @@ func _apply_private(snapshot: Dictionary) -> void:
 	library_changed.emit()
 	state_changed.emit()
 	if feeds_changed:
+		media_feed_dirty = true
 		if refreshing:
 			for url in feeds:
 				if url != active_feed and not pending.has(url): pending.append(url)

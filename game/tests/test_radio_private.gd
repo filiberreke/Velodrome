@@ -59,6 +59,7 @@ func run_test() -> void:
 	radio._apply_private({"did": DID,"events": remote.events.values()})
 	check(radio.progress[MEDIA_ID].completed and radio.progress[MEDIA_ID].position == 120.0, "Remote listened episode applied")
 	check(not radio.favourites.has(MEDIA_ID) and not radio.feeds.has(FEED_URL), "Remote removals applied")
+	check(radio.media_feed_dirty, "Remote feed edits mark the hidden radio library for refresh")
 	check(is_equal_approx(radio.volume,0.25) and not radio.continuous, "Remote settings applied")
 	check(radio.private_state.outbox.is_empty(), "Obsolete legacy outbox discarded")
 	# Local changes after observing the cloud state become newer events.
