@@ -53,6 +53,7 @@ const MODES := [
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
 const ACCENT := MenuStyle.BLUE
+const RADIO_PAGE := 26
 const CONFIGURATION_PAGE := 21
 const AVATAR_PAGE := 22
 const RIDER_DATABASE_PAGE := 23
@@ -92,6 +93,8 @@ var difficulty_preferences := ConfigFile.new()
 var difficulty_preferences_path := "user://config/race_difficulty.cfg"
 
 var race_settings: VBoxContainer
+var radio_page: VBoxContainer
+var radio_tile: Button
 var hub_page: VBoxContainer
 var avatar_game: Node
 var configuration_page: VBoxContainer
@@ -192,6 +195,14 @@ func _ready() -> void:
 	cloud.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cloud.pressed.connect(func(): account_sync_requested.emit())
 	brand_row.add_child(cloud)
+	var radio_icon := Button.new()
+	radio_icon.name = "RadioShortcut"
+	radio_icon.icon = MenuStyle.icon('<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14v4a2 2 0 0 0 2 2h2v-8H5a2 2 0 0 0-2 2ZM21 14v4a2 2 0 0 1-2 2h-2v-8h2a2 2 0 0 1 2 2Z"/>')
+	radio_icon.tooltip_text = "RADIO_TITLE"
+	radio_icon.custom_minimum_size = Vector2(48, 48)
+	radio_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	radio_icon.pressed.connect(show_radio)
+	brand_row.add_child(radio_icon)
 	# Reserve the shared status/setup button's space in the header. The button
 	# lives above the pause layer, so the same control remains usable in a race.
 	var bridge_space := Control.new()
@@ -288,6 +299,10 @@ func _ready() -> void:
 	_build_hub(layout)
 	_build_configuration(layout)
 	_build_performance(layout)
+	radio_page = preload("res://radio_page.gd").new()
+	radio_page.hide()
+	radio_page.back_requested.connect(_back_from_radio)
+	layout.add_child(radio_page)
 	show_hub()
 
 func _hub_button(parent: Container, caption: String, action: Callable) -> Button:
@@ -556,18 +571,19 @@ func _build_hub(layout: VBoxContainer) -> void:
 	configuration_tile = _personal_hub_tile(personal_row, "MENU_CONFIGURATION", "AVATAR_CONFIGURATION_HINT", "configuration_rider_box", show_configuration)
 	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "PERFORMANCE_TILE_HINT", "performance_awards", show_performance)
 	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "RIDES_TILE_HINT", "ride_analysis", show_activity_history.bind("rides"))
+	radio_tile = _hub_tile(personal_row, "RADIO_TITLE", "RADIO_TILE_HINT", [], show_radio, MenuStyle.icon('<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14v4a2 2 0 0 0 2 2h2v-8H5a2 2 0 0 0-2 2ZM21 14v4a2 2 0 0 1-2 2h-2v-8h2a2 2 0 0 1 2 2Z"/>', MenuStyle.NAVY))
 	for tile_row in [first_row, second_row, personal_row]:
 		for tile in tile_row.get_children():
 			var artwork: Control = tile.get_child(0).get_child(1)
-			var has_personal_preview: bool = tile.name in [&"PERFORMANCE_TITLE", &"MENU_MY_RIDES"]
-			artwork.custom_minimum_size = Vector2(280, 168 if has_personal_preview else 200)
+			artwork.custom_minimum_size = Vector2(140 if tile_row == personal_row else 280, 168 if tile_row == personal_row else 200)
+			if tile == radio_tile: artwork.custom_minimum_size.x = 72
 			artwork.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			for preview in artwork.get_children():
 				preview.custom_minimum_size = artwork.custom_minimum_size
-			if has_personal_preview:
+			if tile_row == personal_row:
 				var title: Label = tile.get_child(0).get_child(0).get_child(0)
 				title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				title.add_theme_font_size_override("font_size", 30)
+				title.add_theme_font_size_override("font_size", 28)
 	_apply_logo_hub_style()
 	races_back = _hub_button(choice_page, "RACE_MENU_MAIN_MENU", show_hub)
 	races_back.reparent(page_header)
@@ -805,7 +821,7 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
 	if rider_editor != null: rider_editor.stop_preview()
-	for node in [hub_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -830,6 +846,7 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	if candidates.is_empty(): candidates = preload("res://ride_navigation.gd").controls(page_header)
 	var focus: Control = candidates[0] if not candidates.is_empty() else null
 	if node == hub_page: focus = hub_button
+	if node == radio_page: focus = radio_page.back_button
 	if node == configuration_page: focus = my_rider_tile
 	if node == training_page: focus = ftp_tile
 	if node == piste_page: focus = piste_tiles["free_ride"]
@@ -854,6 +871,14 @@ func _refresh_configuration_art() -> void:
 	configuration_art_country = country
 	for art in configuration_art:
 		art.set_configuration_country(country)
+
+func show_radio() -> void:
+	if radio_page == null or page == RADIO_PAGE: return
+	_show_section(RADIO_PAGE, "RADIO_TITLE", radio_page)
+
+func _back_from_radio() -> void:
+	show_hub()
+	radio_tile.grab_focus.call_deferred()
 
 func show_hub() -> void:
 	_refresh_configuration_art()
@@ -1369,7 +1394,7 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE, RADIO_PAGE]:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
@@ -1434,6 +1459,7 @@ func bridge_action(button: String) -> void:
 		elif page == RIDER_DATABASE_PAGE: _back_from_rider_database()
 		elif page == RIDER_EDITOR_PAGE: rider_editor.cancel()
 		elif page == RIDER_IMPORT_PAGE: rider_import_page.cancel()
+		elif page == RADIO_PAGE: _back_from_radio()
 		elif page == 17:
 			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
 			else: show_training()

@@ -12,6 +12,7 @@ import { completedRide, deletedRide, fileKinds, fixtureRide, uuid, recordId, op 
 import { rpcError } from './space.js'
 import { readStagedRide, readStagedOmnium } from './activity.js'
 import { sync } from './sync.js'
+import { MediaStore, syncMedia } from './media.js'
 
 const [command, root, rendezvous] = process.argv.slice(2)
 if (command === '--callback') {
@@ -36,6 +37,7 @@ async function serve(root: string, rendezvous: string) {
   const instance = new DatabaseSync(path.join(root, 'instance.sqlite'))
   instance.exec('BEGIN EXCLUSIVE')
   const store = new Store(path.join(root, 'sync.sqlite'))
+  const mediaStore = new MediaStore(path.join(root, 'media.sqlite'))
   const assets = path.resolve(import.meta.dirname, '../native')
   const auth = new Auth(store, desktopVault(root, assets))
   let progress: Promise<void> | undefined
@@ -43,6 +45,9 @@ async function serve(root: string, rendezvous: string) {
   let paused = true
   let pauseRevision = -1
   let spaceReady = false
+  let mediaReady = false
+  let mediaAuthorized = false
+  let mediaError = ''
   let accountError = ''
   let switching = false
 
@@ -53,12 +58,24 @@ async function serve(root: string, rendezvous: string) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)])
     accountError = ''
     progress = (async () => {
-      const space = await auth.space(account.did, signal)
-      await sync(store, space, signal, () => { spaceReady = true }, root)
+      const spaces = await auth.spaces(account.did, signal)
+      mediaAuthorized = !!spaces.media
+      if (!spaces.media) { mediaReady = false; mediaError = 'MissingPermission' }
+      // Neither media nor training sync may block/fail the other.
+      const tasks = [sync(store, spaces.personal, signal, () => { spaceReady = true }, root).catch(error => {
+        if (!signal.aborted) { accountError = classify(error); if (accountError !== 'Offline') spaceReady = false }
+      })]
+      if (spaces.media) tasks.push(syncMedia(mediaStore, spaces.media, root, signal).then(() => {
+        mediaReady = true; mediaError = ''
+      }).catch(error => {
+        if (!signal.aborted) { mediaError = classify(error); mediaReady = false }
+      }))
+      await Promise.all(tasks)
     })().catch(error => {
       if (controller?.signal.aborted) return
       accountError = classify(error)
       if (accountError !== 'Offline') spaceReady = false
+      mediaReady = false; mediaError = accountError
     }).finally(() => { progress = undefined; controller = undefined })
   }
   const server = localServer(bootstrap, async (request) => {
@@ -69,6 +86,7 @@ async function serve(root: string, rendezvous: string) {
       const language = did ? store.language(did) : undefined
       return {
         account, paused, syncing: !!progress, spaceReady, error: accountError,
+        mediaReady, mediaAuthorized, mediaError, mediaPending: did ? mediaStore.count(did) : 0,
         rideConsent: did ? store.rideConsent(did) : {mode:'unset'},
         rideFailures: did ? store.failedRides(did) : [],
         pending: account ? store.pending(account.did).length : 0,
@@ -128,7 +146,7 @@ async function serve(root: string, rendezvous: string) {
         store.set('active', '')
         await progress
         await auth.signOut(did).catch(() => { accountError = 'SignOutFailed' })
-        spaceReady = false
+        spaceReady = false; mediaReady = false; mediaAuthorized = false; mediaError = ''
       } finally { switching = false }
       return
     }
@@ -153,6 +171,17 @@ async function serve(root: string, rendezvous: string) {
       if (progress) void progress.then(() => run(true))
       else run(true)
       return { accepted: true }
+    }
+    if (request.url === '/media-event') {
+      if (paused) throw new RequestError(409, 'MediaUnavailable')
+      try { mediaStore.stage(did,data.event) }
+      catch { throw new RequestError(400,'InvalidMedia') }
+      // Local durable stage acknowledgement; cloud transfer follows the account's auto setting.
+      if (mediaAuthorized) {
+        if (progress) void progress.then(() => run())
+        else run()
+      }
+      return {accepted:true}
     }
     if (request.url === '/sync' && !paused) { run(true); return }
     if (request.url === '/configuration-conflict') {
