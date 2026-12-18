@@ -24,6 +24,8 @@ func setup(show_name: String, url: String, art_cache: Node) -> void:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
+	# The piste motif runs off the right edge; keep it inside the cover.
+	clip_contents = true
 
 func _art_ready(url: String) -> void:
 	if url == art_url: queue_redraw()

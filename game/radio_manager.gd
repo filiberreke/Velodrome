@@ -449,6 +449,19 @@ func playlist_add(episode: Dictionary, next := false) -> bool:
 	_set_playlist(items)
 	return true
 
+## Move an entry one place up (delta -1) or down (delta 1).
+func playlist_move(id: String, delta: int) -> void:
+	var items: Array = playlist.duplicate(true)
+	var index := -1
+	for i in items.size():
+		if items[i].get("mediaId") == id: index = i
+	var target := index + delta
+	if index < 0 or target < 0 or target >= items.size(): return
+	var entry: Dictionary = items[index]
+	items.remove_at(index)
+	items.insert(target, entry)
+	_set_playlist(items)
+
 func playlist_remove(id: String) -> void:
 	if not id.is_empty() and in_playlist(id):
 		_set_playlist(playlist.filter(func(item): return item.get("mediaId") != id))
