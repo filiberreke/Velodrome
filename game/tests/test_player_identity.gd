@@ -44,6 +44,9 @@ func run() -> void:
 	sync_client.platform_available = true
 	chooser._refresh()
 	check(chooser.progress.visible and chooser.loading_label.text == "PLAYER_SERVICE_START", "Show service startup")
+	var position_before: float = chooser.progress.distance
+	chooser.progress._process(0.1)
+	check(chooser.progress.distance > position_before, "The rider moves while the service starts")
 	check(not chooser.continue_button.disabled, "Allow offline play while the service starts")
 	sync_client.status.error = "ServiceUnavailable"
 	chooser._refresh()
@@ -51,7 +54,7 @@ func run() -> void:
 	sync_client.status.clear()
 	sync_client.port = 1
 	chooser._refresh()
-	check(not chooser.progress.visible, "Stop progress when ready")
+	check(not chooser.progress.visible and not chooser.progress.is_processing(), "Stop the rider when ready")
 	check(not chooser.reauthorize.disabled, "Renewal available from profile selection even while sync is paused")
 	sync_client.status["reauthorizing"] = true
 	chooser._refresh()

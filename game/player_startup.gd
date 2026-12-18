@@ -29,7 +29,7 @@ var continue_button: Button
 var notice: Label
 var choices: VBoxContainer
 var loading_label: Label
-var progress: ProgressBar
+var progress: Control
 var opening_game := false
 var browser_pending := false
 var sending_request := false
@@ -117,12 +117,7 @@ func _ready() -> void:
 	loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(loading_label)
-	progress = ProgressBar.new()
-	progress.custom_minimum_size.y = 10
-	progress.show_percentage = false
-	progress.indeterminate = true
-	progress.add_theme_stylebox_override("background", Style.panel(Style.ICE, Color.TRANSPARENT, 0, 5))
-	progress.add_theme_stylebox_override("fill", Style.panel(Style.LOGO_BLUE, Color.TRANSPARENT, 0, 5))
+	progress = preload("res://loading_track.gd").new()
 	content.add_child(progress)
 	var preferences := ConfigFile.new()
 	preferences.load(Storage.shared_path(Storage.REGISTRY))
