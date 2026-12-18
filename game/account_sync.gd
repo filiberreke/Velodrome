@@ -23,6 +23,7 @@ var wait_until := 0
 var polling := false
 var reauth_request := false
 var reauth_error := ""
+var reauth_diagnostic := ""
 var gameplay := true
 var pause_revision := 0
 var wanted := false
@@ -220,10 +221,12 @@ func _request(route: String, data: Variant = null) -> Dictionary:
 	if http.request("http://127.0.0.1:%d%s" % [port, route], headers, method,
 			"" if data == null else JSON.stringify(data)) != OK:
 		http.queue_free()
-		return {}
+		return {"error":"ServiceUnavailable", "diagnostic":{"phase":"LocalService","reason":"RequestFailed"}} if route == "/reauthorize" else {}
 	var response: Array = await http.request_completed
 	http.queue_free()
 	var parsed: Variant = JSON.parse_string(response[3].get_string_from_utf8())
+	if route == "/reauthorize" and (response[0] != HTTPRequest.RESULT_SUCCESS or not parsed is Dictionary):
+		return {"error":"ServiceUnavailable", "diagnostic":{"phase":"LocalService","reason":"TransportResult" + str(response[0]),"httpStatus":response[1]}}
 	return parsed if parsed is Dictionary else {}
 
 func action(route: String, fields: Dictionary = {}) -> Dictionary:
@@ -238,6 +241,37 @@ func action(route: String, fields: Dictionary = {}) -> Dictionary:
 func reauthorizing() -> bool:
 	return reauth_request or bool(status.get("reauthorizing", false))
 
+func _remember_reauth_failure(result: Dictionary) -> void:
+	reauth_error = str(result.get("error", "SignInFailed"))
+	if reauth_error == "InvalidRequest" and not status.get("reauthorizeSupported", false):
+		reauth_error = "SyncServiceOutdated"
+	var diagnostic: Variant = result.get("diagnostic", {})
+	reauth_diagnostic = ""
+	if diagnostic is Dictionary:
+		var parts: PackedStringArray = []
+		for field in ["phase", "reason"]:
+			var part := str(diagnostic.get(field, ""))
+			if not part.is_empty(): parts.append(part)
+		if int(diagnostic.get("httpStatus", 0)) > 0: parts.append("HTTP " + str(int(diagnostic.httpStatus)))
+		reauth_diagnostic = " · ".join(parts)
+
+func reauth_message() -> String:
+	if reauth_request: return tr("SYNC_REAUTH_PREPARING")
+	if not reauth_error.is_empty():
+		var explanation: String = {
+			"SyncServiceOutdated": "SYNC_REAUTH_OLD_SERVICE",
+			"BrowserOpenFailed": "SYNC_REAUTH_BROWSER_FAILED",
+			"MissingPermission": "SYNC_PERMISSION",
+			"Offline": "SYNC_OFFLINE",
+			"SyncBusy": "SYNC_WORKING",
+			"ServiceUnavailable": "SYNC_SERVICE_MISSING",
+			"WrongAccount": "SYNC_SIGN_IN_FAILED"
+		}.get(reauth_error, "SYNC_REAUTH_FAILED")
+		var code := reauth_error if reauth_diagnostic.is_empty() else reauth_error + " · " + reauth_diagnostic
+		return tr(explanation) + " (" + code + ")"
+	if status.get("reauthorizing", false): return tr("SYNC_BROWSER_PENDING")
+	return ""
+
 func _open_authorization(url: String) -> bool:
 	return url.begins_with("https://") and OS.shell_open(url) == OK
 
@@ -246,15 +280,21 @@ func reauthorize() -> bool:
 	var owner := did()
 	reauth_request = true
 	reauth_error = ""
+	reauth_diagnostic = ""
 	changed.emit()
 	var response := await action("/reauthorize")
 	var url := str(response.get("url", ""))
 	var opened := did() == owner and _open_authorization(url)
+	if not opened and not url.is_empty() and not response.has("error"):
+		# A failed OS browser launch should not leave a five-minute pending request.
+		await _request("/cancel-reauthorize", {"did":owner})
 	reauth_request = false
 	if opened:
 		status["reauthorizing"] = true
 	else:
-		reauth_error = str(response.get("error", "SignInFailed"))
+		if not url.is_empty() and not response.has("error"):
+			response = {"error":"BrowserOpenFailed","diagnostic":{"phase":"OpenBrowser","reason":"ShellOpenFailed"}}
+		_remember_reauth_failure(response)
 	changed.emit()
 	return opened
 
@@ -656,6 +696,12 @@ func _poll() -> void:
 	if snapshot.has("paused"):
 		var account: Variant = snapshot.get("account")
 		var current := str(account.did) if account is Dictionary else ""
+		var failure: Variant = snapshot.get("renewalFailure")
+		if not reauth_request and failure is Dictionary and failure.get("did") == did():
+			_remember_reauth_failure(failure)
+		elif not reauth_request and snapshot.get("reauthorizing", false) and reauth_error != "BrowserOpenFailed":
+			reauth_error = ""
+			reauth_diagnostic = ""
 		if not active_profile_did.is_empty() and current != active_profile_did:
 			status = {"paused": true, "error": "SignInAgain", "reauthorizing": snapshot.get("reauthorizing", false)}
 			changed.emit()

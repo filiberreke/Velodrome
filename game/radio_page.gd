@@ -349,10 +349,17 @@ func _build_player() -> void:
 	row.add_child(volume_slider)
 	continuous = CheckButton.new()
 	continuous.text = "RADIO_CONTINUOUS"
+	# The shared menu theme uses a pale fill for selected check buttons.
+	# Pair each state with its own readable foreground on the dark player bar.
 	continuous.add_theme_color_override("font_color", Style.ICE)
 	continuous.add_theme_color_override("font_hover_color", Color.WHITE)
-	continuous.add_theme_color_override("font_pressed_color", Style.ICE)
-	continuous.add_theme_color_override("font_focus_color", Color.WHITE)
+	continuous.add_theme_color_override("font_pressed_color", Style.NAVY)
+	continuous.add_theme_color_override("font_hover_pressed_color", Style.NAVY)
+	continuous.add_theme_color_override("font_focus_color", Style.ICE)
+	continuous.add_theme_stylebox_override("hover", Style.panel(Style.NAVY.lightened(0.1), Color.TRANSPARENT, 8))
+	continuous.add_theme_stylebox_override("pressed", Style.panel(Style.PALE, Color.TRANSPARENT, 8))
+	continuous.add_theme_stylebox_override("hover_pressed", Style.panel(Style.ICE, Color.TRANSPARENT, 8))
+	continuous.add_theme_icon_override("unchecked", Style.icon('<rect x="3" y="3" width="18" height="18" rx="4"/>', Style.ICE))
 	continuous.button_pressed = radio.continuous
 	continuous.toggled.connect(func(value): radio.set_continuous(value))
 	row.add_child(continuous)

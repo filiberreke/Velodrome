@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 
 export class RequestError extends Error {
-  constructor(readonly status: number, message: string) { super(message) }
+  constructor(readonly status: number, message: string, readonly diagnostic?: {phase: string, reason: string, httpStatus?: number}) { super(message) }
 }
 export async function body(request: IncomingMessage): Promise<string> {
   const buffers: Buffer[] = []
@@ -38,7 +38,8 @@ export function localServer(token: string,
       response.end(JSON.stringify(await dispatch(request, response) ?? {}))
     } catch (error) {
       response.statusCode = error instanceof RequestError ? error.status : 500
-      response.end(JSON.stringify({ error: error instanceof RequestError ? error.message : 'ServiceError' }))
+      response.end(JSON.stringify({ error: error instanceof RequestError ? error.message : 'ServiceError',
+        ...(error instanceof RequestError && error.diagnostic ? {diagnostic:error.diagnostic}: {}) }))
     }
   })
   return server

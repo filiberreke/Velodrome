@@ -179,7 +179,9 @@ func refresh() -> void:
 		space_label.text = "SYNC_SERVICE_MISSING"
 	elif sync_client.gameplay:
 		space_label.text = "SYNC_PAUSED"
-	elif browser_pending or sync_client.reauthorizing():
+	elif not sync_client.reauth_message().is_empty():
+		space_label.text = sync_client.reauth_message()
+	elif browser_pending:
 		space_label.text = "SYNC_BROWSER_PENDING"
 	else:
 		space_label.text = "SYNC_SPACE_READY" if state.get("spaceReady", false) else "SYNC_SPACE_WAITING"
@@ -196,7 +198,6 @@ func refresh() -> void:
 	if state.get("syncing", false): messages.append(tr("SYNC_WORKING"))
 	if not sync_client.activity_error.is_empty(): messages.append(tr("SYNC_CONFIGURATION_REJECTED"))
 	if not error.is_empty() and not sync_client.reauthorizing(): messages.append(tr(_error_text(error)))
-	if not sync_client.reauth_error.is_empty(): messages.append(tr(_error_text(sync_client.reauth_error)))
 	if state.get("mediaError") == "MissingPermission" and error != "MissingPermission" and not sync_client.reauthorizing():
 		messages.append(tr("RADIO_SYNC_PERMISSION"))
 	detail.text = "\n".join(messages)

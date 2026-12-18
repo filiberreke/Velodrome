@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node'
-import { Auth, forwardCallback, hasSyncPermissions, hasMediaPermissions } from '../dist/auth.js'
+import { Auth, authorizationDiagnostic, forwardCallback, hasSyncPermissions, hasMediaPermissions } from '../dist/auth.js'
 import { Store } from '../dist/store.js'
 import { localServer } from '../dist/ipc.js'
 
@@ -201,4 +201,13 @@ test('same-account renewal forces full consent and preserves the account on refu
   await auth.signIn('',1234,did)
   assert.deepEqual(await auth.callback(callback()),{mediaAuthorized:true})
   assert.equal(store.account().did,did)
+})
+
+test('authorization diagnostics disclose only phase and recognised error codes, never raw provider messages', () => {
+  const secret = 'https://oauth.test.invalid/?state=TEST_SECRET&request_uri=TEST_TOKEN'
+  assert.deepEqual(authorizationDiagnostic('RequestConsent',{cause:{error:'invalid_scope',error_description:secret,status:400}}),
+    {phase:'RequestConsent',reason:'invalid_scope',httpStatus:400})
+  assert.deepEqual(authorizationDiagnostic('RegisterCallback',new Error(secret)),{phase:'RegisterCallback',reason:'UnknownError'})
+  assert.equal(authorizationDiagnostic('ResolveAccount',{name:'TypeError',cause:{code:'ENOTFOUND'}}).reason,'ENOTFOUND')
+  assert.ok(!JSON.stringify(authorizationDiagnostic('RequestConsent',{error:secret,message:secret})).includes('TEST_SECRET'))
 })

@@ -27,6 +27,8 @@ npm run bundle -- "/path/to/Velodrome.app/Contents/Resources/sync-service"
 
 Gebruik op Windows `npm run bundle -- "C:\path\to\game-export\sync-service"`, naast de Godot-executable. Bij ontwikkeltests kun je respectievelijk `VELODROME_SYNC_ENTRY` en `VELODROME_SYNC_NODE` naar `dist/server.js` en de Node-executable laten wijzen. Voor macOS OAuth met Keychain start je vanuit de gebundelde sidecar zodat de helper op het juiste pad staat.
 
+Bij testen vanuit de broncode: sluit Godot volledig en start opnieuw met `sh start-atproto.sh "/pad/naar/Godot.exe"` (of `sh start-atproto.sh` als Godot beschikbaar is op je PATH). Dit script bouwt de Node-sidecar opnieuw en stelt beide omgevingsvariabelen in. Alleen de GDScript-bestanden vernieuwen werkt niet bij wijzigingen aan de IPC/OAuth-service. De knop **ATProto opnieuw machtigen** toont een blijvende diagnose als het browserverzoek mislukt; deel in een bugrapport uitsluitend de getoonde fase en foutcode, nooit tokens of de OAuth-aanmeldlink.
+
 ```sh
 cd tests/atproto
 npm ci --ignore-scripts

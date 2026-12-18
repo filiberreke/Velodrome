@@ -62,6 +62,36 @@ function hasPermissions(grantedScope: string, did: string, required: string[]): 
 export const hasSyncPermissions = (scope: string,did: string) => hasPermissions(scope,did,trainingScopes)
 export const hasMediaPermissions = (scope: string,did: string) => mediaScopes.length > 0 && hasPermissions(scope,did,mediaScopes)
 
+export type AuthorizationPhase = 'Prepare' | 'RegisterCallback' | 'ResolveAccount' | 'RequestConsent' | 'ValidateRedirect' | 'FinishConsent'
+export type AuthorizationDiagnostic = {phase: AuthorizationPhase, reason: string, httpStatus?: number}
+
+// Return only recognised error identifiers, never token, request URL, state,
+// provider descriptions or other secrets from the OAuth exception.
+export function authorizationDiagnostic(phase: AuthorizationPhase, error: unknown): AuthorizationDiagnostic {
+  const known = new Set([
+    'invalid_request','invalid_client','unauthorized_client','invalid_grant','invalid_scope','scope_not_allowed',
+    'unsupported_scope','unsupported_response_type','unsupported_grant_type','access_denied','consent_required',
+    'login_required','interaction_required','temporarily_unavailable','server_error','invalid_dpop_proof','use_dpop_nonce',
+    'WrongAccount','SignOutFirst','SignInAgain','ProviderUnsupported','MissingPermission','InvalidHandle',
+    'CallbackUnavailable','CredentialStoreUnavailable','TimeoutError','AbortError','FetchError','TypeError',
+    'ENOENT','EACCES','EPERM','ECONNREFUSED','ENOTFOUND','ETIMEDOUT'
+  ])
+  let item = error
+  let reason = 'UnknownError'
+  let httpStatus: number|undefined
+  for (let depth=0; depth<5 && item && typeof item === 'object'; depth++) {
+    const candidate = item as {error?:unknown; code?:unknown; name?:unknown; message?:unknown; status?:unknown; response?:{status?:unknown}; cause?:unknown}
+    const status = candidate.status ?? candidate.response?.status
+    if (typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599) httpStatus ??= status
+    for (const value of [candidate.error,candidate.code,candidate.message,candidate.name]) {
+      if (typeof value === 'string' && known.has(value)) {reason=value;break}
+    }
+    if (reason !== 'UnknownError' && reason !== 'TypeError') break
+    item=candidate.cause
+  }
+  return {phase,reason,...(httpStatus ? {httpStatus}: {})}
+}
+
 export class Auth {
   private oauth: NodeOAuthClient
   private state = new Map<string, {value: NodeSavedState, until: number}>()
@@ -69,6 +99,7 @@ export class Auth {
   private completing = false
   private starting = false
   private port = 0
+  private authorizationPhase: AuthorizationPhase = 'Prepare'
 
   constructor(private store: Store, private vault: NodeSavedSessionStore) {
     this.oauth = new NodeOAuthClient({
@@ -101,11 +132,15 @@ export class Auth {
     if (this.state.delete(state)) await rm(path.join(callbackDirectory(), state), { force: true })
   }
 
+  diagnostic(error: unknown) { return authorizationDiagnostic(this.authorizationPhase, error) }
+
   get authorizationBusy() { return this.starting || this.completing }
   get reauthorizing() {
     return !!this.expected?.reauthorizing && (this.authorizationBusy ||
       [...this.state.values()].some(entry => entry.until > Date.now()))
   }
+
+  get reauthorizationDid() { return this.reauthorizing ? this.expected?.did : undefined }
 
   async cancelAuthorization() {
     if (this.authorizationBusy) throw new Error('SyncBusy')
@@ -134,9 +169,11 @@ export class Auth {
     if (reauthorizeDid && !this.store.knownAccount(reauthorizeDid)) throw new Error('WrongAccount')
     this.starting = true
     try {
+      this.authorizationPhase = 'RegisterCallback'
       await this.registerCallback()
       for (const state of this.state.keys()) await this.drop(state)
       this.port = port
+      this.authorizationPhase = 'ResolveAccount'
       const identity = reauthorizeDid ?? handle
       const { identityInfo, metadata: server } = await this.oauth.oauthResolver.resolve(identity, {
         signal: AbortSignal.timeout(15_000),
@@ -144,6 +181,7 @@ export class Auth {
       if (!identityInfo || !server.pushed_authorization_request_endpoint) throw new Error('ProviderUnsupported')
       if (reauthorizeDid && identityInfo.did !== reauthorizeDid) throw new Error('WrongAccount')
       this.expected = { handle: identityInfo.handle, did: identityInfo.did, reauthorizing: !!reauthorizeDid }
+      this.authorizationPhase = 'RequestConsent'
       let url: URL
       try {
         url = await this.oauth.authorize(identity, { signal: AbortSignal.timeout(15_000), ...(reauthorizeDid ? {prompt: 'consent', scope: metadata.scope} : {}) })
@@ -154,6 +192,7 @@ export class Auth {
         if (!/invalid_scope|scope_not_allowed|unsupported_scope/i.test(String(error) + ' ' + String((error as {error?:string})?.error))) throw error
         url = await this.oauth.authorize(handle, { scope: trainingScopes.join(' '), signal: AbortSignal.timeout(15_000) })
       }
+      this.authorizationPhase = 'ValidateRedirect'
       if (url.protocol !== 'https:' || !url.searchParams.has('request_uri')) throw new Error('ProviderUnsupported')
       return url.toString()
     } catch (error) {
@@ -171,6 +210,7 @@ export class Auth {
         url.protocol !== nativeScheme + ':' || url.host || url.pathname !== '/callback' || url.hash ||
         !url.searchParams.get('iss') || (this.state.get(state)?.until ?? 0) <= Date.now()) return false
     this.completing = true
+    this.authorizationPhase = 'FinishConsent'
     try {
       const { session } = await this.oauth.callback(url.searchParams)
       if (session.did !== expected.did) {

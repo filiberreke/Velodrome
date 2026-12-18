@@ -79,7 +79,7 @@ func run_test() -> void:
 	client.platform_available = true
 	client.status.reauthorizing = true
 	account_page.refresh()
-	check(account_page.reauthorize.disabled and account_page.space_label.text == "SYNC_BROWSER_PENDING", "Browser consent blocks duplicate renewal")
+	check(account_page.reauthorize.disabled and account_page.space_label.text == tr("SYNC_BROWSER_PENDING"), "Browser consent blocks duplicate renewal")
 	client.status.erase("reauthorizing")
 	client.platform_available = original_available
 	client.status.erase("error")
@@ -99,6 +99,26 @@ func run_test() -> void:
 	renew.auth_response = {"error":"SignInFailed"}
 	check(not await renew.reauthorize() and renew.reauth_error == "SignInFailed" and renew.did() == client.did(),
 		"Failed browser request leaves the player and queue intact")
+	renew.status.clear()
+	renew.auth_response = {"error":"InvalidRequest"}
+	check(not await renew.reauthorize() and renew.reauth_error == "SyncServiceOutdated"
+		and "start-atproto.sh" in renew.reauth_message(), "Old sidecar gets precise rebuild instructions")
+	renew.status = {"reauthorizeSupported":true}
+	renew.auth_response = {"error":"MissingPermission","diagnostic":{"phase":"RequestConsent","reason":"invalid_scope","httpStatus":400}}
+	check(not await renew.reauthorize() and "RequestConsent" in renew.reauth_message() and "invalid_scope" in renew.reauth_message(),
+		"Provider error keeps the diagnostic phase and code")
+	renew.status = {"spaceReady":false,"error":"SignInAgain"}
+	check("invalid_scope" in renew.reauth_message(), "Normal status updates cannot erase renewal failure")
+	# The persistent message is shown in the former Space verification label.
+	client.reauth_error = renew.reauth_error
+	client.reauth_diagnostic = renew.reauth_diagnostic
+	client.platform_available = true
+	account_page.refresh()
+	check("invalid_scope" in account_page.space_label.text, "Failure remains visible on Account & sync")
+	client.reauth_error = ""
+	client.reauth_diagnostic = ""
+	client.platform_available = original_available
+	account_page.refresh()
 	renew.free()
 	check(account_page.ride_dialog.visible and "rider.example" in account_page.ride_dialog.dialog_text
 		and client.did() in account_page.ride_dialog.dialog_text, "The choice names the signed-in account")

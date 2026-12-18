@@ -29,6 +29,7 @@ var continue_button: Button
 var notice: Label
 var browser_pending := false
 var sending_request := false
+var renewal_notice := false
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = true
@@ -232,9 +233,12 @@ func _refresh() -> void:
 	continue_button.visible = not online or not current.is_empty()
 	continue_button.disabled = sending_request or (online and (current.is_empty() or browser_pending or sync_client.reauthorizing()))
 	if online and not sync_client.platform_available: _show_notice("SYNC_SERVICE_MISSING")
-	elif online and sync_client.reauthorizing(): _show_notice("SYNC_BROWSER_PENDING")
-	elif online and notice.text == "SYNC_BROWSER_PENDING" and not browser_pending and not sending_request:
-		_show_notice("SYNC_SIGN_IN_FAILED" if not str(sync_client.status.get("error", "")).is_empty() else "")
+	elif online and not sync_client.reauth_message().is_empty():
+		renewal_notice = true
+		_show_notice(sync_client.reauth_message())
+	elif renewal_notice:
+		renewal_notice = false
+		_show_notice("")
 
 func _build_account_card() -> void:
 	account_card = PanelContainer.new()
@@ -325,7 +329,7 @@ func _load_public_profile(id: String) -> void:
 
 func _reauthorize() -> void:
 	if reauthorize.disabled: return
-	if not await sync_client.reauthorize(): _show_notice("SYNC_SIGN_IN_FAILED")
+	await sync_client.reauthorize()
 	_refresh()
 
 func _sign_in() -> void:
