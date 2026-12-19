@@ -9,6 +9,10 @@ const RACE := "race_difficulty.cfg"
 const OPPONENT := "opponent_selection.cfg"
 const MADISON := "madison_progress.cfg"
 const POWER_FIELD := "settings:riderPowerRecords"
+const CatalogDelta := preload("res://rider_catalog_delta.gd")
+
+static func field_for(value: Dictionary) -> String:
+	return CatalogDelta.FIELD + str(value.get("riderId", "")) if value.get("$type") == CatalogDelta.TYPE else "settings:" + str(value.get("$type", "")).get_slice("#", 1)
 
 static func load_file(filename: String) -> ConfigFile:
 	var cfg := ConfigFile.new()
@@ -90,6 +94,8 @@ static func power_snapshot(records: Dictionary, reset_at_ms: int) -> Dictionary:
 	return {"$type":PREFIX + "riderPowerRecords", "resetAtMs":reset_at_ms, "efforts":efforts}
 
 static func apply(field: String, value: Dictionary) -> bool:
+	if field.begins_with(CatalogDelta.FIELD):
+		return field == field_for(value) and CatalogDelta.new().apply(value)
 	var filename := ""
 	var sections := {}
 	match field.trim_prefix("settings:"):

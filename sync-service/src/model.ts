@@ -34,7 +34,8 @@ export const recordId = /^v-[a-f0-9]{64}$/
 export const maxBlobSize = 50 * 1024 * 1024
 export const group = (change: Change): string => {
   if (change.$type === op.language.$type) return 'language'
-  if (change.$type === op.configuration.$type) return 'settings:' + change.value.$type.split('#')[1]
+  if (change.$type === op.configuration.$type) return 'settings:' + change.value.$type.split('#')[1] +
+    (change.value.$type === op.catalogRiderDelta.$type ? ':' + change.value.riderId : '')
   if (change.$type === op.omniumProgress.$type) return 'omnium:' + change.id
   if (change.$type === op.completedRide.$type && change.rideId !== fixtureRide.id) return 'ride:' + change.rideId
   return 'ride'
@@ -71,6 +72,7 @@ export function validateOperation(key: string, value: unknown): Operation {
     throw new Error('InvalidOperation')
   }
   const { change } = operation
+  if (change.$type === op.configuration.$type && change.value.$type === op.catalogRiderDelta.$type) validateCatalogDelta(change.value)
   if (change.$type === op.completedRide.$type && (
         ![change.rideId, change.fitId, change.samplesId].every(id => recordId.test(id)) ||
         new Set([change.rideId, change.fitId, change.samplesId]).size !== 3 ||
@@ -103,4 +105,45 @@ export function validateOperation(key: string, value: unknown): Operation {
         (change.status === 'completed') !== (change.stages.length === 4)) throw new Error('InvalidOmnium')
   }
   return operation
+}
+
+export const catalogText = new Set(['name','profile','category','country','country_kit','jersey_color','jersey_secondary',
+  'shorts_color','helmet_color','jersey_design','visor','hair_style','hair_color','skin_color','bike_frame_color',
+  'bike_accent_color','bike_disc_color','skinsuit_png','helmet_png'])
+export const catalogNumbers = new Set(['number','cp_factor','max_power_factor','w_prime_factor','shoulder_width','torso_mass',
+  'hip_width','thigh_mass','calf_mass','arm_mass','record_250m_s','record_1000m_s','record_4000m_s','best_5s_w','best_15s_w','best_60s_w'])
+export function validateCatalogDelta(value: op.CatalogRiderDelta): void {
+  if (Object.keys(value).some(key => !['$type','riderId','kind','values','cleared'].includes(key)) ||
+      !/^[a-zA-Z_][a-zA-Z0-9_-]{0,127}$/.test(value.riderId) || value.riderId === 'player' ||
+      (value.kind === 'deleted' && (value.values.length || value.cleared.length))) throw new Error('InvalidConfiguration')
+  const seen = new Set<string>()
+  for (const key of value.cleared) {
+    if (seen.has(key)) throw new Error('InvalidConfiguration')
+    seen.add(key)
+  }
+  for (const field of value.values) {
+    const key = field.key
+    if (seen.has(key) || Object.keys(field).filter(k => k !== '$type').length !== 2 ||
+        (catalogText.has(key) ? typeof field.text !== 'string' : catalogNumbers.has(key) ?
+          !Number.isSafeInteger(field.number) : typeof field.flag !== 'boolean') ||
+        (['skinsuit_png','helmet_png','country_kit'].includes(key) && field.text !== '' && !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(field.text!))) {
+      throw new Error('InvalidConfiguration')
+    }
+    if ((key === 'profile' && !['tt','sprinter','attacker'].includes(field.text!)) ||
+        (key === 'category' && !['men','women'].includes(field.text!)) ||
+        (key === 'country' && field.text !== '' && !/^[a-zA-Z_]+$/.test(field.text!)) ||
+        (['jersey_color','jersey_secondary','shorts_color','helmet_color','hair_color','skin_color',
+          'bike_frame_color','bike_accent_color','bike_disc_color'].includes(key) && field.text !== '' &&
+          !/^#?(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})$/.test(field.text!)) ||
+        (['cp_factor','max_power_factor','w_prime_factor'].includes(key) && (field.number! < 100000 || field.number! > 3000000)) ||
+        (['shoulder_width','torso_mass','hip_width','thigh_mass','calf_mass','arm_mass'].includes(key) && Math.abs(field.number!) > 1000000) ||
+        (['number','record_250m_s','record_1000m_s','record_4000m_s','best_5s_w','best_15s_w','best_60s_w'].includes(key) && field.number! < 0)) {
+      throw new Error('InvalidConfiguration')
+    }
+    seen.add(key)
+  }
+  if (value.kind === 'custom') {
+    const fields = Object.fromEntries(value.values.map(field => [field.key, field.text]))
+    if (!fields.name?.trim() || !['tt','sprinter','attacker'].includes(fields.profile!) || !fields.country?.trim()) throw new Error('InvalidConfiguration')
+  }
 }

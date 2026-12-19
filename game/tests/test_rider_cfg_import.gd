@@ -92,7 +92,7 @@ func run() -> void:
 	var review = menu.rider_import_page
 	assert(menu.page == menu.RIDER_IMPORT_PAGE and review.picker.visible)
 	assert(review.picker.filters[0].contains("*.cfg"))
-	assert(menu.page_title.tr(menu.page_title.text) == "CFG importeren")
+	assert(menu.page_title.text == "RIDER_IMPORT_IMPORT")
 	game._ride_action("B")
 	assert(not review.picker.visible and menu.page == menu.RIDER_IMPORT_PAGE)
 	review.load_file(CFG_PATH)

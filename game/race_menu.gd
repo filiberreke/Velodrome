@@ -1605,6 +1605,11 @@ func show_startlist() -> void:
 	startlist_page.begin()
 
 func apply_synced_configuration(field: String) -> void:
+	if field.begins_with("settings:catalogRiderDelta:"):
+		avatar_game.rider_catalog_store.reload()
+		avatar_game._load_rider_config()
+		rider_database_page.reload()
+		return
 	if field == "settings:racePreferences":
 		difficulty_preferences = preload("res://atproto_configuration.gd").load_file("race_difficulty.cfg")
 		var ai := float(difficulty_preferences.get_value("race","ai",80.0))

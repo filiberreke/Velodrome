@@ -14,6 +14,7 @@ var presented_ride_account := ""
 var manual: Button
 var language: Button
 var configuration: Button
+var catalog: Button
 var presented_field := ""
 var resolve_conflict: Button
 var conflict_dialog: ConfirmationDialog
@@ -77,6 +78,7 @@ func _ready() -> void:
 	ride_dialog.add_child(options)
 	sync_client.add_child(ride_dialog)
 	configuration = _button(self, "SYNC_CONFIGURATION_ENABLE", sync_client.enable_configuration)
+	catalog = _button(self, "SYNC_CATALOG_ENABLE", sync_client.enable_catalog)
 	resolve_conflict = _button(self, "SYNC_CONFLICT_OPEN", _show_conflict)
 	conflict_dialog = ConfirmationDialog.new()
 	conflict_dialog.title = "SYNC_CONFLICT_TITLE"
@@ -168,6 +170,8 @@ func refresh() -> void:
 	var enrolled: bool = sync_client.configuration_enabled()
 	configuration.disabled = not connected or not transport or enrolled
 	configuration.text = "SYNC_CONFIGURATION_ENABLED" if enrolled else "SYNC_CONFIGURATION_ENABLE"
+	catalog.disabled = not connected or not transport or sync_client.catalog_enabled()
+	catalog.text = "SYNC_CATALOG_ENABLED" if sync_client.catalog_enabled() else "SYNC_CATALOG_ENABLE"
 	var conflict: Variant = _current_conflict()
 	var can_resolve: bool = transport and connected and not state.get("syncing", false) and conflict is Dictionary
 	resolve_conflict.visible = transport and connected and conflict is Dictionary
@@ -255,8 +259,8 @@ func _show_conflict() -> void:
 			var value: Dictionary = conflict[origin].duplicate(true)
 			value.erase("$type")
 			copies.append(JSON.stringify(value," ",true))
-		conflict_dialog.dialog_text = tr("SYNC_CONFIGURATION_VALUES") % [
-			tr("SYNC_FIELD_" + presented_field.trim_prefix("settings:").to_upper()),copies[0],copies[1]]
+		var caption := tr("SYNC_FIELD_CATALOG_RIDER") if presented_field.begins_with("settings:catalogRiderDelta:") else tr("SYNC_FIELD_" + presented_field.trim_prefix("settings:").to_upper())
+		conflict_dialog.dialog_text = tr("SYNC_CONFIGURATION_VALUES") % [caption,copies[0],copies[1]]
 	conflict_dialog.popup_centered()
 	conflict_dialog.get_cancel_button().grab_focus()
 

@@ -14,7 +14,9 @@ const METADATA_SECTION := "catalog"
 const RETIRED_IDS_KEY := "retired_rider_ids"
 
 static func load_config(cfg: ConfigFile, path: String = "") -> String:
-	if path.is_empty(): path = Paths.resolve_project(FILENAME, true)
+	if path.is_empty():
+		if not preload("res://rider_catalog_delta.gd").prepare(): return "RIDER_DATABASE_SAVE_ERROR"
+		path = preload("res://rider_catalog_delta.gd").source_path()
 	if path.is_empty():
 		cfg.clear()
 		return "Rennersconfiguratie ontbreekt: " + FILENAME

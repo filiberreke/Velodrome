@@ -2,6 +2,7 @@ extends RefCounted
 ## One validated catalogue per game session. Writers replace the snapshot only after saving.
 
 const Catalog := preload("res://rider_catalog.gd")
+const Delta := preload("res://rider_catalog_delta.gd")
 const USER_PATH := "user://config/" + Catalog.FILENAME
 
 var config := ConfigFile.new()
@@ -16,7 +17,10 @@ func ensure_loaded() -> void:
 func reload() -> void:
 	_loaded = true
 	config = ConfigFile.new()
-	source_path = Catalog.Paths.resolve_project(Catalog.FILENAME, true)
+	if not Delta.prepare():
+		error = "RIDER_DATABASE_SAVE_ERROR"
+		return
+	source_path = Delta.source_path()
 	var file := FileAccess.open(source_path, FileAccess.READ) if not source_path.is_empty() else null
 	if file == null:
 		error = source_path if not source_path.is_empty() else Catalog.FILENAME
@@ -25,6 +29,9 @@ func reload() -> void:
 	error = Catalog.parse_config(_source_bytes.get_string_from_utf8(), config)
 	if error.is_empty():
 		error = Catalog.validate(config)
+		if error.is_empty():
+			var migrated := _copy_config()
+			if Delta.relocate_custom(migrated): error = _publish(migrated)
 	else:
 		config.clear()
 
@@ -62,7 +69,7 @@ func _write_batch(baseline: ConfigFile, operations: Array[Dictionary]) -> Dictio
 		sections[id] = section
 		taken_ids[id] = true
 	var crypto := Crypto.new()
-	var slot := 1
+	var slot := Delta.FIRST_CUSTOM_SLOT
 	var next := _copy_config()
 	var ids := PackedStringArray()
 	var replaced := {}
@@ -132,7 +139,7 @@ func _publish(next: ConfigFile) -> String:
 		return "RIDER_DATABASE_SAVE_ERROR"
 
 	var personal := source_path.get_file() == Catalog.FILENAME
-	var target := source_path if personal else USER_PATH
+	var target := USER_PATH if preload("res://player_storage.gd").selection == "atproto" else (source_path if personal else USER_PATH)
 	var directory := ProjectSettings.globalize_path(target.get_base_dir())
 	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		return "RIDER_DATABASE_SAVE_ERROR"
@@ -156,4 +163,4 @@ func _publish(next: ConfigFile) -> String:
 	return ""
 
 func _source_matches() -> bool:
-	return source_path == Catalog.Paths.resolve_project(Catalog.FILENAME, true) and FileAccess.get_file_as_bytes(source_path) == _source_bytes
+	return source_path == Delta.source_path() and FileAccess.get_file_as_bytes(source_path) == _source_bytes

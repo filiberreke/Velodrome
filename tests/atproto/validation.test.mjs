@@ -33,6 +33,8 @@ async function build(t, useTemporaryNamespace) {
   const definitions = new Map()
   for (const file of files) {
     const original = await readJson(path.join(lexicons, file))
+    // Radio has its own media namespace; this suite verifies the Velodrome Space.
+    if (!original.id.startsWith(namespace)) continue
     assert.equal(file, nsidPath(original.id, '.json'))
     assert.ok(original.id.startsWith(namespace))
     const doc = useTemporaryNamespace ? temporary(original) : original
@@ -205,6 +207,26 @@ for (const useTemporaryNamespace of [false, true]) {
     assert.deepEqual(space.collections.map((schema) => schema.$type).sort(),
       [...new Set(fixtures.records.map((row) => row.record.$type))].sort())
     assert.equal(space.collections.length, 17)
+
+    await t.test('catalogue overrides use the existing private operation collection', () => {
+      const sample = fixtures.records.find(row => row.record.$type === prefix + 'sync.operation')
+      const schema = schemas.get(prefix + 'sync.operation')
+      for (const [kind, values] of [
+        ['standard', [{key:'name',text:'Renamed rider'}]],
+        ['standard', []],
+        ['deleted', []],
+        ['custom', [{key:'name',text:'Custom rider'}, {key:'country',text:'belgium'}, {key:'profile',text:'tt'}]],
+      ]) {
+        const row = structuredClone(sample)
+        row.record.change = {$type:prefix+'sync.operation#configuration',value:{
+          $type:prefix+'sync.operation#catalogRiderDelta',riderId:'ai_fixture',kind,values,cleared:[]}}
+        schema.validate(jsonToLex(row.record))
+        assertOutboundFields(definitions,row.record.$type,row.record)
+        const invalid = structuredClone(row.record)
+        invalid.change.value.values = [{key:'portrait_path',text:'/private/local/file'}]
+        assert.throws(() => schema.validate(jsonToLex(invalid)))
+      }
+    })
 
     for (const row of fixtures.records) {
       await t.test(row.record.$type + '/' + row.rkey, () => {

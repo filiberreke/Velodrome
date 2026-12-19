@@ -219,7 +219,7 @@ async function serve(root: string, rendezvous: string) {
     if (request.url === '/sync' && !paused) { run(true); return }
     if (request.url === '/configuration-conflict') {
       if (paused || progress) throw new RequestError(409, 'SyncBusy')
-      if (typeof data.field !== 'string' || !/^settings:[a-zA-Z]+$/.test(data.field) ||
+      if (typeof data.field !== 'string' || !/^settings:(?:[a-zA-Z]+|catalogRiderDelta:[a-zA-Z_][a-zA-Z0-9_-]{0,127})$/.test(data.field) ||
           typeof data.version !== 'string' || typeof data.id !== 'string' || !uuid.test(data.id) ||
           !['local', 'share', 'space'].includes(data.choice)) throw new RequestError(400, 'InvalidRequest')
       if (!store.resolveConfiguration(did, data.field, data.version, data.choice, data.id)) {
@@ -249,7 +249,11 @@ async function serve(root: string, rendezvous: string) {
             new Set(data.basis).size !== data.basis.length) throw new RequestError(400, 'InvalidRequest')
         const validated = op.configuration.safeParse({ $type: op.configuration.$type, value: data.configuration })
         if (!validated.success) throw new RequestError(400, 'InvalidConfiguration')
-        store.stageConfiguration(did, validated.value.value, data.basis, data.id)
+        try { store.stageConfiguration(did, validated.value.value, data.basis, data.id) }
+        catch (error) {
+          if (error instanceof Error && error.message === 'InvalidConfiguration') throw new RequestError(400, 'InvalidConfiguration')
+          throw error
+        }
       } else if (typeof data.rideId === 'string' && recordId.test(data.rideId)) {
         try {
           const staged = readStagedRide(root, did, data.id, data.rideId)

@@ -322,3 +322,58 @@ test('portable settings detect concurrent edits from the last observed version',
     assert.equal(local.configuration(other, field).value, null)
   } finally { local.db.close(); remote.db.close() }
 })
+
+test('catalogue deltas sync per rider, retry offline and preserve deletion/reset without uploading defaults', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-catalogue-'))
+  const filename = path.join(directory, 'first.sqlite')
+  let first = new Store(filename)
+  const second = new Store(':memory:')
+  t.after(async () => { first.db.close(); second.db.close(); await rm(directory, {recursive:true,force:true}) })
+  const space = new TestSpace()
+  const delta = (riderId, values = [], kind = 'standard') => op.catalogRiderDelta.$build({riderId,kind,values,cleared:[]})
+  const field = id => 'settings:catalogRiderDelta:' + id
+  assert.equal(first.pending(did).length, 0, 'No operation for an unchanged catalogue')
+  const change = delta('rider_01', [{key:'name',text:'Renamed rider'}])
+  const request = randomUUID()
+  first.stageConfiguration(did, change, [], request)
+  first.db.close(); first = new Store(filename)
+  space.offline = true
+  await assert.rejects(sync(first, space, deadline), /offline/)
+  assert.equal(first.pending(did)[0].id, request)
+  space.offline = false; space.lostResponse = true
+  await assert.rejects(sync(first, space, deadline), /crash after remote write/)
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  assert.equal(space.operations.size, 1, 'An uncertain write is not duplicated')
+  assert.deepEqual(second.configuration(did,field('rider_01')).value,change)
+  assert.equal(second.configuration(other,field('rider_01')).value,null)
+  assert.equal(JSON.stringify([...space.operations.values()]).includes('rider_02'),false,'Unchanged riders absent')
+  first.stageConfiguration(did,delta('rider_01',[{key:'name',text:'First device'}]),first.configuration(did,field('rider_01')).basis,randomUUID())
+  second.stageConfiguration(did,delta('rider_02',[{key:'cp_factor',number:1100000}]),[],randomUUID())
+  await sync(second,space,deadline); await sync(first,space,deadline); await sync(second,space,deadline)
+  assert.equal(first.configuration(did,field('rider_01')).conflict,null)
+  assert.equal(first.configuration(did,field('rider_02')).value.values[0].number,1100000)
+  const basis = first.configuration(did,field('rider_01')).basis
+  first.stageConfiguration(did,delta('rider_01',[{key:'name',text:'Concurrent A'}]),basis,randomUUID())
+  second.stageConfiguration(did,delta('rider_01',[{key:'name',text:'Concurrent B'}]),basis,randomUUID())
+  await sync(second,space,deadline); await sync(first,space,deadline)
+  const conflict = first.configuration(did,field('rider_01')).conflict
+  assert(conflict)
+  assert.equal(first.resolveConfiguration(did,field('rider_01'),conflict.version,'space',randomUUID()),true)
+  first.stageConfiguration(did,delta('rider_01'),first.configuration(did,field('rider_01')).basis,randomUUID())
+  first.stageConfiguration(did,delta('rider_02',[],'deleted'),first.configuration(did,field('rider_02')).basis,randomUUID())
+  const custom = delta('ai_201_abc',[{key:'name',text:'Custom rider'},{key:'profile',text:'tt'},{key:'country',text:'belgium'}],'custom')
+  first.stageConfiguration(did,custom,[],randomUUID())
+  await sync(first,space,deadline); await sync(second,space,deadline)
+  assert.deepEqual(second.configuration(did,field('rider_01')).value.values,[])
+  assert.equal(second.configuration(did,field('rider_02')).value.kind,'deleted')
+  assert.deepEqual(second.configuration(did,field('ai_201_abc')).value,custom)
+  for (const invalid of [
+    delta('player'), delta('../../local'),
+    delta('rider_01',[{key:'skinsuit_png',text:'/private/secret.png'}]),
+    delta('rider_01',[{key:'name',number:123}]),
+    delta('rider_01',[{key:'cp_factor',number:1000000000}]),
+    delta('rider_01',[{key:'name',text:'A'},{key:'name',text:'B'}]),
+    delta('ai_incomplete',[],'custom'),
+  ]) assert.throws(() => first.stageConfiguration(did,invalid,[],randomUUID()), /InvalidConfiguration/)
+})

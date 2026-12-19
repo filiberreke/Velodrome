@@ -215,7 +215,7 @@ func _request(route: String, data: Variant = null) -> Dictionary:
 	if port == 0: return {}
 	var http := HTTPRequest.new()
 	http.timeout = 60.0 if route == "/reauthorize" else (20.0 if route == "/signin" else 4.0)
-	http.body_size_limit = 131072
+	http.body_size_limit = 2097152 # Bounded status response, including individual catalogue overrides.
 	add_child(http)
 	var headers := PackedStringArray(["Authorization: Bearer " + token, "Content-Type: application/json"])
 	var method := HTTPClient.METHOD_GET if data == null else HTTPClient.METHOD_POST
@@ -325,6 +325,16 @@ func queue_change(fields: Dictionary) -> bool:
 func configuration_enabled() -> bool:
 	return bool(local.get_value("configuration_enabled", did(), false)) if not did().is_empty() else false
 
+func catalog_enabled() -> bool:
+	return not did().is_empty() and bool(local.get_value("catalog_enabled", did(), false))
+
+func enable_catalog() -> void:
+	if did().is_empty(): return
+	local.set_value("catalog_enabled", did(), true)
+	local.save(config_path)
+	wait_until = 0
+	changed.emit()
+
 func enable_configuration() -> void:
 	if did().is_empty(): return
 	local.set_value("configuration_enabled",did(),true)
@@ -335,8 +345,10 @@ func enable_configuration() -> void:
 	changed.emit()
 
 func configuration_conflict() -> Dictionary:
-	if not configuration_enabled(): return {}
 	for field in status.get("configuration",{}):
+		if field.begins_with(Configuration.CatalogDelta.FIELD):
+			if not catalog_enabled(): continue
+		elif not configuration_enabled(): continue
 		var info: Dictionary = status.configuration[field]
 		if info.get("conflict") is Dictionary:
 			var conflict: Dictionary = info.conflict.duplicate(true)
@@ -345,23 +357,35 @@ func configuration_conflict() -> Dictionary:
 	return {}
 
 func _sync_configuration(account: String, pending: Array) -> void:
-	if not configuration_enabled() or status.get("paused",true): return
+	if (not configuration_enabled() and not catalog_enabled()) or status.get("paused",true): return
 	if Storage.selection == "atproto" and (not status.get("spaceReady", false) or status.get("syncing", false)): return
-	var snapshot := Configuration.snapshot()
+	var snapshot := Configuration.snapshot() if configuration_enabled() else {}
 	var known: Dictionary = local.get_value("configuration_snapshot",account,{})
 	var remote: Dictionary = status.get("configuration",{})
-	_sync_power_configuration(remote.get(Configuration.POWER_FIELD, {}), pending)
+	if configuration_enabled(): _sync_power_configuration(remote.get(Configuration.POWER_FIELD, {}), pending)
+	if catalog_enabled():
+		var catalog := Configuration.CatalogDelta.new().snapshot()
+		if catalog.has("error"):
+			activity_error = str(catalog.error)
+		else:
+			snapshot.merge(catalog)
+			for field in remote:
+				if field.begins_with(Configuration.CatalogDelta.FIELD) and not snapshot.has(field) and remote[field].get("value") is Dictionary:
+					var value: Dictionary = remote[field].value
+					if Configuration.apply(field, value):
+						snapshot[field] = value
+						configuration_applied.emit(field)
 	var updated := false
 	var blocked: Dictionary = local.get_value("configuration_rejected",account,{})
 	for field in snapshot:
-		if pending.any(func(row): return row.get("configuration",{}).get("$type") == snapshot[field]["$type"]): continue
+		if pending.any(func(row): return Configuration.field_for(row.get("configuration",{})) == field): continue
 		# Godot's JSON parser represents numbers as floats. Compare both sides as received JSON.
 		var candidate: Dictionary = JSON.parse_string(JSON.stringify(snapshot[field]))
-		var failed: Variant = blocked.get(candidate["$type"])
+		var failed: Variant = blocked.get(field, blocked.get(candidate["$type"]))
 		if failed is Dictionary and JSON.stringify(failed) == JSON.stringify(candidate): continue
 		var published: Dictionary = remote.get(field,{})
 		var previous: Dictionary = known.get(field,{})
-		if Storage.selection == "atproto" and previous.is_empty() and published.get("value") is Dictionary:
+		if Storage.selection == "atproto" and previous.is_empty() and published.get("value") is Dictionary and not field.begins_with(Configuration.CatalogDelta.FIELD):
 			if not Configuration.apply(field, published.value): continue
 			known[field] = {"value":published.value, "basis":published.get("basis", [])}
 			configuration_applied.emit(field)
@@ -778,7 +802,7 @@ func _poll() -> void:
 					if payload.has("rideId"): _remember_ride_failure(str(payload.rideId), true)
 					if payload.has("configuration"):
 						var blocked: Dictionary = local.get_value("configuration_rejected",current,{})
-						blocked[payload.configuration["$type"]] = payload.configuration
+						blocked[Configuration.field_for(payload.configuration)] = payload.configuration
 						local.set_value("configuration_rejected",current,blocked)
 					var rejected: Array = local.get_value("rejected",current,[])
 					rejected.append(payload)

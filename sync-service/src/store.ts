@@ -2,7 +2,7 @@ import { currentDatetimeString, lexToJson } from '@atproto/lex'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { group, hash, op, uuid, validateOperation, type Change, type Operation, type FileKind, type ride } from './model.js'
+import { group, hash, op, uuid, validateOperation, validateCatalogDelta, type Change, type Operation, type FileKind, type ride } from './model.js'
 
 type Head = { rev: string, state: Uint8Array }
 type Group = ReturnType<typeof group>
@@ -226,6 +226,7 @@ export class Store {
   }
 
   stageConfiguration(did: string, value: Configuration, basis: string[], id: string): void {
+    if (value.$type === op.catalogRiderDelta.$type) validateCatalogDelta(value)
     this.transaction(() => {
       const field = group(op.configuration.$build({ value }))
       const state = this.configuration(did, field)
