@@ -33,13 +33,11 @@ async function build(t, useTemporaryNamespace) {
   const definitions = new Map()
   for (const file of files) {
     const original = await readJson(path.join(lexicons, file))
-    // Radio has its own media namespace; this suite verifies the Velodrome Space.
-    if (!original.id.startsWith(namespace)) continue
+    // Stage every dependency, including standard ATProto and radio Lexicons.
     assert.equal(file, nsidPath(original.id, '.json'))
-    assert.ok(original.id.startsWith(namespace))
     const doc = useTemporaryNamespace ? temporary(original) : original
     assert.ok(!definitions.has(doc.id), doc.id)
-    definitions.set(doc.id, doc.defs)
+    if (original.id.startsWith(namespace)) definitions.set(doc.id, doc.defs)
     if (useTemporaryNamespace) {
       const target = path.join(source, nsidPath(doc.id, '.json'))
       await mkdir(path.dirname(target), { recursive: true })
@@ -197,8 +195,18 @@ for (const useTemporaryNamespace of [false, true]) {
   const prefix = useTemporaryNamespace ? namespace + 'temp.' : namespace
   test(prefix + 'official code generation and fixture validation', async (t) => {
     const { schemas, definitions } = await build(t, useTemporaryNamespace)
-    assert.equal(schemas.size, 18)
+    assert.equal(schemas.size, 19)
     const fixtures = useTemporaryNamespace ? temporary(valid) : valid
+    await t.test('public ride details resolve the standard strongRef dependency', () => {
+      const schema = schemas.get(prefix + 'public.rideDetails')
+      const cid = fixtures.records.find(row => row.record.$type.endsWith('.activity.file')).record.file.blob.ref.$link
+      const record = {$type: prefix + 'public.rideDetails', subject: {
+        uri: 'at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/space.for-my.activity/3mfixture', cid,
+      }}
+      schema.validate(jsonToLex(record))
+      assert.throws(() => schema.validate(jsonToLex({...record, subject: {uri: record.subject.uri}})))
+      assert.throws(() => schema.validate(jsonToLex({...record, subject: {cid}})))
+    })
     const space = schemas.get(fixtures.space.spaceType)
     assert.equal(space.type, 'space')
     space.keySchema.validate(fixtures.space.skey)
