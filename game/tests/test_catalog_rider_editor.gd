@@ -70,6 +70,7 @@ func run() -> void:
 	editor.fields.cp_factor.value = 1.15
 	editor.fields.record_1000m_s.value = 65.07
 	editor.fields.arm_mass.value = 0.35
+	editor.fields.skin_color_slider.value = 7
 	editor._select("bike_frame_color_mode", "#1d65b0")
 	editor.fields.bike_frame_color_mode.item_selected.emit(editor.fields.bike_frame_color_mode.selected)
 	editor.save()
@@ -84,6 +85,7 @@ func run() -> void:
 	assert(omnium.entries[0] == entry and omnium.load_catalog())
 	var updated: Dictionary = omnium.entries[0]
 	assert(updated.name == "Bewerkte AI-renner" and updated.category == "women")
+	assert(updated.jersey.skin_color == editor.SKIN_COLORS[7])
 	assert(updated.jersey.bike_frame_color == "#1d65b0" and is_equal_approx(updated.morphs.ArmMass, 0.35))
 	assert(is_equal_approx(updated.cp_factor, 1.15) and is_equal_approx(updated.records.record_1000m_s, 65.07))
 	assert(game.available_startlist_riders().any(func(rider: Dictionary): return rider == updated))
@@ -164,6 +166,7 @@ func check_add_and_remove(game: Game) -> void:
 	assert(page.table.has_focus())
 	var created: Dictionary = page.table.get_selected().get_metadata(0)
 	assert(created.name == "Zelfgebouwde renner" and created.id.begins_with("ai_"))
+	assert(created.slot >= 201, "Custom riders leave slots 1–200 available for future bundled riders")
 	assert(created.category == "women" and created.profile == 3 and created.records.is_empty() and created.cp_factor == 1.0)
 	assert(FileAccess.get_file_as_bytes(Store.USER_PATH + ".bak") == before)
 	var added_bytes := FileAccess.get_file_as_bytes(Store.USER_PATH)
@@ -203,4 +206,5 @@ func check_add_and_remove(game: Game) -> void:
 	assert(generated.slot == 1 and generated.id != legacy.id)
 	var replacement := store.add_rider(store.config, {"name": "Nieuwe identiteit", "country": "belgium"})
 	assert(replacement.error.is_empty() and replacement.id not in [legacy.id, created.id])
-	assert(Catalog.stable_id(store.config, "rider_01") == replacement.id)
+	assert(not store.config.has_section("rider_01"), "A deleted standard slot is not reused for a custom rider")
+	assert(Catalog.entries(store.config).any(func(row: Dictionary): return row.id == replacement.id and row.slot >= 201))

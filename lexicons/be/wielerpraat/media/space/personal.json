@@ -1,0 +1,13 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.media.space.personal",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "literal:self",
+      "title": "Personal media library",
+      "description": "Private, owner-only shared listening preferences and playback state. Never store this in the public repository.",
+      "collections": ["be.wielerpraat.media.playback.event"]
+    }
+  }
+}

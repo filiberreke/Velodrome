@@ -99,19 +99,19 @@ func _process(dt: float) -> void:
 	drive_trainer(trainer,test.running() and not free,0,1,now,target if not free else 0)
 	if test.running() and (not live(now) or resume_pending(trainer)):
 		confirmation_at = now
-		if fresh(now) and test.phase in ["ERG","FREE"]: test.advance(advancing)
+		if fresh(now) and test.phase in ["ERG","FREE"]: test.advance(advancing, measured if live(now) else -1.0)
 	elif test.running():
 		if not trainer.error.is_empty(): finish(tr("WORKOUT_TRAINER_ERROR") % tr(trainer.error))
 		elif not free and trainer.last_response >= 0 and now-control_response_at(trainer) > 3: finish(String(TranslationServer.translate("FTP_TRAINER_BRIDGE_NO_LONGER_RESPONDING")))
 		elif free:
-			if release_complete(): test.phase = "FREE"; test.advance(advancing)
+			if release_complete(): test.phase = "FREE"; test.advance(advancing, measured if live(now) else -1.0)
 			elif now-confirmation_at > 8: finish(String(TranslationServer.translate("WORKOUT_RELEASE_FOR_FREE_RIDING_NOT_CONFIRMED")))
 		else:
 			var state: Dictionary = trainer.state
 			var owned_erg: bool = trainer.owned and state.get("mode") == "ERG" and state.get("desired_mode") == "ERG" and state.get("applied_revision",-1) == state.get("revision",-2)
 			var confirmed: bool = owned_erg and state.get("confirmed_target_w") == target
 			if confirmed: confirmation_at = now; test.phase = "ERG"
-			if test.phase == "ERG" and owned_erg: test.advance(advancing)
+			if test.phase == "ERG" and owned_erg: test.advance(advancing, measured if live(now) else -1.0)
 			if now-confirmation_at > 8: finish(String(TranslationServer.translate("FTP_ERG_TARGET_NOT_CONFIRMED_BY_TRAINER")))
 	if active_environment and not test.running(): finish(test.reason)
 	_refresh()
@@ -129,7 +129,7 @@ func finish(message: String) -> void:
 			covered += dt
 		var average: float = energy / covered if covered > 0.0 else 0.0
 		var activity := {
-			"version":1, "id":"erg_%d" % activity_started_unix + "_%08x" % randi(), "kind":"erg_workout", "demo":false, "trainer_virtual":activity_power_mask & 2 != 0, "power_source":activity_power_source(),
+			"version":1, "id":"erg_%d" % activity_started_unix + "_%08x" % randi(), "kind":"erg_workout", "trainer_distance_version":1, "demo":false, "trainer_virtual":activity_power_mask & 2 != 0, "power_source":activity_power_source(), "control_mode":"trainer" if activity_power_mask & 3 else "unknown",
 			"title":str(item.get("name","ERG-workout")), "reason":test.reason,
 			"started_unix":activity_started_unix, "started_local":activity_started_local,
 			"duration_s":float(activity_samples[-1].time_s), "distance_m":activity_distance,

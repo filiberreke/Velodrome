@@ -1,0 +1,50 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.velodrome.asset.image",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "An immutable custom image in the owner's personal space.",
+      "record": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "image",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66,
+            "description": "Permanent Velodrome identifier: v- followed by 64 lowercase hexadecimal digits."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "skinsuit",
+              "helmet",
+              "portrait"
+            ]
+          },
+          "image": {
+            "type": "blob",
+            "maxSize": 8388608,
+            "accept": [
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

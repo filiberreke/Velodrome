@@ -7,7 +7,7 @@ const Paths := preload("res://config_paths.gd")
 const SAVE_PATH := "user://config/player_appearance.cfg"
 const KEYS := ["country_kit", "skinsuit_png", "helmet_png", "visor"]
 const PROFILE_KEYS := ["name", "country", "category", "country_kit", "skinsuit_png",
-	"helmet_png", "helmet_default", "visor", "hair_style", "hair_color"]
+	"helmet_png", "helmet_default", "visor", "hair_style", "hair_color", "skin_color"]
 const SECTION := "avatar"
 const COUNTRY_NAMES := {
 	"denmark": "COUNTRY_DENMARK", "portugal": "Portugal", "italy": "COUNTRY_ITALY",
@@ -68,7 +68,7 @@ static func defaults() -> Dictionary:
 	var result := {
 		"name": "JIJ", "country": "belgium", "category": "men", "country_kit": "",
 		"skinsuit_png": "", "helmet_png": "", "helmet_default": false, "visor": "",
-		"hair_style": "low_bun", "hair_color": "",
+		"hair_style": "low_bun", "hair_color": "", "skin_color": "",
 	}
 	for key in Visual.BIKE_COLOR_SURFACES.values():
 		result[key] = ""
@@ -88,6 +88,7 @@ static func normalize(values: Dictionary) -> Dictionary:
 	result.helmet_default = values.get("helmet_default", false) == true
 	result.visor = result.visor.to_lower()
 	if result.visor not in ["donker", "doorzichtig"]: result.visor = ""
+	result.skin_color = Visual.normalized_hex_color(result.skin_color)
 	result.hair_style = result.hair_style.to_lower()
 	if result.hair_style not in Visual.HAIR_STYLES: result.hair_style = "low_bun"
 	for key in Visual.BIKE_COLOR_SURFACES.values():

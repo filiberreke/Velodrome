@@ -4,6 +4,7 @@ const Paths := preload("res://config_paths.gd")
 const FILE_NAME := "rider_profile.cfg"
 const SAVE_PATH := "user://config/" + FILE_NAME
 const DEFAULT_FTP := 200
+const POWER_RECORDS := "power_records"
 const DEFAULTS := {"weight_kg": 75.0, "ftp_w": DEFAULT_FTP, "hr_max_bpm": 0}
 const EDITOR_RANGES := {
 	"weight_kg": Vector3(35, 180, 0.5),
@@ -29,6 +30,27 @@ func analysis_references() -> Dictionary:
 		if (value is int or value is float) and is_finite(float(value)) and float(value) >= field[1] and float(value) <= field[2]:
 			result[field[0]] = float(value)
 	return result
+
+func all_time_power(account: String = "") -> Dictionary:
+	var key := "local" if account.is_empty() else account.sha256_text()
+	return _load().get_value(POWER_RECORDS, key, {})
+
+func power_reset_at(account: String = "") -> int:
+	var key := "local" if account.is_empty() else account.sha256_text()
+	return int(_load().get_value("power_record_resets", key, 0))
+
+func save_all_time_power(account: String, records: Dictionary, reset_at: int = 0) -> Error:
+	var key := "local" if account.is_empty() else account.sha256_text()
+	var cfg := _load()
+	if cfg.get_value(POWER_RECORDS, key, {}) == records and cfg.get_value("power_record_resets", key, 0) == reset_at: return OK
+	cfg.set_value(POWER_RECORDS, key, records)
+	if reset_at > 0:
+		cfg.set_value("power_record_resets", key, reset_at)
+	elif cfg.has_section_key("power_record_resets", key):
+		cfg.erase_section_key("power_record_resets", key)
+	var temporary := path + ".tmp"
+	var error := cfg.save(temporary)
+	return DirAccess.rename_absolute(temporary, path) if error == OK else error
 
 func ftp() -> int:
 	return _ftp_from(_load())

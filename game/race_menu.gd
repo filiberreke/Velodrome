@@ -7,6 +7,7 @@ signal piste_environment_requested(active: bool)
 signal exercise_environment_requested(active: bool)
 signal madison_environment_requested(active: bool)
 signal training_upload_requested(activity: Dictionary)
+signal account_sync_requested
 const LocalizedText := preload("res://localized_text.gd")
 const MenuStyle := preload("res://menu_theme.gd")
 const Preview := preload("res://mode_preview.gd")
@@ -52,6 +53,7 @@ const MODES := [
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
 const ACCENT := MenuStyle.BLUE
+const RADIO_PAGE := 26
 const CONFIGURATION_PAGE := 21
 const AVATAR_PAGE := 22
 const RIDER_DATABASE_PAGE := 23
@@ -91,6 +93,11 @@ var difficulty_preferences := ConfigFile.new()
 var difficulty_preferences_path := "user://config/race_difficulty.cfg"
 
 var race_settings: VBoxContainer
+var radio_page: VBoxContainer
+var radio_tile: Button
+var radio_dock: CanvasLayer
+var radio_tile_covers: Control
+var radio_tile_badge: Label
 var hub_page: VBoxContainer
 var avatar_game: Node
 var configuration_page: VBoxContainer
@@ -167,7 +174,7 @@ func _ready() -> void:
 	var tint := ColorRect.new()
 	menu_tint = tint
 	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tint.color = Color(0.07, 0.16, 0.27, 0.12)
+	tint.color = Color(MenuStyle.NAVY, 0.45)
 	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tint)
 	var margin := MarginContainer.new()
@@ -185,6 +192,20 @@ func _ready() -> void:
 	outer.add_child(brand_row)
 	brand_row.add_child(MenuStyle.logo())
 	brand_row.add_spacer(false)
+	var cloud := preload("res://account_cloud_button.gd").new()
+	cloud.name = "AccountCloudStatus"
+	cloud.custom_minimum_size = Vector2(48, 48)
+	cloud.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cloud.pressed.connect(func(): account_sync_requested.emit())
+	brand_row.add_child(cloud)
+	var radio_icon := Button.new()
+	radio_icon.name = "RadioShortcut"
+	radio_icon.icon = MenuStyle.icon('<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14v4a2 2 0 0 0 2 2h2v-8H5a2 2 0 0 0-2 2ZM21 14v4a2 2 0 0 1-2 2h-2v-8h2a2 2 0 0 1 2 2Z"/>')
+	radio_icon.tooltip_text = "RADIO_TITLE"
+	radio_icon.custom_minimum_size = Vector2(48, 48)
+	radio_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	radio_icon.pressed.connect(show_radio)
+	brand_row.add_child(radio_icon)
 	# Reserve the shared status/setup button's space in the header. The button
 	# lives above the pause layer, so the same control remains usable in a race.
 	var bridge_space := Control.new()
@@ -197,10 +218,7 @@ func _ready() -> void:
 	var shell := PanelContainer.new()
 	shell.name = "IvoryMenuSheet"
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var paper := MenuStyle.panel(MenuStyle.IVORY, MenuStyle.LINE, 26, 20)
-	paper.border_color = MenuStyle.WOOD
-	paper.border_width_top = 5
-	shell.add_theme_stylebox_override("panel", paper)
+	shell.add_theme_stylebox_override("panel", MenuStyle.sheet(26))
 	outer.add_child(shell)
 	var layout := VBoxContainer.new()
 	menu_layout = layout
@@ -210,8 +228,8 @@ func _ready() -> void:
 	page_header = title_row
 	title_row.add_theme_constant_override("separation", 20)
 	layout.add_child(title_row)
-	page_title = label("RACE_MENU_CHOOSE_YOUR_RACE", 44)
-	page_title.add_theme_font_override("font", MenuStyle.heading())
+	page_title = label("RACE_MENU_CHOOSE_YOUR_RACE", 44, MenuStyle.NAVY)
+	page_title.add_theme_font_override("font", MenuStyle.display())
 	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(page_title)
 	breadcrumb = label("", 18, MUTED)
@@ -238,9 +256,6 @@ func _ready() -> void:
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		card.tooltip_text = MODES[i]["hint"]
-		card.add_theme_stylebox_override("normal", MenuStyle.panel(MenuStyle.PAPER, MenuStyle.LINE, 0, 12))
-		card.add_theme_stylebox_override("hover", MenuStyle.panel(MenuStyle.PALE, MenuStyle.BLUE, 0, 12))
-		card.add_theme_stylebox_override("pressed", MenuStyle.panel(MenuStyle.PALE, MenuStyle.BLUE, 0, 12))
 		gallery_grid.add_child(card)
 		cards[i] = card
 		var content := VBoxContainer.new()
@@ -261,11 +276,12 @@ func _ready() -> void:
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(art)
 		var mode_title := label("RACE_TEAM_PURSUIT_TILE" if i == 2 else MODES[i]["title"], 26)
-		mode_title.add_theme_font_override("font", MenuStyle.heading())
+		mode_title.add_theme_font_override("font", MenuStyle.display())
 		mode_title.custom_minimum_size.y = 62
 		mode_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		mode_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content.add_child(mode_title)
+		_logo_tile(card, mode_title)
 		var status := label("MENU_PLAY" if i in PLAYABLE else "MENU_COMING_SOON", 13, MUTED)
 		status.name = "Status"
 		status.position = Vector2(20, 18)
@@ -286,6 +302,20 @@ func _ready() -> void:
 	_build_hub(layout)
 	_build_configuration(layout)
 	_build_performance(layout)
+	radio_page = preload("res://radio_page.gd").new()
+	radio_page.hide()
+	radio_page.back_requested.connect(_back_from_radio)
+	layout.add_child(radio_page)
+	# The radio keeps playing outside this page; the dock shows it in menus and HUDs.
+	radio_dock = preload("res://radio_dock.gd").new()
+	radio_dock.radio = radio_page.radio
+	radio_dock.page = radio_page
+	radio_dock.menu_anchor = find_child("AccountCloudStatus", true, false)
+	add_child(radio_dock)
+	if radio_tile != null:
+		radio_page.radio.library_changed.connect(_refresh_radio_tile)
+		radio_page.radio.state_changed.connect(_refresh_radio_tile)
+		_refresh_radio_tile()
 	show_hub()
 
 func _hub_button(parent: Container, caption: String, action: Callable) -> Button:
@@ -304,8 +334,6 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	LocalizedText.bind(button, &"tooltip_text", func(): return tr(caption) if description.is_empty() else "%s · %s" % [tr(caption), tr(description)])
-	for state in ["normal", "hover", "pressed"]:
-		button.add_theme_stylebox_override(state, MenuStyle.panel(MenuStyle.PAPER if state == "normal" else MenuStyle.PALE, MenuStyle.LINE if state == "normal" else ACCENT, 0, 12))
 	parent.add_child(button)
 	var content := HBoxContainer.new()
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -322,12 +350,13 @@ func _hub_tile(parent: Container, caption: String, description: String, preview_
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(copy)
 	var title := label(caption, 34)
-	title.add_theme_font_override("font", MenuStyle.heading())
+	title.add_theme_font_override("font", MenuStyle.display())
 	copy.add_child(title)
 	var detail := label(description, 19, MUTED)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.visible = not description.is_empty()
 	copy.add_child(detail)
+	_logo_tile(button, title, detail)
 	var images := HBoxContainer.new()
 	images.name = "Afbeeldingen"
 	images.add_theme_constant_override("separation", 10)
@@ -372,6 +401,142 @@ func _personal_hub_tile(parent: Container, caption: String, description: String,
 		images.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	images.add_child(art)
 	return tile
+
+## Main menu in the logo style: a see-through navy sheet with the white outlined title.
+## The other pages keep the light sheet so their forms stay readable.
+func _apply_logo_hub_style() -> void:
+	var sheet := menu_layout.get_parent() as PanelContainer
+	var original_sheet := sheet.get_theme_stylebox("panel")
+	var hub_sheet := MenuStyle.panel(Color(MenuStyle.NAVY, 0.55), MenuStyle.NAVY, 26, 20)
+	hub_sheet.set_border_width_all(3)
+	# A separate title label: swapping the font of page_title in place trips the text server.
+	var hub_title := label("MENU_WELCOME_TO_VELODROME", 48, Color.WHITE)
+	hub_title.name = "HubTitle"
+	hub_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuStyle.logo_lettering(hub_title, 12, 6)
+	page_header.add_child(hub_title)
+	page_header.move_child(hub_title, page_title.get_index())
+	hub_title.hide()
+	var active_player := label("", 21, MenuStyle.ICE)
+	active_player.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	active_player.custom_minimum_size.x = 320
+	active_player.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	active_player.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	active_player.hide()
+	page_header.add_child(active_player)
+	hub_page.visibility_changed.connect(func():
+		var active := hub_page.visible
+		sheet.add_theme_stylebox_override("panel", hub_sheet if active else original_sheet)
+		hub_title.visible = active
+		var player := preload("res://player_storage.gd").active_name
+		active_player.visible = active and not player.is_empty()
+		active_player.text = tr("PLAYER_ACTIVE_NAME") % player
+		page_title.visible = not active
+		footer_label.add_theme_color_override("font_color", MenuStyle.ICE if active else MUTED))
+
+## Chunky tile in the logo style: navy rim with a blue drop; blue with a gold rim when selected.
+## The Vélodrome Radio tile: WielerPraat blue, white logo lettering, the
+## microphone credit, two podcast covers and a badge with the new episodes.
+func _style_radio_tile() -> void:
+	var blue := Color("0a58b3")
+	radio_tile.add_theme_stylebox_override("normal", MenuStyle.logo_card(blue))
+	var lit := MenuStyle.logo_card(blue, MenuStyle.TRACK_GOLD, 4, MenuStyle.NAVY)
+	for state in ["hover", "pressed", "focus"]: radio_tile.add_theme_stylebox_override(state, lit)
+	var title := radio_tile.get_meta(&"logo_title") as Label
+	var detail := radio_tile.get_meta(&"logo_detail") as Label
+	# Same text colours in every state, so the tile no longer repaints on focus.
+	radio_tile.remove_meta(&"logo_title")
+	radio_tile.remove_meta(&"logo_detail")
+	title.add_theme_color_override("font_color", Color.WHITE)
+	MenuStyle.logo_lettering(title, 8, 4)
+	detail.add_theme_color_override("font_color", MenuStyle.ICE)
+	var credit := HBoxContainer.new()
+	credit.add_theme_constant_override("separation", 6)
+	credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.get_parent().add_child(credit)
+	var mic := TextureRect.new()
+	mic.texture = preload("res://assets/radio/wielerpraat-mic.png")
+	mic.custom_minimum_size = Vector2(20, 20)
+	mic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credit.add_child(mic)
+	var powered := label("RADIO_CREDIT", 15, Color("ffb27a"))
+	powered.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credit.add_child(powered)
+	var artwork: Control = radio_tile.get_child(0).get_child(1)
+	for child in artwork.get_children(): child.queue_free()
+	artwork.custom_minimum_size.x = 116
+	radio_tile_covers = Control.new()
+	radio_tile_covers.custom_minimum_size = Vector2(116, 80)
+	radio_tile_covers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	radio_tile_covers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	artwork.add_child(radio_tile_covers)
+	for i in 2:
+		var cover := preload("res://radio_cover.gd").new()
+		cover.position = Vector2(i * 40, 8 - i * 8)
+		cover.size = Vector2(72, 72)
+		radio_tile_covers.add_child(cover)
+	radio_tile_badge = Label.new()
+	radio_tile_badge.add_theme_font_override("font", MenuStyle.display())
+	radio_tile_badge.add_theme_font_size_override("font_size", 14)
+	radio_tile_badge.add_theme_color_override("font_color", MenuStyle.NAVY)
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = MenuStyle.TRACK_GOLD
+	badge.border_color = MenuStyle.NAVY
+	badge.set_border_width_all(2)
+	badge.set_corner_radius_all(7)
+	badge.content_margin_left = 9; badge.content_margin_right = 9
+	radio_tile_badge.add_theme_stylebox_override("normal", badge)
+	radio_tile_badge.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	radio_tile_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radio_tile_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	radio_tile_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	radio_tile_badge.offset_right = -14
+	radio_tile_badge.offset_top = -12
+	radio_tile.add_child(radio_tile_badge)
+
+func _refresh_radio_tile() -> void:
+	if radio_tile_covers == null or radio_page == null or radio_page.radio == null: return
+	var radio = radio_page.radio
+	var picks: Array[Dictionary] = []
+	var seen := {}
+	for pass_curated in [true, false]:
+		for episode in radio.library:
+			var show := str(episode.get("show", "")).strip_edges()
+			if show.is_empty() or seen.has(show.to_lower()) or picks.size() >= 2: continue
+			if pass_curated and not radio_page.CURATED_SHOWS.has(show.to_lower()): continue
+			seen[show.to_lower()] = true
+			picks.append(episode)
+	var covers := radio_tile_covers.get_children()
+	for i in covers.size():
+		var episode: Dictionary = picks[i] if i < picks.size() else {"show": "WielerPraat"}
+		covers[i].visible = i < picks.size() or i == 0
+		covers[i].setup(str(episode.get("show", "")), str(episode.get("art", "")), radio.art)
+	var fresh: int = radio_page.new_favourite_count()
+	radio_tile_badge.text = (tr("RADIO_NEW_COUNT") % fresh).to_upper()
+	radio_tile_badge.visible = fresh > 0
+
+func _logo_tile(tile: Button, title: Label, detail: Label = null) -> void:
+	tile.add_theme_stylebox_override("normal", MenuStyle.logo_card())
+	var lit := MenuStyle.logo_card(MenuStyle.LOGO_BLUE, MenuStyle.TRACK_GOLD, 4, MenuStyle.NAVY)
+	for state in ["hover", "pressed", "focus"]: tile.add_theme_stylebox_override(state, lit)
+	tile.add_theme_stylebox_override("disabled", MenuStyle.logo_card(MenuStyle.IVORY, MenuStyle.LINE, 3, MenuStyle.LINE))
+	title.add_theme_font_override("font", MenuStyle.display())
+	tile.set_meta(&"logo_title", title)
+	if detail != null: tile.set_meta(&"logo_detail", detail)
+	for event in [tile.focus_entered, tile.focus_exited, tile.mouse_entered, tile.mouse_exited]:
+		event.connect(_paint_logo_tile.bind(tile), CONNECT_DEFERRED)
+	_paint_logo_tile(tile)
+
+## Light tiles get navy text; the selected (blue) tile gets white text.
+func _paint_logo_tile(tile: Button) -> void:
+	if not is_instance_valid(tile) or tile.is_queued_for_deletion(): return
+	var lit_up := not tile.disabled and (tile.has_focus() or tile.is_hovered() or tile.button_pressed)
+	var title := tile.get_meta(&"logo_title") as Label if tile.has_meta(&"logo_title") else null
+	var detail := tile.get_meta(&"logo_detail") as Label if tile.has_meta(&"logo_detail") else null
+	if is_instance_valid(title): title.add_theme_color_override("font_color", Color.WHITE if lit_up else MenuStyle.NAVY)
+	if is_instance_valid(detail): detail.add_theme_color_override("font_color", MenuStyle.ICE if lit_up else MenuStyle.SLATE)
 
 func _build_configuration(layout: VBoxContainer) -> void:
 	if avatar_game == null: return
@@ -448,8 +613,8 @@ func _build_performance(layout: VBoxContainer) -> void:
 	performance_page.visibility_changed.connect(func():
 		var active := performance_page.visible
 		sheet.add_theme_stylebox_override("panel", analytics_sheet if active else original_sheet)
-		page_title.add_theme_font_override("font", analytics.strong() if active else MenuStyle.heading())
-		page_title.add_theme_color_override("font_color", analytics.INK if active else INK)
+		page_title.add_theme_font_override("font", analytics.strong() if active else MenuStyle.display())
+		page_title.add_theme_color_override("font_color", analytics.INK if active else MenuStyle.NAVY)
 		footer_label.add_theme_color_override("font_color", analytics.MUTED if active else MUTED))
 
 func show_performance() -> void:
@@ -501,18 +666,21 @@ func _build_hub(layout: VBoxContainer) -> void:
 	configuration_tile = _personal_hub_tile(personal_row, "MENU_CONFIGURATION", "AVATAR_CONFIGURATION_HINT", "configuration_rider_box", show_configuration)
 	_personal_hub_tile(personal_row, "PERFORMANCE_TITLE", "PERFORMANCE_TILE_HINT", "performance_awards", show_performance)
 	_personal_hub_tile(personal_row, "MENU_MY_RIDES", "RIDES_TILE_HINT", "ride_analysis", show_activity_history.bind("rides"))
+	radio_tile = _hub_tile(personal_row, "RADIO_TITLE", "RADIO_TILE_HINT", [], show_radio, MenuStyle.icon('<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14v4a2 2 0 0 0 2 2h2v-8H5a2 2 0 0 0-2 2ZM21 14v4a2 2 0 0 1-2 2h-2v-8h2a2 2 0 0 1 2 2Z"/>', MenuStyle.NAVY))
 	for tile_row in [first_row, second_row, personal_row]:
 		for tile in tile_row.get_children():
 			var artwork: Control = tile.get_child(0).get_child(1)
-			var has_personal_preview: bool = tile.name in [&"PERFORMANCE_TITLE", &"MENU_MY_RIDES"]
-			artwork.custom_minimum_size = Vector2(280, 168 if has_personal_preview else 200)
+			artwork.custom_minimum_size = Vector2(140 if tile_row == personal_row else 280, 168 if tile_row == personal_row else 200)
+			if tile == radio_tile: artwork.custom_minimum_size.x = 116
 			artwork.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			for preview in artwork.get_children():
 				preview.custom_minimum_size = artwork.custom_minimum_size
-			if has_personal_preview:
+			if tile_row == personal_row:
 				var title: Label = tile.get_child(0).get_child(0).get_child(0)
 				title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				title.add_theme_font_size_override("font_size", 30)
+				title.add_theme_font_size_override("font_size", 28)
+	_style_radio_tile()
+	_apply_logo_hub_style()
 	races_back = _hub_button(choice_page, "RACE_MENU_MAIN_MENU", show_hub)
 	races_back.reparent(page_header)
 	page_header.move_child(races_back, 0)
@@ -543,7 +711,7 @@ func _build_hub(layout: VBoxContainer) -> void:
 	custom_header.add_theme_constant_override("separation", 18)
 	workout_sections.add_child(custom_header)
 	var custom_title := label("MENU_CUSTOM_WORKOUTS", 27)
-	custom_title.add_theme_font_override("font", MenuStyle.heading())
+	custom_title.add_theme_font_override("font", MenuStyle.display())
 	custom_header.add_child(custom_title)
 	var divider := HSeparator.new()
 	divider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -749,7 +917,7 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
 	if rider_editor != null: rider_editor.stop_preview()
-	for node in [hub_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -774,6 +942,7 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	if candidates.is_empty(): candidates = preload("res://ride_navigation.gd").controls(page_header)
 	var focus: Control = candidates[0] if not candidates.is_empty() else null
 	if node == hub_page: focus = hub_button
+	if node == radio_page: focus = radio_page.back_button
 	if node == configuration_page: focus = my_rider_tile
 	if node == training_page: focus = ftp_tile
 	if node == piste_page: focus = piste_tiles["free_ride"]
@@ -799,8 +968,17 @@ func _refresh_configuration_art() -> void:
 	for art in configuration_art:
 		art.set_configuration_country(country)
 
+func show_radio() -> void:
+	if radio_page == null or page == RADIO_PAGE: return
+	_show_section(RADIO_PAGE, "RADIO_TITLE", radio_page)
+
+func _back_from_radio() -> void:
+	show_hub()
+	radio_tile.grab_focus.call_deferred()
+
 func show_hub() -> void:
 	_refresh_configuration_art()
+	_refresh_radio_tile()
 	_show_section(0, "MENU_WELCOME_TO_VELODROME", hub_page)
 
 func show_configuration() -> void:
@@ -948,7 +1126,6 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.tooltip_text = caption
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for state in ["normal","hover","pressed"]: button.add_theme_stylebox_override(state,MenuStyle.panel(MenuStyle.PAPER if state == "normal" else MenuStyle.PALE,MenuStyle.LINE if state == "normal" else MenuStyle.BLUE,0,12))
 	(workout_grid if destination == null else destination).add_child(button)
 	var content := VBoxContainer.new()
 	button.add_child(content)
@@ -962,7 +1139,7 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	content.add_child(art)
 	var title := label(caption,26)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_override("font",MenuStyle.heading())
+	title.add_theme_font_override("font",MenuStyle.display())
 	content.add_child(title)
 	if not badge_text.is_empty():
 		var badge := label(badge_text, 13, MenuStyle.BLUE)
@@ -972,6 +1149,7 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	var detail := label(description,18,MUTED)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(detail)
+	_logo_tile(button, title, detail)
 	button.pressed.connect(action)
 	return button
 func refresh_workout_tiles() -> void:
@@ -1313,7 +1491,7 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE, RADIO_PAGE]:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
@@ -1378,6 +1556,7 @@ func bridge_action(button: String) -> void:
 		elif page == RIDER_DATABASE_PAGE: _back_from_rider_database()
 		elif page == RIDER_EDITOR_PAGE: rider_editor.cancel()
 		elif page == RIDER_IMPORT_PAGE: rider_import_page.cancel()
+		elif page == RADIO_PAGE: _back_from_radio()
 		elif page == 17:
 			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
 			else: show_training()
@@ -1409,7 +1588,7 @@ func best_flying_lap(id: String, leadout: bool, source: String) -> float:
 	for record in model.best(model.candidates([], 9)):
 		var entry: Dictionary = record.entry
 		if entry.get("race_mode") != 9 or entry.get("venue_id") != id or entry.get("leadout") != leadout: continue
-		if entry.get("power_source", "unknown") != source: continue
+		if preload("res://performance_catalog.gd").source(entry) != source: continue
 		if best <= 0.0 or float(record.value) < best: best = float(record.value)
 	return best
 
@@ -1424,6 +1603,24 @@ func show_startlist() -> void:
 	page_title.text = "RACE_MENU_YOUR_START_LIST"
 	set_breadcrumb("MENU_01_RACE_SETTINGS_02_START_LIST")
 	startlist_page.begin()
+
+func apply_synced_configuration(field: String) -> void:
+	if field.begins_with("settings:catalogRiderDelta:"):
+		avatar_game.rider_catalog_store.reload()
+		avatar_game._load_rider_config()
+		rider_database_page.reload()
+		return
+	if field == "settings:racePreferences":
+		difficulty_preferences = preload("res://atproto_configuration.gd").load_file("race_difficulty.cfg")
+		var ai := float(difficulty_preferences.get_value("race","ai",80.0))
+		difficulty_slider.set_value_no_signal(ai)
+		keirin_derny.set_value_no_signal(float(difficulty_preferences.get_value("race","derny",80.0)))
+		difficulty_label.text = tr("RACE_AI_STRENGTH") % int(ai)
+		difficulty_changed.emit(ai)
+		select_venue(str(difficulty_preferences.get_value("race","venue_id","velodrome")))
+	elif field == "settings:madisonProgress":
+		madison_page.progress.load_progress()
+		madison_page._refresh()
 
 func _save_difficulty(key: String, value: Variant) -> void:
 	difficulty_preferences.set_value("race", key, value)
@@ -1501,7 +1698,7 @@ func _refresh_flying_lap_record() -> void:
 
 func _flying_lap_record_text() -> String:
 	var venues := preload("res://venues/venue_catalog.gd")
-	var source := "physical" if bridge_seen and not bridge_virtual else "manual"
+	var source := "physical" if bridge_seen else "manual"
 	var seconds := best_flying_lap(venue_id, flying_lap_variant.selected == 1, source)
 	if seconds <= 0.0: seconds = best_flying_lap(venue_id, flying_lap_variant.selected == 1, "unknown")
 	var result := "%.3f s" % seconds if seconds > 0.0 else tr("FLYING_LAP_NO_RECORD")

@@ -4,7 +4,7 @@ extends RefCounted
 const Catalog := preload("res://rider_catalog.gd")
 const Visual := preload("res://rider_visual.gd")
 const TEXT_FIELDS := ["name", "country", "category", "profile", "country_kit", "skinsuit_png", "helmet_png",
-	"helmet_default", "visor", "hair_style", "hair_color", "number", "jersey_color", "jersey_secondary",
+	"helmet_default", "visor", "hair_style", "hair_color", "skin_color", "number", "jersey_color", "jersey_secondary",
 	"shorts_color", "helmet_color", "jersey_design", "portrait_path", "portrait_url"]
 const CATEGORIES := {"men": "men", "mannen": "men", "women": "women", "vrouwen": "women"}
 const PROFILES := {"tt": "tt", "tijdrijder": "tt", "time_trialist": "tt", "sprinter": "sprinter", "aanvaller": "attacker", "attacker": "attacker"}
@@ -149,8 +149,8 @@ static func _value(key: String, raw: Variant, folder: String, checked_pngs: Dict
 			return value if value.is_valid_html_color() else null
 		"portrait_path": return _local_path(value, folder)
 		"portrait_url": return value if lower.begins_with("https://") else null
-	if key in Visual.BIKE_COLOR_SURFACES.values():
-		var paint := Visual.normalized_bike_color(value)
+	if key == "skin_color" or key in Visual.BIKE_COLOR_SURFACES.values():
+		var paint := Visual.normalized_hex_color(value)
 		return paint if not paint.is_empty() else null
 	return value
 

@@ -7,7 +7,7 @@ class Protocol extends "res://main.gd":
 		ride_navigation = preload("res://ride_navigation.gd").new()
 		add_child(ride_navigation)
 	func _save_recording(_reason: String) -> void: pass
-	func _reset() -> void:
+	func _reset(_config: Dictionary = {}) -> void:
 		resets += 1
 		start_state = "SETUP"
 		running = false
@@ -48,6 +48,10 @@ func run_test() -> void:
 	game._process_bridge_packet({"type": "telemetry", "valid": false, "heart_rate_bpm": 155, "gear": null, "sample_id": 42})
 	check(not game.connected and game.trainer_heart_rate_bpm == 155 and game.trainer_selected_gear == null and game.trainer_gear == "—", "Heart rate independent of invalid KICKR; null ERG/STOP gear clears previous value")
 	check(game.watts == 185.0 and game.cadence == 88.0, "Existing short dropout hold retained")
+	check(game.ride_records.size() == 2 and game.ride_records[-1].get("power_held", false)
+		and not game.ride_records[-1].has("power_w"), "A short dropout records a missing-power boundary")
+	check(not preload("res://fit_export.gd").build(game.ride_records, 1730000000, false).is_empty(),
+		"Dropout markers remain compatible with FIT export")
 	game._process_bridge_packet({"type": "telemetry", "valid": false, "heart_rate_bpm": null})
 	check(game.trainer_heart_rate_bpm == null, "Bridge stale-heart-rate null clears immediately")
 	game._process_bridge_packet({"type": "telemetry", "valid": true, "power_w": null, "speed_kmh": null, "cadence_rpm": null, "sample_id": null})

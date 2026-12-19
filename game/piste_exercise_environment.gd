@@ -146,6 +146,7 @@ func _capture_sample() -> void:
 	last_sample = total_elapsed; hud.graph.set_samples(samples)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
+	activity["control_mode"] = "keyboard" if demo else "trainer"
 	activity["power_source"] = "manual" if demo or activity.get("trainer_virtual", false) else "physical"
 	if not demo:
 		for sample in samples:

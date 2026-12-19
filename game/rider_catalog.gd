@@ -14,7 +14,9 @@ const METADATA_SECTION := "catalog"
 const RETIRED_IDS_KEY := "retired_rider_ids"
 
 static func load_config(cfg: ConfigFile, path: String = "") -> String:
-	if path.is_empty(): path = Paths.resolve_project(FILENAME, true)
+	if path.is_empty():
+		if not preload("res://rider_catalog_delta.gd").prepare(): return "RIDER_DATABASE_SAVE_ERROR"
+		path = preload("res://rider_catalog_delta.gd").source_path()
 	if path.is_empty():
 		cfg.clear()
 		return "Rennersconfiguratie ontbreekt: " + FILENAME
@@ -174,7 +176,7 @@ static func entry(cfg: ConfigFile, index: int, default_profile: int) -> Dictiona
 	var section := "rider_%02d" % index
 	var kind := profile_kind(cfg, section, default_profile)
 	var outfit := {}
-	for key in ["country", "number", "jersey_color", "jersey_secondary", "shorts_color", "helmet_color", "jersey_design", "country_kit", "skinsuit_png", "helmet_png", "helmet_default", "visor", "hair_style", "hair_color", "bike_frame_color", "bike_accent_color", "bike_disc_color"]:
+	for key in ["country", "number", "jersey_color", "jersey_secondary", "shorts_color", "helmet_color", "jersey_design", "country_kit", "skinsuit_png", "helmet_png", "helmet_default", "visor", "hair_style", "hair_color", "skin_color", "bike_frame_color", "bike_accent_color", "bike_disc_color"]:
 		if cfg.has_section_key(section, key): outfit[key] = cfg.get_value(section, key)
 	var country := Countries.from_kit(outfit)
 	if country.is_empty(): country = Countries.Box.COUNTRIES[(index - 1) % Countries.Box.COUNTRIES.size()]

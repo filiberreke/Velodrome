@@ -1,0 +1,82 @@
+{
+  "lexicon": 1,
+  "id": "be.wielerpraat.media.playback.event",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Immutable per-field media state change, shared by players in the owner's personal media Space. Record key equals id. Latest changedAtMs then id wins per field. Positions and durations are milliseconds.",
+      "record": {
+        "type": "object",
+        "required": ["id", "changedAtMs", "change"],
+        "properties": {
+          "id": {"type": "string", "format": "record-key", "minLength": 36, "maxLength": 36},
+          "changedAtMs": {"type": "integer", "minimum": 0, "maximum": 9999999999999},
+          "change": {
+            "type": "union",
+            "closed": true,
+            "refs": ["#progress", "#favourite", "#feed", "#volume", "#continuous", "#queue"]
+          }
+        }
+      }
+    },
+    "progress": {
+      "type": "object",
+      "required": ["mediaId", "positionMs", "durationMs", "completed"],
+      "properties": {
+        "mediaId": {"type": "string", "minLength": 64, "maxLength": 64},
+        "positionMs": {"type": "integer", "minimum": 0, "maximum": 2592000000},
+        "durationMs": {"type": "integer", "minimum": 0, "maximum": 2592000000},
+        "completed": {"type": "boolean"}
+      }
+    },
+    "favourite": {
+      "type": "object",
+      "required": ["mediaId", "enabled"],
+      "properties": {
+        "mediaId": {"type": "string", "minLength": 64, "maxLength": 64},
+        "enabled": {"type": "boolean"}
+      }
+    },
+    "feed": {
+      "type": "object",
+      "required": ["url", "enabled"],
+      "properties": {
+        "url": {"type": "string", "maxLength": 4096},
+        "enabled": {"type": "boolean"}
+      }
+    },
+    "volume": {
+      "type": "object",
+      "required": ["permille"],
+      "properties": {
+        "permille": {"type": "integer", "minimum": 0, "maximum": 1000}
+      }
+    },
+    "continuous": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "queue": {
+      "type": "object",
+      "description": "The owner's single shared playlist, in play order. The whole list is replaced on every change; players remove an episode once it is completed.",
+      "required": ["items"],
+      "properties": {
+        "items": {"type": "array", "maxLength": 100, "items": {"type": "ref", "ref": "#queueItem"}}
+      }
+    },
+    "queueItem": {
+      "type": "object",
+      "description": "An episode in the playlist. guid is the permalink GUID of a WielerPraat episode; episodes from other feeds carry their MP3 URL, title and show so any player can still play them.",
+      "required": ["mediaId"],
+      "properties": {
+        "mediaId": {"type": "string", "minLength": 64, "maxLength": 64},
+        "guid": {"type": "string", "maxLength": 4096},
+        "audioUrl": {"type": "string", "maxLength": 4096},
+        "title": {"type": "string", "maxLength": 1000, "maxGraphemes": 500},
+        "show": {"type": "string", "maxLength": 400, "maxGraphemes": 200}
+      }
+    }
+  }
+}

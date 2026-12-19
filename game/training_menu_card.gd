@@ -67,7 +67,7 @@ func configure(menu: Control, training: VBoxContainer, controls: Array, artwork:
 	columns.add_child(options)
 	var heading := Label.new()
 	heading.text = "TRAINING_MENU_CARD_YOUR_TRAINING"
-	heading.add_theme_font_override("font", Style.heading())
+	heading.add_theme_font_override("font", Style.display())
 	heading.add_theme_font_size_override("font_size", 30)
 	options.add_child(heading)
 	overview = Label.new()

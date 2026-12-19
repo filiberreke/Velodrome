@@ -25,6 +25,8 @@ const BIKE_COLOR_OPTIONS := {
 	"#f4f4f4": "APPEARANCE_WHITE",
 	"custom": "AVATAR_CUSTOM_COLOUR",
 }
+# Light to dark; the second stop keeps the original model material.
+const SKIN_COLORS := ["#f9dccb", "", "#e2ad83", "#c99062", "#aa704a", "#885335", "#623c2b", "#40291f"]
 const MORPH_LABELS := {
 	"shoulder_width": "AVATAR_SHOULDER_WIDTH",
 	"torso_mass": "AVATAR_TORSO_MASS",
@@ -116,6 +118,16 @@ func _build_fields() -> void:
 	_choice("hair_style", "AVATAR_HAIR_STYLE",
 		{"low_bun": "AVATAR_LOW_BUN", "ponytail": "AVATAR_PONYTAIL", "short": "AVATAR_SHORT_HAIR"})
 	_line("hair_color", "AVATAR_HAIR_COLOR", "#713820")
+	var skin_slider := HSlider.new()
+	skin_slider.min_value = 0
+	skin_slider.max_value = SKIN_COLORS.size() - 1
+	skin_slider.step = 1
+	skin_slider.tick_count = SKIN_COLORS.size()
+	skin_slider.ticks_on_borders = true
+	skin_slider.focus_mode = Control.FOCUS_ALL
+	_add_field("skin_color_slider", "AVATAR_SKIN_COLOR", skin_slider)
+	skin_slider.value_changed.connect(_change_skin_tone)
+	_line("skin_color", "AVATAR_SKIN_HEX", "#b98160")
 	_build_bike_fields()
 	var shapes := Label.new()
 	shapes.text = "AVATAR_BODY_SHAPES"
@@ -277,8 +289,9 @@ func _selected(key: String) -> String:
 
 func _populate() -> void:
 	syncing = true
-	for key in ["name", "skinsuit_png", "helmet_png", "hair_color"]:
+	for key in ["name", "skinsuit_png", "helmet_png", "hair_color", "skin_color"]:
 		fields[key].text = draft[key]
+	fields.skin_color_slider.set_value_no_signal(_skin_tone_index(draft.skin_color))
 	for key in ["country", "category", "visor", "hair_style"]:
 		_select(key, draft[key])
 	for key in BIKE_COLOR_LABELS:
@@ -306,7 +319,32 @@ func _populate() -> void:
 func _change(key: String, value: Variant) -> void:
 	if syncing: return
 	draft[key] = value
+	if key == "skin_color":
+		fields.skin_color_slider.set_value_no_signal(_skin_tone_index(value))
 	_update_preview()
+
+func _change_skin_tone(value: float) -> void:
+	if syncing: return
+	var paint: String = SKIN_COLORS[roundi(value)]
+	fields.skin_color.text = paint
+	_change("skin_color", paint)
+
+func _skin_tone_index(value: String) -> int:
+	var hex := Visual.normalized_hex_color(value)
+	var index := SKIN_COLORS.find(hex)
+	if index >= 0: return index
+	# A custom CFG colour stays exact; the slider indicates the nearest preset.
+	var color := Color.html(hex)
+	var target := Vector3(color.r, color.g, color.b)
+	var distance := INF
+	var nearest := 1
+	for i in SKIN_COLORS.size():
+		var candidate := Color.html(SKIN_COLORS[i] if not SKIN_COLORS[i].is_empty() else "#f5b88f")
+		var delta := target.distance_squared_to(Vector3(candidate.r, candidate.g, candidate.b))
+		if delta < distance:
+			distance = delta
+			nearest = i
+	return nearest
 
 func _change_outfit(_index: int) -> void:
 	var mode := _selected("outfit")
@@ -350,6 +388,8 @@ func _validation(original: Dictionary = {}) -> String:
 	var color := str(draft.hair_color).strip_edges().to_lower()
 	if draft.hair_color != original.get("hair_color") and not color.is_empty() and not Visual.HAIR_COLORS.has(color) and not color.is_valid_html_color():
 		return "AVATAR_INVALID_HAIR_COLOR" if draft.category == "women" else "AVATAR_INVALID_HAIR_COLOR_HIDDEN"
+	if not str(draft.skin_color).strip_edges().is_empty() and Visual.normalized_hex_color(draft.skin_color).is_empty():
+		return "AVATAR_INVALID_SKIN_COLOR"
 	for key in BIKE_COLOR_LABELS:
 		if draft[key] != original.get(key) and _selected(key + "_mode") == "custom" and Visual.normalized_bike_color(draft[key]).is_empty():
 			return "AVATAR_INVALID_BIKE_COLOR"

@@ -36,6 +36,8 @@ func update_training(scene) -> void:
 	gear_label.get_parent().get_child(0).text = "HUD_GEAR" if not scene.demo else "DERNY_CONTROLS"
 	slipstream_bar.max_value = 50; slipstream_bar.value = scene.reduction*100; slipstream_label.text = "%d%%" % roundi(scene.reduction*100)
 	var session = scene.session
+	# Flying start and gaining a lap are short efforts: keep the view on the piste.
+	show_live_graph(session.kind == "free_ride")
 	mission_panel.visible = session.kind != "free_ride"
 	laps_panel.visible = session.kind == "free_ride"
 	if session.kind == "free_ride": _update_lap_table(scene)

@@ -79,13 +79,28 @@ func _point(distance: float) -> Vector2:
     var theta: float = PI * 0.5 - d / corner_r
     return Vector2(right_x + corner_r * cos(theta), center.y + corner_r * sin(theta))
 
+# The piste-O from the logo: navy rim, gold track, red line, cyan inner edge, white infield.
+const NAVY := Color("0a1b49")
+const GOLD := Color("ffd064")
+const RED_LINE := Color("dc140c")
+const CYAN := Color("08b9f5")
+const INFIELD := Color("fffdf8")
+
 func _draw() -> void:
-    var last: Vector2 = _point(0.0)
-    for j in range(1, 129):
-        var next: Vector2 = _point(TRACK_LENGTH * float(j) / 128.0)
-        draw_line(last, next, Color("d2d9df"), 10.0, true)
-        draw_line(last, next, Color("164e98"), 5.0, true)
-        last = next
+    var loop := PackedVector2Array()
+    for j in range(128):
+        loop.append(_point(TRACK_LENGTH * float(j) / 128.0))
+    for drop in Geometry2D.offset_polygon(loop, 14.0):
+        var shifted := PackedVector2Array()
+        for corner in drop: shifted.append(corner + Vector2(0, 4))
+        draw_colored_polygon(shifted, Color(0.0, 0.384, 0.773))
+    for band in [[14.0, NAVY], [10.0, GOLD], [-7.0, CYAN], [-10.0, INFIELD]]:
+        for shape in Geometry2D.offset_polygon(loop, band[0]):
+            draw_colored_polygon(shape, band[1])
+    for line in Geometry2D.offset_polygon(loop, -4.0):
+        var ring := line.duplicate()
+        ring.append(line[0])
+        draw_polyline(ring, RED_LINE, 1.6, true)
     if not peloton.is_empty():
         var tail: float = float(peloton.tail)
         var front: float = float(peloton.front)
@@ -93,14 +108,14 @@ func _draw() -> void:
             draw_line(_point(lerpf(tail,front,float(segment)/32.0)),_point(lerpf(tail,front,float(segment+1)/32.0)),Color(0.086,0.306,0.596,0.22),18.0,true)
         for index in range(2):
             var distance: float = front if index == 0 else tail
-            var colour: Color = Color("bc8a43") if index == 0 else Color("164e98")
+            var colour: Color = Color("ef8a2f") if index == 0 else NAVY
             var at: Vector2 = _point(distance)
             var normal: Vector2 = (_point(distance+0.5)-_point(distance-0.5)).orthogonal().normalized()*12.0
             draw_line(at-normal,at+normal,colour,4.0,true)
             draw_string(ThemeDB.fallback_font,at+normal*(1.5 if index == 0 else -1.5),"K" if index == 0 else "S",HORIZONTAL_ALIGNMENT_LEFT,-1,15,colour)
     for start in start_lines:
         var finish: Vector2 = _point(start)
-        draw_line(finish - Vector2(0, 6), finish + Vector2(0, 6), Color.WHITE, 2.0, true)
+        draw_line(finish - Vector2(0, 10), finish + Vector2(0, 10), NAVY, 3.0, true)
     # Other riders first, player last, making the yellow dot easy to spot.
     for i in range(progress.size() - 1, 0, -1):
         _draw_rider_dot(i)
@@ -118,6 +133,6 @@ func _draw() -> void:
 func _draw_rider_dot(i: int) -> void:
         if eliminated_riders.has(i): return
         var pos: Vector2 = _point(progress[i])
-        draw_circle(pos, 7.0 if i == 0 else 5.6, Color.WHITE if i == 0 else Color("0a1725"))
+        draw_circle(pos, 7.5 if i == 0 else 6.0, NAVY)
         var colour: Color = rider_colours[i] if i < rider_colours.size() else COLORS[i % COLORS.size()]
-        draw_circle(pos, 4.8 if i == 0 else 4.0, colour)
+        draw_circle(pos, 5.2 if i == 0 else 4.2, INFIELD if i == 0 else colour)

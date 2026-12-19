@@ -32,7 +32,7 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := label("PURSUIT_CHOOSE_YOUR_OPPONENT", 34)
-	title.add_theme_font_override("font", MenuStyle.heading())
+	title.add_theme_font_override("font", MenuStyle.display())
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var close := Button.new()

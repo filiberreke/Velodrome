@@ -23,6 +23,7 @@ var CONCRETE: String = venue.palette["concrete"]
 var TIERS: Array[Dictionary] = venue.stand_tiers.duplicate(true)
 var main: Node3D
 var board: Label3D
+var infield: Node3D
 var stand_lights: Array[OmniLight3D] = []
 var track_lights: Array[OmniLight3D] = []
 var sponsor_texture: Texture2D = preload("res://wielerpraat.jpg")
@@ -68,10 +69,10 @@ func _ready() -> void:
 	add_child(show)
 	_build_track_banner()
 	_build_infield()
-	var infield_scene: Node3D = load(venue.infield_path).new()
-	infield_scene.name = "LevendigMiddenterrein"
-	infield_scene.set("crowd", crowd)
-	add_child(infield_scene)
+	infield = load(venue.infield_path).new()
+	infield.name = "LevendigMiddenterrein"
+	infield.set("crowd", crowd)
+	add_child(infield)
 	_build_scoreboard()
 	var culled: int = preload("res://prop_culling.gd").apply(self)
 	print("Velodrome 250 arena: %d procedurele stoeltjes, %d toeschouwers, MultiMesh, %d kleine props met zichtafstand" % [seat_count, spectator_count, culled])

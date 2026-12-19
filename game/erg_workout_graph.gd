@@ -69,6 +69,7 @@ func _draw() -> void:
 	]
 	var progress := _x(plot, elapsed)
 	draw_rect(Rect2(Vector2(progress, plot.position.y), Vector2(plot.end.x - progress, plot.size.y)), Style.CANVAS)
+	_draw_series(plot, 0, scales[0], true)
 	_draw_axes(plot, scales[0])
 	for target in targets: _draw_target(plot, target, scales[0])
 	for channel in [2, 1, 0]: _draw_series(plot, channel, scales[channel])
@@ -115,7 +116,7 @@ func _draw_target(plot: Rect2, target: Vector4, scale: float) -> void:
 	draw_colored_polygon(PackedVector2Array([a, b, Vector2(b.x, plot.end.y), Vector2(a.x, plot.end.y)]), Color(TARGET, 0.12))
 	draw_dashed_line(a, b, TARGET, 2.0, 5.0, false, true)
 
-func _draw_series(plot: Rect2, channel: int, scale: float) -> void:
+func _draw_series(plot: Rect2, channel: int, scale: float, fill: bool = false) -> void:
 	var color: Color = SERIES[channel][1]
 	var points := PackedVector2Array()
 	var last_time := -INF
@@ -125,16 +126,29 @@ func _draw_series(plot: Rect2, channel: int, scale: float) -> void:
 		var seconds := float(sample.t)
 		var value := _value(sample, channel)
 		if value < 0.0 or seconds - last_time > MAX_GAP:
-			_draw_run(points, color, channel)
+			_draw_run(points, color, channel, plot, scale, fill)
 			points.clear()
 		if value >= 0.0 and (i % stride == 0 or points.is_empty() or i == samples.size() - 1):
 			points.append(_point(plot, seconds, value, scale))
 		last_time = seconds
-	_draw_run(points, color, channel)
+	_draw_run(points, color, channel, plot, scale, fill)
 
-func _draw_run(points: PackedVector2Array, color: Color, channel: int) -> void:
+func _draw_run(points: PackedVector2Array, color: Color, channel: int, plot: Rect2, scale: float, fill: bool) -> void:
+	if fill:
+		for i in range(1, points.size()):
+			var a := points[i-1]
+			var b := points[i]
+			if a.x >= b.x or minf(a.y, b.y) >= plot.end.y: continue
+			var ca := _fill_color(a, plot, scale)
+			var cb := _fill_color(b, plot, scale)
+			draw_primitive(PackedVector2Array([a, b, Vector2(b.x, plot.end.y), Vector2(a.x, plot.end.y)]), PackedColorArray([ca, cb, cb, ca]), PackedVector2Array())
+		return
 	if points.size() > 1: draw_polyline(points, color, 3.0 if channel == 0 else 2.0, true)
 	elif points.size() == 1: draw_circle(points[0], 2.0, color, true, -1.0, true)
+
+func _fill_color(point: Vector2, plot: Rect2, scale: float) -> Color:
+	var watts := roundi((plot.end.y - point.y) * scale / plot.size.y)
+	return Color(preload("res://power_meter.gd").zone_color(watts), 0.42)
 
 func _x(plot: Rect2, seconds: float) -> float:
 	return lerpf(plot.position.x, plot.end.x, clampf(seconds / workout_duration, 0.0, 1.0))

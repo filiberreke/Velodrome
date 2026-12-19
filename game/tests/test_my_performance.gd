@@ -209,39 +209,39 @@ func run() -> void:
 	await capture("01-main-menu")
 	rides_tile.pressed.emit()
 	var page = menu.performance_page
-	check(page.visible and page.section == "rides" and page.table.columns == 10, "My Activities opens with measurement, intensity and TSS columns")
+	check(page.visible and page.section == "rides" and page.table.columns == 11, "My Activities opens with measurement, intensity, TSS and sync columns")
 	check(TranslationServer.translate(menu.page_title.text) == "My Activities" and not menu.breadcrumb.visible,
 		"The activity overview shows its new title without a version breadcrumb")
 	check(page.entries.any(func(entry): return entry.get("kind") == "erg_workout")
 		and page.entries.any(func(entry): return entry.get("kind") == "free_ride")
 		and page.entries.any(func(entry): return entry.get("kind") == "race"), "My Activities includes ERG, track and race activities")
-	check(page.table.get_child(12).text == "12.00 km" and page.table.get_child(14).text == "400 W"
-		and page.table.get_child(15).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
+	check(page.table.get_child(13).text == "12.00 km" and page.table.get_child(15).text == "400 W"
+		and page.table.get_child(16).text == "155 bpm", "Ride row shows distance, peak power and average heart rate")
 	var level := int(uploads.store.analysis_for(measured).intensity)
-	check(page.table.get_child(16).texture == Intensity.meter_texture(level) and page.table.get_child(17).text != "—", "Measured ride shows the shared meter and TSS")
+	check(page.table.get_child(17).texture == Intensity.meter_texture(level) and page.table.get_child(18).text != "—", "Measured ride shows the shared meter and TSS")
 	check(page.filters.intensity.get_item_icon(level) == Intensity.meter_texture(level), "Ride filter uses the same meter as the ride row")
-	check(not page.table.get_child(12).has_theme_stylebox_override("normal"), "Numeric values have no cell boxes")
-	check(page.table.get_child(12).horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT, "Numeric columns align to the right")
-	check(page.table.get_child(23).text == "225 W" and page.table.get_child(24).text == "270 W"
-		and page.table.get_child(25).text == "158 bpm" and page.table.get_child(26).text == "—"
-		and page.table.get_child(27).text == "—", "Legacy FIT supplies row statistics without inventing intensity or TSS")
+	check(not page.table.get_child(13).has_theme_stylebox_override("normal"), "Numeric values have no cell boxes")
+	check(page.table.get_child(13).horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT, "Numeric columns align to the right")
+	check(page.table.get_child(25).text == "225 W" and page.table.get_child(26).text == "270 W"
+		and page.table.get_child(27).text == "158 bpm" and page.table.get_child(28).text == "—"
+		and page.table.get_child(29).text == "—", "Legacy FIT supplies row statistics without inventing intensity or TSS")
 	check("1/2 rides" in page.ride_summary_label.text, "Seven-day rollup counts rides with actual TSS")
 	select_value(page.filters.intensity, level)
-	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "steady_ride", "Filter by intensity score")
+	check(page.table.get_child_count() == 22 and page.table.get_child(21).get_meta("activity_id") == "steady_ride", "Filter by intensity score")
 	page.filters.intensity.select(0)
 	page.filters.intensity.item_selected.emit(0)
 	page.ride_search.text = "Flying Lap"
 	page.ride_search.text_changed.emit(page.ride_search.text)
-	check(page.table.get_child_count() == 20 and page.table.get_child(19).get_meta("activity_id") == "old_fit", "Search finds the localized ride type")
+	check(page.table.get_child_count() == 22 and page.table.get_child(21).get_meta("activity_id") == "old_fit", "Search finds the localized ride type")
 	page.ride_search.clear()
 	page.ride_search.text_changed.emit("")
 	page.ride_sort.select(5)
 	page.ride_sort.item_selected.emit(5)
-	check(page.table.get_child(19).get_meta("activity_id") == "steady_ride", "TSS sort places missing values last")
+	check(page.table.get_child(21).get_meta("activity_id") == "steady_ride", "TSS sort places missing values last")
 	page.ride_sort.select(0)
 	page.ride_sort.item_selected.emit(0)
 	await capture("08-my-rides")
-	page.table.get_child(19).pressed.emit()
+	page.table.get_child(21).pressed.emit()
 	check(page.dashboard.active_tab == 0, "Ride row opens Overview")
 	check(TranslationServer.translate(page.back_button.text) == "← My Activities", "The detail back button uses the new name")
 	var overview_meter := page.dashboard.find_child("IntensityMeter", true, false) as TextureRect

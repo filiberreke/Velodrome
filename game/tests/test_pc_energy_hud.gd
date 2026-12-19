@@ -83,7 +83,7 @@ func run_test() -> void:
 	await process_frame
 	check(hud.power_meter.target_visible and hud.power_meter.target_label.text == "300 W", "PC fatigue keeps team target visible")
 	check(hud.power_meter.limit_label.visible and hud.power_meter.warning_text.begins_with("ENERGIE KRITIEK"), "Team target, ceiling and energy warning coexist")
-	check(hud.power_meter.target_label.get_global_rect().end.x <= hud.power_meter.limit_label.get_global_rect().end.x - hud.power_meter.limit_label.get_minimum_size().x, "Ceiling caption does not overlap team target")
+	check(not hud.power_meter.target_label.get_global_rect().intersects(hud.power_meter.limit_label.get_global_rect()), "Ceiling caption does not overlap team target")
 	hud.free()
 	if failures == 0: print("PC_ENERGY_HUD_OK")
 	quit(0 if failures == 0 else 1)

@@ -29,10 +29,13 @@ var crowd_label: Label
 var panel_root: Control
 var close_button: Button
 var open_button: Button
+var sync_page: Control
+var sync_client
 var resolution_choice: OptionButton
 var scale_slider: HSlider
 var scale_label: Label
 var fullscreen_check: CheckButton
+var rider_power_record: Label
 var keyboard_settings: Control
 var controller_test: Control
 var appearance_tabs: TabContainer
@@ -52,30 +55,46 @@ static func restore_language() -> void:
 
 
 func _ready() -> void:
+	sync_client = get_node("/root/AccountSync")
+	sync_client.configuration_applied.connect(_configuration_applied)
 	layer = 110
 	_load_settings()
 	_apply_display()
 	_build_menu()
 	_build_fps_label()
 
+func _configuration_applied(field: String) -> void:
+	match field:
+		"settings:riderPhysiology":
+			get_parent().set("player_weight_kg", preload("res://player_profile.gd").new().weight_kg())
+		"settings:riderProfile", "settings:riderAppearance":
+			var avatar = get_parent().get("player_appearance")
+			avatar.load_preferences()
+			get_parent().call("apply_player_appearance", true)
+		"settings:presentation":
+			var cfg := preload("res://atproto_configuration.gd").load_file("display_settings.cfg")
+			always_show_intro = bool(cfg.get_value("presentation","always_show_intro",false))
+			intro_check.set_pressed_no_signal(always_show_intro)
+
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if preload("res://config_paths.gd").load_user(cfg, "display_settings.cfg") != OK:
-		return
-	var w := int(cfg.get_value("display", "width", 1920))
-	var h := int(cfg.get_value("display", "height", 1080))
+	preload("res://config_paths.gd").load_user(cfg, "display_settings.cfg")
+	var device := ConfigFile.new()
+	device.load(preload("res://player_storage.gd").shared_path("config/display_settings.cfg"))
+	var w := int(device.get_value("display", "width", 1920))
+	var h := int(device.get_value("display", "height", 1080))
 	var candidate := Vector2i(w, h)
 	if OPTIONS.has(candidate):
 		resolution = candidate
-	render_scale = clampf(float(cfg.get_value("display", "render_scale", 0.85)), 0.5, 1.0)
-	fullscreen = bool(cfg.get_value("display", "fullscreen", true))
-	crowd_density = clampf(float(cfg.get_value("arena", "crowd_density", 0.60)), 0.0, 1.0)
-	simple_infield = bool(cfg.get_value("arena", "simple_infield", false))
+	render_scale = clampf(float(device.get_value("display", "render_scale", 0.85)), 0.5, 1.0)
+	fullscreen = bool(device.get_value("display", "fullscreen", true))
+	crowd_density = clampf(float(device.get_value("arena", "crowd_density", 0.60)), 0.0, 1.0)
+	simple_infield = bool(device.get_value("arena", "simple_infield", false))
 	always_show_intro = bool(cfg.get_value("presentation", "always_show_intro", false))
-	race_lighting = bool(cfg.get_value("arena", "race_lighting", true))
-	var limit := int(cfg.get_value("display", "max_fps", 90))
+	race_lighting = bool(device.get_value("arena", "race_lighting", true))
+	var limit := int(device.get_value("display", "max_fps", 90))
 	max_fps = limit if FPS_LIMITS.has(limit) else 90
-	show_fps = bool(cfg.get_value("display", "show_fps", false))
+	show_fps = bool(device.get_value("display", "show_fps", false))
 
 func _apply_display() -> void:
 	# Keep 2D UI at the reference viewport resolution while scaling 3D separately.
@@ -97,18 +116,23 @@ func _apply_display() -> void:
 
 func _save_settings() -> Error:
 	var cfg := ConfigFile.new()
+	var device_path := preload("res://player_storage.gd").shared_path("config/display_settings.cfg")
+	var profile_path := preload("res://config_paths.gd").user_path("display_settings.cfg")
+	var device := cfg if ProjectSettings.globalize_path(profile_path) == device_path else ConfigFile.new()
+	device.load(device_path)
 	cfg.set_value("interface", "language", LANGUAGES[language_choice.selected])
-	cfg.set_value("display", "width", resolution.x)
-	cfg.set_value("display", "height", resolution.y)
-	cfg.set_value("display", "render_scale", render_scale)
-	cfg.set_value("display", "fullscreen", fullscreen)
-	cfg.set_value("display", "max_fps", max_fps)
-	cfg.set_value("display", "show_fps", show_fps)
-	cfg.set_value("arena", "crowd_density", crowd_density)
-	cfg.set_value("arena", "simple_infield", simple_infield)
-	cfg.set_value("arena", "race_lighting", race_lighting)
+	device.set_value("display", "width", resolution.x)
+	device.set_value("display", "height", resolution.y)
+	device.set_value("display", "render_scale", render_scale)
+	device.set_value("display", "fullscreen", fullscreen)
+	device.set_value("display", "max_fps", max_fps)
+	device.set_value("display", "show_fps", show_fps)
+	device.set_value("arena", "crowd_density", crowd_density)
+	device.set_value("arena", "simple_infield", simple_infield)
+	device.set_value("arena", "race_lighting", race_lighting)
 	cfg.set_value("presentation", "always_show_intro", always_show_intro)
-	var err := cfg.save(preload("res://config_paths.gd").user_path("display_settings.cfg"))
+	var err := device.save(device_path)
+	if err == OK and device != cfg: err = cfg.save(profile_path)
 	if err != OK:
 		push_warning(String(TranslationServer.translate("SETTINGS_DISPLAY_SETTINGS_NOT_SAVED_D")) % err)
 	return err
@@ -128,6 +152,9 @@ func _build_menu() -> void:
 	open_button.offset_bottom = 100
 	open_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	open_button.pressed.connect(toggle_menu)
+	open_button.add_to_group(&"hud_toolbar")
+	open_button.set_meta(&"workout_row", 1)
+	open_button.set_meta(&"hud_x", [-431.0, -200.0])
 	toolbar.add_child(open_button)
 
 	panel_root = ColorRect.new()
@@ -155,7 +182,7 @@ func _build_menu() -> void:
 	panel.add_child(outer)
 	var title := Label.new()
 	title.text = "COMMON_SETTINGS"
-	title.add_theme_font_override("font", MenuStyle.heading())
+	title.add_theme_font_override("font", MenuStyle.display())
 	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", MenuStyle.INK)
 	var header := HBoxContainer.new()
@@ -190,6 +217,8 @@ func _build_menu() -> void:
 	language_choice.add_item("Nederlands")
 	language_choice.select(maxi(0, LANGUAGES.find(TranslationServer.get_locale())))
 	language_row.add_child(language_choice)
+	rider_power_record = Label.new()
+	general_tab.add_child(rider_power_record)
 	var display_tab := HBoxContainer.new()
 	display_tab.name = "Beeld"
 	display_tab.add_theme_constant_override("separation", 40)
@@ -390,9 +419,20 @@ func _build_menu() -> void:
 	appearance_tabs.set_tab_title(1, "SETTINGS_DISPLAY")
 	appearance_tabs.set_tab_title(3, "DEVICES_CONTROLS")
 	appearance_tabs.set_tab_title(4, "SETTINGS_KEYBOARD")
+	sync_page = preload("res://account_sync_page.gd").new()
+	appearance_tabs.add_child(sync_page)
+	appearance_tabs.set_tab_title(sync_page.get_index(), "SYNC_TAB")
 	appearance_tabs.tab_changed.connect(_on_settings_tab_changed)
 
+func open_sync_page() -> void:
+	if not panel_root.visible: toggle_menu()
+	appearance_tabs.current_tab = sync_page.get_index()
+	_on_settings_tab_changed(appearance_tabs.current_tab)
+	ride_tabs.grab_focus()
+
 func _on_settings_tab_changed(index: int) -> void:
+	if panel_root.visible and sync_page != null and index == sync_page.get_index():
+		sync_client.request_service()
 	if index == video_settings.get_index(): video_settings.refresh_shortcut()
 	get_parent().call("_clear_look_back")
 	if controller_test != null:
@@ -454,7 +494,10 @@ func _on_apply() -> void:
 	if _save_settings() != OK:
 		save_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"
 		return
-	TranslationServer.set_locale(LANGUAGES[language_choice.selected])
+	var selected_locale: String = LANGUAGES[language_choice.selected]
+	if selected_locale != TranslationServer.get_locale():
+		TranslationServer.set_locale(selected_locale)
+		sync_client.queue_change({"locale": selected_locale})
 	_close_settings()
 
 ## Fills in the lightest settings; nothing is stored until Apply.
@@ -502,6 +545,9 @@ func toggle_menu() -> void:
 		var game := get_parent()
 		game.video.stop()
 		video_settings.refresh()
+		var best: Dictionary = preload("res://player_profile.gd").new().all_time_power(sync_client.did()).get("1", {})
+		var power := tr("PERFORMANCE_WATTS") % float(best.watts) if best.has("watts") else "—"
+		rider_power_record.text = tr("POWER_RECORDS_PLAYER_BEST") % power
 		restore_pause_menu = game.exit_menu.backdrop.visible
 		game.exit_menu.backdrop.hide()
 		resume_race_on_close = not game.race_paused and game.start_state not in ["SETUP", "INTRO"] and not game.finished
@@ -541,6 +587,10 @@ func bridge_action(button: String, from_keyboard: bool = false) -> void:
 
 func _process(delta: float) -> void:
 	_update_fps_label(delta)
+	var game := get_parent()
+	var in_menu: bool = game.setup_panel != null and game.setup_panel.visible
+	var training: bool = (game.training_environment != null and game.training_environment.active) or (game.piste_training != null and game.piste_training.active)
+	sync_client.set_gameplay(not in_menu or training)
 	open_button.text = String(TranslationServer.translate("SETTINGS_SHORTCUT")) % get_parent().keyboard_mapping.caption("global", "settings")
 	ride_tabs.text = String(TranslationServer.translate("SETTINGS_TAB_LEFT_RIGHT_CONTROLLER_B_Z_TO_CLOSE_KEYBOARD")) + get_parent().keyboard_mapping.caption("menu","back") + String(TranslationServer.translate("SETTINGS_TO_CLOSE"))
 	if open_button != null:

@@ -3,7 +3,14 @@ extends Control
 const INK := Color("f3f5fa")
 const GREEN := Color("86f66c")
 const RED := Color("ff343e")
-const BAR_HEIGHT := 64.0
+const MenuStyle := preload("res://menu_theme.gd")
+## Logo-style tile: the watts in white lettering above a thick zone-coloured bar.
+## The bar sits 8 px lower than before so it no longer touches the big wattage.
+const BAR_TOP := 70.0
+const BAR_HEIGHT := 22.0
+const BAR_INSET := 20.0
+const COMPACT_HEIGHT := 106.0
+const FULL_HEIGHT := 182.0
 var watts := 0.0
 var target := -1.0
 var target_visible := false
@@ -25,6 +32,9 @@ static func fraction(power: float) -> float:
 	var bounded := clampf(power, 0.0, 1500.0)
 	return bounded / 600.0 * 0.9 if bounded <= 600.0 else 0.9 + (bounded - 600.0) / 900.0 * 0.1
 
+static func meets_target(actual: float, goal: float) -> bool:
+	return actual >= goal - 20.0
+
 static func zone_color(power: float) -> Color:
 	if power <= 100.0: return Color.WHITE
 	if power <= 200.0: return GREEN
@@ -35,23 +45,25 @@ static func zone_color(power: float) -> Color:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size.y = 146.0
-	value_label = _label(42)
+	custom_minimum_size.y = COMPACT_HEIGHT
+	value_label = _label(48)
 	value_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	value_label.offset_bottom = BAR_HEIGHT
+	value_label.offset_top = 2.0
+	value_label.offset_bottom = BAR_TOP - 10.0
 	value_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	value_label.add_theme_constant_override("outline_size", 6)
-	value_label.add_theme_color_override("font_outline_color", Color("122c50"))
-	target_label = _label(22)
-	limit_label = _label(20)
+	MenuStyle.logo_lettering(value_label, 9, 4)
+	value_label.add_theme_color_override("font_shadow_color", MenuStyle.NAVY)
+	value_label.add_theme_color_override("font_color", INK)
+	target_label = _label(20)
+	limit_label = _label(18)
 	limit_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	limit_label.offset_top = 80.0
-	limit_label.offset_bottom = 112.0
+	limit_label.offset_top = 128.0
+	limit_label.offset_bottom = 152.0
 	limit_label.add_theme_color_override("font_color", Color("ffbc66"))
-	role_label = _label(17)
+	role_label = _label(16)
 	role_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	role_label.offset_top = 116.0
-	role_label.offset_bottom = 144.0
+	role_label.offset_top = 152.0
+	role_label.offset_bottom = 176.0
 	role_label.clip_text = true
 	resized.connect(_layout_target)
 	set_power(0.0)
@@ -62,8 +74,8 @@ func _label(font_size: int) -> Label:
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	item.add_theme_font_size_override("font_size", font_size)
 	item.add_theme_color_override("font_color", INK)
-	item.add_theme_constant_override("outline_size", 3)
-	item.add_theme_color_override("font_outline_color", Color("122c50"))
+	item.add_theme_constant_override("outline_size", 4)
+	item.add_theme_color_override("font_outline_color", MenuStyle.NAVY)
 	add_child(item)
 	return item
 
@@ -74,7 +86,7 @@ func set_power(actual: float, goal: float = -1.0, show_goal: bool = false, role:
 	warning_text = energy_warning(reserve)
 	target = goal if is_finite(goal) else -1.0
 	target_visible = show_goal and target >= 0.0
-	fill_color = (GREEN if watts >= target - 20.0 else RED) if target_visible else zone_color(watts)
+	fill_color = (GREEN if meets_target(watts, target) else RED) if target_visible else zone_color(watts)
 	if value_label != null:
 		value_label.text = "%.0f W" % watts
 		target_label.text = "%.0f W" % target if target_visible else ""
@@ -90,33 +102,42 @@ func set_power(actual: float, goal: float = -1.0, show_goal: bool = false, role:
 		# Keep a possible team target at its marker, and the PC ceiling on the right.
 		limit_label.horizontal_alignment = (HORIZONTAL_ALIGNMENT_LEFT if fraction(target) > 0.5 else HORIZONTAL_ALIGNMENT_RIGHT) if target_visible else HORIZONTAL_ALIGNMENT_CENTER
 		_layout_target()
+		# Grow the tile only while a target, ceiling or role line needs the room.
+		var lines_bottom := COMPACT_HEIGHT
+		if target_visible: lines_bottom = 134.0
+		if limit_label.visible: lines_bottom = 158.0
+		if not role_label.text.is_empty(): lines_bottom = FULL_HEIGHT
+		custom_minimum_size.y = lines_bottom
 	queue_redraw()
 
 func _layout_target() -> void:
 	if target_label == null: return
 	var label_width := minf(144.0, size.x)
-	target_label.position = Vector2(clampf(size.x * fraction(target) - label_width * 0.5, 0.0, maxf(0.0, size.x - label_width)), 84.0)
-	target_label.size = Vector2(label_width, 30.0)
+	target_label.position = Vector2(clampf(_bar_x(target) - label_width * 0.5, 0.0, maxf(0.0, size.x - label_width)), 104.0)
+	target_label.size = Vector2(label_width, 22.0)
+
+func _bar_x(power: float) -> float:
+	return BAR_INSET + (size.x - 2.0 * BAR_INSET) * fraction(power)
 
 func _draw() -> void:
-	var rect := Rect2(0, 0, size.x, BAR_HEIGHT)
-	var outline := StyleBoxFlat.new()
-	outline.bg_color = Color.TRANSPARENT
-	outline.border_color = Color.TRANSPARENT
-	outline.set_border_width_all(0)
-	outline.set_corner_radius_all(32)
-	var width := size.x * fraction(watts)
+	var tile := MenuStyle.logo_card(MenuStyle.LOGO_BLUE, MenuStyle.NAVY, 3, MenuStyle.NAVY, 16, 6)
+	tile.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
+	var span := size.x - 2.0 * BAR_INSET
+	var track := StyleBoxFlat.new()
+	track.bg_color = MenuStyle.NAVY
+	track.set_corner_radius_all(int(BAR_HEIGHT * 0.5))
+	track.draw(get_canvas_item(), Rect2(BAR_INSET, BAR_TOP, span, BAR_HEIGHT))
+	var width := span * fraction(watts)
 	if width > 0.0:
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = fill_color
-		fill.set_corner_radius_all(32)
-		fill.draw(get_canvas_item(), Rect2(0, 0, width, BAR_HEIGHT))
+		fill.set_corner_radius_all(int(BAR_HEIGHT * 0.5) - 2)
+		fill.draw(get_canvas_item(), Rect2(BAR_INSET + 3.0, BAR_TOP + 3.0, maxf(BAR_HEIGHT - 6.0, width - 6.0), BAR_HEIGHT - 6.0))
 	if power_limit >= 0.0:
-		var cap_x := size.x * fraction(power_limit)
-		draw_rect(Rect2(cap_x, 0, size.x - cap_x, BAR_HEIGHT), Color(0.16, 0.18, 0.21, 0.80))
-		draw_line(Vector2(cap_x, 0), Vector2(cap_x, BAR_HEIGHT), Color("ffbc66"), 3.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(cap_x, 68), Vector2(cap_x - 7, 78), Vector2(cap_x + 7, 78)]), Color("ffbc66"))
-	outline.draw(get_canvas_item(), rect)
+		var cap_x := _bar_x(power_limit)
+		draw_rect(Rect2(cap_x, BAR_TOP + 3.0, BAR_INSET + span - cap_x - 3.0, BAR_HEIGHT - 6.0), Color(0.16, 0.18, 0.21, 0.80))
+		draw_line(Vector2(cap_x, BAR_TOP), Vector2(cap_x, BAR_TOP + BAR_HEIGHT), Color("ffbc66"), 3.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(cap_x, BAR_TOP + BAR_HEIGHT + 2), Vector2(cap_x - 7, BAR_TOP + BAR_HEIGHT + 12), Vector2(cap_x + 7, BAR_TOP + BAR_HEIGHT + 12)]), Color("ffbc66"))
 	if target_visible:
-		var x := size.x * fraction(target)
-		draw_colored_polygon(PackedVector2Array([Vector2(x, 68), Vector2(x - 10, 81), Vector2(x + 10, 81)]), RED)
+		var x := _bar_x(target)
+		draw_colored_polygon(PackedVector2Array([Vector2(x, BAR_TOP + BAR_HEIGHT + 2), Vector2(x - 10, BAR_TOP + BAR_HEIGHT + 14), Vector2(x + 10, BAR_TOP + BAR_HEIGHT + 14)]), RED)

@@ -21,6 +21,8 @@ var start_speed_row: HBoxContainer
 var motor_picker: VBoxContainer
 var derny_motor_button: Button
 var heavy_motor_button: Button
+## "derny" or "stayer" (heavy motorbike with roller); applied to the session at start.
+var motor_kind := "derny"
 func _ready() -> void:
 	add_theme_constant_override("separation", 14)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -40,6 +42,7 @@ func _ready() -> void:
 	derny_motor_button.button_group = ButtonGroup.new()
 	derny_motor_button.button_pressed = true
 	derny_motor_button.custom_minimum_size = Vector2(270, 250)
+	derny_motor_button.pressed.connect(select_motor.bind("derny"))
 	motor_row.add_child(derny_motor_button)
 	var derny_art := TextureRect.new()
 	derny_art.texture = preload("res://motor_choice_art.gd").derny(self)
@@ -48,11 +51,17 @@ func _ready() -> void:
 	_motor_tile(derny_motor_button, "Derny", derny_art, String(TranslationServer.translate("DERNY_UP_TO_60_AERODYNAMIC_BENEFIT_0_65_KM_H")), true)
 	derny_motor_button.tooltip_text = "DERNY_SELECTED_PACER_UP_TO_60_AERODYNAMIC_BENEFIT_WHILE_DRAFTING_DEPENDING_O"
 	heavy_motor_button = Button.new()
-	heavy_motor_button.disabled = true
-	heavy_motor_button.tooltip_text = "DERNY_NOT_YET_AVAILABLE_THIS_MOTORBIKE_WILL_OFFER_MORE_AERODYNAMIC_SHELTER_T"
+	heavy_motor_button.toggle_mode = true
+	heavy_motor_button.button_group = derny_motor_button.button_group
+	heavy_motor_button.tooltip_text = "DERNY_STAYER_SELECTED_PACER_UP_TO_75_AERODYNAMIC_BENEFIT_BEHIND_THE_ROLLER"
 	heavy_motor_button.custom_minimum_size = Vector2(270, 250)
+	heavy_motor_button.pressed.connect(select_motor.bind("stayer"))
 	motor_row.add_child(heavy_motor_button)
-	_motor_tile(heavy_motor_button, String(TranslationServer.translate("DERNY_HEAVY_MOTORBIKE")), preload("res://motor_choice_art.gd").Heavy.new(), String(TranslationServer.translate("DERNY_MORE_AERODYNAMIC_BENEFIT_COMING_SOON")), false)
+	var stayer_art := TextureRect.new()
+	stayer_art.texture = preload("res://motor_choice_art.gd").stayer(self)
+	stayer_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stayer_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_motor_tile(heavy_motor_button, String(TranslationServer.translate("DERNY_HEAVY_MOTORBIKE")), stayer_art, String(TranslationServer.translate("DERNY_STAYER_UP_TO_75_AERODYNAMIC_BENEFIT_0_80_KM_H")), false)
 	start_speed_row = HBoxContainer.new()
 	start_speed_row.add_theme_constant_override("separation",16)
 	add_child(start_speed_row)
@@ -105,11 +114,12 @@ func _motor_tile(button: Button, caption: String, artwork: Control, stats: Strin
 	button.add_child(content)
 	var heading := Label.new()
 	heading.text = caption
-	heading.add_theme_font_override("font", style.heading())
+	heading.add_theme_font_override("font", style.display())
 	heading.add_theme_font_size_override("font_size", 22)
 	heading.add_theme_color_override("font_color", style.BLUE if selected else style.MUTED)
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(heading)
+	button.set_meta("heading", heading)
 	artwork.custom_minimum_size.y = 120
 	artwork.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,8 +130,27 @@ func _motor_tile(button: Button, caption: String, artwork: Control, stats: Strin
 	description.add_theme_color_override("font_color", style.INK if selected else style.MUTED)
 	description.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(description)
+	button.set_meta("description", description)
+func _style_tile(button: Button, selected: bool) -> void:
+	var style := preload("res://menu_theme.gd")
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		button.add_theme_stylebox_override(state, style.panel(style.PALE if selected else style.IVORY, style.BLUE if selected else style.LINE, 12, 10))
+	(button.get_meta("heading") as Label).add_theme_color_override("font_color", style.BLUE if selected else style.MUTED)
+	(button.get_meta("description") as Label).add_theme_color_override("font_color", style.INK if selected else style.MUTED)
+func select_motor(kind: String) -> void:
+	if session.running(): return
+	motor_kind = "stayer" if kind == "stayer" else "derny"
+	# Piste exercises and the madison reuse this page with a session that has no motor.
+	if session.has_method("configure_motor"): session.configure_motor(motor_kind)
+	derny_motor_button.set_pressed_no_signal(motor_kind == "derny")
+	heavy_motor_button.set_pressed_no_signal(motor_kind == "stayer")
+	_style_tile(derny_motor_button, motor_kind == "derny")
+	_style_tile(heavy_motor_button, motor_kind == "stayer")
+	start_speed.max_value = session.max_start_kmh()
+	start_button.text = "DERNY_START_STAYER_TRAINING" if motor_kind == "stayer" else "DERNY_START_DERNY_TRAINING"
 func begin() -> void:
 	if session.running(): return
+	if session.has_method("configure_motor"): session.configure_motor(motor_kind)
 	prepare_new_training()
 	environment_requested.emit(true)
 	if session.running() and is_instance_valid(scene): scene.hud.stop_button.grab_focus()

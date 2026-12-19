@@ -6,6 +6,11 @@ var step_panel: PanelContainer
 var step_rows: VBoxContainer
 var step_scroll: ScrollContainer
 var step_caption: Label
+var workout_speed_card: PanelContainer
+var workout_speed: Label
+var timeline := preload("res://erg_step_timeline.gd").new()
+var timeline_card: PanelContainer
+var timeline_message: Label
 var ramp_dial: Control
 const RampProtocol := preload("res://ftp_ramp.gd")
 var phase_caption: Label
@@ -32,6 +37,7 @@ func reset_for_session() -> void:
 
 func _ready() -> void:
 	super._ready()
+	exit_in_corner = true
 	for node in [map_panel, nearby_panel, points_panel, team_laps_panel, solo_panel, bottom_bar, developer_panel, signals]:
 		node.hide()
 	energy_panel.hide()
@@ -47,15 +53,48 @@ func _ready() -> void:
 	# Standard top-left race panel supplies speed, heart rate, cadence, and gearing.
 	# The centre remains the unmodified race power meter with its red target arrow.
 	power_meter.show()
+	_build_workout_speed()
 	_build_dial()
 	_build_ftp()
 	_build_steps()
 	_build_profile()
 	_build_stop()
+	_build_timeline()
+	workout_panel.visibility_changed.connect(_workout_layout_changed)
+
+func _build_timeline() -> void:
+	timeline_card = panel(self, Control.PRESET_LEFT_WIDE, left_stack.offset_left, 112, left_stack.offset_right, workout_panel.offset_top - 12)
+	timeline_card.add_theme_stylebox_override("panel", style(Color(MenuStyle.ICE, 0.85)))
+	var column := VBoxContainer.new()
+	timeline_card.add_child(column)
+	timeline.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(timeline)
+	timeline_message = text("", 16, MenuStyle.NAVY)
+	timeline_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(timeline_message)
+	timeline_card.hide()
+
+func _build_workout_speed() -> void:
+	workout_speed_card = panel(self, Control.PRESET_CENTER_TOP, -558, 14, -416, 110)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 0)
+	workout_speed_card.add_child(column)
+	column.add_child(text("HUD_SPEED", 13, MUTED))
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	workout_speed = text("—", 24)
+	workout_speed.add_theme_font_override("font", MenuStyle.display())
+	row.add_child(workout_speed)
+	var unit := text("COMMON_SPEED_UNIT", 14, MUTED)
+	unit.size_flags_vertical = Control.SIZE_SHRINK_END
+	row.add_child(unit)
+	workout_speed_card.hide()
 
 func _build_dial() -> void:
 	ramp_dial = preload("res://ftp_ramp_dial.gd").new()
-	left_stack.add_child(ramp_dial)
+	var card := panel(left_stack, Control.PRESET_TOP_LEFT, 0, 0, 0, 0)
+	card.add_child(ramp_dial)
 
 func _build_steps() -> void:
 	step_panel = panel(self, Control.PRESET_TOP_RIGHT, -378, 367, -32, 685)
@@ -99,7 +138,7 @@ func _build_ftp() -> void:
 
 func _build_profile() -> void:
 	graph_panel = panel(self, Control.PRESET_BOTTOM_WIDE, 32, -246, -32, -24)
-	graph_panel.add_theme_stylebox_override("panel", style(Color(0.9608, 0.9451, 0.9059, 0.78)))
+	graph_panel.add_theme_stylebox_override("panel", style())
 	var column := VBoxContainer.new()
 	graph_panel.add_child(column)
 	column.add_child(text(String(TranslationServer.translate("FTP_RAMP_HUD_POWER_PROFILE_TARGET_AND_ACTUAL")), 16, ACCENT))
@@ -124,6 +163,45 @@ func _build_stop() -> void:
 	stop_test.offset_bottom = 752
 	stop_test.pressed.connect(_stop_ramp)
 	add_child(stop_test)
+
+func _workout_layout_changed() -> void:
+	timeline_card.visible = workout_panel.visible
+	left_stack.visible = not workout_panel.visible
+	workout_speed_card.visible = workout_panel.visible
+	power_panel.visible = not workout_panel.visible
+	if workout_panel.is_visible_in_tree():
+		place_workout_button(stop_test, 3)
+	else:
+		stop_test.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		stop_test.offset_left = -310
+		stop_test.offset_right = -32
+		stop_test.offset_top = 702
+		stop_test.offset_bottom = 752
+	_place_toolbar()
+
+func place_workout_button(button: Control, row: int) -> void:
+	if not workout_panel.is_visible_in_tree(): return
+	# The radio bar takes the lowest row of the stack, the buttons move up one.
+	if radio_bar_shown(): row += 1
+	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.offset_right = workout_panel.offset_right
+	button.offset_left = button.offset_right - 278
+	button.offset_bottom = workout_panel.offset_top - 12 - row * 60
+	button.offset_top = button.offset_bottom - 52
+
+func _place_toolbar() -> void:
+	super._place_toolbar()
+	# Stop is not a toolbar button, but it shares the stack (and moves with Radio).
+	if workout_panel != null and workout_panel.is_visible_in_tree(): place_workout_button(stop_test, 3)
+
+## Vélodrome Radio sits under the button stack, right above the workout profile.
+func place_radio_dock(radio_bar: Control) -> void:
+	if not workout_panel.is_visible_in_tree(): return
+	radio_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	radio_bar.offset_right = workout_panel.offset_right
+	radio_bar.offset_left = radio_bar.offset_right - 460
+	radio_bar.offset_bottom = workout_panel.offset_top - 12
+	radio_bar.offset_top = radio_bar.offset_bottom - 52
 
 func _stop_ramp() -> void:
 	if ftp_page != null: ftp_page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))
@@ -224,14 +302,14 @@ func update_workout(page) -> void:
 	step_panel.hide()
 	stop_test.text = "FTP_RAMP_HUD_STOP_TRAINING"
 	var fresh: bool = page.live(page.now_s())
-	speed_label.text = "%.1f" % page.last_speed_kmh if fresh else "—"
-	live_power_label.text = "%.0f W" % page.measured if fresh else "— W"
+	workout_speed.text = "%.1f" % page.last_speed_kmh if fresh else "—"
 	heart_label.text = "%d bpm" % roundi(page.heart_rate_bpm) if fresh and page.heart_rate_bpm > 0 else "— bpm"
 	cadence_label.text = page.cadence_text()
 	gear_label.text = str(page.gear) if fresh and page.gear > 0 else "—"
 	var target: int = page.test.target(page.now_s())
 	power_meter.set_power(page.measured if fresh else 0.0,float(target),target > 0,"")
 	if not workout_panel.visible:
+		timeline.prepare(page.test)
 		workout_graph.prepare(page.test.blocks, page.test.ftp_w, page.test.duration())
 		workout_panel.show()
 	graph_panel.hide()
@@ -239,9 +317,7 @@ func update_workout(page) -> void:
 	var part: Dictionary = page.test.current()
 	if part.is_empty(): return
 	var remaining: float = float(part.block.duration)-float(part.seconds)
-	var following := 0
-	var index: int = int(part.index)+1
-	if index < page.test.blocks.size():
-		var block: Dictionary = page.test.blocks[index]
-		if block.kind != "FreeRide": following = roundi(float(block.power_low)*page.test.ftp_w)
-	ramp_dial.update_workout(target,following,remaining,float(part.block.duration),index >= page.test.blocks.size(),page.test.instruction(),page.signal_state.status(page.now_s()))
+	timeline.update_step(int(part.index), target, remaining)
+	var message: String = page.signal_state.status(page.now_s())
+	timeline_message.text = page.test.instruction() if message.is_empty() else message
+	timeline_message.visible = not timeline_message.text.is_empty()

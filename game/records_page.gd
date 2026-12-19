@@ -87,7 +87,7 @@ func _ready() -> void:
 	var summary := HBoxContainer.new()
 	add_child(summary)
 	category = _label("", 28)
-	category.add_theme_font_override("font", MenuStyle.heading())
+	category.add_theme_font_override("font", MenuStyle.display())
 	category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.add_child(category)
 	summary.add_child(_label("TOP 10", 17, MenuStyle.MUTED))

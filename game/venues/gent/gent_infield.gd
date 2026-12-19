@@ -179,13 +179,8 @@ func _jury()->void:
 	crowd.emit_group(self,people,"GentJuryOfficials",[[0,0.0,0.0]])
 	# Cantilever follows the actual finish reference, extending to the inner
 	# edge of the track. Two faces are legible to riders and from the photo view.
-	beam("LapDisplayMast",Vector3(.75,0,.4),Vector3(.75,3.72,.4),.075,mat("38474e"),jury_zone)
-	beam("LapDisplayCantilever",Vector3(.75,3.72,.4),Vector3(3.95,3.72,.4),.085,mat("38474e"),jury_zone)
-	beam("LapDisplayHanger",Vector3(3.8,3.72,.4),Vector3(3.8,3.37,.4),.045,mat("38474e"),jury_zone)
-	lap_display=Node3D.new();lap_display.name="GentLapsToGo";lap_display.position=Vector3(3.8,3.10,.4);jury_zone.add_child(lap_display)
-	box("SmallLapDisplay",Vector3.ZERO,Vector3(1.02,.60,.26),mat("111923"),lap_display)
-	for side in [-1.0,1.0]:
-		var digit:=label3("6",Vector3(0,0,side*.142),.48,Color("f7e9ce"),lap_display);digit.rotation.y=PI if side<0 else 0.0
+	lap_display = preload("res://venues/lap_display.gd").build(jury_zone)
+	lap_display.name = "GentLapsToGo"
 	var post_top := Vector3(.70, 1.65, -.6)
 	var mount := Vector3(1.08, post_top.y, post_top.z)
 	var metal := mat("67777c")

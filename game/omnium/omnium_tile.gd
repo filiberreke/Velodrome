@@ -33,7 +33,7 @@ func _ready() -> void:
 	content.add_child(copy)
 	copy.add_child(menu.label("OMNIUM_FOUR_DISCIPLINES", 16, Style.MUTED))
 	var title: Label = menu.label("Omnium →", 44)
-	title.add_theme_font_override("font", Style.heading())
+	title.add_theme_font_override("font", Style.display())
 	copy.add_child(title)
 	var active: Dictionary = manager.state.active
 	if active.is_empty():

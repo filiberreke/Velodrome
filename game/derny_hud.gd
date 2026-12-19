@@ -7,9 +7,12 @@ var leave_button: Button
 var dial: Control
 var call_label: Label
 var call_age := 2.0
+var graph_placed := false
 const CALL_SECONDS := 1.2
 func _ready() -> void:
 	super._ready()
+	exit_in_corner = true
+	visibility_changed.connect(func(): graph_placed = false)
 	for node in [map_panel,nearby_panel,points_panel,team_laps_panel,solo_panel,bottom_bar,developer_panel,signals]: node.hide()
 	left_stack.offset_top = 112
 	energy_panel.hide()
@@ -50,7 +53,35 @@ func _ready() -> void:
 	graph.offset_right = -24
 	graph.offset_top = -222
 	graph.offset_bottom = -24
+## The live graph is useful in long sessions (derny, stayer, free ride). Short or
+## positional exercises hide it; the result screen still shows the full graph.
+func show_live_graph(shown: bool) -> void:
+	# The first update always places the buttons: the HUD can become visible before
+	# the toolbar would otherwise be re-placed.
+	if graph_placed and graph.visible == shown: return
+	graph_placed = true
+	graph.visible = shown
+	_place_toolbar()
+
+## Like the ERG workout: with the graph on screen, Record, Settings and the trainer
+## button stack above its right end instead of covering it (see race_hud._place_toolbar).
+func place_workout_button(button: Control, row: int) -> void:
+	if not graph.is_visible_in_tree(): return
+	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.offset_right = graph.offset_right
+	button.offset_left = button.offset_right - 278
+	button.offset_bottom = graph.offset_top - 12 - row * 60
+	button.offset_top = button.offset_bottom - 52
+
+## With the graph on screen, Vélodrome Radio sits above its left end (the
+## buttons stack above the right end).
+func place_radio_dock(radio_bar: Control) -> void:
+	if not graph.is_visible_in_tree(): return
+	radio_bar.offset_bottom = graph.offset_top - 12
+	radio_bar.offset_top = radio_bar.offset_bottom - 52
+
 func update_training(scene) -> void:
+	show_live_graph(true)
 	var power: float = scene.demo_power if scene.demo else scene.game.setup_panel.ftp_page.measured
 	power_meter.set_power(power)
 	power_meter.tooltip_text = "DERNY_ACTUAL_POWER"
@@ -60,11 +91,12 @@ func update_training(scene) -> void:
 	cadence_label.text = "%.0f rpm" % scene.game.cadence if not scene.demo and scene.game.setup_panel.ftp_page.live(scene.game._now_s()) and scene.game.cadence >= 0 else "— rpm"
 	gear_label.text = str(scene.game.trainer_gear) if not scene.demo else "PC-proefrit"
 	gear_label.get_parent().get_child(0).text = "HUD_GEAR" if not scene.demo else "DERNY_CONTROLS"
-	slipstream_bar.max_value = scene.session.MAX_DRAFT * 100
+	slipstream_bar.max_value = scene.session.max_draft * 100
 	slipstream_bar.value = scene.reduction * 100
 	slipstream_label.text = "%d%%" % roundi(scene.reduction*100)
 	var approach: bool = scene.session.phase == "RUNUP"
 	var progress: float = scene.session.runup_distance/scene.session.LAP if approach else scene.session.step_elapsed/60
+	dial.caption = "Stayer" if scene.session.motor_kind == "stayer" else "Derny"
 	dial.update_dial(scene.motor.speed_mps*3.6,progress,int(ceil(60-scene.session.step_elapsed)),approach,not scene.session.automatic_pacing)
 	phase_label.text = "DERNY_TOO_CLOSE_SPEED_LIMITED"
 	var status: String = scene.game.setup_panel.ftp_page.signal_state.status(scene.game._now_s()) if not scene.demo else ""

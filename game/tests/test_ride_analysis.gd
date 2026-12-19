@@ -62,6 +62,15 @@ func check_virtual_race_prs(archive: Store) -> void:
 	check(rose != null and is_equal_approx(rose.percentages[0], 655.0 / 375.0 * 100.0)
 		and rose._spoke_reading(30) == "523 W", "The radar keeps the earlier physical bridge reference")
 	dashboard.free()
+	var mixed: Dictionary = archive.capture({"id":"mixed_scratch", "kind":"race", "race_mode":0,
+		"started_unix":stamp + 200, "power_source":"mixed", "fit_eligible":false}, readings(120, 700, -1))
+	dashboard = Dashboard.new()
+	root.add_child(dashboard)
+	dashboard.setup(mixed, archive, "Scratch", "2026-01-01", "", 2)
+	await process_frame
+	check(power_note(dashboard, 0) == "New PR\nPrevious PR: 655 W",
+		"Mixed rides show their valid new record in the activity dashboard")
+	dashboard.free()
 	check(archive.reset_power_records(), "Reset the bridge records before reopening the same activity")
 	dashboard = Dashboard.new()
 	root.add_child(dashboard)
@@ -142,7 +151,7 @@ func run() -> void:
 	var prior := {"id":"stored_best", "version":1, "started_unix":entry.started_unix - 50, "power_source":"physical", "best_power_w":{"30":240}}
 	check(archive.save(prior), "Legacy metadata can preserve a best even without samples")
 	for changes in [
-		{"id":"manual_best", "power_source":"manual"}, {"id":"mixed_best", "power_source":"mixed"},
+		{"id":"manual_best", "power_source":"manual"}, {"id":"mixed_best", "power_source":"mixed", "demo":true},
 		{"id":"demo_best", "demo":true}, {"id":"unfinished_best", "final":false},
 		{"id":"future_best", "started_unix":entry.started_unix + 50},
 	]:
