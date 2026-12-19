@@ -94,6 +94,7 @@ func enter_profile_selection() -> void:
 func enter_player_profile() -> void:
 	choosing_profile = false
 	active_profile_did = did() if Storage.selection == "atproto" else ""
+	wanted = platform_available and not active_profile_did.is_empty()
 	if Storage.selection == "local":
 		wanted = false
 		_clear_child()
@@ -464,6 +465,31 @@ func ride_runs_automatically(id: String) -> bool:
 func can_share_ride(id: String) -> bool:
 	return not did().is_empty() and uploads != null and Ride.eligible(uploads.store.load_activity(id))
 
+func import_local_rides(source: String, account: String) -> Dictionary:
+	if account.is_empty() or account != did(): return {"copied":0, "existing":0, "failed":1}
+	var result := preload("res://local_ride_transfer.gd").copy_rides(source, account)
+	if uploads != null and Storage.selection == "atproto":
+		uploads.store.indexed_folder = ""
+		uploads.store.power_records_folder = ""
+		uploads.changed.emit("")
+	auto_scan_needed = true
+	wait_until = 0
+	changed.emit()
+	return result
+
+func _queue_next_requested_ride() -> void:
+	var pending: Array = local.get_value("outbox", did(), [])
+	var submitted: Dictionary = local.get_value("submitted_rides", did(), {})
+	for entry in uploads.store.all():
+		if not entry.get("private_sync_requested", false) or entry.get("sync_owner") != did(): continue
+		var id := str(entry.id)
+		var key := Ride.ride_id(id)
+		if submitted.has(id) or pending.any(func(row): return row.get("rideId") == key): continue
+		if ride_share_state(id) in ["SYNC_MEASURED_SHARED", "SYNC_MEASURED_FAILED"]: continue
+		# The transfer dialog is explicit consent for these existing rides only.
+		queue_ride(id)
+		break
+
 func ride_share_state(id: String) -> String:
 	if did().is_empty(): return ""
 	if id.begins_with("atproto-v-") and uploads.store.load_activity(id).get("synced_activity", false):
@@ -475,7 +501,9 @@ func ride_share_state(id: String) -> String:
 	var pending: Array = local.get_value("outbox", did(), [])
 	var acknowledged: Dictionary = local.get_value("submitted_rides", did(), {})
 	if acknowledged.has(id) or pending.any(func(row): return row.get("rideId") == key):
-		return "SYNC_MEASURED_FAILED" if not str(status.get("error", "")).is_empty() else "SYNC_MEASURED_QUEUED"
+		return "SYNC_MEASURED_QUEUED" if status.get("error", "") in ["", "Offline", "ServiceUnavailable"] else "SYNC_MEASURED_FAILED"
+	var entry: Dictionary = uploads.store.load_activity(id)
+	if entry.get("private_sync_requested", false) and entry.get("sync_owner") == did(): return "SYNC_MEASURED_QUEUED"
 	return ""
 
 func _remember_ride_failure(key: String, failed: bool) -> void:
@@ -716,16 +744,20 @@ func _poll() -> void:
 			local.set_value("account_handles", current, handle)
 			local.save(config_path)
 		if current != did():
-			local.set_value("account", "did", current)
-			_set_initial_ride_account(current)
-			local.save(config_path)
-			if not choosing_profile: _select_activity_account()
+			# An unavailable/restoring service is not an explicit account switch.
+			# Keep the cached DID so its local profile remains playable offline.
+			if not current.is_empty():
+				local.set_value("account", "did", current)
+				_set_initial_ride_account(current)
+				local.save(config_path)
+				if not choosing_profile: _select_activity_account()
 		if not choosing_profile and not gameplay and not current.is_empty():
 			_set_initial_ride_account(current)
 			if ride_consent_changing.is_empty(): _remember_completion_policy(current, ride_consent())
 			var pending: Array = local.get_value("outbox", current, [])
 			_sync_configuration(current,pending)
 			_sync_followed_omniums()
+			_queue_next_requested_ride()
 			_queue_next_automatic_ride()
 			pending = local.get_value("outbox", current, []).filter(_outbox_can_send)
 			if not pending.is_empty():

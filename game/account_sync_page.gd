@@ -24,6 +24,8 @@ var account_label: Label
 var space_label: Label
 var detail: Label
 var browser_pending := false
+var local_rides: Button
+var local_rides_dialog: ConfirmationDialog
 
 var sync_client
 
@@ -59,6 +61,9 @@ func _ready() -> void:
 	language = _button(sync_row, "SYNC_SEND_LANGUAGE",
 		func(): sync_client.queue_change({"locale": TranslationServer.get_locale(), "share": true}))
 	ride_choices = _button(self, "SYNC_RIDE_CONSENT_TITLE", _show_ride_consent)
+	local_rides_dialog = preload("res://local_ride_transfer_dialog.gd").new()
+	add_child(local_rides_dialog)
+	local_rides = _button(self, "SYNC_LOCAL_RIDES", local_rides_dialog.open_for_current_account)
 	ride_dialog = ConfirmationDialog.new()
 	ride_dialog.title = "SYNC_RIDE_CONSENT_TITLE"
 	ride_dialog.cancel_button_text = "SYNC_RIDE_CONSENT_LATER"
@@ -149,6 +154,7 @@ func refresh() -> void:
 	auto.set_pressed_no_signal(connected and bool(account.get("auto", false)))
 	ride_choices.disabled = not transport or not connected
 	var mode: String = sync_client.ride_consent().mode
+	local_rides.visible = not sync_client.did().is_empty()
 	ride_choices.text = tr("SYNC_RIDE_CONSENT_CURRENT") % tr("SYNC_RIDE_CONSENT_" + mode.to_upper())
 	if not connected:
 		shown_ride_account = ""
@@ -175,6 +181,8 @@ func refresh() -> void:
 	account_label.text = tr("SYNC_SIGNED_IN") % [account.handle, account.did] if connected else tr("SYNC_SIGNED_OUT")
 	if preload("res://player_storage.gd").selection == "local":
 		space_label.text = "PLAYER_LOCAL_SYNC_NOTE"
+	elif not connected and not sync_client.did().is_empty():
+		space_label.text = "SYNC_CACHED_PROFILE"
 	elif not sync_client.platform_available:
 		space_label.text = "SYNC_SERVICE_MISSING"
 	elif sync_client.gameplay:

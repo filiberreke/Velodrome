@@ -34,6 +34,8 @@ var opening_game := false
 var browser_pending := false
 var sending_request := false
 var renewal_notice := false
+var local_rides: Button
+var local_rides_dialog: ConfirmationDialog
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = true
@@ -106,6 +108,9 @@ func _ready() -> void:
 	online_options.add_child(handle)
 	sign_in = _button(online_options, "SYNC_SIGN_IN", _sign_in)
 	reauthorize = _button(online_options, "SYNC_REAUTHORIZE", _reauthorize)
+	local_rides_dialog = preload("res://local_ride_transfer_dialog.gd").new()
+	add_child(local_rides_dialog)
+	local_rides = _button(online_options, "SYNC_LOCAL_RIDES", local_rides_dialog.open_for_current_account)
 	continue_button = _button(choices, "PLAYER_CONTINUE", _continue)
 	continue_button.custom_minimum_size.y = 56
 	Style.primary(continue_button)
@@ -249,13 +254,15 @@ func _refresh() -> void:
 	sign_in.disabled = sync_client.port == 0 or browser_pending or sending_request or sync_client.reauthorizing()
 	reauthorize.visible = not current.is_empty() and not switching_account
 	reauthorize.disabled = sync_client.port == 0 or browser_pending or sending_request or sync_client.reauthorizing()
+	local_rides.visible = not current.is_empty() and not switching_account
+	local_rides.disabled = sending_request or browser_pending or sync_client.reauthorizing()
 	continue_button.visible = not online or not current.is_empty()
 	continue_button.disabled = sending_request or (online and (current.is_empty() or browser_pending or sync_client.reauthorizing()))
 	if online and not sync_client.platform_available:
-		_show_progress("SYNC_SERVICE_MISSING", false)
+		_show_progress("SYNC_SERVICE_MISSING" if current.is_empty() else "SYNC_CACHED_PROFILE", false)
 	elif online and sync_client.port == 0:
 		var retrying: bool = sync_client.status.get("error") == "ServiceUnavailable"
-		_show_progress("PLAYER_SERVICE_RETRY" if retrying else "PLAYER_SERVICE_START", true)
+		_show_progress(("PLAYER_SERVICE_RETRY" if retrying else "PLAYER_SERVICE_START") if current.is_empty() else "SYNC_CACHED_PROFILE", current.is_empty())
 	else:
 		_show_progress("", online and (sending_request or browser_pending or sync_client.reauthorizing()))
 	if online and not sync_client.reauth_message().is_empty():
