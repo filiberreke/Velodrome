@@ -239,6 +239,11 @@ static func omnium_snapshot(tournament: Dictionary, shared: Dictionary) -> Dicti
 		if HAIR.has(hair): look.hairStyle = HAIR[hair]
 		for style_key in LOOK_COLORS:
 			var color := str(kit.get(style_key, ""))
+			if style_key == "skin_color":
+				var raw: Variant = kit.get(style_key)
+				if not raw is String: continue
+				color = color.strip_edges().trim_prefix("#")
+				if color.length() != 6: continue
 			if Color.html_is_valid(color): look[LOOK_COLORS[style_key]] = "#" + Color.html(color).to_html(false)
 		for image_key in ["skinsuit_png","helmet_png"]:
 			var code := _kit_code(str(kit.get(image_key, "")), image_key)
@@ -316,7 +321,7 @@ static func omnium_snapshot(tournament: Dictionary, shared: Dictionary) -> Dicti
 
 const LOOK := {"country_kit":"countryKit","jersey_design":"jerseyDesign","number":"number"}
 const LOOK_COLORS := {"jersey_color":"jerseyColor","jersey_secondary":"jerseySecondaryColor",
-	"shorts_color":"shortsColor","helmet_color":"helmetColor","hair_color":"hairColor",
+	"shorts_color":"shortsColor","helmet_color":"helmetColor","hair_color":"hairColor","skin_color":"skinColor",
 	"bike_frame_color":"bikeFrameColor","bike_accent_color":"bikeAccentColor","bike_disc_color":"bikeDiscColor"}
 const HAIR := {"low_bun":"lowBun","ponytail":"ponytail","short":"short"}
 const MORPHS := {"ShoulderWidth":["shoulderWidthPermille",1000],"TorsoMass":["torsoMassPermille",1000],

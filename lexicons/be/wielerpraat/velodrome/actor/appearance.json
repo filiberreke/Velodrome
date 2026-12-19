@@ -67,6 +67,12 @@
             "short"
           ]
         },
+        "skinColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "description": "Optional opaque sRGB skin colour with leading # and six hexadecimal digits."
+        },
         "hairColor": {
           "type": "string",
           "minLength": 7,

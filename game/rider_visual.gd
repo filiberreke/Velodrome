@@ -30,6 +30,7 @@ const DECAL_DIR := "res://assets/riders/decals/"
 @export var category: String = "men"
 @export var hair_style: String = ""
 @export var hair_color: String = ""
+@export var skin_color: String = ""
 var female: bool = false
 const KIT_DIR := "res://assets/riders/national_kits/"
 const BIKE_COLOR_SURFACES := {
@@ -107,7 +108,7 @@ func _ready() -> void:
 		for surface in range(body_mesh.mesh.get_surface_count()):
 			_default_materials.append(body_mesh.get_surface_override_material(surface))
 	var config := appearance.duplicate()
-	for key in ["country_kit", "skinsuit_png", "helmet_png", "visor"]:
+	for key in ["country_kit", "skinsuit_png", "helmet_png", "visor", "skin_color"]:
 		config[key] = get_meta(key, config.get(key, get(key)))
 	apply_outfit(config)
 	if female:
@@ -193,6 +194,8 @@ static func national_kit_path(kit: String, piece: String) -> String:
 
 ## Applies the same outfit precedence on spawn and during live appearance changes.
 func apply_outfit(config: Dictionary) -> void:
+	var requested_skin: Variant = config.get("skin_color", "")
+	skin_color = normalized_hex_color(requested_skin) if requested_skin is String else ""
 	var kit := str(config.get("country_kit", "")).strip_edges()
 	var suit := str(config.get("skinsuit_png", "")).strip_edges()
 	if suit.is_empty() or not set_skinsuit_png(suit):
@@ -205,11 +208,51 @@ func apply_outfit(config: Dictionary) -> void:
 		var automatic := national_kit_path(kit if not kit.is_empty() else str(config.get("legacy_helmet_kit", "")), "helmet")
 		set_helmet_png(automatic if not automatic.is_empty() and ResourceLoader.exists(automatic, "Texture2D") else "")
 	set_visor(str(config.get("visor", "")))
+	_apply_skin_color()
 	_apply_bike_colors(config)
 
 static func normalized_bike_color(value: String) -> String:
+	return normalized_hex_color(value)
+
+static func normalized_hex_color(value: String) -> String:
 	var hex := value.strip_edges().trim_prefix("#").to_lower()
 	return "#" + hex if hex.length() == 6 and hex.is_valid_html_color() else ""
+
+## An empty or invalid colour restores the original model skin.
+## Only instance overrides are changed, including exposed skin in short-sleeve kits.
+func set_skin_color(value: String) -> bool:
+	skin_color = normalized_hex_color(value)
+	_apply_skin_color()
+	return value.strip_edges().is_empty() or not skin_color.is_empty()
+
+func _skin_tint() -> Color:
+	if not skin_color.is_empty():
+		return Color.html(skin_color)
+	if body_mesh != null and body_mesh.mesh != null:
+		for surface in body_mesh.mesh.get_surface_count():
+			var source := body_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
+			if source != null and source.resource_name == "skin":
+				return source.albedo_color
+	return Color(0.96, 0.72, 0.56)
+
+func _apply_skin_color() -> void:
+	if body_mesh == null or body_mesh.mesh == null or _default_materials.size() != body_mesh.mesh.get_surface_count():
+		return
+	var tint := _skin_tint()
+	for surface in body_mesh.mesh.get_surface_count():
+		var source := body_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
+		if source == null: continue
+		var active := body_mesh.get_active_material(surface)
+		if active is ShaderMaterial and active.shader == SKINSUIT_COVERAGE:
+			# Created per rider by _apply_skinsuit_texture.
+			active.set_shader_parameter("skin_color", tint)
+		elif source.resource_name == "skin" or (source.resource_name == "skin_kit" and active is StandardMaterial3D and active.albedo_texture == null):
+			if skin_color.is_empty():
+				body_mesh.set_surface_override_material(surface, _default_materials[surface])
+			else:
+				var colored := source.duplicate() as StandardMaterial3D
+				colored.albedo_color = tint
+				body_mesh.set_surface_override_material(surface, colored)
 
 func _apply_bike_colors(config: Dictionary) -> void:
 	if bike_mesh == null or bike_mesh.mesh == null: return
@@ -287,17 +330,13 @@ func _apply_skinsuit_texture(texture: Texture2D) -> void:
 		if src != null and (src.resource_name.ends_with("_kit") or src.resource_name.begins_with("decal_")):
 			body_mesh.set_surface_override_material(surface, _default_materials[surface])
 	if texture == null:
+		_apply_skin_color()
 		return
 	var image := texture.get_image()
 	if image != null and image.is_compressed():
 		image.decompress()
 	var has_coverage := image != null and image.detect_alpha() != Image.ALPHA_NONE
-	var skin := Color(0.96, 0.72, 0.56)
-	for surface in range(body_mesh.mesh.get_surface_count()):
-		var source := body_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
-		if source != null and source.resource_name == "skin":
-			skin = source.albedo_color
-			break
+	var skin := _skin_tint()
 	for surface in range(body_mesh.mesh.get_surface_count()):
 		var src := body_mesh.mesh.surface_get_material(surface) as StandardMaterial3D
 		if src == null or not src.resource_name.to_lower().ends_with("_kit"):

@@ -24,6 +24,7 @@ func run_test() -> void:
 	var player := {"id":"player","name":"Testrenner","profile":0,"is_player":true,"country":"belgium"}
 	var riders := catalog.generate(player,8,"women",rng)
 	check(riders.size() == 8, "Omnium has the chosen startlist")
+	riders[1].jersey.skin_color = "#885335"
 	var manager := Manager.new()
 	manager.store.folder = "user://atproto-native-test/first"
 	manager.store.save_state(manager.state)
@@ -71,6 +72,7 @@ func run_test() -> void:
 	var replica := Manager.new()
 	replica.store.folder = "user://atproto-native-test/replica"
 	var restored := Ride.restore_omnium(snapshot)
+	check(restored.riders[1].jersey.skin_color == "#885335", "Skin colour survives portable Omnium snapshot")
 	check(replica.resume_synced(restored,now+180),"Resume downloaded Omnium state")
 	check(replica.deadline() == manager.deadline(),"Original deadline is preserved")
 	check(replica.state.active.riders[1].name == riders[1].name and is_equal_approx(replica.state.active.riders[1].cp_factor,

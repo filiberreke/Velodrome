@@ -185,6 +185,10 @@ krijgt voorrang op de helm uit country_kit. Ontbreekt het gekozen bestand,
 dan gebruikt het spel de volgende beschikbare optie of het standaardmateriaal.
 Een eigen skinsuit leidt op zichzelf niet tot een nationale helm.
 Vizierkeuze staat los van de outfit.
+skin_color: optionele hexkleur met zes tekens (bv. "#b98160").
+Stel deze per renner in, onafhankelijk van land, categorie en outfit.
+Leeg, ontbrekend of ongeldig gebruikt de oorspronkelijke huidkleur.
+Ook zichtbaar onder transparante delen van het skinsuit.
 
 Zes optionele vormvelden:
   shoulder_width  -> ShoulderWidth
@@ -206,6 +210,11 @@ wijzigingen toe te passen, Annuleren om ze weg te doen, of Standaard
 herstellen om een standaardprofiel klaar te zetten. Bevestig dat met
 Opslaan. Gebruik voor eigen outfits een geldig .png-bestand. Een pad
 kan absoluut zijn of beginnen met res:// of user://.
+
+Huidskleur (skin_color) is ook instelbaar in Mijn renner en de
+Rennersdatabase met een slider van acht huidtinten (licht naar donker)
+of via een eigen hexkleur. De tweede positie is de modelstandaard.
+Onder [avatar] geldt dezelfde hexnotatie.
 
 Onder Fiets kun je het frame, de frameaccenten en de ring op het
 schijfwiel kleuren. Kies een kleur uit de lijst of voer een eigen
