@@ -5,7 +5,7 @@ Houd Velodrome.exe, Velodrome.pck en de overige meegeleverde bestanden samen.
 De Zwift Ride bridge wordt niet meegeleverd.
 
 Bij de eerste start worden ontbrekende configuraties aangemaakt in config/:
-- riders_config.cfg: 24 fictieve demorenners (8 per specialiteit) en 48 omniumrenners.
+- riders_config.cfg: 48 vaste fictieve renners (24 mannen en 24 vrouwen).
 - strava_config.cfg: lege client_id, client_secret en refresh_token.
   redirect_uri blijft http://localhost, zoals in het bestaande voorbeeld.
 Je kunt deze bestanden daarna aanpassen. Behoud de rider-ID's voor records.
@@ -27,7 +27,8 @@ sjablonen in defaults/ en bevat GEEN actieve config/*.cfg-bestanden.
 Daardoor overschrijft uitpakken je eigen configuraties niet. Start daarna
 Start-Velodrome.cmd; het maakt alleen nog ontbrekende bestanden aan.
 Bewerk config/*.cfg, niet defaults/*.cfg.
-Rechtstreeks Velodrome.exe starten slaat het aanmaken van voorbeelden over.
+Rechtstreeks Velodrome.exe starten slaat het aanmaken van voorbeelden over,
+maar gebruikt zonder eigen configuratie dezelfde 48 renners.
 
 Open Configuratie → Mijn renner om je avatar te bewerken. Het profiel wordt
 bewaard in player_appearance.cfg in de gebruikersmap. In defaults/ staat

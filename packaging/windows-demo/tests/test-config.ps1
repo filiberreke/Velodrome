@@ -1,5 +1,8 @@
+param([string]$DefaultsDirectory = "")
 $ErrorActionPreference = 'Stop'
 $source = Split-Path $PSScriptRoot
+$usingBuildDefaults = -not [string]::IsNullOrWhiteSpace($DefaultsDirectory)
+if (-not $usingBuildDefaults) { $DefaultsDirectory = Join-Path $source 'defaults' }
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('velodrome-demo-config-' + [guid]::NewGuid())
 $originalAppData = $env:APPDATA
 New-Item -ItemType Directory -Path $testRoot | Out-Null
@@ -10,7 +13,7 @@ function New-Case($name) {
     $directory = Join-Path $testRoot "$name/demo [with spaces]"
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $source 'Initialize-Config.ps1') -Destination $directory
-    Copy-Item -LiteralPath (Join-Path $source 'defaults') -Destination $directory -Recurse
+    Copy-Item -LiteralPath $DefaultsDirectory -Destination (Join-Path $directory 'defaults') -Recurse
     $env:APPDATA = Join-Path $testRoot "$name/appdata"
     return $directory
 }
@@ -18,6 +21,17 @@ function Run-Initializer($directory) {
     & (Join-Path $directory 'Initialize-Config.ps1')
 }
 try {
+    if ($usingBuildDefaults) {
+        $roster = Get-Content -LiteralPath (Join-Path $DefaultsDirectory 'riders_config.cfg') -Raw
+        $slots = [regex]::Matches($roster, '(?m)^\[rider_(\d+)\]\r?$')
+        Assert ($slots.Count -eq 48) 'Windows catalog must contain exactly 48 riders'
+        for ($i = 1; $i -le 48; $i++) {
+            Assert ($slots[$i - 1].Groups[1].Value -eq ('{0:00}' -f $i)) 'Missing or non-contiguous rider slot'
+        }
+        Assert ($roster -notmatch 'demo_rider_|Demo Renner') 'Demo rider in Windows catalog'
+        Assert ([regex]::Matches($roster, '(?m)^category="men"\r?$').Count -eq 24) 'Missing male riders'
+        Assert ([regex]::Matches($roster, '(?m)^category="women"\r?$').Count -eq 24) 'Missing female riders'
+    }
     $demo = New-Case 'fresh'
     Run-Initializer $demo
     foreach ($name in @('riders_config.cfg', 'strava_config.cfg')) {

@@ -6,7 +6,9 @@ Kopieer riders_config.example.cfg naar riders_config.cfg in deze map.
 Deze gedeelde catalogus dient voor losse wedstrijden en omnium. Het
 voorbeeld bevat de 13 oorspronkelijke renners en de 48 voormalige
 omniumrenners. Zonder persoonlijk bestand gebruikt het spel dit
-voorbeeld. Losse wedstrijden krijgen nog standaardrenners voor lege
+voorbeeld. De Windows-build levert in plaats daarvan alleen de 48 vaste
+renners (24 mannen en 24 vrouwen), ook als ingebouwde configuratie.
+Losse wedstrijden krijgen nog standaardrenners voor lege
 slots. Omnium biedt alleen de renners uit de catalogus aan; meerdere
 renners mogen hetzelfde land hebben, met maximaal één per land per
 startlijst. Willekeurige startlijsten gebruiken standaard 16 deelnemers, of minder
