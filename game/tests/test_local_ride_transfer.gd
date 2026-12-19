@@ -27,6 +27,32 @@ class Startup extends "res://player_startup.gd":
 func _initialize() -> void:
 	run.call_deferred()
 
+func check_dialog_layout(dialog: ConfirmationDialog) -> void:
+	var saved_size := root.size
+	var saved_scale := root.content_scale_size
+	var saved_mode := root.content_scale_mode
+	var locale := TranslationServer.get_locale()
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	for language in ["en", "nl"]:
+		TranslationServer.set_locale(language)
+		for dimensions in [Vector2i(1280, 720), Vector2i(800, 600), Vector2i(640, 360)]:
+			root.size = dimensions
+			dialog.open_for_current_account()
+			# Exercise the long summary that made the original window grow offscreen.
+			dialog.outcome.text = tr("SYNC_LOCAL_RIDES_RESULT") % [8, 0, 0]
+			for frame in range(5): await process_frame
+			assert(dialog.size.x <= dimensions.x and dialog.size.y <= dimensions.y,
+				"Import dialog fits the viewport in %s at %s" % [language, dimensions])
+			assert(dialog.position.y >= 0 and dialog.position.y + dialog.size.y <= dimensions.y,
+				"Import dialog stays inside the viewport after showing results")
+			for button in [dialog.get_cancel_button(), dialog.get_ok_button()]:
+				assert(button.get_global_rect().end.y <= dialog.size.y, "Import action buttons remain visible")
+	root.size = saved_size
+	root.content_scale_size = saved_scale
+	root.content_scale_mode = saved_mode
+	TranslationServer.set_locale(locale)
+	for frame in range(5): await process_frame
+
 func fixture(store: RefCounted, id: String, changes: Dictionary = {}) -> Dictionary:
 	var metadata := {"id":id,"kind":"free_ride","started_unix":1797328800,"duration_s":10,
 		"power_source":"physical","final":true}
@@ -37,6 +63,7 @@ func fixture(store: RefCounted, id: String, changes: Dictionary = {}) -> Diction
 
 func run() -> void:
 	assert(not FileAccess.file_exists(Storage.shared_path(Storage.REGISTRY)), "Use isolated XDG_DATA_HOME")
+	root.gui_embed_subwindows = true
 	var uploads := root.get_node("ActivityUploads")
 	var actual := root.get_node("AccountSync")
 	actual.wanted = false
@@ -74,10 +101,12 @@ func run() -> void:
 		originals[extension] = FileAccess.get_file_as_bytes(source.path("legacy-ride", extension))
 	assert(Transfer.candidates(Storage.LEGACY, FIRST).size() == 2, "Only this player's completed trainer rides qualify")
 	var dialog := preload("res://local_ride_transfer_dialog.gd").new()
+	dialog.theme = preload("res://menu_theme.gd").create()
 	root.add_child(dialog)
 	dialog.open_for_current_account()
 	assert(dialog.visible and FIRST in dialog.explanation.text and not dialog.get_ok_button().disabled,
 		"Transfer preview identifies the destination account and offers the selected local profile")
+	await check_dialog_layout(dialog)
 	dialog.hide()
 	assert(not FileAccess.file_exists(Storage.profile_root("atproto", FIRST).path_join("activities/legacy-ride.json")),
 		"Canceling the preview copies nothing")
@@ -88,7 +117,8 @@ func run() -> void:
 	dialog._transfer()
 	assert(not FileAccess.file_exists(Storage.profile_root("atproto", FIRST).path_join("activities/legacy-ride.json")),
 		"A stale confirmation cannot transfer to the former account")
-	dialog.free()
+	dialog.queue_free()
+	await process_frame
 	actual.local.set_value("account", "did", FIRST)
 	var outcome := client.import_local_rides(Storage.LEGACY, FIRST)
 	assert(outcome.copied == 2 and outcome.failed == 0)
