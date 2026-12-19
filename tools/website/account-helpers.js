@@ -19,10 +19,10 @@ export function safeImageUrl(value) {
   }
 }
 
-export function loopbackClientId(location) {
+export function loopbackClientId(location, scope = 'atproto') {
   if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return null;
   const origin = location.origin.replace('://localhost', '://127.0.0.1');
-  const params = new URLSearchParams({ redirect_uri: `${origin}/auth/callback/`, scope: 'atproto' });
+  const params = new URLSearchParams({ redirect_uri: `${origin}/auth/callback/`, scope });
   return `http://localhost?${params}`;
 }
 

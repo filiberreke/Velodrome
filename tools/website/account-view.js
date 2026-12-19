@@ -1,4 +1,8 @@
 import { normalizeHandle, profilePath, timelinePath, safeImageUrl } from './account-helpers.js';
+import { mountTimeline } from './ride-timeline.js';
+import { mountPrivateProfile } from './private-profile.js';
+import { hasSharingGrant } from './public-ride.js';
+import { hasDetailsGrant } from './public-ride-details.js';
 
 const messages = {
   nl: {
@@ -35,7 +39,7 @@ const messages = {
 
 // The OAuth SDK owns identity verification, PKCE, DPoP, token storage and refresh.
 // Public profile fields never determine whether a visitor is signed in.
-export async function mountAccount({ createClient, document, window, fetchProfile = window.fetch.bind(window) }) {
+export async function mountAccount({ createClient, document, window, rideScope = 'atproto', publicScope, detailsScope, fetchProfile = window.fetch.bind(window) }) {
   const root = document.querySelector('[data-account]');
   if (!root) return;
   const callback = window.location.pathname === '/auth/callback/';
@@ -50,6 +54,24 @@ export async function mountAccount({ createClient, document, window, fetchProfil
   let client;
   let session;
   let generation = 0;
+  const timeline = el('timeline') && mountTimeline(el('timeline'), language, async (active, sharing) => {
+    const scope = sharing === 'details' ? detailsScope : sharing ? publicScope : rideScope;
+    try { await authorize(active.sub, scope ?? rideScope); }
+    catch { if (session === active) error(t.login); }
+  }, Boolean(publicScope), Boolean(detailsScope));
+  const privateProfile = el('private-profile') && mountPrivateProfile(el('private-profile'), language, async (active) => {
+    try {
+      const { scope } = await active.getTokenInfo();
+      if (session !== active) return;
+      const nextScope = hasDetailsGrant(scope) ? detailsScope : hasSharingGrant(scope) ? publicScope : rideScope;
+      await authorize(active.sub, nextScope ?? rideScope, language + ':profile');
+    } catch { if (session === active) error(t.login); }
+  });
+
+  async function authorize(handle, scope, state = language) {
+    try { window.localStorage.setItem('velodrome-lang', language); } catch {}
+    await client.signInRedirect(handle, { scope, state, ui_locales: language });
+  }
 
   function busy(value) {
     root.querySelector('#account-handle').disabled = value || !client;
@@ -59,7 +81,8 @@ export async function mountAccount({ createClient, document, window, fetchProfil
   }
 
   function loggedOut(message = t.ready) {
-    if (el('timeline')) el('timeline').hidden = true;
+    timeline?.clear();
+    privateProfile?.clear();
     session = undefined;
     generation++;
     el('login').hidden = false;
@@ -82,7 +105,6 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     const did = active.sub;
     error();
     el('login').hidden = true;
-    if (el('timeline')) el('timeline').hidden = false;
     el('profile').hidden = false;
     el('name').textContent = did;
     el('did').textContent = did;
@@ -149,8 +171,7 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     busy(true);
     status(t.redirect);
     try {
-      try { window.localStorage.setItem('velodrome-lang', language); } catch {}
-      await client.signInRedirect(handle, { scope: 'atproto', state: language, ui_locales: language });
+      await authorize(handle, timeline ? rideScope : 'atproto');
     } catch {
       busy(false);
       status(t.ready);
@@ -168,25 +189,6 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     finally { busy(false); }
   });
   el('retry').addEventListener('click', showProfile);
-  const filter = el('ride-filter');
-  const sort = el('ride-sort');
-  function updateTimeline() {
-    const list = el('ride-list');
-    const cards = [...list.querySelectorAll('[data-ride]')];
-    cards.sort((a, b) => sort.value === 'oldest'
-      ? a.dataset.started.localeCompare(b.dataset.started)
-      : b.dataset.started.localeCompare(a.dataset.started));
-    for (const card of cards) {
-      card.hidden = filter.value !== 'all' && card.dataset.kind !== filter.value;
-      list.append(card);
-    }
-  }
-  if (filter && sort) {
-    filter.addEventListener('change', updateTimeline);
-    sort.addEventListener('change', updateTimeline);
-    updateTimeline();
-  }
-
 
   try {
     client = await createClient({
@@ -203,14 +205,17 @@ export async function mountAccount({ createClient, document, window, fetchProfil
     // Exactly one initialization per page load; callbacks are verified by the SDK.
     const result = await client.init();
     if (callback) {
-      const destination = timelinePath(result?.state === 'en' || result?.state === 'nl' ? result.state : language);
+      const returnedState = result?.state;
+      const destination = returnedState === 'en:profile' || returnedState === 'nl:profile'
+        ? profilePath(returnedState.slice(0, 2))
+        : timelinePath(returnedState === 'en' || returnedState === 'nl' ? returnedState : language);
       window.location.replace(destination + (result?.session ? '' : '?login=failed'));
       return;
     }
     if (result?.session) {
       session = result.session;
       busy(false);
-      await showProfile();
+      await Promise.all([showProfile(), timeline?.load(session), privateProfile?.load(session)]);
     } else {
       loggedOut();
       if (new URL(window.location.href).searchParams.get('login') === 'failed') error(t.login);

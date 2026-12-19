@@ -1,4 +1,6 @@
-def account_page(lang, timeline=False):
+from timeline_content import ride_timeline
+
+def account_page(lang, timeline=False, community_url=""):
     nl = lang == "nl"
     title = "Je profiel – Vélodrome" if nl else "Your profile – Vélodrome"
     desc = ("Meld je aan met je AT Protocol-account en bekijk je profiel." if nl else
@@ -48,47 +50,42 @@ def account_page(lang, timeline=False):
     if timeline:
         title = 'Je tijdlijn – Vélodrome' if nl else 'Your timeline – Vélodrome'
         heading = 'Je tijdlijn' if nl else 'Your timeline'
-        lede = 'Je ritten op de piste, op één plek. Voorlopig met voorbeeldritten.' if nl else 'Your track rides, all in one place. Currently showing sample rides.'
+        lede = 'Bekijk de ritten uit je Vélodrome-privéruimte.' if nl else 'View the rides from your Vélodrome Personal Space.'
         body = body.replace('<h1>Je profiel</h1>' if nl else '<h1>Your profile</h1>', f'<h1>{heading}</h1>')
         body = body.replace(desc, lede)
+        community = "Bekijk de openbare pelotontijdlijn" if nl else "Browse the public community timeline"
+        body = body.replace(f'<p class="lede">{lede}</p>', f'<p class="lede">{lede}</p><p><a href="{community_url}">{community}</a></p>')
         desc = lede
         body = body.replace('account-page" id=', 'account-page timeline-page" id=')
+        body = body.replace(
+            '<p class="meta account-note">',
+            '<p class="meta account-note">' +
+            ('Voor je tijdlijn vraagt Vélodrome leestoegang tot je eigen privéruimte. ' if nl else
+             'Your timeline requires read access to your own Vélodrome Personal Space. '),
+            1,
+        )
         route = '/nl/profiel/' if nl else '/en/profile/'
         label = 'Je profiel' if nl else 'Your profile'
-        body = body.replace('  <aside class="account-info">', mock_timeline(lang) + '  <aside class="account-info">')
+        body = body.replace('  <aside class="account-info">', ride_timeline(lang) + '  <aside class="account-info">')
+    else:
+        private_profile = f'''  <section class="account-card" data-private-profile hidden aria-labelledby="settings-heading">
+    <link rel="stylesheet" href="/assets/rider-kits.css">
+    <h2 id="settings-heading">{"Je renner en spelinstellingen" if nl else "Your rider and game settings"}</h2>
+    <p data-settings-status role="status"></p>
+    <div class="settings-grid" data-settings-content></div>
+    <div class="actions">
+      <button class="btn" type="button" data-settings-access hidden>{"Geef leestoegang" if nl else "Grant read access"}</button>
+      <button class="btn" type="button" data-settings-refresh>{"Instellingen opnieuw laden" if nl else "Reload settings"}</button>
+    </div>
+    <h2>{"Vermogensrecords" if nl else "Power records"}</h2>
+    <p>{"Beste gemiddelde vermogen aller tijden per duur, zoals gesynchroniseerd vanuit de game." if nl else "All-time best average power by duration, as synced from the game."}</p>
+    <p data-power-status role="status"></p>
+    <div class="power-records" data-power-content></div>
+  </section>
+'''
+        body = body.replace('  <aside class="account-info">', private_profile + '  <aside class="account-info">')
     body = body.replace('<button class="btn" type="button" data-signout>', f'<a class="btn" href="{route}">{label}</a><button class="btn" type="button" data-signout>')
     return title, desc, body
-
-
-def mock_timeline(lang):
-    nl = lang == "nl"
-    rides = [
-        ("2026-12-11T18:30:00+01:00", "11 dec · 18:30", "training", "ERG · Sweet spot", "Gent", "45:00", "24,8", "212", "142"),
-        ("2026-12-10T19:00:00+01:00", "10 dec · 19:00", "race", "Puntenkoers" if nl else "Points race", "Roubaix", "32:18", "25,0", "238", "158"),
-        ("2026-12-09T17:15:00+01:00", "9 dec · 17:15", "training", "Vrije training" if nl else "Free ride", "Gent", "38:42", "22,6", "186", "134"),
-        ("2026-12-07T10:00:00+01:00", "7 dec · 10:00", "race", "Scratch", "Roubaix", "14:36", "10,0", "264", "165"),
-    ]
-    cards = []
-    for started, date, kind, title, venue, duration, distance, power, heart in rides:
-        metrics = [("Afstand" if nl else "Distance", distance if nl else distance.replace(',', '.'), "km"),
-                   ("Duur" if nl else "Duration", duration, ""),
-                   ("Gem. vermogen" if nl else "Avg. power", power, "W"),
-                   ("Gem. hartslag" if nl else "Avg. heart rate", heart, "bpm")]
-        stats = ''.join(f'<div><dt>{label}</dt><dd>{value} <span>{unit}</span></dd></div>' for label, value, unit in metrics)
-        category = ("Wedstrijd" if nl else "Race") if kind == "race" else "Training"
-        cards.append(f'''<article class="ride-card" data-ride data-kind="{kind}" data-started="{started}">
-          <div class="ride-card-top"><span class="ride-kind">{category}</span><span class="mock-chip">{"Voorbeeldrit" if nl else "Sample ride"}</span></div>
-          <p class="meta"><time datetime="{started}">{date}</time> · {venue}</p>
-          <h3>{title}</h3><dl class="ride-metrics">{stats}</dl>
-        </article>''')
-    return f'''<section data-timeline hidden aria-labelledby="rides-title">
-      <div class="timeline-notice"><strong>{"Voorbeeldtijdlijn" if nl else "Sample timeline"}</strong>
-      <p>{"Deze vier ritten zijn fictief en horen niet bij je account. Ritten opslaan en ophalen via AT Protocol is nog niet beschikbaar." if nl else "These four rides are fictional and do not belong to your account. Saving and loading rides through AT Protocol is not available yet."}</p></div>
-      <div class="timeline-toolbar"><h2 id="rides-title">{"Ritten" if nl else "Rides"}</h2>
-        <label>{"Toon" if nl else "Show"} <select data-ride-filter><option value="all">{"Alle ritten" if nl else "All rides"}</option><option value="race">{"Wedstrijden" if nl else "Races"}</option><option value="training">Training</option></select></label>
-        <label>{"Volgorde" if nl else "Order"} <select data-ride-sort><option value="newest">{"Nieuwste eerst" if nl else "Newest first"}</option><option value="oldest">{"Oudste eerst" if nl else "Oldest first"}</option></select></label>
-      </div><div class="ride-list" data-ride-list>{''.join(cards)}</div>
-    </section>'''
 
 
 def account_help_page(lang, L):
@@ -120,7 +117,7 @@ def account_help_page(lang, L):
     <h2>{"Heb je al een account bij een andere provider?" if nl else "Already have an account with another provider?"}</h2>
     <p>{"Dan hoef je geen extra Bluesky-account te maken. Vul op het aanmeldscherm je volledige handle in, bijvoorbeeld je eigen domeinnaam. Vélodrome zoekt je provider op. Zonder openbaar Bluesky-profiel tonen we na aanmelden je account-ID." if nl else "You don’t need an additional Bluesky account. Enter your full handle on the sign-in page, such as your own domain name. Vélodrome finds your provider. If you have no public Bluesky profile, we show your account ID after sign-in."}</p>
     <h2>{"Welke gegevens gebruikt Vélodrome?" if nl else "What information does Vélodrome use?"}</h2>
-    <p>{"Voor deze website-login bevestig je je identiteit. Vélodrome toont je openbare naam, foto en bio als die beschikbaar zijn. Deze aanmelding geeft Vélodrome geen toestemming om berichten of ritten te plaatsen." if nl else "This website login confirms your identity. Vélodrome shows your public name, photo and bio if available. Signing in does not grant Vélodrome permission to publish posts or rides."}</p>
+    <p>{"Voor deze website-login bevestig je je identiteit. Vélodrome toont je openbare naam, foto en bio als die beschikbaar zijn. Voor je tijdlijn geeft je provider de website leestoegang tot je eigen privéruimte. Deze aanmelding geeft Vélodrome geen toestemming om berichten of ritten te plaatsen." if nl else "This website login confirms your identity. Vélodrome shows your public name, photo and bio if available. For your timeline, your provider grants the website read access to your own Vélodrome Personal Space. Signing in does not grant Vélodrome permission to publish posts or rides."}</p>
     <p>{"Vul je wachtwoord alleen bij je provider in. Op het Vélodrome-aanmeldscherm vul je alleen je handle in; je hebt hier geen app-wachtwoord nodig." if nl else "Enter your password only with your provider. On the Vélodrome sign-in screen, enter only your handle; you do not need an app password here."}</p>
     <h2>{"Lukt aanmelden niet?" if nl else "Having trouble signing in?"}</h2>
     <p>{"Controleer of je de volledige handle gebruikt, niet alleen je weergavenaam of e-mailadres. Een eigen domein als handle kan ook. Is de aanmelding geannuleerd, probeer dan opnieuw. Voor problemen met je wachtwoord of registratie kun je terecht bij je accountprovider." if nl else "Check that you entered your full handle, rather than your display name or email address. A custom domain handle also works. If sign-in was cancelled, try again. Contact your account provider for password or registration problems."}</p>

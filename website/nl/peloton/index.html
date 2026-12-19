@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pelotontijdlijn – Vélodrome</title>
+<meta name="description" content="Bekijk ritten die Vélodrome-spelers openbaar hebben gedeeld.">
+<link rel="canonical" href="https://velodrome.wielerpraat.be/nl/peloton/"><link rel="alternate" hreflang="nl" href="https://velodrome.wielerpraat.be/nl/peloton/"><link rel="alternate" hreflang="en" href="https://velodrome.wielerpraat.be/en/community/"><link rel="alternate" hreflang="x-default" href="https://velodrome.wielerpraat.be/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Vélodrome">
+<meta property="og:title" content="Pelotontijdlijn – Vélodrome"><meta property="og:description" content="Bekijk ritten die Vélodrome-spelers openbaar hebben gedeeld.">
+<meta property="og:url" content="https://velodrome.wielerpraat.be/nl/peloton/"><meta property="og:image" content="https://velodrome.wielerpraat.be/assets/img/og.jpg"><meta property="og:locale" content="nl_BE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#122C50">
+<link rel="icon" href="../../assets/img/piste-o.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="module" src="../../assets/community-timeline.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Naar de inhoud</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../../nl/"><img src="../../assets/img/wordmark-sm.png" alt="Vélodrome" width="216" height="42"></a>
+  <nav class="nav" aria-label="Menu"><a href="../../nl/">Home</a><a href="../../nl/wedstrijden/">Wedstrijden</a><a href="../../nl/training/">Training</a><a href="../../nl/handleiding/">Handleiding</a><a href="../../nl/downloads/">Downloads</a><a href="../../nl/ontwikkeling/">Ontwikkeling</a><a href="../../nl/profiel/">Profiel</a></nav>
+  <a class="lang" href="../../en/community/" hreflang="en" lang="en" data-lang="en" aria-label="Read this page in English">English</a>
+</div></header><main class="wrap page timeline-page" id="main" data-community>
+  <header class="pagehead">
+    <h1>Pelotontijdlijn</h1>
+    <p class="lede">Bekijk ritten die Vélodrome-spelers openbaar hebben gedeeld.</p>
+    <a class="btn" href="../../nl/tijdlijn/">Naar je eigen ritten</a>
+  </header>
+  <section aria-labelledby="community-rides">
+    <div class="timeline-toolbar">
+      <h2 id="community-rides">Recente ritten</h2>
+      <button class="btn" type="button" data-community-refresh hidden>Vernieuwen</button>
+    </div>
+    <p data-community-status role="status" aria-live="polite"></p>
+    <div class="ride-list" data-community-rides></div>
+    <p class="actions"><button class="btn" type="button" data-community-more hidden>Toon oudere ritten</button></p>
+  </section>
+  <template data-community-card>
+    <article class="ride-card">
+      <div class="ride-card-top"><span class="ride-kind"></span></div>
+      <div class="ride-heading"><div class="ride-title">
+        <p class="meta"><time></time></p>
+        <h3></h3>
+        <p class="ride-location" hidden></p>
+        <p class="meta community-rider"></p>
+      </div></div>
+      <dl class="ride-metrics"></dl>
+    </article>
+  </template>
+  <noscript><p>Schakel JavaScript in om de openbare ritten te bekijken.</p></noscript>
+</main><footer class="foot"><div class="wrap">
+  <img src="../../assets/img/piste-o.svg" alt="" width="32" height="32">
+  <p>Vélodrome is een open-sourcespel onder GPLv3, gemaakt met Godot.</p>
+  <a href="https://github.com/filiberreke/Velodrome">Broncode op GitHub</a>
+</div></footer>
+<script>document.addEventListener("click",function(e){var a=e.target.closest("[data-lang]");if(a)try{localStorage.setItem("velodrome-lang",a.dataset.lang)}catch(_){}});</script>
+</body>
+</html>

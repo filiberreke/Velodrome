@@ -44,3 +44,5 @@ dist/
 # Locally installed sync SDK and generated Lexicons
 node_modules/
 /sync-service/src/generated/
+
+/website/assets/community-rides.json
