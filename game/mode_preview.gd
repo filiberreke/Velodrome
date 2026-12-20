@@ -129,8 +129,13 @@ static func make(owner_node: Node, mode: String) -> SubViewport:
 			rider(world,Vector3(0,0,1.5),0)
 		"sprint":
 			box(world, Vector3(0.75, 0.025, 2), Vector3(11.5, 0.025, 0.30), Color("fff8e9"))
-			rider(world, Vector3(-1.1, 0, 0.5), 0)
-			rider(world, Vector3(1.1, 0, 0.5), 2)
+			box(world, Vector3(0.75, 0.043, 2), Vector3(11.5, 0.012, 0.035), Color("18202a"))
+			# Forward is -Z: both front tyres are just short of the finish.
+			# The inside rider stays between the black (-4.8) and red (-3.7) lines,
+			# with a 22 cm advantage over the opponent outside the sprint lane.
+			var inside := rider(world, Vector3(-4.25, 0, 3.40), 0)
+			var outside := rider(world, Vector3(-2.90, 0, 3.62), 2)
+			for sprinter in [inside, outside]: sprinter.pedal(0.2, 115.0, 850.0)
 		"scratch":
 			for i in range(6):
 				rider(world, Vector3(-2.4 + (i % 3) * 2.15, 0, -2.0 + (i / 3) * 3.4), i)
@@ -177,7 +182,10 @@ static func make(owner_node: Node, mode: String) -> SubViewport:
 	var camera := Camera3D.new()
 	world.add_child(camera)
 	camera.position = Vector3(9, 4.2, 11)
-	camera.look_at(Vector3(0, 0.8, 0))
+	# Keep the inside sprint lane and the approaching finish centred in the tile.
+	var focus := Vector3(-3.4, 0.8, 2.4) if mode == "sprint" else Vector3(0, 0.8, 0)
+	camera.position += focus - Vector3(0, 0.8, 0)
+	camera.look_at(focus)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.5
 	camera.current = true
