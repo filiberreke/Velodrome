@@ -37,7 +37,8 @@ test('real sidecar starts locally, enforces IPC token and ignores stale pause up
   })
   child.stdin.write(token + '\n')
   let port = ''
-  for (let attempt = 0; attempt < 100 && child.exitCode === null; attempt++) {
+  // Match Godot's ten-second startup budget, including cold imports on slow disks.
+  for (let attempt = 0; attempt < 300 && child.exitCode === null; attempt++) {
     port = await readFile(rendezvous, 'utf8').catch(() => '')
     if (port) break
     await setTimeout(30)
@@ -72,10 +73,11 @@ test('real sidecar starts locally, enforces IPC token and ignores stale pause up
   assert.deepEqual((await status()).rideConsent, {mode:'all'})
   assert.equal((await change('/ride-consent', {did, mode:'new'})).status, 200)
   const saved = (await status()).rideConsent
-  assert.equal(saved.mode, 'new')
-  assert.match(saved.token, /^[0-9a-f-]{36}$/)
+  assert.deepEqual(saved, {mode:'all'})
   assert.equal((await change('/ride-consent', {did, mode:'manual'})).status, 200)
-  assert.deepEqual((await status()).rideConsent, {mode:'manual'})
+  assert.deepEqual((await status()).rideConsent, {mode:'all'})
+  await change('/auto', {did, enabled:false})
+  assert.equal((await status()).account.auto, 1, 'Legacy controls cannot disable online player sync')
   const event = {$type:'be.wielerpraat.media.playback.event',id:'11111111-1111-4111-8111-111111111111',
     changedAtMs:1000,change:{$type:'be.wielerpraat.media.playback.event#volume',permille:700}}
   assert.equal((await change('/media-event',{did,event})).status,409)

@@ -92,6 +92,8 @@ function fixture({ result, profile = { did, handle: 'rider.bsky.social', display
   const html = readFileSync(new URL(timeline ? '../../website/en/timeline/index.html' : '../../website/en/profile/index.html', import.meta.url), 'utf8');
   const dom = new JSDOM(html, { url: 'https://velodrome.wielerpraat.be/en/profile/' });
   const document = dom.window.document;
+  const events = new Map();
+  const timers = new Map();
   const window = {
     location: {
       href: 'https://velodrome.wielerpraat.be/en/profile/',
@@ -99,6 +101,9 @@ function fixture({ result, profile = { did, handle: 'rider.bsky.social', display
       replace(value) { calls.redirect = value; },
     },
     localStorage: dom.window.localStorage,
+    addEventListener(name, callback) { events.set(name, callback); },
+    setInterval(callback, delay) { timers.set(1, {callback, delay}); return 1; },
+    clearInterval(id) { timers.delete(id); },
   };
   window.localStorage.setItem('velodrome-lang', 'en');
   const calls = { init: 0, signin: [], revoke: [] };
@@ -120,7 +125,7 @@ function fixture({ result, profile = { did, handle: 'rider.bsky.social', display
     document.querySelector('#account-handle').value = handle;
     el('login-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
   };
-  return { calls, document, el, start, submit, window };
+  return { calls, document, el, start, submit, window, events, timers };
 }
 
 test('signed-out visitor signs in through provider redirect and can retry cancellation', async () => {
@@ -136,7 +141,7 @@ test('signed-out visitor signs in through provider redirect and can retry cancel
   app.submit(' @RIDER.bsky.social ');
   await tick();
   assert.equal(app.calls.signin[0].handle, 'rider.bsky.social');
-  assert.deepEqual(app.calls.signin[0].options, { scope: 'atproto', state: 'en', ui_locales: 'en' });
+  assert.deepEqual(app.calls.signin[0].options, { scope: privateScope, state: 'en:profile', ui_locales: 'en' });
   assert.equal(app.el('signin').disabled, false);
   assert.match(app.el('error').textContent, /cancelled/);
 });
@@ -161,6 +166,41 @@ test('restored identity shows safe text and signs out through the SDK', async ()
   assert.equal(app.el('did').textContent, '');
   assert.equal(app.el('bluesky').hasAttribute('href'), false);
   assert.equal(app.el('signin').disabled, false);
+});
+
+test('private data refreshes automatically after reconnecting and stops on sign-out', async () => {
+  let name = 'Before reconnect';
+  const ns = 'be.wielerpraat.velodrome.temp';
+  const collection = ns + '.sync.operation';
+  const active = {sub:did, async getTokenInfo() { return {scope:privateScope}; },
+    async fetchHandler(target) {
+      const url = new URL(target, 'https://pds.example');
+      const space = url.searchParams.get('space');
+      if (!space.includes('.temp.')) return Response.json({error:'SpaceNotFound'},{status:404});
+      if (url.pathname.endsWith('.getSpace')) return Response.json({space,policy:{$type:'com.atproto.personalspace.policy'}});
+      const id = '00000000-0000-4000-8000-000000000001';
+      const value = {id,$type:collection,parents:[],change:{$type:collection+'#configuration',
+        value:{$type:collection+'#riderProfile',displayName:name}}};
+      return Response.json({records:[{collection,rkey:id,value}]});
+    }};
+  const app = fixture({result:{session:active}});
+  await app.start();
+  assert.match(app.el('settings-content').textContent,/Before reconnect/);
+  assert.equal(app.timers.get(1).delay,10000);
+  name = 'After reconnect';
+  app.events.get('online')();
+  await tick(); await tick();
+  assert.match(app.el('settings-content').textContent,/After reconnect/);
+  name = 'From another laptop';
+  app.timers.get(1).callback();
+  await tick(); await tick();
+  assert.match(app.el('settings-content').textContent,/From another laptop/);
+  app.el('signout').click();
+  await tick();
+  assert.equal(app.timers.size,0);
+  app.events.get('focus')();
+  await tick();
+  assert.equal(app.el('settings-content').childElementCount,0);
 });
 
 test('missing Bluesky profile preserves the authenticated AT Protocol identity', async () => {

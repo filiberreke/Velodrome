@@ -149,7 +149,7 @@ func run_test() -> void:
 		await process_frame
 		await create_timer(0.3).timeout
 		var state: Dictionary = await client._request("/status")
-		check(state.get("paused", false), "Sidecar pauses outside menus")
+		check(not state.get("paused", true), "Selected online player keeps syncing during gameplay")
 		client.wanted = false
 	client.set_gameplay(true)
 	await create_timer(0.1).timeout

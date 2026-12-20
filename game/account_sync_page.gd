@@ -5,8 +5,6 @@ var handle: LineEdit
 var sign_in: Button
 var sign_out: Button
 var reauthorize: Button
-var manual: Button
-var language: Button
 var presented_field := ""
 var resolve_conflict: Button
 var conflict_dialog: ConfirmationDialog
@@ -43,12 +41,6 @@ func _ready() -> void:
 	sign_in = _button(sign_in_row, "SYNC_SIGN_IN", _sign_in)
 	sign_out = _button(sign_in_row, "SYNC_SIGN_OUT", func(): sync_client.action("/signout"))
 	reauthorize = _button(sign_in_row, "SYNC_REAUTHORIZE", func(): sync_client.reauthorize())
-	var sync_row := HBoxContainer.new()
-	sync_row.add_theme_constant_override("separation", 14)
-	add_child(sync_row)
-	manual = _button(sync_row, "SYNC_NOW", func(): sync_client.action("/sync"))
-	language = _button(sync_row, "SYNC_SEND_LANGUAGE",
-		func(): sync_client.queue_change({"locale": TranslationServer.get_locale(), "share": true}))
 	local_rides_dialog = preload("res://local_ride_transfer_dialog.gd").new()
 	add_child(local_rides_dialog)
 	local_rides = _button(self, "SYNC_LOCAL_RIDES", local_rides_dialog.open_for_current_account)
@@ -57,7 +49,6 @@ func _ready() -> void:
 	conflict_dialog.title = "SYNC_CONFLICT_TITLE"
 	conflict_dialog.cancel_button_text = "SYNC_CONFLICT_LATER"
 	conflict_dialog.get_ok_button().hide()
-	conflict_dialog.add_button("SYNC_CONFLICT_LOCAL", true, "local")
 	conflict_dialog.add_button("SYNC_CONFLICT_SHARE", true, "share")
 	conflict_dialog.add_button("SYNC_CONFLICT_SPACE", true, "space")
 	conflict_dialog.custom_action.connect(_choose_conflict)
@@ -125,13 +116,10 @@ func refresh() -> void:
 	elif handle.editable and focused == sign_out:
 		handle.grab_focus()
 	local_rides.visible = not sync_client.did().is_empty()
-	manual.disabled = not transport or not connected or state.get("syncing", false)
-	language.disabled = not transport or not connected
 	var conflict: Variant = _current_conflict()
 	var can_resolve: bool = transport and connected and not state.get("syncing", false) and conflict is Dictionary
 	resolve_conflict.visible = transport and connected and conflict is Dictionary
 	resolve_conflict.disabled = not can_resolve
-	language.disabled = language.disabled or conflict is Dictionary
 	if not transport or not connected or not conflict is Dictionary:
 		conflict_dialog.hide()
 		if not conflict is Dictionary: shown_conflict = ""
@@ -144,8 +132,6 @@ func refresh() -> void:
 		space_label.text = "SYNC_CACHED_PROFILE"
 	elif not sync_client.platform_available:
 		space_label.text = "SYNC_SERVICE_MISSING"
-	elif sync_client.gameplay:
-		space_label.text = "SYNC_PAUSED"
 	elif not sync_client.reauth_message().is_empty():
 		space_label.text = sync_client.reauth_message()
 	elif browser_pending:

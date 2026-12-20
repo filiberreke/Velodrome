@@ -30,6 +30,9 @@ var wanted := false
 var platform_available := false
 var activity_error := ""
 var auto_scan_needed := true
+var automatic_retry_at := 0
+var omnium_retry_at := 0
+var omnium_scan_needed := true
 var auto_candidates: Array[String] = []
 var seen_imports := {}
 var ride_consent_changing := ""
@@ -38,7 +41,7 @@ var ride_consent_revision := 0
 func _ready() -> void:
 	uploads = get_node("/root/ActivityUploads")
 	local.load(config_path)
-	uploads.changed.connect(func(_id: String): auto_scan_needed = true)
+	uploads.changed.connect(func(_id: String): notify_local_change())
 	_set_initial_ride_account(did())
 	platform_available = FileAccess.file_exists(_entry()) and FileAccess.file_exists(_node())
 	wanted = platform_available and not did().is_empty()
@@ -79,6 +82,9 @@ func _select_activity_account() -> void:
 		uploads.store.synced_folder = scoped
 		seen_imports.clear()
 		auto_scan_needed = true
+		omnium_scan_needed = true
+		automatic_retry_at = 0
+		omnium_retry_at = 0
 		auto_candidates.clear()
 		uploads.store.indexed_folder = ""
 		uploads.store.set_power_account(id, str(local.get_value("ride_sync", "initial_account", "")))
@@ -89,7 +95,9 @@ func enter_profile_selection() -> void:
 	active_profile_did = ""
 	choosing_profile = true
 	wanted = false
-	set_gameplay(true)
+	gameplay = true
+	if port != 0: _send_pause(true)
+	changed.emit()
 
 func enter_player_profile() -> void:
 	choosing_profile = false
@@ -100,6 +108,16 @@ func enter_player_profile() -> void:
 		_clear_child()
 		status.clear()
 	_select_activity_account()
+	if wanted:
+		gameplay = false
+		wait_until = 0
+		if port != 0: _send_pause(false)
+
+func notify_local_change() -> void:
+	if did().is_empty() or choosing_profile: return
+	auto_scan_needed = true
+	omnium_scan_needed = true
+	wait_until = 0
 
 func initialize_online_profile(account: String) -> bool:
 	var marker := "user://atproto-profile.initialized"
@@ -140,7 +158,7 @@ func set_gameplay(active: bool) -> void:
 	gameplay = active
 	wait_until = 0
 	if port != 0:
-		_send_pause(active)
+		_send_pause(choosing_profile or Storage.selection == "local")
 	changed.emit()
 
 func _send_pause(active: bool) -> void:
@@ -162,7 +180,7 @@ func _process(_delta: float) -> void:
 		wait_until = now + 5000
 		status.error = "ServiceUnavailable"
 		changed.emit()
-	if child.is_empty() and (choosing_profile or not gameplay) and now >= wait_until:
+	if child.is_empty() and now >= wait_until:
 		_start()
 	if child.is_empty(): return
 	if port == 0:
@@ -170,13 +188,13 @@ func _process(_delta: float) -> void:
 			var value := FileAccess.get_file_as_string(ready_file).strip_edges()
 			if value.is_valid_int() and int(value) > 0 and int(value) <= 65535:
 				port = int(value)
-				_send_pause(gameplay)
+				_send_pause(choosing_profile or Storage.selection == "local")
 		if port == 0 and now >= timeout_at:
 			_clear_child()
 			wait_until = now + 5000
 			status.error = "ServiceUnavailable"
 			changed.emit()
-	if port != 0 and (choosing_profile or not gameplay) and not polling and now >= wait_until:
+	if port != 0 and not polling and now >= wait_until:
 		_poll()
 
 func _start() -> void:
@@ -493,7 +511,7 @@ func _queue_next_requested_ride() -> void:
 		var id := str(entry.id)
 		var key := Ride.ride_id(id)
 		if submitted.has(id) or pending.any(func(row): return row.get("rideId") == key): continue
-		if ride_share_state(id) in ["SYNC_MEASURED_SHARED", "SYNC_MEASURED_FAILED"]: continue
+		if ride_share_state(id) == "SYNC_MEASURED_SHARED": continue
 		# The transfer dialog is explicit consent for these existing rides only.
 		queue_ride(id)
 		break
@@ -526,6 +544,10 @@ func _remember_ride_failure(key: String, failed: bool) -> void:
 func _queue_next_automatic_ride() -> void:
 	var account: Variant = status.get("account")
 	if not account is Dictionary or not account.get("auto", false) or ride_consent().mode not in ["new", "all"]: return
+	var now := Time.get_ticks_msec()
+	if now >= automatic_retry_at:
+		auto_scan_needed = true
+		automatic_retry_at = now + 5000
 	if auto_scan_needed:
 		auto_scan_needed = false
 		auto_candidates.clear()
@@ -534,7 +556,7 @@ func _queue_next_automatic_ride() -> void:
 				auto_candidates.append(str(entry.id))
 	while not auto_candidates.is_empty():
 		var id: String = auto_candidates.pop_back()
-		if not ride_share_state(id).is_empty(): continue
+		if ride_share_state(id) in ["SYNC_MEASURED_SHARED", "SYNC_MEASURED_QUEUED"]: continue
 		queue_ride(id, true)
 		break
 
@@ -661,11 +683,14 @@ func synced_omniums() -> Array[Dictionary]:
 	return results
 
 func _sync_followed_omniums() -> void:
-	if did().is_empty(): return
+	if did().is_empty() or not omnium_scan_needed or Time.get_ticks_msec() < omnium_retry_at: return
+	omnium_scan_needed = false
 	var followed: Dictionary = local.get_value("omniums",did(),{})
 	for tournament in _omnium_candidates():
-		if tournament.get("attempt",{}).is_empty():
-			_queue_omnium(tournament,followed)
+		# Only completed events are serialized; an active attempt stays on its laptop.
+		if not _queue_omnium(tournament,followed):
+			omnium_scan_needed = true
+			omnium_retry_at = Time.get_ticks_msec() + 5000
 
 func _remove_pending(request: String, account: String) -> void:
 	var pending: Array = local.get_value("outbox", account, [])
@@ -759,11 +784,12 @@ func _poll() -> void:
 				_set_initial_ride_account(current)
 				local.save(config_path)
 				if not choosing_profile: _select_activity_account()
-		if not choosing_profile and not gameplay and not current.is_empty():
+		if not choosing_profile and not current.is_empty():
 			_set_initial_ride_account(current)
 			if ride_consent_changing.is_empty(): _remember_completion_policy(current, ride_consent())
 			var pending: Array = local.get_value("outbox", current, [])
-			_sync_configuration(current,pending)
+			# Apply downloaded settings and large ride files only outside gameplay.
+			if not gameplay: _sync_configuration(current,pending)
 			_sync_followed_omniums()
 			_queue_next_requested_ride()
 			_queue_next_automatic_ride()
@@ -784,6 +810,10 @@ func _poll() -> void:
 					activity_error = str(result.error)
 					# Keep the rejected payload for diagnosis without blocking the rest of the outbox.
 					if payload.has("rideId"): _remember_ride_failure(str(payload.rideId), true)
+					if payload.get("omnium", false):
+						local.erase_section_key("omniums", current)
+						omnium_scan_needed = true
+						omnium_retry_at = Time.get_ticks_msec() + 5000
 					if payload.has("configuration"):
 						var blocked: Dictionary = local.get_value("configuration_rejected",current,{})
 						blocked[Configuration.field_for(payload.configuration)] = payload.configuration
@@ -793,7 +823,7 @@ func _poll() -> void:
 					local.set_value("rejected",current,rejected)
 					_remove_pending(payload.id, current)
 					local.save(config_path)
-			else:
+			elif not gameplay:
 				_apply_language(str(status.get("language", "")))
 			var activity := str(status.get("activity", ""))
 			if current == did() and not gameplay:

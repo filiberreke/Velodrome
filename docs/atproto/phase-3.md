@@ -4,7 +4,13 @@
 
 Aanmelden met een atproto-account schakelt synchronisatie van de renner, uitrusting, vermogensrecords, spelinstellingen, rennercatalogus, eigen ritten en omniumvoortgang automatisch in. Er zijn geen aparte inschakelknoppen of keuzes voor automatische ritten meer. Bestaande installaties nemen deze instelling bij de eerste start van de bijgewerkte synchronisatieservice over. Lokale spelers blijven lokaal; lokale ritten overzetten naar een online speler blijft een expliciete actie.
 
-Op een nieuwe laptop wordt eerst de private Space opgehaald. Bestaande cloudinstellingen krijgen bij de eerste configuratiesynchronisatie voorrang op lokale standaardwaarden. Als er nog geen cloudinstellingen zijn, worden de lokale waarden opgeslagen. Een mislukte eerste pull mag geen lokale standaardwaarden publiceren. Latere wijzigingen worden gesynchroniseerd met behoud van de bestaande conflictafhandeling. Ritbestanden en omniumvoortgang worden automatisch klaargezet; omniumvoortgang hoeft niet vooraf handmatig gevolgd te worden. Synchronisatie blijft tijdens wedstrijden en trainingen gepauzeerd en hervat in de menu's.
+Op een nieuwe laptop wordt eerst de private Space opgehaald. Bestaande cloudinstellingen krijgen bij de eerste configuratiesynchronisatie voorrang op lokale standaardwaarden. Als er nog geen cloudinstellingen zijn, worden de lokale waarden opgeslagen. Een mislukte eerste pull mag geen lokale standaardwaarden publiceren. Latere wijzigingen worden gesynchroniseerd met behoud van de bestaande conflictafhandeling.
+
+Synchronisatie start zodra de atproto-speler geopend is en blijft op de achtergrond actief tijdens wedstrijden en trainingen. Er zijn geen handmatige synchronisatieknoppen meer. Het toepassen van gedownloade spelinstellingen en het importeren van grote ritbestanden wacht tot de speler weer in het menu is. Een omnium bewaart en verstuurt zijn laatst opgeslagen stand, ook wanneer het volgende onderdeel nog bezig is; het onvoltooide onderdeel zelf wordt niet naar een andere laptop verplaatst.
+
+De wachtrij en de omniumopslag blijven op schijf bewaard. Na netwerkverlies of een herstart wordt de wachtrij automatisch hervat. Ook een omnium dat nog nooit in de wachtrij belandde, wordt bij de volgende sessie uit de eigen spelersopslag teruggevonden. De service probeert iedere vijf seconden opnieuw en haalt daarbij ook wijzigingen van andere laptops op. Een lokale speler wordt nooit automatisch geïmporteerd in een atproto-account.
+
+De website vraagt bij het aanmelden meteen leestoegang tot de eigen privéruimte en toont op de profielpagina ook omniumstatus, afgeronde onderdelen, plaats en punten. Deze gegevens worden automatisch vernieuwd zolang de profielpagina zichtbaar is en opnieuw opgehaald bij terugkerende verbinding of focus. De website publiceert daarmee geen privégegevens op de openbare tijdlijn.
 
 De onderstaande fase-3-beschrijving documenteert de oorspronkelijke proefversie.
 

@@ -3,7 +3,7 @@ import { fetchPrivateSettings, groups } from './private-profile-data.js';
 const labels = {
   nl: {
     loading:'Privéinstellingen ophalen…', permission:'Geef de website leestoegang tot je privéinstellingen.',
-    missing:'Synchroniseer eerst je renner en spelinstellingen in de game via Account & sync.',
+    missing:'Je gegevens verschijnen automatisch zodra de game ze heeft gesynchroniseerd.',
     failure:'Privégegevens konden niet worden geladen. Probeer opnieuw.',
     conflict:'Er staan verschillende versies in je privéruimte. Kies de gewenste versie in de game.',
     powerEmpty:'Er staan nog geen vermogensrecords in je privéruimte.',
@@ -17,10 +17,13 @@ const labels = {
     opponent:'Tegenstander', ai:'AI-renner', replay:'Replay', aiStrength:'AI-sterkte', replayStrength:'Replaysterkte',
     sides:['Individueel', 'Ploeg van drie', 'Ploeg van vier'],
     duration:'Duur', best:'Beste gemiddelde vermogen', recorded:'Datum',
+    omniumEmpty:'Er zijn nog geen gesynchroniseerde omniumwedstrijden.',
+    omniumTitle:'Omnium', active:'Bezig', completed:'Voltooid', stopped:'Gestopt', expired:'Verlopen',
+    events:'onderdelen afgerond', place:'Plaats', points:'punten', lastSaved:'Laatst opgeslagen',
   },
   en: {
     loading:'Loading private settings…', permission:'Grant the website read access to your private settings.',
-    missing:'First sync your rider and game settings under Account & sync in the game.',
+    missing:'Your data will appear automatically once the game has synced it.',
     failure:'Private data could not be loaded. Try again.',
     conflict:'Your Personal Space contains conflicting versions. Choose the version you want in the game.',
     powerEmpty:'There are no power records in your Personal Space yet.',
@@ -34,6 +37,9 @@ const labels = {
     opponent:'Opponent', ai:'AI rider', replay:'Replay', aiStrength:'AI strength', replayStrength:'Replay strength',
     sides:['Individual', 'Three-rider team', 'Four-rider team'],
     duration:'Duration', best:'Best average power', recorded:'Date',
+    omniumEmpty:'There are no synced omnium tournaments yet.',
+    omniumTitle:'Omnium', active:'In progress', completed:'Completed', stopped:'Stopped', expired:'Expired',
+    events:'events completed', place:'Place', points:'points', lastSaved:'Last saved',
   },
 };
 
@@ -53,6 +59,8 @@ export function mountPrivateProfile(root, language, authorize) {
   const powerStatus = get('power-status');
   const config = get('settings-content');
   const power = get('power-content');
+  const omniumStatus = get('omnium-status');
+  const omniums = get('omnium-content');
   const access = get('settings-access');
   const reload = get('settings-refresh');
   let session;
@@ -142,19 +150,26 @@ export function mountPrivateProfile(root, language, authorize) {
     }
   }
 
-  async function load(active) {
-    clear();
+  async function load(active, quiet = false) {
+    if (!quiet || session !== active) clear();
+    else controller?.abort();
     session = active;
     const source = controller = new AbortController();
     root.hidden = false;
     reload.disabled = true;
-    configStatus.textContent = t.loading;
+    if (!quiet) configStatus.textContent = t.loading;
     try {
       const data = await fetchPrivateSettings(active, AbortSignal.any([source.signal, AbortSignal.timeout(20000)]));
       if (source.signal.aborted) return;
+      config.replaceChildren();
+      power.replaceChildren();
+      omniums.replaceChildren();
+      powerStatus.textContent = '';
+      access.hidden = true;
       configStatus.textContent = data.size ? '' : t.missing;
       showSettings(data);
       showPower(data.get('riderPowerRecords') ?? []);
+      showOmniums(data);
     } catch (error) {
       if (source.signal.aborted) return;
       access.hidden = error.message !== 'ride_permission';
@@ -171,10 +186,33 @@ export function mountPrivateProfile(root, language, authorize) {
     powerStatus.textContent = '';
     config.replaceChildren();
     power.replaceChildren();
+    omniumStatus.textContent = '';
+    omniums.replaceChildren();
   }
 
   reload.addEventListener('click', () => { if (session) void load(session); });
   access.addEventListener('click', () => { if (session) void authorize(session); });
+  function showOmniums(data) {
+    const groups = [...data].filter(([key]) => key.startsWith('omnium:'));
+    omniumStatus.textContent = groups.length ? '' : t.omniumEmpty;
+    for (const [, heads] of groups) {
+      // Concurrent checkpoints stay visible rather than silently discarding progress.
+      for (const value of heads) {
+        const section = elt('section');
+        section.append(elt('h3', `${t.omniumTitle} · ${t[value.status]}`));
+        section.append(elt('p', `${value.stages.length}/4 ${t.events}`));
+        const player = value.riders.find(rider => rider?.isPlayer === true);
+        const standing = value.overall.find(row => row?.riderId === player?.id);
+        if (standing && Number.isSafeInteger(standing.rank) && Number.isSafeInteger(standing.points)) {
+          section.append(elt('p', `${t.place} ${standing.rank}/${value.riders.length} · ${standing.points} ${t.points}`));
+        }
+        const saved = date(value.lastSeenAt);
+        if (saved) section.append(elt('p', `${t.lastSaved}: ${saved}`));
+        if (heads.length > 1) section.append(elt('p', t.conflict));
+        omniums.append(section);
+      }
+    }
+  }
   function showPower(heads) {
     if (!heads.length) {
       powerStatus.textContent = t.powerEmpty;
