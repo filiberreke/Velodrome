@@ -48,7 +48,8 @@ const MODES := [
 	{"key": "keirin", "title": "MENU_KEIRIN", "hint": "RACE_MENU_FOLLOW_THE_PACE_UNLEASH_YOUR_SPRINT", "detail": "RACE_MENU_SIX_RIDERS_RANDOMLY_DRAWN_STARTING_POSITIONS_THREE_LAPS_BEHIND_TH", "race_id": 3},
 	{"key": "time_trial", "title": "RACE_MENU_TIME_TRIAL", "hint": "RACE_MENU_YOU_AGAINST_THE_CLOCK", "detail": "RACE_MENU_500_M_OR_1_KM_WITH_A_STANDING_OR_FLYING_START_AND_COMPARISONS_EVE", "race_id": 7},
 	{"key": "tempo", "title": "RACE_MENU_TEMPO_RACE", "hint": "RACE_MENU_KEEP_THE_PACE_HIGH", "detail": "RACE_MENU_40_LAPS_FROM_LAP_5_THE_FIRST_RIDER_ACROSS_THE_LINE_EARNS_ONE_POIN", "race_id": 8},
-	{"key": "flying_lap", "title": "FLYING_LAP_TITLE", "hint": "FLYING_LAP_HINT", "detail": "FLYING_LAP_DETAIL", "race_id": 9}
+	{"key": "flying_lap", "title": "FLYING_LAP_TITLE", "hint": "FLYING_LAP_HINT", "detail": "FLYING_LAP_DETAIL", "race_id": 9},
+	{"key": "sprint", "title": "SPRINT_TITLE", "hint": "SPRINT_HINT", "detail": "SPRINT_DETAIL", "race_id": 11}
 ]
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
@@ -59,9 +60,10 @@ const AVATAR_PAGE := 22
 const RIDER_DATABASE_PAGE := 23
 const RIDER_EDITOR_PAGE := 24
 const RIDER_IMPORT_PAGE := 25
+const SPRINT_INDEX := 10
 const FLYING_LAP_INDEX := 9
-const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX]
-const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX]
+const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX]
+const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX]
 var gallery_grid: GridContainer
 var page := 1
 var venue_id := "velodrome"
@@ -1371,8 +1373,8 @@ func _build_settings(layout: VBoxContainer) -> void:
 	start_button.add_theme_stylebox_override("hover", panel_style(MenuStyle.BLUE.lightened(.10)))
 	MenuStyle.primary(start_button)
 	start_button.pressed.connect(func() -> void:
-		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8, FLYING_LAP_INDEX] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
-			if selected in [0, 3, 5, 6, 8]: show_startlist()
+		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
+			if selected in [0, 3, 5, 6, 8, SPRINT_INDEX]: show_startlist()
 			else: start_requested.emit())
 	navigation.add_child(start_button)
 	select_venue(String(difficulty_preferences.get_value("race", "venue_id", "velodrome")))
@@ -1425,15 +1427,15 @@ func select_mode(index: int) -> void:
 	selected_title.text = MODES[selected]["title"]
 	selected_description.text = MODES[selected]["detail"]
 	selected_art.texture = previews[selected].get_texture()
-	race_settings.visible = selected in [0, 3, 5, 6, 8]
+	race_settings.visible = selected in [0, 3, 5, 6, 8, SPRINT_INDEX]
 	time_trial_settings.visible = selected == 7
 	flying_lap_settings.visible = selected == FLYING_LAP_INDEX
 	if flying_lap_settings.visible: _refresh_flying_lap_record()
-	count_input.visible = selected not in [5,6]
-	count_input.get_meta("caption").visible = selected not in [5,6]
+	count_input.visible = selected not in [5,6,SPRINT_INDEX]
+	count_input.get_meta("caption").visible = selected not in [5,6,SPRINT_INDEX]
 	elimination_count_picker.visible = selected == 5
-	laps_input.visible = selected not in [5,6]
-	laps_input.get_meta("caption").visible = selected not in [5,6]
+	laps_input.visible = selected not in [5,6,SPRINT_INDEX]
+	laps_input.get_meta("caption").visible = selected not in [5,6,SPRINT_INDEX]
 	keirin_derny.visible = selected == 6
 	keirin_derny.get_meta("caption").visible = selected == 6
 	if selected == 6:
@@ -1457,7 +1459,7 @@ func select_mode(index: int) -> void:
 	demo_settings.visible = selected in PLAYABLE and not bridge_seen and not bridge_unavailable
 	status_label.text = "MENU_READY_TO_START_CONFIGURE_YOUR_RACE" if selected in PLAYABLE else "MENU_PLAYABLE_SOON_THIS_RACE_MODE_IS_STILL_IN_DEVELOPMENT"
 	start_button.disabled = selected not in PLAYABLE
-	start_button.text = "RACE_OPEN_START_LIST" if selected in [0, 3, 5, 6, 8] else "RACE_MENU_START_RACE" if selected in PLAYABLE else "MENU_COMING_SOON_3"
+	start_button.text = "RACE_OPEN_START_LIST" if selected in [0, 3, 5, 6, 8, SPRINT_INDEX] else "RACE_MENU_START_RACE" if selected in PLAYABLE else "MENU_COMING_SOON_3"
 	if selected in [1, 2]:
 		(pursuit_options if selected == 1 else team_options).refresh_rides()
 	update_bridge_status(bridge_seen, bridge_live, bridge_unavailable)
@@ -1593,8 +1595,8 @@ func best_flying_lap(id: String, leadout: bool, source: String) -> float:
 	return best
 
 func show_startlist() -> void:
-	if selected not in [0, 3, 5, 6, 8] or bridge_unavailable: return
-	field_settings[selected] = [elimination_count_picker.get_selected_id() if selected == 5 else int(count_input.value), int(laps_input.value)]
+	if selected not in [0, 3, 5, 6, 8, SPRINT_INDEX] or bridge_unavailable: return
+	if selected != SPRINT_INDEX: field_settings[selected] = [elimination_count_picker.get_selected_id() if selected == 5 else int(count_input.value), int(laps_input.value)]
 	page = 5
 	choice_page.hide()
 	settings_page.hide()

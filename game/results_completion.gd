@@ -1,6 +1,6 @@
 extends RefCounted
 ## Continue the same race physics in short CPU batches while results are visible.
-const MODES := [0, 1, 2, 3, 8] # Scratch, points, elimination, keirin, tempo.
+const MODES := [0, 1, 2, 3, 8, 11] # Scratch, points, elimination, keirin, tempo, sprint.
 const STEP := 1.0 / 60.0
 const FRAME_BUDGET_US := 10000
 const ELIMINATION_FRAME_BUDGET_US := 40000

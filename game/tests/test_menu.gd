@@ -24,7 +24,7 @@ func run_test() -> void:
 	menu.show_choices()
 	await process_frame
 	await process_frame
-	check(menu.cards.size() == 10 and menu.previews.size() == 10, "Nine disciplines plus Records tile")
+	check(menu.cards.size() == 11 and menu.previews.size() == 11, "Eleven discipline tiles")
 	var expected := ["Scratch", "Achtervolging", "Ploegenachtervolging", "Puntenkoers", "Ploegkoers", "Afvalling", "Keirin"]
 	for i in range(7):
 		check(TranslationServer.translate(menu.MODES[i]["title"]) == expected[i], "Requested card order")

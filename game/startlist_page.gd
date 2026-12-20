@@ -74,6 +74,7 @@ func begin() -> void:
 	start_button.grab_focus.call_deferred()
 
 func opponent_count() -> int:
+	if menu.selected == menu.SPRINT_INDEX: return 1
 	return (int(menu.elimination_count_picker.get_selected_id()) if menu.selected == 5 else int(menu.count_input.value)) - 1
 
 func _chosen_ids() -> Array[String]:
@@ -102,7 +103,7 @@ func _save() -> void:
 	remembered[menu.selected] = lineup.duplicate(true)
 
 func can_start() -> bool:
-	if menu.page != 5 or menu.selected not in [0,3,5,6,8]: return false
+	if menu.page != 5 or menu.selected not in [0,3,5,6,8,menu.SPRINT_INDEX]: return false
 	if menu.bridge_unavailable or lineup.size() != opponent_count(): return false
 	var seen: Array[String] = []
 	for entry in lineup:

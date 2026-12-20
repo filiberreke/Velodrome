@@ -127,6 +127,10 @@ static func make(owner_node: Node, mode: String) -> SubViewport:
 			var motor := preload("res://derny_visual.gd").new(); world.add_child(motor)
 			motor.position = Vector3(0,track_height(world,0),-2.3); motor.rotation.y = PI
 			rider(world,Vector3(0,0,1.5),0)
+		"sprint":
+			box(world, Vector3(0.75, 0.025, 2), Vector3(11.5, 0.025, 0.30), Color("fff8e9"))
+			rider(world, Vector3(-1.1, 0, 0.5), 0)
+			rider(world, Vector3(1.1, 0, 0.5), 2)
 		"scratch":
 			for i in range(6):
 				rider(world, Vector3(-2.4 + (i % 3) * 2.15, 0, -2.0 + (i / 3) * 3.4), i)
