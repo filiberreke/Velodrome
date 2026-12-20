@@ -1,7 +1,7 @@
 extends SceneTree
 const Tracker := preload("res://trainer_signal.gd")
 class FakeTrainer extends "res://trainer_control.gd":
-	func tick(enabled: bool,_grade: float,_aero: float,now: float,target: int = 0) -> void:
+	func tick(enabled: bool, _grade: float, _aero: float, now: float, target: int = 0, _push_grade: float = 0.0, _push_seconds: float = 0.0) -> void:
 		if enabled_before and not enabled: armed = false; may_resume = true
 		enabled_before = enabled; owned = enabled; last_response = now; phase = "ACTIVE" if enabled else "IDLE"
 		state = {"mode":"ERG" if enabled and target > 0 else "SIM" if enabled else "RELEASED","desired_mode":"ERG" if target > 0 else "SIM","confirmed_target_w":target,"revision":1,"applied_revision":1,"udp_owned":enabled,"release_confirmed":not enabled}
