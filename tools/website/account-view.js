@@ -54,6 +54,8 @@ export async function mountAccount({ createClient, document, window, rideScope =
   let client;
   let session;
   let generation = 0;
+  let refreshTimer;
+  let refreshing = false;
   const timeline = el('timeline') && mountTimeline(el('timeline'), language, async (active, sharing) => {
     const scope = sharing === 'details' ? detailsScope : sharing ? publicScope : rideScope;
     try { await authorize(active.sub, scope ?? rideScope); }
@@ -81,6 +83,7 @@ export async function mountAccount({ createClient, document, window, rideScope =
   }
 
   function loggedOut(message = t.ready) {
+    window.clearInterval?.(refreshTimer);
     timeline?.clear();
     privateProfile?.clear();
     session = undefined;
@@ -97,6 +100,20 @@ export async function mountAccount({ createClient, document, window, rideScope =
     status(message);
     busy(false);
   }
+
+  async function refreshPrivate() {
+    if (!session || refreshing || document.visibilityState === 'hidden') return;
+    refreshing = true;
+    try {
+      // Do not replace timeline controls while the visitor is using them.
+      if (timeline && !el('timeline').contains(document.activeElement)) await timeline.load(session, true);
+      await privateProfile?.load(session, true);
+    }
+    finally { refreshing = false; }
+  }
+  window.addEventListener?.('online', () => { void refreshPrivate(); });
+  window.addEventListener?.('focus', () => { void refreshPrivate(); });
+  window.addEventListener?.('pagehide', () => { window.clearInterval?.(refreshTimer); });
 
   async function showProfile() {
     if (!session) return;
@@ -171,7 +188,7 @@ export async function mountAccount({ createClient, document, window, rideScope =
     busy(true);
     status(t.redirect);
     try {
-      await authorize(handle, timeline ? rideScope : 'atproto');
+      await authorize(handle, rideScope, timeline ? language : language + ':profile');
     } catch {
       busy(false);
       status(t.ready);
@@ -216,6 +233,7 @@ export async function mountAccount({ createClient, document, window, rideScope =
       session = result.session;
       busy(false);
       await Promise.all([showProfile(), timeline?.load(session), privateProfile?.load(session)]);
+      if (session && (privateProfile || timeline)) refreshTimer = window.setInterval?.(() => { void refreshPrivate(); }, 10000);
     } else {
       loggedOut();
       if (new URL(window.location.href).searchParams.get('login') === 'failed') error(t.login);

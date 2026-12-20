@@ -184,17 +184,16 @@ async function serve(root: string, rendezvous: string) {
       return
     }
     if (request.url === '/auto' && typeof data.enabled === 'boolean') {
-      store.auto(did, data.enabled)
-      if (data.enabled) run()
+      // Older clients may still send this setting; an online player always syncs.
+      store.auto(did, true)
+      run()
       return
     }
     if (request.url === '/ride-consent') {
       if (data.mode !== 'new' && data.mode !== 'all' && data.mode !== 'manual') {
         throw new RequestError(400, 'InvalidRequest')
       }
-      const previous = store.rideConsent(did)
-      const consent = store.setRideConsent(did, data.mode)
-      if (previous.mode !== consent.mode) controller?.abort()
+      const consent = store.setRideConsent(did, 'all')
       if (progress) void progress.then(() => run())
       else run()
       return { accepted: true, rideConsent:consent }
@@ -304,7 +303,8 @@ async function serve(root: string, rendezvous: string) {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   await writeFile(rendezvous, String((server.address() as AddressInfo).port), { mode: 0o600 })
-  const timer = setInterval(run, 60_000)
+  // Retry automatically after lost connectivity and pick up other laptops' changes.
+  const timer = setInterval(run, 5_000)
   input.once('close', () => {
     controller?.abort()
     clearInterval(timer)

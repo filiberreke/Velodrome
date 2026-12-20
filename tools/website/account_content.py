@@ -81,6 +81,9 @@ def account_page(lang, timeline=False, community_url=""):
     <p>{"Beste gemiddelde vermogen aller tijden per duur, zoals gesynchroniseerd vanuit de game." if nl else "All-time best average power by duration, as synced from the game."}</p>
     <p data-power-status role="status"></p>
     <div class="power-records" data-power-content></div>
+    <h2>{"Omniumwedstrijden" if nl else "Omnium tournaments"}</h2>
+    <p data-omnium-status role="status"></p>
+    <div data-omnium-content></div>
   </section>
 '''
         body = body.replace('  <aside class="account-info">', private_profile + '  <aside class="account-info">')

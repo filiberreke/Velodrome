@@ -112,7 +112,6 @@ func _render_cloud() -> void:
 	var active: Dictionary = manager.state.active
 	for copy in sync_client.synced_omniums():
 		var snapshot: Dictionary = copy.snapshot
-		if not active.is_empty() and str(active.id) != str(snapshot.originId): continue
 		var place := 0
 		var points := 0
 		for row in snapshot.riders:

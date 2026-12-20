@@ -6,7 +6,7 @@ var status: Label
 var upload: Button
 var export: Button
 var view: Button
-var share: Button
+var share: Label
 var sync_client: Node
 
 func _ready() -> void:
@@ -25,11 +25,8 @@ func _ready() -> void:
 		var entry: Dictionary = uploads.store.load_activity(activity_id)
 		if not str(entry.get("activity_id", "")).is_empty(): OS.shell_open("https://www.strava.com/activities/" + str(entry.activity_id)))
 	sync_client = get_node("/root/AccountSync")
-	share = Button.new()
+	share = Label.new()
 	add_child(share)
-	share.pressed.connect(func():
-		if not sync_client.queue_ride(activity_id): status.text = tr("SYNC_MEASURED_FAILED")
-		_refresh_share())
 	sync_client.changed.connect(_refresh_share)
 	uploads.changed.connect(_changed)
 	_refresh()
@@ -54,13 +51,10 @@ func _refresh() -> void:
 func _refresh_share() -> void:
 	share.visible = sync_client.can_share_ride(activity_id)
 	var state: String = sync_client.ride_share_state(activity_id) if share.visible else ""
-	var automatic: bool = state == "SYNC_MEASURED_QUEUED" and sync_client.ride_runs_automatically(activity_id)
 	match state:
-		"SYNC_MEASURED_FAILED": share.text = "SYNC_RETRY_RIDE"
-		"SYNC_MEASURED_QUEUED": share.text = state if automatic else "SYNC_MEASURED_SEND"
+		"SYNC_MEASURED_FAILED": share.text = state
 		"SYNC_MEASURED_SHARED": share.text = state
-		_: share.text = "SYNC_MEASURED_SEND"
-	share.disabled = state == "SYNC_MEASURED_SHARED" or (state == "SYNC_MEASURED_QUEUED" and automatic)
+		_: share.text = "SYNC_MEASURED_QUEUED"
 
 func _export() -> void:
 	var dialog := FileDialog.new()

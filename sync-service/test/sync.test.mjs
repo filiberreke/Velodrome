@@ -201,6 +201,39 @@ test('offline changes survive restart and an ambiguous write without duplication
   assert.equal(store.cursor(did).rev, '1')
 })
 
+test('an offline omnium survives restart and reaches another laptop without manual sync', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-offline-omnium-'))
+  const database = path.join(directory, 'db.sqlite')
+  let first = new Store(database)
+  const second = new Store(':memory:')
+  t.after(async () => { first.db.close(); second.db.close(); await rm(directory, {recursive:true, force:true}) })
+  first.activate(did, 'rider.example')
+  const originId = 'omnium_offline'
+  const id = derive('legacy', 'race.omnium', originId)
+  const riders = ['belgium','france','italy','spain','germany','netherlands','denmark','portugal'].map((country, index) => ({
+    id:derive('participant',id,'rider_'+index), legacyRiderId:'rider_'+index,
+    isPlayer:index === 0, displayName:'Rider '+index, country, appearance:{},
+  }))
+  const checkpoint = op.omniumProgress.$build({id, originId, status:'active', format:'short', strengthPermille:850,
+    riders, stages:[], energy:[], overall:riders.map(rider => ({riderId:rider.id,rank:1,points:0})),
+    lastSeenAt:'2026-12-20T14:00:00Z'})
+  const requestId = randomUUID()
+  first.stageOmnium(did, checkpoint, requestId)
+  const space = new TestSpace()
+  space.offline = true
+  await assert.rejects(sync(first,space,deadline), /offline/)
+  first.db.close()
+  first = new Store(database)
+  assert.equal(first.pending(did).length,1)
+  space.offline = false
+  await sync(first,space,deadline)
+  await sync(second,space,deadline)
+  assert.equal(first.pending(did).length,0)
+  assert.deepEqual(second.heads(did,'omnium:'+id).map(row => row.change),[checkpoint])
+  await sync(first,space,deadline)
+  assert.equal(space.operations.size,1,'Retries do not duplicate the original checkpoint')
+})
+
 test('independent groups sync while a conflicting language waits for a decision', async () => {
   // Use two separate stores as the two installations.
   const a = new Store(':memory:')

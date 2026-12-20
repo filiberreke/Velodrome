@@ -18,6 +18,10 @@ func save_state(state: Dictionary) -> bool:
 			error = "Omniumreservekopie mislukt"; return false
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path)) != OK:
 		error = String(TranslationServer.translate("OMNIUM_UPDATE_FAILED")); return false
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		var sync_client := tree.root.get_node_or_null("AccountSync")
+		if sync_client != null: sync_client.notify_local_change()
 	return true
 
 func load_state() -> Dictionary:

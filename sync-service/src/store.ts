@@ -88,10 +88,10 @@ export class Store {
     this.installation = this.setting('installation')!
     // Signing in now enables personal sync, including existing account-owned rides.
     // Migrate former opt-in choices once; retain the legacy IPC API for older clients.
-    if (!this.setting('automaticPersonalSync')) {
+    if (this.setting('automaticPersonalSync') !== '2') {
       this.transaction(() => {
         this.db.exec("UPDATE accounts SET auto=1; DELETE FROM local WHERE key LIKE 'rideConsent:%'")
-        this.set('automaticPersonalSync', '1')
+        this.set('automaticPersonalSync', '2')
       })
     }
   }
@@ -123,7 +123,8 @@ export class Store {
   activate(did: string, handle: string): void {
     this.transaction(() => {
       this.db.prepare(`INSERT INTO accounts(did,handle) VALUES (?,?) ON CONFLICT(did)
-        DO UPDATE SET handle=excluded.handle`).run(did, handle)
+        DO UPDATE SET handle=excluded.handle, auto=1`).run(did, handle)
+      this.set('rideConsent:' + did, 'all')
       this.set('active', did)
     })
   }
