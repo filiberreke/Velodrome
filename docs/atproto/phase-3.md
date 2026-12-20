@@ -1,5 +1,13 @@
 # Fase 3 · ATProto-synchronisatie
 
+## Automatische synchronisatie voor spelers
+
+Aanmelden met een atproto-account schakelt synchronisatie van de renner, uitrusting, vermogensrecords, spelinstellingen, rennercatalogus, eigen ritten en omniumvoortgang automatisch in. Er zijn geen aparte inschakelknoppen of keuzes voor automatische ritten meer. Bestaande installaties nemen deze instelling bij de eerste start van de bijgewerkte synchronisatieservice over. Lokale spelers blijven lokaal; lokale ritten overzetten naar een online speler blijft een expliciete actie.
+
+Op een nieuwe laptop wordt eerst de private Space opgehaald. Bestaande cloudinstellingen krijgen bij de eerste configuratiesynchronisatie voorrang op lokale standaardwaarden. Als er nog geen cloudinstellingen zijn, worden de lokale waarden opgeslagen. Een mislukte eerste pull mag geen lokale standaardwaarden publiceren. Latere wijzigingen worden gesynchroniseerd met behoud van de bestaande conflictafhandeling. Ritbestanden en omniumvoortgang worden automatisch klaargezet; omniumvoortgang hoeft niet vooraf handmatig gevolgd te worden. Synchronisatie blijft tijdens wedstrijden en trainingen gepauzeerd en hervat in de menu's.
+
+De onderstaande fase-3-beschrijving documenteert de oorspronkelijke proefversie.
+
 Open **Instellingen → Account & synchronisatie** of gebruik het cloudicoon in het hoofdmenu. De proof of concept synchroniseert de taal en één synthetische proefrit met de originele FIT- en samples-bestanden uit fase 2. Kies bij een nieuw account **Huidige taal synchroniseren** om de eerste taalversie te schrijven. Verdere taalwijzigingen bij een gekoppeld account komen in de outbox zodra je de instellingen opslaat. Bij een gedetecteerd conflict toont de popup de taal op dit apparaat en de taal in de Space. Je kiest welke versie je gebruikt en of je jouw wijziging wilt delen. De proefrit kan zelfstandig blijven synchroniseren terwijl de taalwijziging wacht. [Keuzes bij een synchronisatieconflict](migration.md#keuze-bij-een-synchronisatieconflict)
 
 De Python-hardwarebridge heeft geen afhankelijkheid van de Node-service. Godot start de sidecar wanneer je de accountpagina opent of wanneer een gekoppeld account bij opstarten hersteld moet worden. Het spel blijft beschikbaar als de sidecar of provider ontbreekt. De synthetische proefrit wordt via de technische test gebruikt. Een eerder geïmporteerde proefrit verschijnt bij de baantrainingen voor de gekoppelde DID en is uitgesloten van de Strava-wachtrij en van prestatierecords.

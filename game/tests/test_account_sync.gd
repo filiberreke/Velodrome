@@ -120,12 +120,10 @@ func run_test() -> void:
 	client.platform_available = original_available
 	account_page.refresh()
 	renew.free()
-	check(account_page.ride_dialog.visible and "rider.example" in account_page.ride_dialog.dialog_text
-		and client.did() in account_page.ride_dialog.dialog_text, "The choice names the signed-in account")
-	account_page.ride_dialog.close_requested.emit()
-	account_page.refresh()
-	check(not account_page.ride_dialog.visible and client.ride_consent().mode == "unset",
-		"Closing leaves consent unset and does not reopen the popup on the next poll")
+	check(account_page.find_children("*", "CheckButton", true, false).is_empty(),
+		"Signing in needs no separate automatic sync switch")
+	check(client.configuration_enabled() and client.catalog_enabled(),
+		"Signing in enables rider settings and catalogue sync without enrollment")
 	account_page.sign_out.grab_focus()
 	client.status["account"] = null
 	client.local.set_value("account", "did", "")

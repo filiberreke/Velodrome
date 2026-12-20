@@ -5,6 +5,13 @@ const Configuration := preload("res://atproto_configuration.gd")
 const Catalog := preload("res://omnium/omnium_catalog.gd")
 const Manager := preload("res://omnium/omnium_manager.gd")
 const Venues := preload("res://venues/venue_catalog.gd")
+const Storage := preload("res://player_storage.gd")
+
+class TestClient extends "res://account_sync.gd":
+	var tournaments: Array = []
+	func _omnium_candidates() -> Array:
+		return tournaments
+
 var failures := 0
 
 func _initialize() -> void:
@@ -102,6 +109,7 @@ func run_test() -> void:
 	check(Configuration.snapshot()["settings:riderAppearance"].outfitId == "default",
 		"The default outfit stays explicit when synchronized back")
 	check(not JSON.stringify(portable).contains("must-stay-local"),"Device credentials are excluded from the snapshot")
+	test_automatic_sync(manager.state.active, ride_entry)
 	var output := OS.get_environment("VELODROME_TEST_PORTABLE_MANIFEST")
 	if not output.is_empty():
 		var file := FileAccess.open(output,FileAccess.WRITE)
@@ -111,3 +119,86 @@ func run_test() -> void:
 		else: check(false,"Write integration test manifest")
 	if failures == 0: print("PASS measured ride, portable configuration and Omnium continuation")
 	quit(1 if failures else 0)
+
+func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void:
+	var client := TestClient.new()
+	client.uploads = root.get_node("ActivityUploads")
+	var original_store = client.uploads.store
+	client.uploads.store = preload("res://activity_store.gd").new()
+	client.uploads.store.folder = "user://automatic-sync-" + str(tournament.id)
+	client.config_path = "user://automatic-sync-test.cfg"
+	var account := "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa"
+	client.local.set_value("account", "did", account)
+	client._set_initial_ride_account(account)
+	var selection := Storage.selection
+	Storage.selection = "atproto"
+	check(client.configuration_enabled() and client.catalog_enabled(), "Sign-in enables personal data sync by default")
+	client.local.set_value("configuration_enabled", account, false)
+	client.local.set_value("catalog_enabled", account, false)
+	check(client.configuration_enabled() and client.catalog_enabled(), "Old opt-in flags no longer block personal sync")
+	var outfit := portable_outfit("belgium", "white", "donker")
+	client.status = {"paused":false, "spaceReady":false, "syncing":false,
+		"account":{"did":account,"auto":true},
+		"configuration":{"settings:riderAppearance":{"value":outfit,"basis":["cloud-outfit"]}}}
+	check(client.ride_consent().mode == "all", "A signed-in account needs no ride consent prompt")
+	client._sync_configuration(account, [])
+	check(client.local.get_value("outbox", account, []).is_empty(), "Wait for cloud data before publishing local defaults")
+	client.status.spaceReady = true
+	client.status.syncing = true
+	client._sync_configuration(account, [])
+	check(client.local.get_value("outbox", account, []).is_empty(), "Do not publish during the initial cloud pull")
+	client.status.syncing = false
+	client.status.error = "Offline"
+	client._sync_configuration(account, [])
+	check(client.local.get_value("outbox", account, []).is_empty(), "A failed pull cannot publish local defaults")
+	client.status.error = ""
+	client._sync_configuration(account, [])
+	check(Configuration.snapshot()["settings:riderAppearance"] == outfit,
+		"A second laptop downloads the cloud outfit before considering a local upload")
+	var pending: Array = client.local.get_value("outbox", account, [])
+	check(not pending.any(func(row): return row.get("configuration", {}).get("$type") == outfit["$type"]),
+		"First sync does not push the second laptop's old outfit")
+	client.local.set_value("outbox", account, [])
+	check(Configuration.apply("settings:riderAppearance", portable_outfit("default", "configured", "configured")),
+		"Change the outfit after downloading the cloud profile")
+	client._sync_configuration(account, [])
+	pending = client.local.get_value("outbox", account, [])
+	check(pending.any(func(row): return row.get("configuration", {}).get("outfitId") == "default"),
+		"An intentional outfit change after initial sync is queued for upload")
+	client.local.set_value("outbox", account, [])
+	client.local.erase_section("configuration_snapshot")
+	client.status.configuration = {}
+	client._sync_configuration(account, [])
+	pending = client.local.get_value("outbox", account, [])
+	check(pending.any(func(row): return row.get("configuration", {}).get("outfitId") == "default"),
+		"Without a cloud outfit the existing local outfit is uploaded")
+	client.local.set_value("outbox", account, [])
+	client.tournaments = [tournament]
+	client._sync_followed_omniums()
+	pending = client.local.get_value("outbox", account, [])
+	check(pending.size() == 1 and pending[0].get("omnium", false), "Omnium progress syncs without manual enrollment")
+	client._sync_followed_omniums()
+	check(client.local.get_value("outbox", account, []).size() == 1, "Unchanged omnium progress is queued only once")
+	var samples: Array[Dictionary] = [{"time_s":0,"distance_m":0,"power_w":190},
+		{"time_s":10,"distance_m":90,"power_w":210}]
+	ride_entry.sync_owner = account
+	var id: String = client.uploads.capture(ride_entry, samples)
+	client._queue_next_automatic_ride()
+	pending = client.local.get_value("outbox", account, [])
+	var queued := pending.filter(func(row): return row.get("localId") == id)
+	check(queued.size() == 1 and queued[0].get("automatic", false), "A completed ride is queued without extra consent")
+	if queued.size() == 1:
+		var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(client._stage(queued[0].id).path_join("ride.json")))
+		check(manifest is Dictionary and manifest.has("omnium"), "Automatic omnium rides include tournament progress")
+	client.local.set_value("account", "did", "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb")
+	client.status.account.did = client.did()
+	client._queue_next_automatic_ride()
+	check(client.local.get_value("outbox", client.did(), []).is_empty(), "A second account cannot upload the first player's rides")
+	Storage.selection = "local"
+	check(not client.configuration_enabled() and not client.catalog_enabled(), "Local players remain local")
+	Storage.selection = selection
+	client.uploads.store = original_store
+	client.free()
+
+func portable_outfit(outfit: String, helmet: String, visor: String) -> Dictionary:
+	return {"$type":Configuration.PREFIX + "riderAppearance", "outfitId":outfit, "helmetId":helmet, "visorId":visor}

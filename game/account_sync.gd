@@ -323,26 +323,10 @@ func queue_change(fields: Dictionary) -> bool:
 	return true
 
 func configuration_enabled() -> bool:
-	return bool(local.get_value("configuration_enabled", did(), false)) if not did().is_empty() else false
+	return not did().is_empty()
 
 func catalog_enabled() -> bool:
-	return not did().is_empty() and bool(local.get_value("catalog_enabled", did(), false))
-
-func enable_catalog() -> void:
-	if did().is_empty(): return
-	local.set_value("catalog_enabled", did(), true)
-	local.save(config_path)
-	wait_until = 0
-	changed.emit()
-
-func enable_configuration() -> void:
-	if did().is_empty(): return
-	local.set_value("configuration_enabled",did(),true)
-	if status.get("language") == null and TranslationServer.get_locale() in ["en","nl"]:
-		queue_change({"locale":TranslationServer.get_locale()})
-	local.save(config_path)
-	wait_until = 0
-	changed.emit()
+	return not did().is_empty()
 
 func configuration_conflict() -> Dictionary:
 	for field in status.get("configuration",{}):
@@ -358,7 +342,7 @@ func configuration_conflict() -> Dictionary:
 
 func _sync_configuration(account: String, pending: Array) -> void:
 	if (not configuration_enabled() and not catalog_enabled()) or status.get("paused",true): return
-	if Storage.selection == "atproto" and (not status.get("spaceReady", false) or status.get("syncing", false)): return
+	if not status.get("spaceReady", false) or status.get("syncing", false) or not str(status.get("error", "")).is_empty(): return
 	var snapshot := Configuration.snapshot() if configuration_enabled() else {}
 	var known: Dictionary = local.get_value("configuration_snapshot",account,{})
 	var remote: Dictionary = status.get("configuration",{})
@@ -439,7 +423,7 @@ func _set_initial_ride_account(account: String) -> void:
 func ride_consent() -> Dictionary:
 	var account: Variant = status.get("account")
 	if not account is Dictionary or account.get("did") != did() or did().is_empty(): return {"mode":"unset"}
-	return status.get("rideConsent", {"mode":"unset"})
+	return status.get("rideConsent", {"mode":"all"})
 
 func _remember_completion_policy(account: String, consent: Dictionary) -> void:
 	var token := str(consent.get("token", "")) if consent.get("mode") == "new" else ""
@@ -601,7 +585,7 @@ func queue_ride(id: String, automatic: bool = false) -> bool:
 	if not omnium.is_empty():
 		for candidate in _omnium_candidates():
 			if str(candidate.id) != omnium or candidate.results.is_empty(): continue
-			if not automatic: manifest.omnium = _omnium_manifest(candidate,entry)
+			manifest.omnium = _omnium_manifest(candidate,entry)
 			if ride.has("race"):
 				var standing := Ride.omnium_race_standing(candidate,entry)
 				if not standing.is_empty(): ride.race.omniumStanding = standing
@@ -677,10 +661,10 @@ func synced_omniums() -> Array[Dictionary]:
 	return results
 
 func _sync_followed_omniums() -> void:
+	if did().is_empty(): return
 	var followed: Dictionary = local.get_value("omniums",did(),{})
-	if followed.is_empty(): return
 	for tournament in _omnium_candidates():
-		if followed.has(str(tournament.id)) and tournament.get("attempt",{}).is_empty():
+		if tournament.get("attempt",{}).is_empty():
 			_queue_omnium(tournament,followed)
 
 func _remove_pending(request: String, account: String) -> void:

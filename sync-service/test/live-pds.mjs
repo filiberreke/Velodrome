@@ -167,13 +167,13 @@ try {
       await writeFile(path.join(virtualPath, 'ride.json'), JSON.stringify({ride:virtual}))
       for (const kind of fileKinds) await writeFile(path.join(virtualPath, 'track.' + kind), files[kind].bytes)
       const stagedVirtual = readStagedRide(root, owner.did, virtualJob, virtual.id)
-      assert.deepEqual(store.rideConsent(owner.did), {mode:'unset'})
+      assert.deepEqual(store.rideConsent(owner.did), {mode:'all'})
       store.setRideConsent(owner.did, 'all')
       store.stageRide(owner.did, stagedVirtual.job, stagedVirtual.change, virtualJob, undefined, true)
       store.setRideConsent(owner.did, 'manual')
       await sync(store, space, signal, undefined, root)
       assert.equal(store.pending(owner.did).length, 1, 'Autosync off holds the ride in SQLite')
-      assert.deepEqual(store.rideConsent(second.did), {mode:'unset'}, 'Other accounts require consent')
+      assert.deepEqual(store.rideConsent(second.did), {mode:'all'}, 'Each signed-in account defaults to automatic sync')
       store.setRideConsent(owner.did, 'all')
       const failedUpload = {
         did:space.did, ensure:space.ensure.bind(space), pull:space.pull.bind(space),

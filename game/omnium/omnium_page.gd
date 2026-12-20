@@ -110,10 +110,6 @@ func _render_cloud() -> void:
 	if sync_client.did().is_empty(): return
 	if not cloud_message.is_empty(): body.add_child(menu.label(cloud_message,20))
 	var active: Dictionary = manager.state.active
-	if not active.is_empty() and active.get("attempt",{}).is_empty():
-		button("SYNC_OMNIUM_SEND",func():
-			cloud_message = tr("SYNC_OMNIUM_QUEUED") if sync_client.follow_omnium(manager.state.active) else tr("SYNC_OMNIUM_FAILED")
-			refresh())
 	for copy in sync_client.synced_omniums():
 		var snapshot: Dictionary = copy.snapshot
 		if not active.is_empty() and str(active.id) != str(snapshot.originId): continue

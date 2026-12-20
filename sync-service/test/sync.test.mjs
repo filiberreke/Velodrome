@@ -53,7 +53,7 @@ class TestSpace {
   }
 }
 
-test('only explicit per-DID consent permits automatic staging and writes after restart', async t => {
+test('legacy per-DID restrictions still apply when explicitly set by an older client', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-ride-consent-'))
   const database = path.join(directory, 'db.sqlite')
   let store = new Store(database)
@@ -70,6 +70,8 @@ test('only explicit per-DID consent permits automatic staging and writes after r
   const old = specimen('historic')
   const fresh = specimen('after-choice')
   store.set('autoRides:' + did, '1')
+  store.setRideConsent(did,'manual')
+  store.setRideConsent(other,'manual')
   assert.throws(() => stage(old), /RideConsentRequired/)
   // Simulate an automatic job left in SQLite by the former default-on app.
   store.stageRide(did,old.job,old.change,randomUUID())
@@ -104,6 +106,36 @@ test('only explicit per-DID consent permits automatic staging and writes after r
   store.setRideConsent(did,'all')
   await sync(store,space,deadline)
   assert.equal(space.operations.size,3)
+})
+
+test('sign-in defaults to automatic rides and upgrades former opt-in settings once', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-default-sync-'))
+  const database = path.join(directory, 'db.sqlite')
+  let store = new Store(database)
+  t.after(async () => { store.db.close(); await rm(directory, {recursive:true, force:true}) })
+  store.activate(did, 'rider.example')
+  assert.equal(store.account().auto, 1)
+  assert.deepEqual(store.rideConsent(did), {mode:'all'})
+  const job = {record:fixtureRide, fit:files.fit.bytes, samples:files.samples.bytes}
+  store.stageRide(did, job, completedRide, randomUUID(), undefined, true)
+  assert.equal(store.rideMayPush(did, fixtureRide.id), true)
+  // Recreate a database from the release that exposed opt-in controls.
+  store.db.prepare("DELETE FROM local WHERE key='automaticPersonalSync'").run()
+  store.auto(did, false)
+  store.setRideConsent(did, 'manual')
+  store.db.close()
+  store = new Store(database)
+  assert.equal(store.account().auto, 1)
+  assert.deepEqual(store.rideConsent(did), {mode:'all'})
+  assert.equal(store.rideMayPush(did, fixtureRide.id), true)
+  store.db.close()
+  store = new Store(database)
+  assert.equal(store.account().auto, 1)
+  assert.deepEqual(store.rideConsent(did), {mode:'all'})
+  store.activate(other, 'second.example')
+  assert.equal(store.account().auto, 1)
+  assert.deepEqual(store.rideConsent(other), {mode:'all'})
+  assert.equal(store.pending(other).length, 0, 'Another account has its own queue')
 })
 
 test('power snapshots combine saved durations across installations and honor the latest reset', async t => {
