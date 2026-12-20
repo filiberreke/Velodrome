@@ -185,6 +185,32 @@ func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void
 	check(pending.any(func(row): return row.get("configuration", {}).get("outfitId") == "default"),
 		"Without a cloud outfit the existing local outfit is uploaded")
 	client.local.set_value("outbox", account, [])
+	var race_field := "settings:racePreferences"
+	var cloud_race := {"$type":Configuration.PREFIX + "racePreferences", "venueId":"velodrome",
+		"aiDifficultyPermille":700, "keirinDernyPermille":800}
+	client.status.configuration[race_field] = {"value":cloud_race, "basis":["cloud-race"], "conflict":null}
+	var known: Dictionary = client.local.get_value("configuration_snapshot", account, {})
+	known.erase(race_field)
+	client.local.set_value("configuration_snapshot", account, known)
+	client._sync_configuration(account, [])
+	check(Configuration.snapshot()[race_field] == cloud_race,
+		"A new laptop restores the cloud track and difficulty before publishing defaults")
+	var chosen_race := cloud_race.duplicate()
+	chosen_race.merge({"venueId":"roubaix", "aiDifficultyPermille":900, "keirinDernyPermille":950}, true)
+	check(Configuration.apply(race_field, chosen_race), "Save new local track and difficulty choices")
+	client._sync_configuration(account, [])
+	pending = client.local.get_value("outbox", account, [])
+	var race_changes: Array = pending.filter(func(row): return row.get("configuration", {}).get("$type") == chosen_race["$type"])
+	check(race_changes.size() == 1 and race_changes[0].configuration == JSON.parse_string(JSON.stringify(chosen_race)),
+		"Changed track, AI difficulty and Derny tempo are queued together for automatic upload")
+	client._sync_configuration(account, pending)
+	check(Configuration.snapshot()[race_field] == chosen_race,
+		"An older cloud snapshot cannot replace local choices while their upload is pending")
+	client.local.set_value("outbox", account, [])
+	client.status.configuration[race_field] = {"value":chosen_race, "basis":["saved-race"], "conflict":null}
+	client._sync_configuration(account, [])
+	check(client.configuration_conflict().is_empty(), "Automatically resolved race preferences show no conflict dialog")
+	check(client.local.get_value("outbox", account, []).is_empty(), "Accepted choices do not trigger repeated uploads")
 	client.tournaments = [tournament]
 	client._sync_followed_omniums()
 	pending = client.local.get_value("outbox", account, [])
@@ -265,3 +291,4 @@ func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void
 
 func portable_outfit(outfit: String, helmet: String, visor: String) -> Dictionary:
 	return {"$type":Configuration.PREFIX + "riderAppearance", "outfitId":outfit, "helmetId":helmet, "visorId":visor}
+

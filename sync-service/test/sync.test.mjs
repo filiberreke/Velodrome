@@ -171,6 +171,109 @@ test('power snapshots combine saved durations across installations and honor the
   assert.equal(first.configuration(did,field).value.efforts[0].averagePowerMilliwatts,320000)
 })
 
+const raceField = 'settings:racePreferences'
+const preferences = (venueId, aiDifficultyPermille = 700, keirinDernyPermille = 800) =>
+  op.racePreferences.$build({venueId, aiDifficultyPermille, keirinDernyPermille})
+
+test('track and difficulty choices replace observed cloud values without a conflict', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  first.stageConfiguration(did, preferences('velodrome'), [], randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  const staleBasis = second.configuration(did, raceField).basis
+  first.stageConfiguration(did, preferences('gent', 850, 900), [], randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  // The desktop may still send the basis saved before the latest status poll.
+  const chosen = preferences('roubaix', 750, 950)
+  second.stageConfiguration(did, chosen, staleBasis, randomUUID())
+  assert.equal(second.heads(did, raceField).length, 1)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  for (const store of [first, second]) {
+    assert.deepEqual(store.configuration(did, raceField).value, chosen)
+    assert.equal(store.configuration(did, raceField).conflict, null)
+    assert.equal(store.conflicts(did), 0)
+    assert.equal(store.pending(did).length, 0)
+    assert.equal(store.configuration(other, raceField).value, null)
+  }
+  const count = space.operations.size
+  second.stageConfiguration(did, chosen, [], randomUUID())
+  await sync(second, space, deadline)
+  assert.equal(space.operations.size, count, 'Unchanged menu choices do not create repeated writes')
+})
+
+test('existing offline preference conflicts converge to the latest save after restart and retry', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-preferences-'))
+  const database = path.join(directory, 'db.sqlite')
+  let first = new Store(database)
+  const second = new Store(':memory:')
+  t.after(async () => { first.db.close(); second.db.close(); await rm(directory, {recursive:true, force:true}) })
+  const space = new TestSpace()
+  const record = (store, value, createdAt, lamport) => op.main.$build({
+    id:randomUUID(), installation:store.installation, sequence:1, lamport, parents:[], createdAt,
+    change:op.configuration.$build({value}),
+  })
+  // The older save can have a higher logical clock after unrelated account edits.
+  const older = record(first, preferences('velodrome'), '2026-01-01T10:00:00Z', 20)
+  const chosen = preferences('roubaix', 900, 1000)
+  const newer = record(second, chosen, '2026-01-01T11:00:00Z', 2)
+  first.ingest(did, [older], true)
+  second.ingest(did, [newer], true)
+  // A former "keep locally" choice must no longer disable preference sharing.
+  first.set(did + ':' + raceField + ':local', JSON.stringify(preferences('gent')))
+  first.db.prepare('INSERT INTO conflicts VALUES (?,?,?)').run(did, raceField, JSON.stringify([older, newer]))
+  first.db.close()
+  first = new Store(database)
+  assert.equal(first.conflicts(did), 0, 'Legacy conflict counters are cleared on opening the database')
+  space.lostResponse = true
+  await assert.rejects(sync(first, space, deadline), /crash after remote write/)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  for (const store of [first, second]) {
+    assert.deepEqual(store.configuration(did, raceField).value, chosen)
+    assert.equal(store.configuration(did, raceField).conflict, null)
+    assert.equal(store.configuration(did, raceField).localOnly, false)
+    assert.equal(store.conflicts(did), 0)
+    assert.equal(store.pending(did).length, 0)
+  }
+  assert.equal(space.operations.size, 2, 'An ambiguous upload is not duplicated')
+  const next = preferences('gent', 650, 850)
+  first.stageConfiguration(did, next, [older.id], randomUUID())
+  assert.deepEqual(first.heads(did, raceField)[0].parents.sort(), [older.id, newer.id].sort())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  assert.deepEqual(second.configuration(did, raceField).value, next)
+})
+
+test('simultaneous preference saves have the same automatic winner on every installation', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  const records = [first, second].map((store, i) => op.main.$build({
+    id:randomUUID(), installation:store.installation, sequence:1, lamport:1, parents:[],
+    createdAt:'2026-01-01T10:00:00Z',
+    change:op.configuration.$build({value:preferences(i ? 'roubaix' : 'gent')}),
+  }))
+  first.ingest(did, [records[0]], true)
+  second.ingest(did, [records[1]], true)
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  const winner = first.configuration(did, raceField).value
+  assert.deepEqual(second.configuration(did, raceField).value, winner)
+  first.stageConfiguration(did, winner, [], randomUUID())
+  assert.equal(first.configuration(did, raceField).basis.length, 1, 'A save consolidates all competing versions')
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  assert.deepEqual(second.configuration(did, raceField).value, winner)
+  assert.equal(second.conflicts(did), 0)
+})
+
 test('offline changes survive restart and an ambiguous write without duplication', async t => {
   const temp = await mkdtemp(path.join(os.tmpdir(), 'velodrome-sync-'))
   const database = path.join(temp, 'db.sqlite')
@@ -442,3 +545,4 @@ test('catalogue deltas sync per rider, retry offline and preserve deletion/reset
     delta('ai_incomplete',[],'custom'),
   ]) assert.throws(() => first.stageConfiguration(did,invalid,[],randomUUID()), /InvalidConfiguration/)
 })
+
