@@ -529,6 +529,12 @@ test('public race details allow only the track length and selected rider’s res
   assert.equal(projectRideDetails({...ride,race:{...ride.race,omniumStanding:undefined}}).race.omnium,undefined);
 });
 
+test('sprint details keep their own discipline and the two-rider result', () => {
+  const ride = resultRide().value;
+  ride.race = {category:{discipline:'h2hSprint',participants:2},performance:{rank:1}};
+  assert.deepEqual(projectRideDetails(ride).race, {discipline:'h2hSprint',rank:1,participants:2});
+});
+
 test('race details use a separate grant and a per-ride preview', async () => {
   const session = spaceSession({rides:[resultRide()]});
   const privateFetch = session.fetchHandler;

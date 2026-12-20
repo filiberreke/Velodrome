@@ -7,7 +7,7 @@ const Formats := preload("res://omnium/omnium_formats.gd")
 const KINDS := {"race":"race", "derny":"derny", "madison":"madison", "free_ride":"freeRide",
 	"take_lap":"takeLap", "flying_start":"flyingStart", "ftp_test":"ftpTest", "erg_workout":"ergWorkout"}
 const DISCIPLINES := ["scratch", "points", "elimination", "keirin", "individualPursuit",
-	"teamPursuit", "madison", "timeTrial", "tempo", "flyingLap"]
+	"teamPursuit", "madison", "timeTrial", "tempo", "flyingLap", "omnium", "h2hSprint"]
 const MEASUREMENTS := {
 	"avg_power_w":["averagePowerMilliwatts",1000], "max_power_w":["maxPowerMilliwatts",1000],
 	"avg_game_speed_kmh":["averageSpeedMmPerSecond",1000.0/3.6], "max_game_speed_kmh":["maxSpeedMmPerSecond",1000.0/3.6],
@@ -52,7 +52,7 @@ static func eligible(entry: Dictionary) -> bool:
 		and entry.get("final", true)
 		and float(entry.get("started_unix", 0)) > 0 and KINDS.has(entry.get("kind"))
 		and (entry.kind != "race" or (not entry.get("partial", false) and entry.get("result_final", false)
-			and mode >= 0 and mode < DISCIPLINES.size())))
+			and mode >= 0 and mode != 10 and mode < DISCIPLINES.size())))
 
 static func venue(entry: Dictionary) -> Dictionary:
 	var id := str(entry.get("venue_id", ""))

@@ -36,7 +36,8 @@
             "enum": [
               "pursuit",
               "timeTrial",
-              "flyingLap"
+              "flyingLap",
+              "h2hSprint"
             ]
           },
           "achievedAt": {

@@ -2024,3 +2024,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "SYNC_CATALOG_ENABLE","Synchronize my rider catalogue changes","Afwijkingen in mijn rennerscatalogus synchroniseren"
 "SYNC_CATALOG_ENABLED","Rider catalogue changes sync is enabled","Synchronisatie van catalogusafwijkingen ingeschakeld"
 "SYNC_FIELD_CATALOG_RIDER","Rider catalogue changes","Afwijkingen in rennerscatalogus"
+SPRINT_TITLE,Sprint,Sprint
+SPRINT_HINT,Two riders. Three laps. One winner.,Twee renners. Drie ronden. Eén winnaar.
+SPRINT_DETAIL,Start side by side with one opponent and race three laps. Use the slipstream and choose your moment: first across the finish wins.,Start naast één tegenstander en rijd drie ronden. Gebruik de slipstream en kies je moment: de eerste over de finish wint.
+SPRINT_RESULTS,Sprint results,Sprintuitslag
