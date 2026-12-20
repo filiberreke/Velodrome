@@ -36,7 +36,7 @@ func run() -> void:
 		check(game.rider_count == 2 and game.race_laps == 3, "Sprint always has two riders and three laps")
 		check(is_equal_approx(game._race_length(), 3.0 * game.LAP), "Distance follows the selected venue")
 		check(game.distances == [0.0, 0.0] and game.lane_offsets[0] != game.lane_offsets[1], "Both riders start side by side at the finish line")
-		check(game.x_ai.get_script() == preload("res://x_scratch_ai.gd"), "Sprint uses the existing scratch AI")
+		check(game.x_ai.get_script() == preload("res://sprint_ai.gd"), "Sprint uses its own tactics over scratch physiology")
 		check(game.x_ai.initialized and game.x_ai.cp.size() == 2, "Scratch physiology is configured for the selected opponent")
 		game.demo_launch_watts = 300.0
 		game._begin_riding()

@@ -84,6 +84,8 @@ var time_trial_reference: Dictionary = {}
 var time_trial_reference_kind := "last"
 var time_trial_start_type := "standing"
 const SPRINT_MODE := 11 # 10 is reserved for the overall omnium archive.
+const SprintAI := preload("res://sprint_ai.gd")
+var sprint_tactics_seed := 0
 const FLYING_LAP_MODE := 9
 var flying_lap_with_leadout := false
 var flying_lap_leadout := preload("res://flying_lap_leadout.gd").new()
@@ -334,7 +336,7 @@ func _configure_peloton() -> void:
 		neutral_start.distance_offset = -NEUTRAL_DEPARTURE_M
 	# The scratch AI owns CP, Wprime and fatigue; no older beta.16 energy state.
 	if race_mode in [0, 1, 2, 3, 8, SPRINT_MODE]:
-		x_ai = preload("res://keirin_ai.gd").new() if race_mode == 3 else (TempoAI.new() if race_mode == 8 else (PointsAI.new() if race_mode == 1 else (EliminationAI.new() if race_mode == 2 else XScratchAI.new())))
+		x_ai = SprintAI.new() if race_mode == SPRINT_MODE else preload("res://keirin_ai.gd").new() if race_mode == 3 else (TempoAI.new() if race_mode == 8 else (PointsAI.new() if race_mode == 1 else (EliminationAI.new() if race_mode == 2 else XScratchAI.new())))
 		if race_mode == 1: x_ai.jury = points_rules
 		if race_mode == 8: x_ai.jury = tempo_rules
 		x_ai.LAP = LAP
@@ -342,6 +344,10 @@ func _configure_peloton() -> void:
 		x_ai.reset(rider_profiles, rider_forms, lane_offsets)
 		x_ai.configure_riders(rider_identities, rider_forms)
 		x_ai.apply_ai_strength(ai_difficulty)
+		if race_mode == SPRINT_MODE:
+			if not _restarting_event: sprint_tactics_seed = form_rng.randi()
+			x_ai.rng.seed = sprint_tactics_seed
+			x_ai.prepare_tactics()
 		if omnium_race.enabled(): omnium_race.prepare_ai(self)
 	if race_mode == 2:
 		var rear_positions: Array[float] = []
@@ -1609,7 +1615,7 @@ func _restart_same_race() -> void:
 		_continue_omnium()
 		return
 	if replay_setup.is_empty(): return
-	for key in ["race_mode", "race_laps", "rider_count", "ai_difficulty", "keirin_percent", "demo_launch_watts", "flying_lap_with_leadout", "time_trial_start_type", "time_trial_reference_kind", "time_trial_reference", "team_size", "team_resistance_mode", "pursuit_opponent_percent", "pursuit_opponent_country", "pursuit_opponent_config"]:
+	for key in ["race_mode", "race_laps", "rider_count", "ai_difficulty", "keirin_percent", "demo_launch_watts", "sprint_tactics_seed", "flying_lap_with_leadout", "time_trial_start_type", "time_trial_reference_kind", "time_trial_reference", "team_size", "team_resistance_mode", "pursuit_opponent_percent", "pursuit_opponent_country", "pursuit_opponent_config"]:
 		set(key, replay_setup[key])
 	_restarting_event = true
 	_reset()
@@ -3451,7 +3457,7 @@ func _confirm_start() -> void:
 		_tt_prepare_event()
 	replay_setup = {"riders": rider_identities.duplicate(true), "forms": rider_forms.duplicate(), "replay": replay.duplicate(true), "cp": options.configured_cp() if options != null else 0.0, "team_factors": team_race.ours.position_factors.duplicate()}
 	replay_setup["venue_id"] = venue.id
-	for key in ["race_mode", "race_laps", "rider_count", "ai_difficulty", "keirin_percent", "demo_launch_watts", "flying_lap_with_leadout", "time_trial_start_type", "time_trial_reference_kind", "time_trial_reference", "team_size", "team_resistance_mode", "pursuit_opponent_percent", "pursuit_opponent_country", "pursuit_opponent_config"]:
+	for key in ["race_mode", "race_laps", "rider_count", "ai_difficulty", "keirin_percent", "demo_launch_watts", "sprint_tactics_seed", "flying_lap_with_leadout", "time_trial_start_type", "time_trial_reference_kind", "time_trial_reference", "team_size", "team_resistance_mode", "pursuit_opponent_percent", "pursuit_opponent_country", "pursuit_opponent_config"]:
 		replay_setup[key] = get(key)
 	trainer_control.arm()
 	zero_stable = 0.0

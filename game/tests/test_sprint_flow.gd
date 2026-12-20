@@ -68,9 +68,12 @@ func run() -> void:
 	game._refresh_fullscreen_results()
 	check(game.finish_heading.tr(game.finish_heading.text) == "Sprint results", "Result heading identifies the sprint")
 	check(game._strava_activity_title() == "Velodrome - Sprint", "Export title identifies the sprint")
+	var race_plan := [game.x_ai.launch_seconds, game.x_ai.prefers_lead, game.x_ai.reaction_seconds]
+	var day_form: float = game.rider_forms[1]
 	game._restart_same_race()
 	check(game.race_mode == game.SPRINT_MODE and game.rider_count == 2 and game.race_laps == 3, "Replay preserves fixed sprint format")
 	check(game.rider_identities[1].id == chosen.id, "Replay preserves opponent identity")
+	check([game.x_ai.launch_seconds, game.x_ai.prefers_lead, game.x_ai.reaction_seconds] == race_plan and game.rider_forms[1] == day_form, "Replay preserves tactical plan and day form")
 	game.broadcast_intro.finish()
 	game._reset()
 	menu.select_mode(3)

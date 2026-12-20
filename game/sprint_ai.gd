@@ -1,0 +1,205 @@
+extends "res://x_scratch_ai.gd"
+## Two-rider tactics; power, fatigue, reserve and movement remain scratch physics.
+const SURPLACE_LIMIT_S := 10.0
+const SURPLACE_SPEED_MPS := 3.0 / 3.6
+const ROLLING_RESET_SPEED_MPS := 2.0
+const ROLLING_RESET_SECONDS := 3.0
+const ROLLING_RESET_DISTANCE_M := 5.0
+
+var plan_ready := false
+var sprint_bias := 0.0
+var launch_seconds := 20.0
+var prefers_lead := false
+var patience_seconds := 5.0
+var reaction_seconds := 0.5
+var state := "START"
+var has_rolled := false
+var initiative_taken := false
+var waiting_seconds := 0.0
+var attack_seen_at := -1.0
+var react_until := -1.0
+var reaction_pending := false
+var surplace_seconds := 0.0
+var longest_surplace_seconds := 0.0
+var surplace_exhausted := false
+var rolling_reset_seconds := 0.0
+var rolling_reset_positions: Array[float] = []
+var sprint_start_clock := -1.0
+var sprint_start_remaining_m := -1.0
+var sprint_start_estimate_s := -1.0
+
+func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float]) -> void:
+	super.reset(profiles, forms, initial_lanes)
+	plan_ready = false
+	state = "START"
+	has_rolled = false
+	initiative_taken = false
+	waiting_seconds = 0.0
+	attack_seen_at = -1.0
+	react_until = -1.0
+	reaction_pending = false
+	surplace_seconds = 0.0
+	longest_surplace_seconds = 0.0
+	surplace_exhausted = false
+	rolling_reset_seconds = 0.0
+	rolling_reset_positions.clear()
+	sprint_start_clock = -1.0
+	sprint_start_remaining_m = -1.0
+	sprint_start_estimate_s = -1.0
+
+func prepare_tactics() -> void:
+	if not initialized or cp.size() != 2: return
+	# Peak/CP and the duration supported by W' distinguish an explosive rider
+	# from a diesel, including custom riders whose label says something else.
+	var peak_ratio := pmax[1] / maxf(cp[1], 1.0)
+	var reserve_duration := wmax[1] / maxf(pmax[1] - cp[1], 1.0)
+	sprint_bias = clampf(0.65 * clampf((peak_ratio - 3.0) / 4.0, 0.0, 1.0)
+		+ 0.35 * clampf((42.0 - reserve_duration) / 24.0, 0.0, 1.0), 0.0, 1.0)
+	launch_seconds = clampf(lerpf(29.0, 11.0, sprint_bias) * rng.randf_range(0.85, 1.15), 8.0, 35.0)
+	prefers_lead = rng.randf() < lerpf(0.90, 0.15, sprint_bias)
+	patience_seconds = clampf(lerpf(2.5, 8.0, sprint_bias) * rng.randf_range(0.8, 1.2), 2.0, 9.5)
+	reaction_seconds = rng.randf_range(0.25, 0.80)
+	plan_ready = true
+
+func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: Array[float], opponent_finished: bool) -> bool:
+	var acceleration := (speeds[0] - previous_player_speed) / dt if previous_player_speed >= 0.0 else 0.0
+	previous_player_speed = speeds[0]
+	var gap := positions[0] - positions[1]
+	var threat := not opponent_finished and gap > -8.0 and (speeds[0] > speeds[1] + 0.75
+		or (acceleration > 0.45 and speeds[0] > 3.0) or gap > 8.0)
+	if threat:
+		if attack_seen_at < 0.0: attack_seen_at = clock
+		if clock - attack_seen_at >= reaction_seconds: react_until = clock + 2.0
+	else:
+		attack_seen_at = -1.0
+	reaction_pending = threat and clock > react_until
+	return clock <= react_until
+
+func _surplace(dt: float, positions: Array[float], speeds: Array[float], may_wait: bool) -> bool:
+	# Only genuine sustained forward riding rearms a new episode. A pedal tap
+	# or creeping over the detection threshold cannot reset the ten seconds.
+	if minf(speeds[0], speeds[1]) > ROLLING_RESET_SPEED_MPS:
+		if rolling_reset_positions.is_empty(): rolling_reset_positions.assign(positions)
+		rolling_reset_seconds += dt
+		if rolling_reset_seconds >= ROLLING_RESET_SECONDS and minf(positions[0] - rolling_reset_positions[0], positions[1] - rolling_reset_positions[1]) >= ROLLING_RESET_DISTANCE_M:
+			surplace_seconds = 0.0
+			surplace_exhausted = false
+	else:
+		rolling_reset_seconds = 0.0
+		rolling_reset_positions.clear()
+	var together := absf(positions[0] - positions[1]) < 6.0
+	var stopped := maxf(speeds[0], speeds[1]) < SURPLACE_SPEED_MPS
+	if not has_rolled or not may_wait or not together or not stopped or surplace_exhausted: return false
+	surplace_seconds = minf(SURPLACE_LIMIT_S, surplace_seconds + dt)
+	longest_surplace_seconds = maxf(longest_surplace_seconds, surplace_seconds)
+	if surplace_seconds >= SURPLACE_LIMIT_S - 0.000001:
+		surplace_exhausted = true
+		initiative_taken = true
+		return false
+	return true
+
+func _speed_power(target_speed: float, speed: float, aero: float, acceleration_limit: float = 1.2) -> float:
+	var acceleration := clampf((target_speed - speed) * 0.9, -1.2, acceleration_limit)
+	return maxf(0.0, (road_power(speed, aero) + MASS * maxf(speed, 2.5) * acceleration) / DRIVETRAIN)
+
+func _start_sprint(clock: float, remaining: float, estimate: float) -> void:
+	if sprint_started[1]: return
+	sprint_started[1] = true
+	sprint_start_clock = clock
+	sprint_start_remaining_m = remaining
+	sprint_start_estimate_s = estimate
+
+func _choose_line(positions: Array[float], speeds: Array[float], lanes: Array[float], finished: Array[float]) -> void:
+	var gap := positions[0] - positions[1]
+	var target := lanes[1]
+	if finished[0] >= 0.0 or gap < -3.0:
+		target = TRACK_LANE_POSITIONS[0]
+	elif state in ["FOLLOW", "CHASE", "START"] and gap > 2.0 and gap < 30.0:
+		target = lanes[0]
+	elif state in ["SPRINT", "LEAD"] and gap >= -3.0 and gap < 25.0:
+		# Keep a passing corridor once chosen, rather than diving back onto
+		# the wheel on every tick. A nearby player blocks the whole crossing.
+		if absf(lanes[1] - lanes[0]) >= 1.05:
+			target = lanes[1]
+		else:
+			target = lanes[0] + 1.2 if lanes[0] + 1.2 <= TRACK_LANE_POSITIONS[-1] else lanes[0] - 1.2
+	elif state in ["WAIT", "SURPLACE"]:
+		# Invite the opponent to lead without occupying the inside corridor.
+		target = minf(TRACK_LANE_POSITIONS[-1], lanes[0] + 1.2)
+	target = clampf(target, TRACK_LANE_POSITIONS[0], TRACK_LANE_POSITIONS[-1])
+	# Moving away from an already shared corridor is a safe way to pass;
+	# the inherited merge check deliberately rejects such close departures.
+	var leaving_wheel := absf(lanes[1] - lanes[0]) < 0.85 and absf(target - lanes[0]) >= 1.05 and (lanes[1] - lanes[0]) * (target - lanes[0]) >= 0.0
+	var clear_time := 0.85 / INSIDE_LANE_CHANGE_MPS
+	var gap_after_clear := gap + (speeds[0] - speeds[1]) * clear_time
+	var safe_departure := leaving_wheel and gap >= 2.0 and gap_after_clear >= 2.0
+	if safe_departure or _inner_corridor_clear(1, target, positions, speeds, lanes, finished):
+		lane_targets[1] = target
+	else:
+		lane_targets[1] = lanes[1]
+
+func step(dt: float, clock: float, positions: Array[float], speeds: Array[float], lanes: Array[float], drafts: Array[float], finished: Array[float], _profiles: Array[int], laps: int, _difficulty: float, _credits: Array[int]) -> Array[float]:
+	var output: Array[float] = [0.0, 0.0]
+	if dt <= 0.0 or not initialized or positions.size() != 2 or finished[1] >= 0.0: return output
+	if not plan_ready: prepare_tactics()
+	if not plan_ready: return output
+	var remaining := maxf(0.0, float(laps) * LAP - positions[1])
+	var estimate := remaining / maxf(speeds[1], 6.0)
+	var progress := clampf(positions[1] / maxf(1.0, float(laps) * LAP), 0.0, 1.0)
+	var gap := positions[0] - positions[1]
+	var opponent_finished := finished[0] >= 0.0
+	var reacting := _observe_attack(dt, clock, positions, speeds, opponent_finished)
+	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
+	if estimate <= launch_seconds or opponent_finished:
+		_start_sprint(clock, remaining, estimate)
+	elif reacting and gap > -3.0 and estimate <= launch_seconds * 1.65:
+		_start_sprint(clock, remaining, estimate)
+	var may_wait := not prefers_lead and not initiative_taken and not reacting and not sprint_started[1] and clock >= 4.0
+	var waiting_in_surplace := _surplace(dt, positions, speeds, may_wait)
+	var aero := clampf(1.0 - 0.69 * drafts[1], 0.31, 1.0)
+	var wanted := 0.0
+	if sprint_started[1]:
+		state = "SPRINT"
+		var seconds_left := maxf(1.5, remaining / maxf(speeds[1] + 1.0, 4.0))
+		var curve := pcurve(seconds_left, cp[1], wmax[1], pmax[1])
+		var budget := cp[1] + 0.94 * wprime[1] / seconds_left
+		wanted = curve * 0.98
+		if clock - sprint_start_clock < 1.5:
+			wanted = maxf(wanted, cp[1] + lerpf(0.42, 0.95, sprint_bias) * (pmax[1] - cp[1]))
+		wanted = minf(wanted, budget)
+	elif clock < 4.0 or not has_rolled:
+		state = "START"
+		wanted = maxf(cp[1] * 1.20, _speed_power(6.5, speeds[1], aero, 0.8))
+	elif surplace_exhausted:
+		state = "LEAD"
+		wanted = maxf(cp[1] * 0.95, _speed_power(5.5, speeds[1], aero, 0.8))
+	elif waiting_in_surplace:
+		state = "SURPLACE"
+	elif reacting and gap > -3.0:
+		state = "CHASE"
+		wanted = minf(_speed_power(speeds[0] + clampf((gap - 2.5) * 0.40, -0.5, 2.5), speeds[1], aero), cp[1] + 0.35 * (pmax[1] - cp[1]))
+	elif prefers_lead and gap >= -3.0 and gap < 6.0 and not reaction_pending:
+		state = "LEAD"
+		wanted = maxf(cp[1] * lerpf(0.88, 1.08, progress), minf(_speed_power(maxf(8.0, speeds[0] + 0.7), speeds[1], aero), cp[1] + 0.18 * (pmax[1] - cp[1])))
+	elif gap > 1.0 and not opponent_finished:
+		state = "FOLLOW"
+		var wheel_speed := minf(speeds[0], speeds[1] + 0.2) if reaction_pending else speeds[0]
+		var target_speed := wheel_speed + clampf((gap - 2.7) * 0.35, -1.0, 2.0)
+		wanted = minf(_speed_power(target_speed, speeds[1], aero), cp[1] + 0.20 * (pmax[1] - cp[1]))
+	elif may_wait and gap > -8.0 and waiting_seconds < patience_seconds and not surplace_exhausted:
+		state = "WAIT"
+		waiting_seconds += dt
+		wanted = minf(cp[1] * 0.60, _speed_power(minf(6.0, speeds[0] + 0.3), speeds[1], aero))
+	else:
+		state = "LEAD"
+		initiative_taken = true
+		wanted = cp[1] * lerpf(0.88, 1.08, progress)
+		if surplace_exhausted: wanted = maxf(wanted, _speed_power(5.5, speeds[1], aero, 0.8))
+	_choose_line(positions, speeds, lanes, finished)
+	modes[1] = MODE_ATTACK if state == "SPRINT" else MODE_CHASE if state == "CHASE" else MODE_PULL if state == "LEAD" else MODE_DRAFT
+	# The shared physical ceiling and reserve model apply to every phase,
+	# including a response to the player. Tactics never set speed or distance.
+	wanted = _traffic_power(1, wanted, positions, speeds, lanes, finished, aero)
+	output[1] = _phys_power(1, wanted, dt)
+	power_w[1] = output[1]
+	return output
