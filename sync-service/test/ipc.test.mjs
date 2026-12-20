@@ -66,10 +66,10 @@ test('real sidecar starts locally, enforces IPC token and ignores stale pause up
   const status = () => call('/status', {headers}).then(response => response.json())
   const change = (route, data) => call(route, { method:'POST', headers, body:JSON.stringify(data) })
   assert.equal((await status()).paused, true)
-  assert.deepEqual((await status()).rideConsent, {mode:'unset'})
+  assert.deepEqual((await status()).rideConsent, {mode:'all'})
   assert.equal((await change('/auto-rides', {did, enabled:true})).status, 400)
   assert.equal((await change('/ride-consent', {did:'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb', mode:'all'})).status, 409)
-  assert.deepEqual((await status()).rideConsent, {mode:'unset'})
+  assert.deepEqual((await status()).rideConsent, {mode:'all'})
   assert.equal((await change('/ride-consent', {did, mode:'new'})).status, 200)
   const saved = (await status()).rideConsent
   assert.equal(saved.mode, 'new')

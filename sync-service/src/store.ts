@@ -86,6 +86,14 @@ export class Store {
     }
     this.db.prepare("INSERT OR IGNORE INTO local VALUES ('installation', ?)").run(randomUUID())
     this.installation = this.setting('installation')!
+    // Signing in now enables personal sync, including existing account-owned rides.
+    // Migrate former opt-in choices once; retain the legacy IPC API for older clients.
+    if (!this.setting('automaticPersonalSync')) {
+      this.transaction(() => {
+        this.db.exec("UPDATE accounts SET auto=1; DELETE FROM local WHERE key LIKE 'rideConsent:%'")
+        this.set('automaticPersonalSync', '1')
+      })
+    }
   }
 
   transaction<T>(work: () => T): T {
@@ -276,7 +284,7 @@ export class Store {
     const saved = this.setting('rideConsent:' + did)
     if (saved === 'manual' || saved === 'all') return {mode: saved}
     if (saved?.startsWith('new:') && uuid.test(saved.slice(4))) return {mode:'new', token:saved.slice(4)}
-    return {mode:'unset'}
+    return {mode:'all'}
   }
 
   setRideConsent(did: string, mode: RideConsentMode): RideConsent {
