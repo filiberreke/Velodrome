@@ -54,7 +54,40 @@ func check_opportunistic_attack() -> void:
 		check(ai.sprint_started[1] == (scenario == "open_lead"), "Long sprinter effort requires a sustained, unclosed lead and sufficient reserve: " + scenario)
 		if scenario == "open_lead":
 			check(ai.sprint_start_remaining_m > 2.0 * ai.LAP and ai.power_w[1] > ai.cp[1], "Sprinter exploits an early advantage with sustained attacking power, more than two laps out")
+func check_wheel_defence() -> void:
+	for profile in [1, 2, 3]:
+		var ai = make_ai(profile)
+		# Even an already committed long attack must not prevent a short,
+		# physically affordable acceleration to preserve the player's wheel.
+		ai._start_sprint(10.0, 650.0, 60.0)
+		tick(ai, 20.0, [102.7, 100.0], [8.0, 8.0])
+		tick(ai, 20.1, [103.0, 100.0], [12.0, 8.0])
+		var reserve_before: float = ai.wprime[1]
+		var output := tick(ai, 20.1 + ai.reaction_seconds + 0.01, [105.0, 100.0], [12.0, 8.0])
+		check(ai.state == "CHASE" and ai.sprint_started[1], "Wheel defence overrides but preserves a committed attack")
+		check(output[1] > ai.cp[1] + 0.65 * (ai.pmax[1] - ai.cp[1]), "A wheel-saving burst may exceed sustainable chase and finish pace")
+		check(ai.wprime[1] < reserve_before and output[1] <= ai.pmax[1], "Short counter acceleration spends real W' within peak power")
+		check(ai.lane_targets[1] == 1.18, "Defending the wheel chooses shelter rather than an outside passing line")
+		var clock: float = 21.0 + ai.reaction_seconds
+		for sample in range(90):
+			var limit: float = ai.power_limit(1, 0.1)
+			tick(ai, clock + sample * 0.1, [105.0, 100.0], [12.0, 8.0])
+			check(ai.power_w[1] <= limit + 0.001 and ai.wprime[1] >= 0.0, "A prolonged chase cannot create power or reserve")
+		check(ai.wheel_burst_left == 0.0 and ai.power_w[1] <= ai.cp[1] + 0.35 * (ai.pmax[1] - ai.cp[1]) + 0.001, "Peak response expires without restarting while the same gap remains open")
+		reserve_before = ai.wprime[1]
+		ai.step(0.1, clock + 10.0, [102.7, 100.0], [12.0, 12.0], [1.18, 1.18], [0.0, 0.8], [-1.0, -1.0], [0, profile], 3, 100.0, [0, 0])
+		check(ai.power_w[1] < ai.cp[1] and ai.wprime[1] > reserve_before, "Regaining shelter reduces power and permits recovery")
+		ai.reset([0, profile], [1.0, 1.0], [1.18, 2.38])
+		check(not ai.wheel_chase_active and ai.wheel_burst_left == 0.0 and ai.wheel_burst_energy_j == 0.0, "A new race resets wheel response state")
+	# A depleted rider may try to follow but never obtains an artificial kick.
+	var ai = make_ai(1)
+	ai.wprime[1] = 0.0
+	tick(ai, 20.0, [105.0, 100.0], [12.0, 8.0])
+	var output := tick(ai, 21.0, [105.0, 100.0], [12.0, 8.0])
+	check(output[1] <= ai.cp[1] and ai.wprime[1] == 0.0, "No reserve means no free emergency acceleration")
+
 func run() -> void:
+	check_wheel_defence()
 	check_banking()
 	check_opportunistic_attack()
 	# A low-peak endurance rider must try to escape before the last lap,

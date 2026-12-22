@@ -63,3 +63,43 @@ Measured means at 100% difficulty (12 endurance races per venue):
 | Roubaix | 2.22 | 1.31 m |
 
 The completed headless integration runs printed ObjectDB teardown warnings (also printed by the unchanged scratch finish test), with no script/compilation errors or failed assertions. No trainer or human playtest, visual verification, or Godot 4.7 run was performed for this follow-up. The menu flow test from the initial implementation was not rerun.
+
+## Wheel defence validation — 23 December 2026
+
+The reported weak reaction was reproduced against `v0.6` commit `e397bd783ed565b94b256090003785737bebfab0`. Its short chase ceiling and the whole-race power budget during an already committed sprint could prevent a hard enough response; the sprint passing line could also abandon shelter. The new response temporarily prioritises following the attack, using measured acceleration and opening speed after the existing reaction delay. Its power burst has finite time and energy limits and always passes through the shared physical ceiling and reserve model.
+
+Added `test_sprint_wheel_chase.gd`, which uses the production race fixture from `test_sprint_simulations.gd`. The player attacks with exactly **2.5 laps remaining**, starting at 12 m/s with the AI 2.7 m behind on the same lane. The kick lasts three seconds; the player then sustains the specified power until the finish. Tests run on all three venues, for all three default profiles, with three fixed seeds/day forms per combination:
+
+- 1,000 W kick, then 600 W: 27 full races.
+- 1,200 W kick, then 700 W: 27 full races.
+- Underpowered AI (40% difficulty) and an impossible 3,000 W escape: six further full races. Capture must fail in these cases while power, movement and reserve limits still hold.
+
+Reaction time is measured from the attack to recognition by the tactical controller, independent of the displayed state. Physical wheel capture requires a 1.2–4.0 m gap, at least 30% actual aerodynamic drag reduction, and no more than 0.35 m/s speed difference, maintained for one second after reacting. The reported capture time is the beginning of that confirmed interval. The report also records the first-ten-second maximum gap, gap at ten seconds, peak power, reserve consumption and a per-second trace. A rider that remains close to the wheel can therefore have a short confirmation time without ever losing all shelter.
+
+Measured capture times across venues and seeds, in seconds from the player's attack:
+
+| AI profile | 1,000 W → 600 W | 1,200 W → 700 W |
+| --- | ---: | ---: |
+| Time triallist | 0.9–2.8 | 7.5–11.3 |
+| Pure sprinter | 0.9–1.2 | 0.9–1.2 |
+| Attacker | 0.9–1.2 | 0.9–2.5 |
+
+All default opponents recognised the attack after 0.6–0.9 seconds in this seeded sample. The time triallist's lower physical peak explains its slower capture against the harder escape: peak output was 808–850 W, compared with up to 1,580 W for the sprinter. The hardest time triallist case reached a 5.51 m gap; the sprinter's maximum was 3.15 m. These are scenario results, not guaranteed times against human players.
+
+The identical physical scenarios against the prior controller produced 56 failed assertions; the revised controller produced **zero**. In the 1,000 → 600 W Vélodrome/time-triallist/first-seed example, the old gap reached 16.03 m within ten seconds, compared with 3.57 m after the fix.
+
+Executed in the same disposable headless fixture with **Godot 4.8 stable**:
+
+- `test_sprint_wheel_chase.gd`: **60 complete races, 229 checks, zero failures**.
+- `test_sprint_tactics.gd`: **2,800 checks, zero failures**, including the previous regressions and new checks for overriding an already committed attack, shelter alignment, temporary high power, expiration of the burst, real reserve expenditure, recovery on the wheel, reset and exhausted reserves.
+- `test_sprint_simulations.gd`: **114 complete races, 733 checks, zero failures**; prior distant attacks, opportunistic efforts, banking, difficulty extremes and surplace continue to pass.
+- `test_sprint.gd` and `test_scratch_finish.gd`: passed.
+- `git diff --check`: passed.
+
+As before, the headless race fixtures print ObjectDB teardown warnings, including in the unchanged scratch finish test. No script/compilation errors or failed assertions occurred in the completed runs. Artwork and bell audio were inert test substitutes; no visual, trainer or Godot 4.7 validation was performed.
+
+To emit the detailed physical wheel-capture report:
+
+```sh
+VELODROME_SPRINT_WHEEL_REPORT=/tmp/sprint-wheel-report.json godot --headless --path game --script res://tests/test_sprint_wheel_chase.gd
+```

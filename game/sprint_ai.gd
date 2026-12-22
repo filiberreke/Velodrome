@@ -8,6 +8,8 @@ const ROLLING_RESET_DISTANCE_M := 5.0
 const BANKING_SETUP_SECONDS := 7.0
 const BANKING_LAUNCH_WINDOW_S := 2.5
 const BANKING_MIN_GRADE := 0.34 # About twenty degrees; avoid a detour on a flat straight.
+const WHEEL_BURST_SECONDS := 8.0
+const WHEEL_SETTLE_SECONDS := 3.0
 
 var plan_ready := false
 var sprint_bias := 0.0
@@ -17,6 +19,12 @@ var track_point: Callable
 var banking_setup_lane := -1.0
 var banking_dive_done := false
 var advantage_seconds := 0.0
+var player_acceleration := 0.0
+var previous_closing_speed := 0.0
+var wheel_chase_active := false
+var wheel_burst_left := 0.0
+var wheel_burst_energy_j := 0.0
+var wheel_settled_seconds := 0.0
 var prefers_lead := false
 var patience_seconds := 5.0
 var reaction_seconds := 0.5
@@ -57,6 +65,12 @@ func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float
 	banking_setup_lane = -1.0
 	banking_dive_done = false
 	advantage_seconds = 0.0
+	player_acceleration = 0.0
+	previous_closing_speed = 0.0
+	wheel_chase_active = false
+	wheel_burst_left = 0.0
+	wheel_burst_energy_j = 0.0
+	wheel_settled_seconds = 0.0
 
 func prepare_tactics() -> void:
 	if not initialized or cp.size() != 2: return
@@ -78,10 +92,14 @@ func prepare_tactics() -> void:
 
 func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: Array[float], opponent_finished: bool) -> bool:
 	var acceleration := (speeds[0] - previous_player_speed) / dt if previous_player_speed >= 0.0 else 0.0
+	player_acceleration = clampf(acceleration, -3.0, 3.0)
 	previous_player_speed = speeds[0]
 	var gap := positions[0] - positions[1]
-	var threat := not opponent_finished and gap > -8.0 and (speeds[0] > speeds[1] + 0.75
-		or (acceleration > 0.45 and speeds[0] > 3.0) or gap > 8.0)
+	var closing_speed := speeds[0] - speeds[1]
+	var opening_acceleration := (closing_speed - previous_closing_speed) / dt
+	previous_closing_speed = closing_speed
+	var threat := not opponent_finished and gap > -8.0 and (closing_speed > 0.2
+		or (maxf(acceleration, opening_acceleration) > 0.25 and speeds[0] > 3.0) or gap > 8.0)
 	if threat:
 		if attack_seen_at < 0.0: attack_seen_at = clock
 		if clock - attack_seen_at >= reaction_seconds: react_until = clock + 2.0
@@ -89,6 +107,41 @@ func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: A
 		attack_seen_at = -1.0
 	reaction_pending = threat and clock > react_until
 	return clock <= react_until
+
+func _defend_wheel(dt: float, reacting: bool, gap: float, speeds: Array[float], draft: float, remaining: float, opponent_finished: bool) -> bool:
+	# Preserve a reachable wheel before committing to our own attack or a
+	# passing line. In the last few seconds the rider must still try to win.
+	if opponent_finished or gap < 1.2 or gap > 30.0 or remaining <= maxf(35.0, speeds[1] * 4.0):
+		wheel_chase_active = false
+		wheel_burst_left = 0.0
+		return false
+	if not wheel_chase_active:
+		if not reacting or (gap <= 3.5 and speeds[0] <= speeds[1] + 0.2 and player_acceleration <= 0.2): return false
+		wheel_chase_active = true
+		wheel_burst_left = WHEEL_BURST_SECONDS
+		wheel_burst_energy_j = minf(wmax[1] * 0.25, wprime[1] * 0.65)
+		wheel_settled_seconds = 0.0
+	var settled := gap <= 3.5 and absf(speeds[0] - speeds[1]) <= 0.35 and draft > 0.2 and player_acceleration < 0.15
+	wheel_settled_seconds = wheel_settled_seconds + dt if settled else 0.0
+	var shelter_power := road_power(speeds[1], clampf(1.0 - 0.69 * draft, 0.31, 1.0)) / DRIVETRAIN
+	var final_window := remaining / maxf(speeds[1], 6.0) <= launch_seconds
+	# During a sustained escape, stay sheltered after capture. Resume our own
+	# plan when the opponent eases off, or when it is time for the final kick.
+	if wheel_settled_seconds >= WHEEL_SETTLE_SECONDS and (shelter_power < cp[1] * 0.95 or final_window):
+		wheel_chase_active = false
+		return false
+	return true
+
+func _wheel_power(gap: float, speeds: Array[float], aero: float, dt: float) -> float:
+	# Acceleration feed-forward and gap/closing-speed feedback keep the wheel
+	# through an attack, then naturally ease off when shelter is regained.
+	var acceleration := clampf(player_acceleration + 1.6 * (speeds[0] - speeds[1]) + 0.6 * (gap - 2.7), -1.5, 3.0)
+	var demand := maxf(0.0, (road_power(speeds[1], aero) + MASS * maxf(speeds[1], 2.5) * acceleration) / DRIVETRAIN)
+	var ceiling := cp[1] + 0.35 * (pmax[1] - cp[1])
+	if wheel_burst_left > 0.0 and wheel_burst_energy_j > 0.0:
+		var adjusted_cp := cp[1] * (1.0 - 0.10 * fatigue[1])
+		ceiling = minf(pcurve(2.0, cp[1], wmax[1], pmax[1]), adjusted_cp + wheel_burst_energy_j / dt)
+	return minf(demand, ceiling)
 
 func _surplace(dt: float, positions: Array[float], speeds: Array[float], may_wait: bool) -> bool:
 	# Only genuine sustained forward riding rearms a new episode. A pedal tap
@@ -197,6 +250,7 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var gap := positions[0] - positions[1]
 	var opponent_finished := finished[0] >= 0.0
 	var reacting := _observe_attack(dt, clock, positions, speeds, opponent_finished)
+	var defend_wheel := _defend_wheel(dt, reacting, gap, speeds, drafts[1], remaining, opponent_finished)
 	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
 	var speed_estimate := maxf(speeds[1], 6.0)
 	var seconds_to_attack := minf(estimate - launch_seconds, (long_attack_progress * float(laps) * LAP - positions[1]) / speed_estimate)
@@ -206,7 +260,7 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	advantage_seconds = advantage_seconds + dt if lasting_advantage else 0.0
 	if advantage_seconds >= 2.0 - 0.000001: seconds_to_attack = minf(seconds_to_attack, 0.0)
 	var banking_setup := false
-	if not sprint_started[1] and has_rolled and clock >= 4.0 and not reacting and not reaction_pending:
+	if not sprint_started[1] and has_rolled and clock >= 4.0 and not reacting and not reaction_pending and not defend_wheel:
 		banking_setup = _prepare_banking(seconds_to_attack, positions[1], speeds[1], lanes[1])
 	# Advance a nearby launch into a banked bend, without delaying a planned
 	# attack or climbing again after the effort has begun.
@@ -215,11 +269,14 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 		_start_sprint(clock, remaining, estimate)
 	elif reacting and gap > -3.0 and estimate <= launch_seconds * 1.65:
 		_start_sprint(clock, remaining, estimate)
-	var may_wait := not prefers_lead and not initiative_taken and not reacting and not sprint_started[1] and clock >= 4.0
+	var may_wait := not prefers_lead and not initiative_taken and not reacting and not defend_wheel and not sprint_started[1] and clock >= 4.0
 	var waiting_in_surplace := _surplace(dt, positions, speeds, may_wait)
 	var aero := clampf(1.0 - 0.69 * drafts[1], 0.31, 1.0)
 	var wanted := 0.0
-	if sprint_started[1]:
+	if defend_wheel:
+		state = "FOLLOW" if wheel_settled_seconds >= WHEEL_SETTLE_SECONDS else "CHASE"
+		wanted = _wheel_power(gap, speeds, aero, dt)
+	elif sprint_started[1]:
 		state = "SPRINT"
 		var seconds_left := maxf(1.5, remaining / maxf(speeds[1] + 1.0, 4.0))
 		var curve := pcurve(seconds_left, cp[1], wmax[1], pmax[1])
@@ -264,6 +321,10 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	# The shared physical ceiling and reserve model apply to every phase,
 	# including a response to the player. Tactics never set speed or distance.
 	wanted = _traffic_power(1, wanted, positions, speeds, lanes, finished, aero)
+	var reserve_before := wprime[1]
 	output[1] = _phys_power(1, wanted, dt)
+	if defend_wheel:
+		wheel_burst_left = maxf(0.0, wheel_burst_left - dt)
+		wheel_burst_energy_j = maxf(0.0, wheel_burst_energy_j - maxf(0.0, reserve_before - wprime[1]))
 	power_w[1] = output[1]
 	return output
