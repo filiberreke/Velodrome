@@ -9,8 +9,20 @@ const Storage := preload("res://player_storage.gd")
 
 class TestClient extends "res://account_sync.gd":
 	var tournaments: Array = []
+	var accepting := true
+	var sent: Array[Dictionary] = []
+	var pause_messages: Array[bool] = []
 	func _omnium_candidates() -> Array:
 		return tournaments
+	func _request(route: String, data: Variant = null) -> Dictionary:
+		if route == "/status": return status.duplicate(true)
+		if route == "/change":
+			if accepting: sent.append(data.duplicate(true))
+			return {"accepted":accepting}
+		if route == "/pause":
+			pause_messages.append(bool(data.paused))
+			return {"accepted":true}
+		return {}
 
 var failures := 0
 
@@ -109,7 +121,7 @@ func run_test() -> void:
 	check(Configuration.snapshot()["settings:riderAppearance"].outfitId == "default",
 		"The default outfit stays explicit when synchronized back")
 	check(not JSON.stringify(portable).contains("must-stay-local"),"Device credentials are excluded from the snapshot")
-	test_automatic_sync(manager.state.active, ride_entry)
+	await test_automatic_sync(manager.state.active, ride_entry)
 	var output := OS.get_environment("VELODROME_TEST_PORTABLE_MANIFEST")
 	if not output.is_empty():
 		var file := FileAccess.open(output,FileAccess.WRITE)
@@ -173,6 +185,32 @@ func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void
 	check(pending.any(func(row): return row.get("configuration", {}).get("outfitId") == "default"),
 		"Without a cloud outfit the existing local outfit is uploaded")
 	client.local.set_value("outbox", account, [])
+	var race_field := "settings:racePreferences"
+	var cloud_race := {"$type":Configuration.PREFIX + "racePreferences", "venueId":"velodrome",
+		"aiDifficultyPermille":700, "keirinDernyPermille":800}
+	client.status.configuration[race_field] = {"value":cloud_race, "basis":["cloud-race"], "conflict":null}
+	var known: Dictionary = client.local.get_value("configuration_snapshot", account, {})
+	known.erase(race_field)
+	client.local.set_value("configuration_snapshot", account, known)
+	client._sync_configuration(account, [])
+	check(Configuration.snapshot()[race_field] == cloud_race,
+		"A new laptop restores the cloud track and difficulty before publishing defaults")
+	var chosen_race := cloud_race.duplicate()
+	chosen_race.merge({"venueId":"roubaix", "aiDifficultyPermille":900, "keirinDernyPermille":950}, true)
+	check(Configuration.apply(race_field, chosen_race), "Save new local track and difficulty choices")
+	client._sync_configuration(account, [])
+	pending = client.local.get_value("outbox", account, [])
+	var race_changes: Array = pending.filter(func(row): return row.get("configuration", {}).get("$type") == chosen_race["$type"])
+	check(race_changes.size() == 1 and race_changes[0].configuration == JSON.parse_string(JSON.stringify(chosen_race)),
+		"Changed track, AI difficulty and Derny tempo are queued together for automatic upload")
+	client._sync_configuration(account, pending)
+	check(Configuration.snapshot()[race_field] == chosen_race,
+		"An older cloud snapshot cannot replace local choices while their upload is pending")
+	client.local.set_value("outbox", account, [])
+	client.status.configuration[race_field] = {"value":chosen_race, "basis":["saved-race"], "conflict":null}
+	client._sync_configuration(account, [])
+	check(client.configuration_conflict().is_empty(), "Automatically resolved race preferences show no conflict dialog")
+	check(client.local.get_value("outbox", account, []).is_empty(), "Accepted choices do not trigger repeated uploads")
 	client.tournaments = [tournament]
 	client._sync_followed_omniums()
 	pending = client.local.get_value("outbox", account, [])
@@ -190,6 +228,57 @@ func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void
 	if queued.size() == 1:
 		var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(client._stage(queued[0].id).path_join("ride.json")))
 		check(manifest is Dictionary and manifest.has("omnium"), "Automatic omnium rides include tournament progress")
+	client.gameplay = false
+	client.port = 1
+	client.set_gameplay(true)
+	check(client.pause_messages == [false], "Racing does not pause the selected player's background sync")
+	client.accepting = false
+	client.status.error = "Offline"
+	await client._poll()
+	check(client.local.get_value("outbox", account, []).size() == 2,
+		"An offline attempt retains the ride and omnium in the durable queue")
+	var reopened := TestClient.new()
+	reopened.uploads = client.uploads
+	reopened.config_path = client.config_path
+	check(reopened.local.load(reopened.config_path) == OK, "Reload the offline queue after restarting")
+	reopened.tournaments = client.tournaments
+	reopened.status = client.status.duplicate(true)
+	reopened.status.error = ""
+	check(reopened.gameplay, "Exercise automatic retry while a race is active")
+	await reopened._poll()
+	await reopened._poll()
+	check(reopened.sent.size() == 2 and reopened.local.get_value("outbox", account, []).is_empty(),
+		"Reconnecting after restart automatically drains both queued changes without a sync action")
+	var repairable := ride_entry.duplicate(true)
+	repairable.id = "repairable-" + str(tournament.id)
+	var repair_id: String = client.uploads.capture(repairable, samples)
+	var sample_path: String = client.uploads.store.path(repair_id, "samples")
+	var saved_samples := FileAccess.get_file_as_bytes(sample_path)
+	DirAccess.remove_absolute(sample_path)
+	reopened.auto_scan_needed = true
+	reopened._queue_next_automatic_ride()
+	check(reopened.ride_share_state(repair_id) == "SYNC_MEASURED_FAILED", "Retain a recoverable staging failure")
+	check(client.uploads.store._write_payload(sample_path, saved_samples), "Restore the unavailable local ride data")
+	reopened.automatic_retry_at = 0
+	reopened._queue_next_automatic_ride()
+	check(reopened.ride_share_state(repair_id) == "SYNC_MEASURED_QUEUED",
+		"A recoverable ride failure retries automatically without a retry button")
+	var stored := preload("res://omnium/omnium_store.gd").new()
+	stored.folder = "user://offline-omnium-" + str(tournament.id)
+	var offline := tournament.duplicate(true)
+	offline.attempt = {"id":"unfinished-offline-event"}
+	check(stored.save_state({"version":1,"active":offline,"archive":[]}), "Save an offline omnium before it could be queued")
+	var discovered := TestClient.new()
+	discovered.uploads = client.uploads
+	discovered.config_path = "user://discovered-offline-omnium.cfg"
+	discovered.local.set_value("account", "did", account)
+	discovered.tournaments = [stored.load_state().active]
+	discovered._sync_followed_omniums()
+	var recovered: Array = discovered.local.get_value("outbox", account, [])
+	check(recovered.size() == 1 and recovered[0].get("omnium", false),
+		"A previously unqueued offline omnium is discovered automatically even with an unfinished event")
+	discovered.free()
+	reopened.free()
 	client.local.set_value("account", "did", "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb")
 	client.status.account.did = client.did()
 	client._queue_next_automatic_ride()
@@ -202,3 +291,4 @@ func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void
 
 func portable_outfit(outfit: String, helmet: String, visor: String) -> Dictionary:
 	return {"$type":Configuration.PREFIX + "riderAppearance", "outfitId":outfit, "helmetId":helmet, "visorId":visor}
+

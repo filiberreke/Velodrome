@@ -18,6 +18,7 @@ type RideConsent = {mode: 'new', token: string} | {mode: 'all' | 'manual' | 'uns
 type RideJob = {automatic: number, consent: string | null}
 type PowerRecords = Extract<Configuration, { $type: typeof op.riderPowerRecords.$type }>
 const powerField = 'settings:riderPowerRecords'
+const raceField = 'settings:racePreferences'
 
 function bestEffort(candidate: op.PowerEffort, previous: op.PowerEffort): boolean {
   if (candidate.averagePowerMilliwatts !== previous.averagePowerMilliwatts) {
@@ -86,12 +87,14 @@ export class Store {
     }
     this.db.prepare("INSERT OR IGNORE INTO local VALUES ('installation', ?)").run(randomUUID())
     this.installation = this.setting('installation')!
+    // Conflict rows are a derived projection; older releases also counted menu choices.
+    this.db.prepare('DELETE FROM conflicts WHERE field=?').run(raceField)
     // Signing in now enables personal sync, including existing account-owned rides.
     // Migrate former opt-in choices once; retain the legacy IPC API for older clients.
-    if (!this.setting('automaticPersonalSync')) {
+    if (this.setting('automaticPersonalSync') !== '2') {
       this.transaction(() => {
         this.db.exec("UPDATE accounts SET auto=1; DELETE FROM local WHERE key LIKE 'rideConsent:%'")
-        this.set('automaticPersonalSync', '1')
+        this.set('automaticPersonalSync', '2')
       })
     }
   }
@@ -123,7 +126,8 @@ export class Store {
   activate(did: string, handle: string): void {
     this.transaction(() => {
       this.db.prepare(`INSERT INTO accounts(did,handle) VALUES (?,?) ON CONFLICT(did)
-        DO UPDATE SET handle=excluded.handle`).run(did, handle)
+        DO UPDATE SET handle=excluded.handle, auto=1`).run(did, handle)
+      this.set('rideConsent:' + did, 'all')
       this.set('active', did)
     })
   }
@@ -214,6 +218,14 @@ export class Store {
     if (field === powerField) {
       return {value: heads.length ? mergePowerRecords(heads.map(valueOf)) : null, basis, conflict:null, localOnly:false}
     }
+    if (field === raceField) {
+      // These are the last menu choices, so concurrent saves need no user decision.
+      // Only causal heads compete; a save that observed another always supersedes it.
+      // Equal timestamps retain the stable Lamport/id order used by heads().
+      const latest = heads.reduce<Operation | undefined>((best, row) =>
+        !best || Date.parse(row.createdAt) > Date.parse(best.createdAt) ? row : best, undefined)
+      return {value: valueOf(latest), basis, conflict:null, localOnly:false}
+    }
     const override = this.setting(did + ':' + field + ':local')
     if (override) return { value: JSON.parse(override) as Configuration, localOnly: true, basis }
     const local = heads.find(row => row.installation === this.installation)
@@ -243,11 +255,14 @@ export class Store {
         value = mergePowerRecords([state.value, value])
         basis = state.basis
       }
+      // A new menu choice replaces every observed version, including old conflicts.
+      if (field === raceField) basis = state.basis
       if (state.localOnly) {
         this.set(did + ':' + field + ':local', JSON.stringify(value))
         return
       }
-      if (!state.conflict && isDeepStrictEqual(state.value, value) && (!power || basis.length <= 1)) return
+      if (!state.conflict && isDeepStrictEqual(state.value, value) &&
+          (!(power || field === raceField) || basis.length <= 1)) return
       const change = op.configuration.$build({ value })
       const query = this.db.prepare('SELECT body FROM operations WHERE did=? AND id=? AND pending>=0')
       const parents = basis.flatMap(key => {
@@ -451,7 +466,7 @@ export class Store {
     for (const [field, fieldHeads] of heads) {
       const candidates = [...fieldHeads.values()]
       for (const row of candidates) this.db.prepare('INSERT INTO heads VALUES (?,?,?)').run(did, field, row.id)
-      if (new Set(candidates.map(row => JSON.stringify(row.change))).size > 1) {
+      if (field !== raceField && new Set(candidates.map(row => JSON.stringify(row.change))).size > 1) {
         this.db.prepare('INSERT INTO conflicts VALUES (?,?,?)').run(did, field, JSON.stringify(candidates))
       }
     }
@@ -488,3 +503,4 @@ export class Store {
     this.db.prepare('DELETE FROM transfers WHERE did=?').run(did)
   }
 }
+

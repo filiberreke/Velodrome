@@ -194,8 +194,8 @@ test('same-account renewal forces full consent and preserves the account on refu
   assert.deepEqual(await auth.callback(callback()),{mediaAuthorized:true})
   assert.equal(hasMediaPermissions(grant,did),true)
   assert.equal(store.account().did,did)
-  assert.equal(store.account().auto,0)
-  assert.deepEqual(store.rideConsent(did),{mode:'manual'})
+  assert.equal(store.account().auto,1)
+  assert.deepEqual(store.rideConsent(did),{mode:'all'})
   // Recover the same known player after an earlier sign-out without clearing data.
   store.set('active','')
   await auth.signIn('',1234,did)

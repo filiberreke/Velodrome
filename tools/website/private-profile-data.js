@@ -21,6 +21,14 @@ export async function fetchPrivateSettings(session, signal) {
     const edits = new Map();
     for await (const { id, change, parents } of operations(session, ns, space, signal)) {
       if (!Array.isArray(parents)) continue;
+      if (change?.$type === prefix + 'omniumProgress' && typeof change.id === 'string'
+          && /^v-[a-f0-9]{64}$/.test(change.id) && typeof change.originId === 'string'
+          && ['active', 'completed', 'stopped', 'expired'].includes(change.status)
+          && Array.isArray(change.stages) && change.stages.length <= 4
+          && Array.isArray(change.riders) && Array.isArray(change.overall)) {
+        edits.set(id, {group:'omnium:' + change.id, parents, value:change});
+        continue;
+      }
       const language = change?.$type === prefix + 'language' && ['nl', 'en'].includes(change.locale);
       const value = language ? { locale: change.locale } : change?.value;
       const type = value?.$type;

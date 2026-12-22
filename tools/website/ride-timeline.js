@@ -308,22 +308,24 @@ export function mountTimeline(root, language, authorize, publicSharing = false, 
     for (const extra of orphans.values()) addRow(null, extra);
   }
 
-  async function load(session) {
+  async function load(session, quiet = false) {
     controller?.abort();
     active = session;
     const request = new AbortController();
     controller = request;
     root.hidden = false;
-    list.replaceChildren();
-    toolbar.hidden = true;
-    sampleNotice.hidden = true;
-    access.hidden = true;
+    if (!quiet) {
+      list.replaceChildren();
+      toolbar.hidden = true;
+      sampleNotice.hidden = true;
+      access.hidden = true;
+      noMatches.hidden = true;
+      status.textContent = t.loading;
+      publicSection.hidden = true;
+      publicSection.replaceChildren();
+      publicStatus.textContent = '';
+    }
     refresh.disabled = true;
-    noMatches.hidden = true;
-    status.textContent = t.loading;
-    publicSection.hidden = true;
-    publicSection.replaceChildren();
-    publicStatus.textContent = '';
     const privateRides = fetchPrivateRides(session, AbortSignal.any([request.signal, AbortSignal.timeout(15000)]));
     const exports = publicSharing ? (async () => {
       const info = await session.getTokenInfo();
