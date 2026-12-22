@@ -35,3 +35,31 @@ Attack responses can advance the launch beyond the preferred window. These are b
 - `test_scratch_finish.gd`: passed the existing scratch finish regression.
 
 The headless race fixtures still print ObjectDB/resource teardown warnings also present in the unchanged scratch regression. They produced no failed assertions. No physical trainer or human playtest was performed for this change.
+
+
+## Follow-up validation — 23 December 2026
+
+Reproduced the reported passive endurance behaviour before changing production code: 48 regression cases (16 seeds on each venue length) failed to initiate a sustained attack at 42% race progress against a steady rider. The previous controller could lead gently but only committed based on its short final time window.
+
+The follow-up adds physiology-based distant attacks, opportunistic long efforts for sprinters with a lasting unclosed lead, and a high approach followed by a safe descent at launch. No changes were made to power ceilings, fatigue, gravity, player control or other disciplines' AI.
+
+Executed with Godot **4.8 stable** (the available runner). Source was restored from `v0.6` commit `54dc48a38cacdec619c403d71e88a88d150400b7`. For the integration runs, unavailable artwork and bell audio were replaced in a disposable headless fixture with inert visual/audio resources; race physics, track geometry and tactical code were the production implementations. These runs do not validate rendered avatars or sounds.
+
+- `test_sprint_tactics.gd`: **2,508 checks, zero failures**. Includes all 48 original regression cases, custom physiology, seeded plans, sustained versus transient/closing leads, depleted reserves, banked versus flat approaches, physical power limits and unsafe crossing paths.
+- `test_sprint_simulations.gd`: **114 complete races, 733 checks, zero failures**, plus three targeted sprinter-lead scenarios (one per venue) and the existing physical surplace scenario. The main matrix remains 3 venues × 3 profiles × 4 strategies × 3 seeds/forms, with six difficulty-extreme races.
+- Every endurance opponent committed with more than 1.5 laps remaining. At 100% difficulty the lowest measured value in the matrix was **2.17 laps remaining**. Early player attacks and an unclosed lead can advance the launch.
+- Each venue included full races with a high setup followed by more than 0.5 m of actual lateral descent during the attack. Geometry supplied the height difference; normal lane motion and gravity applied it.
+- Targeted physical race scenarios confirmed that a sprinter with an unclosed early lead commits with more than 1.5 laps remaining on all three venues.
+- `test_sprint.gd`: passed the three-venue race format, finish order, photo, completion and sync checks.
+- `test_scratch_finish.gd`: passed the existing scratch finish regression.
+- `git diff --check`: passed.
+
+Measured means at 100% difficulty (12 endurance races per venue):
+
+| Venue | Laps remaining at endurance attack | Lateral descent during the attack |
+| --- | ---: | ---: |
+| Velodrome 250 | 2.26 | 1.18 m |
+| Gent | 2.42 | 1.15 m |
+| Roubaix | 2.22 | 1.31 m |
+
+The completed headless integration runs printed ObjectDB teardown warnings (also printed by the unchanged scratch finish test), with no script/compilation errors or failed assertions. No trainer or human playtest, visual verification, or Godot 4.7 run was performed for this follow-up. The menu flow test from the initial implementation was not rerun.

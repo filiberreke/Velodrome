@@ -17,7 +17,56 @@ func make_ai(profile: int, seed_value: int = 1, form: float = 1.0, strength: flo
 	return ai
 func tick(ai: SprintAI, clock: float, positions: Array[float] = [100.0, 100.0], speeds: Array[float] = [8.0, 8.0], lanes: Array[float] = [1.18, 2.38], dt: float = 0.1) -> Array[float]:
 	return ai.step(dt, clock, positions, speeds, lanes, [0.0, 0.0], [-1.0, -1.0], [0, 1], 3, 100.0, [0, 0])
+func banked_point(distance: float, lane: float) -> Vector3:
+	return Vector3(distance, lane * 0.65, lane)
+func flat_point(distance: float, lane: float) -> Vector3:
+	return Vector3(distance, 0.0, lane)
+func check_banking() -> void:
+	var ai = make_ai(2)
+	ai.track_point = Callable(self, "banked_point")
+	var distance: float = 750.0 - (ai.launch_seconds + 6.0) * 12.0
+	tick(ai, 40.0, [distance - 8.0, distance], [12.0, 12.0])
+	check(ai.state == "SETUP" and ai.lane_targets[1] > 2.38 and not ai.sprint_started[1], "Sprinter prepares a higher line before its launch on banking")
+	distance = 750.0 - (ai.launch_seconds + 2.0) * 12.0
+	var positions: Array[float] = [distance - 8.0, distance]
+	var speeds: Array[float] = [12.0, 12.0]
+	tick(ai, 44.0, positions, speeds, [1.18, 4.78])
+	check(ai.state == "SPRINT" and ai.lane_targets[1] < 4.78, "Launch uses the prepared height to dive down the bank")
+	check(positions == [distance - 8.0, distance] and speeds == [12.0, 12.0], "Banking tactics never set either rider's speed or position")
+	check(ai.power_w[1] <= ai.pmax[1] and ai.wprime[1] >= 0.0, "A banking launch still spends the real power reserve")
+	tick(ai, 44.1, [distance - 5.0, distance], [16.0, 12.0], [3.58, 4.78])
+	check(ai.lane_targets[1] == 4.78, "A fast rider closing from behind blocks the whole descent")
+	tick(ai, 44.2, [distance + 2.0, distance], [12.0, 12.0], [2.38, 4.78])
+	check(ai.lane_targets[1] >= 3.58, "Dive may use an outer passing lane but cannot cross an occupied inner corridor")
+	ai = make_ai(2)
+	ai.track_point = Callable(self, "flat_point")
+	distance = 750.0 - (ai.launch_seconds + 6.0) * 12.0
+	tick(ai, 40.0, [distance - 8.0, distance], [12.0, 12.0])
+	check(ai.state != "SETUP" and ai.banking_setup_lane < 0.0, "A flat track never prompts a pointless uphill setup")
+func check_opportunistic_attack() -> void:
+	for scenario in ["open_lead", "closing", "transient", "depleted"]:
+		var ai = make_ai(2)
+		ai.track_point = Callable(self, "banked_point")
+		if scenario == "depleted": ai.wprime[1] = ai.wmax[1] * 0.1
+		for sample in range(25):
+			var player_distance := 200.0 if scenario != "transient" or sample < 5 else 223.0
+			tick(ai, 30.0 + sample * 0.1, [player_distance, 225.0], [12.0 if scenario == "closing" else 8.0, 8.0])
+		check(ai.sprint_started[1] == (scenario == "open_lead"), "Long sprinter effort requires a sustained, unclosed lead and sufficient reserve: " + scenario)
+		if scenario == "open_lead":
+			check(ai.sprint_start_remaining_m > 2.0 * ai.LAP and ai.power_w[1] > ai.cp[1], "Sprinter exploits an early advantage with sustained attacking power, more than two laps out")
 func run() -> void:
+	check_banking()
+	check_opportunistic_attack()
+	# A low-peak endurance rider must try to escape before the last lap,
+	# even when the player rides steadily and the sampled plan prefers a wheel.
+	for lap in [166.6666667, 250.0, 500.0]:
+		for sample in range(16):
+			var early = make_ai(1, sample)
+			early.LAP = lap
+			early.prefers_lead = false
+			var distance: float = lap * 3.0 * 0.42
+			tick(early, 30.0, [distance + 2.7, distance], [8.0, 8.0])
+			check(early.sprint_started[1] and early.power_w[1] > early.cp[1], "Endurance rider commits to a real distant attack on every venue and seed")
 	var stats := {}
 	for profile in [1, 2, 3]:
 		var launch_sum := 0.0
@@ -41,12 +90,13 @@ func run() -> void:
 	custom.cp[1] = 240.0; custom.pmax[1] = 1661.88; custom.wmax[1] = 30638.0; custom.wprime[1] = custom.wmax[1]
 	custom.rng.seed = 1; custom.prepare_tactics()
 	check(custom.sprint_bias > 0.9 and custom.launch_seconds < 15.0, "Custom physiology wins over a time-trialist label")
+	check(custom.long_attack_progress == 1.0, "Explosive custom rider keeps sprinter preferences despite its label")
 	var fresh = make_ai(2, 77)
 	var tired_day = make_ai(2, 77, 0.975)
 	check(is_equal_approx(tired_day.pmax[1], fresh.pmax[1] * 0.975), "Day form affects real power")
 	check(is_equal_approx(tired_day.wprime[1], fresh.wprime[1] * 0.975), "Day form affects real reserve")
 	var repeated = make_ai(2, 77)
-	check(fresh.launch_seconds == repeated.launch_seconds and fresh.prefers_lead == repeated.prefers_lead and fresh.reaction_seconds == repeated.reaction_seconds, "A seed reproduces the complete race plan")
+	check(fresh.launch_seconds == repeated.launch_seconds and fresh.long_attack_progress == repeated.long_attack_progress and fresh.prefers_lead == repeated.prefers_lead and fresh.reaction_seconds == repeated.reaction_seconds, "A seed reproduces the complete race plan")
 	var low_strength = make_ai(2, 77, 1.0, 40.0)
 	check(is_equal_approx(low_strength.launch_seconds, fresh.launch_seconds) and is_equal_approx(low_strength.cp[1], fresh.cp[1] * 0.4), "Difficulty scales capacity once without changing the tactical identity")
 	for profile in [1, 2, 3]:

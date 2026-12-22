@@ -62,11 +62,18 @@ func simulate(venue_id: String, profile: int, strategy: String, sample: int, str
 	var elapsed := 0.0
 	var peak := 0.0
 	var min_reserve: float = game.x_ai.wprime[1]
+	var setup_seconds := 0.0
+	var sprint_descent_m := 0.0
 	while not game._all_riders_finished() and game.clock < 400.0:
 		game.watts = player_power(game, strategy)
 		var capacity: float = game.x_ai.power_limit(1, dt)
 		game.clock += dt
+		var prior_distance: float = game.distances[1]
+		var prior_lane: float = game.lane_offsets[1]
 		game._advance_race(dt)
+		if game.x_ai.state == "SETUP": setup_seconds += dt
+		if game.x_ai.sprint_started[1]:
+			sprint_descent_m += maxf(0.0, game._at(prior_distance, prior_lane).y - game._at(prior_distance, game.lane_offsets[1]).y)
 		if game.finish_times[1] < 0.0:
 			elapsed += dt
 			if game.distances[1] > game.distances[0] + 1.0: lead_seconds += dt
@@ -84,6 +91,8 @@ func simulate(venue_id: String, profile: int, strategy: String, sample: int, str
 	check(healthy, "Finite movement, legal lane bounds and physical reserve/power limits: " + label)
 	check(game.x_ai.longest_surplace_seconds <= 10.0, "Surplace cannot exceed ten seconds: " + label)
 	check(game.x_ai.sprint_started[1], "The opponent commits to a final sprint: " + label)
+	if profile == 1:
+		check(game.x_ai.sprint_start_remaining_m > 1.5 * game.LAP, "Endurance opponent attacks more than one and a half laps out: " + label)
 	for rider in range(2):
 		check(game.lap_times[rider].size() == 3 and is_equal_approx(game.distances[rider], game._race_length()), "Exactly three venue laps: " + label)
 	results.append({"venue":venue_id,"profile":profile,"strategy":strategy,"sample":sample,"strength":strength,
@@ -93,6 +102,7 @@ func simulate(venue_id: String, profile: int, strategy: String, sample: int, str
 		"player_seconds":game.finish_times[0],"ai_seconds":game.finish_times[1],"winner":game._winner_index(),
 		"lead_fraction":lead_seconds / maxf(elapsed, dt),"shelter_fraction":shelter_seconds / maxf(elapsed, dt),
 		"peak_power_w":peak,"min_reserve_j":min_reserve,"longest_surplace_s":game.x_ai.longest_surplace_seconds})
+	results[-1].merge({"setup_seconds":setup_seconds,"sprint_descent_m":sprint_descent_m})
 	game.free()
 func run() -> void:
 	for venue_id in ["velodrome", "gent", "roubaix"]:
@@ -103,6 +113,17 @@ func run() -> void:
 	# Difficulty extremes must keep both tactics and physical budgets functional.
 	for strength in [40.0, 120.0]:
 		for profile in [1, 2, 3]: simulate("velodrome", profile, "steady", 1, strength)
+	for venue_id in ["velodrome", "gent", "roubaix"]:
+		var venue_rows: Array = results.filter(func(row): return row.venue == venue_id)
+		check(venue_rows.any(func(row): return row.setup_seconds > 0.0 and row.sprint_descent_m > 0.5), "Real venue geometry produces a high approach and descent in " + venue_id)
+		var leader = fixture(venue_id, 2, 1)
+		var position: float = leader._race_length() * 0.30
+		leader.distances.assign([position - 30.0, position]); leader.speeds.fill(14.0); leader.baseline_speed = 14.0
+		leader.clock = 30.0
+		for sample in range(25):
+			leader.watts = 0.0; leader.clock += 0.1; leader._advance_race(0.1)
+		check(leader.x_ai.sprint_started[1] and leader.x_ai.sprint_start_remaining_m > 1.5 * leader.LAP, "Sprinter exploits an unclosed lead well before the final lap in " + venue_id)
+		leader.free()
 	# Real near-stop physics: the AI must leave a stationary player after 10 s.
 	var game = fixture("velodrome", 2, 1)
 	game.distances.assign([102.7, 100.0]); game.speeds.fill(0.2); game.baseline_speed = 0.2

@@ -345,6 +345,7 @@ func _configure_peloton() -> void:
 		x_ai.configure_riders(rider_identities, rider_forms)
 		x_ai.apply_ai_strength(ai_difficulty)
 		if race_mode == SPRINT_MODE:
+			x_ai.track_point = Callable(self, "_at")
 			if not _restarting_event: sprint_tactics_seed = form_rng.randi()
 			x_ai.rng.seed = sprint_tactics_seed
 			x_ai.prepare_tactics()

@@ -5,10 +5,18 @@ const SURPLACE_SPEED_MPS := 3.0 / 3.6
 const ROLLING_RESET_SPEED_MPS := 2.0
 const ROLLING_RESET_SECONDS := 3.0
 const ROLLING_RESET_DISTANCE_M := 5.0
+const BANKING_SETUP_SECONDS := 7.0
+const BANKING_LAUNCH_WINDOW_S := 2.5
+const BANKING_MIN_GRADE := 0.34 # About twenty degrees; avoid a detour on a flat straight.
 
 var plan_ready := false
 var sprint_bias := 0.0
 var launch_seconds := 20.0
+var long_attack_progress := 1.0
+var track_point: Callable
+var banking_setup_lane := -1.0
+var banking_dive_done := false
+var advantage_seconds := 0.0
 var prefers_lead := false
 var patience_seconds := 5.0
 var reaction_seconds := 0.5
@@ -46,6 +54,9 @@ func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float
 	sprint_start_clock = -1.0
 	sprint_start_remaining_m = -1.0
 	sprint_start_estimate_s = -1.0
+	banking_setup_lane = -1.0
+	banking_dive_done = false
+	advantage_seconds = 0.0
 
 func prepare_tactics() -> void:
 	if not initialized or cp.size() != 2: return
@@ -59,6 +70,10 @@ func prepare_tactics() -> void:
 	prefers_lead = rng.randf() < lerpf(0.90, 0.15, sprint_bias)
 	patience_seconds = clampf(lerpf(2.5, 8.0, sprint_bias) * rng.randf_range(0.8, 1.2), 2.0, 9.5)
 	reaction_seconds = rng.randf_range(0.25, 0.80)
+	# A diesel cannot afford to save everything for a low-powered final kick.
+	# Commit around the first lap; mixed riders go later, pure sprinters wait.
+	# Use actual capacity ratios, including custom riders and day form.
+	long_attack_progress = clampf(lerpf(0.28, 0.66, sprint_bias) + rng.randf_range(-0.035, 0.035), 0.25, 0.65) if sprint_bias < 0.65 else 1.0
 	plan_ready = true
 
 func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: Array[float], opponent_finished: bool) -> bool:
@@ -109,10 +124,43 @@ func _start_sprint(clock: float, remaining: float, estimate: float) -> void:
 	sprint_start_remaining_m = remaining
 	sprint_start_estimate_s = estimate
 
+func _banking_grade(distance: float) -> float:
+	if not track_point.is_valid(): return 0.0
+	var low: Vector3 = track_point.call(distance, TRACK_LANE_POSITIONS[0])
+	var high: Vector3 = track_point.call(distance, TRACK_LANE_POSITIONS[2])
+	return (high.y - low.y) / (TRACK_LANE_POSITIONS[2] - TRACK_LANE_POSITIONS[0])
+
+func _prepare_banking(seconds_to_attack: float, distance: float, speed: float, lane: float) -> bool:
+	if not track_point.is_valid() or seconds_to_attack < 0.0 or seconds_to_attack > BANKING_SETUP_SECONDS: return false
+	if banking_setup_lane >= 0.0: return true
+	# Include the approach to the planned launch. Climb before the bend,
+	# then spend that height on the attack, using the existing gravity model.
+	var useful_bend := false
+	for fraction in [0.0, 0.5, 1.0]:
+		if _banking_grade(distance + maxf(speed, 6.0) * seconds_to_attack * fraction) >= BANKING_MIN_GRADE:
+			useful_bend = true
+	if not useful_bend: return false
+	if banking_setup_lane < 0.0:
+		banking_setup_lane = maxf(lane, minf(TRACK_LANE_POSITIONS[3], lane + 2.4))
+	return banking_setup_lane > TRACK_LANE_POSITIONS[0] + 0.5
+
+func _dive_line(positions: Array[float], speeds: Array[float], lanes: Array[float], finished: Array[float]) -> float:
+	# Recheck the whole crossing every tick, including riders closing from
+	# behind. If the inside is blocked, sprint in the available outer corridor.
+	for candidate in TRACK_LANE_POSITIONS:
+		if candidate > lanes[1] - 0.05: break
+		if _inner_corridor_clear(1, candidate, positions, speeds, lanes, finished): return candidate
+	return lanes[1]
+
 func _choose_line(positions: Array[float], speeds: Array[float], lanes: Array[float], finished: Array[float]) -> void:
 	var gap := positions[0] - positions[1]
 	var target := lanes[1]
-	if finished[0] >= 0.0 or gap < -3.0:
+	if state == "SETUP":
+		target = banking_setup_lane
+	elif state == "SPRINT" and track_point.is_valid() and not banking_dive_done:
+		target = _dive_line(positions, speeds, lanes, finished)
+		if lanes[1] <= TRACK_LANE_POSITIONS[0] + 0.05: banking_dive_done = true
+	elif finished[0] >= 0.0 or gap < -3.0:
 		target = TRACK_LANE_POSITIONS[0]
 	elif state in ["FOLLOW", "CHASE", "START"] and gap > 2.0 and gap < 30.0:
 		target = lanes[0]
@@ -150,7 +198,20 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var opponent_finished := finished[0] >= 0.0
 	var reacting := _observe_attack(dt, clock, positions, speeds, opponent_finished)
 	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
-	if estimate <= launch_seconds or opponent_finished:
+	var speed_estimate := maxf(speeds[1], 6.0)
+	var seconds_to_attack := minf(estimate - launch_seconds, (long_attack_progress * float(laps) * LAP - positions[1]) / speed_estimate)
+	# Any profile can turn a lasting, unclosed lead into a long winning effort.
+	# Ignore momentary gaps, a closing opponent and an already depleted reserve.
+	var lasting_advantage := progress >= 0.20 and -gap >= maxf(12.0, speeds[1] * 1.25) and speeds[0] <= speeds[1] + 0.2 and wprime[1] >= 0.30 * wmax[1]
+	advantage_seconds = advantage_seconds + dt if lasting_advantage else 0.0
+	if advantage_seconds >= 2.0 - 0.000001: seconds_to_attack = minf(seconds_to_attack, 0.0)
+	var banking_setup := false
+	if not sprint_started[1] and has_rolled and clock >= 4.0 and not reacting and not reaction_pending:
+		banking_setup = _prepare_banking(seconds_to_attack, positions[1], speeds[1], lanes[1])
+	# Advance a nearby launch into a banked bend, without delaying a planned
+	# attack or climbing again after the effort has begun.
+	var launch_from_bend := banking_setup and seconds_to_attack <= BANKING_LAUNCH_WINDOW_S and _banking_grade(positions[1]) >= BANKING_MIN_GRADE and lanes[1] >= banking_setup_lane - 0.3
+	if opponent_finished or (has_rolled and clock >= 4.0 and (seconds_to_attack <= 0.0 or launch_from_bend)):
 		_start_sprint(clock, remaining, estimate)
 	elif reacting and gap > -3.0 and estimate <= launch_seconds * 1.65:
 		_start_sprint(clock, remaining, estimate)
@@ -167,6 +228,9 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 		if clock - sprint_start_clock < 1.5:
 			wanted = maxf(wanted, cp[1] + lerpf(0.42, 0.95, sprint_bias) * (pmax[1] - cp[1]))
 		wanted = minf(wanted, budget)
+	elif banking_setup:
+		state = "SETUP"
+		wanted = minf(_speed_power(maxf(8.0, speeds[0] + 0.3), speeds[1], aero), cp[1] + 0.12 * (pmax[1] - cp[1]))
 	elif clock < 4.0 or not has_rolled:
 		state = "START"
 		wanted = maxf(cp[1] * 1.20, _speed_power(6.5, speeds[1], aero, 0.8))
@@ -196,7 +260,7 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 		wanted = cp[1] * lerpf(0.88, 1.08, progress)
 		if surplace_exhausted: wanted = maxf(wanted, _speed_power(5.5, speeds[1], aero, 0.8))
 	_choose_line(positions, speeds, lanes, finished)
-	modes[1] = MODE_ATTACK if state == "SPRINT" else MODE_CHASE if state == "CHASE" else MODE_PULL if state == "LEAD" else MODE_DRAFT
+	modes[1] = MODE_ATTACK if state == "SPRINT" else MODE_CHASE if state == "CHASE" else MODE_PULL if state in ["LEAD", "SETUP"] else MODE_DRAFT
 	# The shared physical ceiling and reserve model apply to every phase,
 	# including a response to the player. Tactics never set speed or distance.
 	wanted = _traffic_power(1, wanted, positions, speeds, lanes, finished, aero)
