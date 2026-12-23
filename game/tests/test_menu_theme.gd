@@ -42,6 +42,7 @@ func run_test() -> void:
 				check(art.kind == personal_previews[caption], "Personal tile uses the new artwork")
 				check(tile.get_global_rect().grow(0.1).encloses(art.get_global_rect()), "Artwork fits at %s (%s)" % [resolution, locale])
 				check(title.get_global_rect().end.x <= art.get_global_rect().position.x, "Title and artwork have separate space at %s (%s)" % [resolution, locale])
+	await check_sprint_tile(menu)
 	TranslationServer.set_locale(original_locale)
 	menu.show_choices()
 	await settle()
@@ -73,3 +74,27 @@ func run_test() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_theme_layout_test.json.bak"))
 	print("MENU_THEME failures=", failures)
 	quit(0 if failures == 0 else 1)
+
+
+func check_sprint_tile(menu: Control) -> void:
+	for locale in ["en", "nl"]:
+		TranslationServer.set_locale(locale)
+		menu.show_tournaments()
+		for resolution in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+			root.size = resolution
+			await settle()
+			var tiles: HBoxContainer = menu.tournament_page.body.get_child(0)
+			var tile: Button = tiles.get_child(1)
+			var title := tile.find_child("SprintTitle", true, false) as Label
+			var qualifiers := tile.find_child("QualificationCards", true, false) as HBoxContainer
+			var bracket := tile.find_child("SprintBracket", true, false) as Control
+			check(title.text == tr("SPRINT_TOURNAMENT"), "Localized sprint title at %s (%s)" % [resolution, locale])
+			check(title.get_theme_font("font") == preload("res://menu_theme.gd").display(), "Sprint uses the Omnium display font")
+			check(qualifiers.get_child_count() == 2, "Two qualification previews")
+			check(bracket.rounds.map(func(round_matches): return round_matches.size()) == [4, 2, 1], "Bracket shows the path to the final")
+			check(tile.get_global_rect().grow(0.1).encloses(title.get_global_rect()), "Sprint title fits at %s (%s)" % [resolution, locale])
+			check(tile.get_global_rect().grow(0.1).encloses(bracket.get_global_rect()), "Sprint bracket fits at %s (%s)" % [resolution, locale])
+			check(not title.get_global_rect().intersects(qualifiers.get_global_rect()), "Sprint title and qualification previews do not overlap")
+	var tiles: HBoxContainer = menu.tournament_page.body.get_child(0)
+	tiles.get_child(1).pressed.emit()
+	check(menu.sprint_tournament_page.visible, "Sprint tile still opens the tournament")

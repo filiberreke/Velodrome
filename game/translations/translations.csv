@@ -2108,3 +2108,18 @@ SPRINT_START_LIST,Start list,Startlijst
 SPRINT_MEDAL_GOLD,Gold,Goud
 SPRINT_MEDAL_SILVER,Silver,Zilver
 SPRINT_MEDAL_BRONZE,Bronze,Brons
+SPRINT_TILE_FIELD,"8, 16 or 28 riders","8, 16 of 28 renners"
+SPRINT_TILE_DESCRIPTION,Set a qualifying time and sprint your way to the final.,Zet een kwalificatietijd neer en sprint duel na duel naar de finale.
+SPRINT_TILE_NEW,New sprint tournament,Nieuw sprinttornooi
+SPRINT_TILE_H2H,Head-to-head sprints,H2H-sprints
+SPRINT_TILE_BRACKET_EXAMPLE,8-rider bracket,Boom voor 8 renners
+SPRINT_TILE_QUARTERS,Quarter-finals,Kwartfinales
+SPRINT_TILE_SEMIS,Semi-finals,Halve finales
+SPRINT_TILE_SEMI_ONE,Semi-final 1,Halve finale 1
+SPRINT_TILE_SEMI_TWO,Semi-final 2,Halve finale 2
+SPRINT_QUALIFICATION_RESULTS,Qualification results,Kwalificatie-uitslag
+SPRINT_QUALIFICATION_YOURS,Your seed %d · %.3f s,Jouw kwalificatieplaats %d · %.3f s
+SPRINT_BRACKET_TITLE,Tournament bracket,Tornooiboom
+SPRINT_BRACKET_WINNER,Winner %s,Winnaar %s
+SPRINT_BRACKET_LOSER,Loser %s,Verliezer %s
+SPRINT_BACK_TO_ROLLERS,Back to the rollers,Naar de rollenbank

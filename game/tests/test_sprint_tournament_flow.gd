@@ -53,6 +53,10 @@ func _run() -> void:
 	check(game._all_riders_finished(), "Qualification reaches the finish")
 	controller.own_tick(game, 1.0)
 	check(controller.state == "recovery" and controller.display.shown, "Qualification goes to recovery")
+	check(controller.display.is_overview_open(), "The result and bracket open automatically after qualification")
+	var bracket := controller.display.overview.find_child("TournamentBracket", true, false) as Control
+	check(bracket != null and bracket.cards.size() == 8, "Every duel is visible in the overview bracket")
+	controller.display.overview.confirmed.emit()
 	var tournament: Dictionary = page.manager.state.active
 	check(tournament.qualification.size() == 8, "Player plus seven measured AI estimates")
 	if tournament.qualification.size() != 8:

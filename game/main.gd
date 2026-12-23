@@ -418,6 +418,7 @@ func _configure_sprint_ai(ai: SprintAI, slot: int) -> void:
 	var identities: Array[Dictionary] = [rider_identities[opponent], rider_identities[slot]]
 	ai.LAP = LAP
 	ai.track_point = Callable(self, "_at")
+	ai.hold_line_when_approached = true
 	ai.reset(profiles, forms, lanes)
 	ai.configure_riders(identities, forms)
 	ai.apply_ai_strength(ai_difficulty)

@@ -168,7 +168,8 @@ func _race_result(game: Node, method: String) -> Dictionary:
 		"reserves": reserves, "finish": {ids[0]: game.finish_times[0], ids[1]: game.finish_times[1]}}
 
 func _commit_result(game: Node) -> void:
-	var saved: bool = manager.finish_qualification(qualification_times, String(session.metadata.get("id", ""))) if state == "save_qualification" else manager.finish_heat(heat, result)
+	var just_qualified := state == "save_qualification"
+	var saved: bool = manager.finish_qualification(qualification_times, String(session.metadata.get("id", ""))) if just_qualified else manager.finish_heat(heat, result)
 	if not saved:
 		failure = "SPRINT_SAVE_FAILED"
 		_show_recovery(game)
@@ -179,6 +180,7 @@ func _commit_result(game: Node) -> void:
 	heat.clear()
 	skip = false
 	_recover(game)
+	if just_qualified: display.show_qualification_results()
 
 func _recover(game: Node) -> void:
 	state = "recovery"
@@ -227,7 +229,7 @@ func recovery_tick(game: Node, delta: float) -> bool:
 			_next_replay(game)
 		elif not _flush_recovery(false):
 			failure = "SPRINT_SAVE_FAILED"
-		else:
+		elif not display.is_overview_open():
 			_plan(game)
 	return true
 
@@ -302,7 +304,7 @@ func _advance_ai(game: Node, delta: float) -> void:
 	if not burst:
 		watched_seconds += delta
 		game._update_visuals(delta)
-		display.update_camera(game, game.clock)
+		display.update_camera(game, game.clock, delta)
 	if game._all_riders_finished():
 		result = _race_result(game, "simulated" if burst else "live")
 		result.watched_s = watched_seconds
@@ -379,7 +381,7 @@ func _advance_replay(game: Node, delta: float) -> void:
 		return
 	playback_index = replay.apply(game, data, playback_time, playback_index)
 	game._update_visuals(delta)
-	display.update_camera(game, playback_time)
+	display.update_camera(game, playback_time, delta)
 
 func leave(game: Node, archive: bool = false, return_to_menu: bool = true) -> bool:
 	if not enabled(): return true

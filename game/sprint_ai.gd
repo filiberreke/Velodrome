@@ -54,6 +54,7 @@ var opponent_visible := true
 var last_seen_player_speed := 0.0
 var look_rng := RandomNumberGenerator.new()
 var prefers_lead := false
+var hold_line_when_approached := false
 var patience_seconds := 5.0
 var reaction_seconds := 0.5
 var state := "START"
@@ -387,6 +388,13 @@ func _choose_line(positions: Array[float], speeds: Array[float], lanes: Array[fl
 	elif state in ["WAIT", "SURPLACE"]:
 		# Invite the opponent to lead without occupying the inside corridor.
 		target = minf(TRACK_LANE_POSITIONS[-1], lanes[0] + 1.2)
+	# In a tournament duel the trailing rider chooses how to pass. Keep
+	# the inside corridor occupied while they approach from behind.
+	var rider_behind := finished[0] < 0.0 and gap <= 0.0
+	var approaching := gap >= -8.0 or (gap >= -15.0 and speeds[0] > speeds[1] + 0.35)
+	var waiting_to_be_passed := state in ["WAIT", "SURPLACE"]
+	if hold_line_when_approached and rider_behind and (waiting_to_be_passed or (approaching and target > lanes[1])):
+		target = lanes[1]
 	target = clampf(target, TRACK_LANE_POSITIONS[0], TRACK_LANE_POSITIONS[-1])
 	# Moving away from an already shared corridor is a safe way to pass;
 	# the inherited merge check deliberately rejects such close departures.

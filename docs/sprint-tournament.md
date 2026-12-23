@@ -2,7 +2,7 @@
 
 Open **Tornooien → Sprinttornooi**. Kies Gent, Vélodrome of Roubaix, 8, 16 of 28 deelnemers en een kwalificatie over 200 m of één vliegende baanronde. De startlijst kan vóór de kwalificatie worden aangepast. Het tornooi bewaart de uitrusting, lichaamsvorm en huidskleur van elke deelnemer samen met de prestatieparameters.
 
-De boom volgt de kwalificatierang. Bij 28 deelnemers zijn seeds 1–4 vrijgesteld in de 1/16 finale. De WK-preset rijdt de eerste twee rondes in één manche en de latere rondes als best of drie. Een besliste reeks heeft geen extra manche. De kleine en grote finale worden per manche afgewisseld, met de kleine finale eerst. Tornooiduels duren twee ronden op Roubaix en drie ronden op Gent en Vélodrome.
+De boom volgt de kwalificatierang. Bij 28 deelnemers zijn seeds 1–4 vrijgesteld in de 1/16 finale. De WK-preset rijdt de eerste twee rondes in één manche en de latere rondes als best of drie. Een besliste reeks heeft geen extra manche. De kleine en grote finale worden per manche afgewisseld, met de kleine finale eerst. Tornooiduels duren twee ronden op Roubaix en drie ronden op Gent en Vélodrome. Een AI-renner die voorop rijdt wijkt bij een naderende tegenstander niet uit om die door te laten.
 
 ## Referentietijden regenereren
 
@@ -23,7 +23,9 @@ De rangschikking vergelijkt de afgeronde milliseconden. Bij gelijke tijd telt de
 
 Euromax gebruikt dezelfde H2H-integratiestap voor een live AI-uitzending en een versnelde manche. In hybride modus wordt het gekoppelde duel echt gereden. Onafhankelijke AI-duels in de twee vroegste rondes gebruiken een model met kwalificatietijd, vermogensprofiel, beschikbare W′ en de opgeslagen mancheloting. De duur en gewichten zijn afgestemd op 18 echte headless referentieduels met verschillende profielen, reserves en AI-sterktes op alle drie pistes. Reproduceer de steekproef met `test_sprint_tournament_physics.gd -- --calibration`. De uitslagen vermelden hoe de manche is afgewerkt.
 
-AI-herstel gebruikt de bewaarde virtuele wedstrijdklok. De aftelklok op de rollenbank gebruikt de werkelijk verstreken recuperatietijd en geeft standaard drie minuten advies. Start een volgende manche met de knop. In derde persoon wordt de avatar op de rollenbank eenmaal vanuit Godot gerenderd voor de achtergrond. De tweede weergave opent dezelfde Euromax-uitzending schermvullend. Finalereplays zijn lokale toestandsopnames met 20 samples per seconde en worden afgespeeld zonder de race opnieuw te simuleren.
+Na de kwalificatierit opent een overzicht met alle tijden, vrijstellingen en de ingevulde tornooiboom. Je kunt het later opnieuw openen via **Tornooioverzicht**.
+
+AI-herstel gebruikt de bewaarde virtuele wedstrijdklok. De aftelklok op de rollenbank gebruikt de werkelijk verstreken recuperatietijd en geeft standaard drie minuten advies. Start een volgende manche met de knop. In derde persoon wordt de avatar op de rollenbank eenmaal vanuit Godot gerenderd voor de achtergrond. De tweede weergave opent dezelfde Euromax-uitzending schermvullend. De tv-camera blijft aan de binnenkant van de piste en filmt boven de banking. De uitzending rendert tot 30 beelden per seconde op 960 × 540 in de tv en tot 1920 × 1080 schermvullend. Finalereplays zijn lokale toestandsopnames met 20 samples per seconde en worden afgespeeld zonder de race opnieuw te simuleren.
 
 Eén aansluitende trainersessie kan de kwalificatie, de eigen manches, de recuperatie en de cooling-down bevatten. De opname gebruikt eigen sensordata en exporteert indoor zonder fictieve GPS-beweging op de rollen. Opslaan en verlaten beëindigt de activiteit. Hervatten begint een nieuwe sessie. De normale instellingen voor lokale opslag en Strava blijven van toepassing.
 

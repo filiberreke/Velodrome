@@ -1,9 +1,12 @@
 extends CanvasLayer
 
 const Style := preload("res://menu_theme.gd")
-const VenueBuild := preload("res://venues/gent/gent_build.gd")
+const RollerRoom := preload("res://sprint_tournament/sprint_roller_room.gd")
+const BroadcastCamera := preload("res://sprint_tournament/sprint_broadcast_camera.gd")
+const Overview := preload("res://sprint_tournament/sprint_overview.gd")
 const CAPTURE_SIZE := Vector2i(1280, 720)
-const TV_SIZE := Vector2i(768, 432)
+const TV_SIZE := Vector2i(960, 540)
+const FRAME_INTERVAL := 1.0 / 30.0
 
 var game: Node3D
 var controller
@@ -23,14 +26,15 @@ var skip_button: Button
 var end_button: Button
 var table_button: Button
 var viewport: SubViewport
-var broadcast_camera: Camera3D
+var broadcast_camera: BroadcastCamera
+var overview: AcceptDialog
 var capture_in_progress := false
 var capture_key := ""
-var screen_box := Rect2(0.20, 0.06, 0.60, 0.60)
+var screen_box := Rect2(0.26, 0.06, 0.48, 0.48)
 var pov := false
 var shown := false
 var live := false
-var render_due := 0.0
+var render_credit := 0.0
 
 func setup(owner_game: Node3D, owner_controller) -> void:
 	game = owner_game
@@ -52,19 +56,20 @@ func setup(owner_game: Node3D, owner_controller) -> void:
 	root.add_child(tv)
 	var bezel := ColorRect.new()
 	bezel.color = Color("071421")
-	bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tv.add_child(bezel)
+	bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	feed = TextureRect.new()
 	feed.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	feed.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	feed.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tv.add_child(feed)
+	feed.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tv_status = Label.new()
 	tv_status.add_theme_stylebox_override("normal", Style.panel(Color("122c50"), Color("547f9d"), 10, 4))
 	tv_status.add_theme_color_override("font_color", Color.WHITE)
 	tv_status.position = Vector2(12, 12)
 	tv.add_child(tv_status)
 	tv_results = Label.new()
+	tv.add_child(tv_results)
 	tv_results.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tv_results.offset_left = 22
 	tv_results.offset_right = -22
@@ -74,15 +79,15 @@ func setup(owner_game: Node3D, owner_controller) -> void:
 	tv_results.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tv_results.clip_text = true
 	tv_results.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tv.add_child(tv_results)
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", Style.panel(Style.PAPER, Style.LINE, 14))
+	root.add_child(bar)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bar.offset_left = 20
 	bar.offset_right = -20
-	bar.offset_top = -184
+	bar.offset_top = -18
 	bar.offset_bottom = -18
-	root.add_child(bar)
 	var content := VBoxContainer.new()
 	bar.add_child(content)
 	var top := HBoxContainer.new()
@@ -98,7 +103,7 @@ func setup(owner_game: Node3D, owner_controller) -> void:
 	status = Label.new()
 	status.add_theme_color_override("font_color", Style.MUTED)
 	content.add_child(status)
-	var actions := HBoxContainer.new()
+	var actions := HFlowContainer.new()
 	content.add_child(actions)
 	start_button = _button(actions, "SPRINT_START_NEXT", func(): controller.request_start(game))
 	watch_button = _button(actions, "SPRINT_WATCH", func(): controller.watch(game))
@@ -127,6 +132,7 @@ func show_stage() -> void:
 func hide_stage() -> void:
 	shown = false
 	root.hide()
+	_close_overview()
 	end_broadcast()
 	game.get_viewport().disable_3d = false
 
@@ -137,8 +143,10 @@ func _layout() -> void:
 	picture.size = Vector2(CAPTURE_SIZE) * ratio
 	picture.position = (root.size - picture.size) * 0.5
 	picture.visible = not pov
-	tv.position = Vector2.ZERO if pov else picture.position + picture.size * screen_box.position
-	tv.size = root.size if pov else picture.size * screen_box.size
+	var rect := Rect2(Vector2.ZERO, root.size) if pov else Rect2(picture.position + picture.size * screen_box.position, picture.size * screen_box.size)
+	tv.position = rect.position
+	tv.size = rect.size
+	_resize_broadcast()
 	if shown:
 		_build_picture()
 
@@ -151,40 +159,38 @@ func broadcast(owner_game: Node3D) -> void:
 		return
 	if viewport == null:
 		viewport = SubViewport.new()
-		viewport.size = TV_SIZE
 		viewport.world_3d = owner_game.get_world_3d()
+		viewport.msaa_3d = owner_game.get_viewport().msaa_3d
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		add_child(viewport)
-		broadcast_camera = Camera3D.new()
+		broadcast_camera = BroadcastCamera.new()
 		viewport.add_child(broadcast_camera)
-		broadcast_camera.make_current()
-		broadcast_camera.set_cull_mask_value(2, false)
 	live = true
+	render_credit = FRAME_INTERVAL
+	_resize_broadcast()
 	feed.texture = viewport.get_texture()
-	render_due = 0.0
+
+func _resize_broadcast() -> void:
+	if not is_instance_valid(viewport):
+		return
+	var fullscreen_width := clampi(game.get_window().size.x, 1280, 1920)
+	var width := fullscreen_width - posmod(fullscreen_width, 16)
+	var quality := Vector2i(width, width * 9 / 16) if pov else TV_SIZE
+	if viewport.size != quality:
+		viewport.size = quality
+		if live: viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func end_broadcast() -> void:
 	live = false
 	if is_instance_valid(viewport): viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if is_instance_valid(feed): feed.texture = null
 
-func update_camera(owner_game: Node3D, seconds: float) -> void:
-	if not live or seconds < render_due or owner_game.bikes.size() < 2:
-		return
-	render_due = seconds + 0.039
-	var a: Vector3 = owner_game.bikes[0].position
-	var b: Vector3 = owner_game.bikes[1].position
-	var focus := (a + b) * 0.5 if a.distance_to(b) < 14.0 else (a if owner_game.distances[0] > owner_game.distances[1] else b)
-	var progress: float = maxf(owner_game.distances[0], owner_game.distances[1])
-	var direction: Vector3 = (owner_game._at(progress + 1.0, owner_game.LANES[0]) - owner_game._at(progress, owner_game.LANES[0])).normalized()
-	var side := Vector3.UP.cross(direction).normalized()
-	var shot := posmod(floori(seconds / 7.0) + (1 if not controller.playback.is_empty() else 0), 3)
-	var offsets := [side * 12.0 + direction * 11.0 + Vector3.UP * 5.2,
-		-side * 15.0 + direction * 7.0 + Vector3.UP * 7.0,
-		-side * 9.0 - direction * 12.0 + Vector3.UP * 4.5]
-	broadcast_camera.global_position = focus + offsets[shot]
-	broadcast_camera.look_at(focus + Vector3.UP * 1.1)
-	broadcast_camera.fov = [43.0, 46.0, 42.0][shot]
+func update_camera(owner_game: Node3D, seconds: float, delta: float) -> void:
+	if not live or owner_game.bikes.size() < 2: return
+	render_credit += delta
+	if render_credit + 0.000001 < FRAME_INTERVAL: return
+	render_credit = fposmod(render_credit + 0.000001, FRAME_INTERVAL)
+	broadcast_camera.follow_race(owner_game, seconds, not controller.playback.is_empty())
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _build_picture() -> void:
@@ -193,66 +199,31 @@ func _build_picture() -> void:
 	var tournament: Dictionary = controller.manager.state.active
 	if tournament.is_empty(): return
 	var snapshot: Dictionary = tournament.entrants[tournament.player]
-	var key := "%s/%s/%s/%s" % [game.venue.id, root.size, game.get_viewport().msaa_3d, JSON.stringify([snapshot.jersey, snapshot.morphs])]
+	var msaa: Viewport.MSAA = game.get_viewport().msaa_3d
+	var key := "%s/%s/%s" % [game.venue.id, msaa, JSON.stringify([snapshot.jersey, snapshot.morphs])]
 	if key == capture_key: return
 	capture_in_progress = true
 	var still := SubViewport.new()
 	still.size = CAPTURE_SIZE
-	still.world_3d = game.get_world_3d()
+	still.own_world_3d = true
+	still.msaa_3d = msaa
 	still.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(still)
-	var equipment := Node3D.new()
-	still.add_child(equipment)
-	var anchor := _roller_anchor()
-	equipment.global_transform = anchor
-	var avatar := preload("res://rider_visual.gd").new()
-	avatar.set_meta("jersey_config", snapshot.jersey)
-	avatar.set_meta("body_shapes", snapshot.morphs)
-	avatar.set_meta("category", snapshot.category)
-	avatar.position.y = 0.12
-	equipment.add_child(avatar)
-	var kit := VenueBuild.new()
-	kit.box("RollerBase", Vector3(0, 0.07, 0), Vector3(0.9, 0.10, 1.95), kit.mat("263845"), equipment)
-	for z in [-0.62, -0.37, 0.64]:
-		kit.box("Roller", Vector3(0, 0.13, z), Vector3(0.76, 0.12, 0.13), kit.mat("798c95"), equipment)
-	var tv_center := Vector3(0, 2.19, 3.2)
-	var screen_width := 2.65
-	var screen_height := screen_width * 9.0 / 16.0
-	kit.box("Euromax", tv_center, Vector3(screen_width + 0.13, screen_height + 0.13, 0.10), kit.mat("152332"), equipment)
-	kit.box("TVStand", Vector3(0, 1.12, 3.20), Vector3(0.1, 2.22, 0.10), kit.mat("152332"), equipment)
-	kit.free()
-	var cam := Camera3D.new()
-	still.add_child(cam)
-	cam.fov = 43.0
-	cam.global_position = equipment.to_global(Vector3(0, 1.75, -1.60))
-	cam.look_at(equipment.to_global(Vector3(0, 1.93, 3.0)))
-	cam.set_cull_mask_value(2, false)
-	cam.make_current()
-	var top_left := tv_center + Vector3(screen_width * 0.5, screen_height * 0.5, -0.055)
-	var bottom_right := tv_center + Vector3(-screen_width * 0.5, -screen_height * 0.5, -0.055)
-	var first := cam.unproject_position(equipment.to_global(top_left)) / Vector2(CAPTURE_SIZE)
-	var last := cam.unproject_position(equipment.to_global(bottom_right)) / Vector2(CAPTURE_SIZE)
+	var room := RollerRoom.new()
+	still.add_child(room)
+	room.build(game.venue.id, snapshot)
 	still.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	var image := still.get_texture().get_image()
+	var projected := room.screen_rect(Vector2(still.size))
 	if is_instance_valid(picture) and image != null and not image.is_empty():
 		picture.texture = ImageTexture.create_from_image(image)
-		screen_box = Rect2(first, last - first).abs()
-		capture_key = key
+		if projected.has_area() and Rect2(Vector2.ZERO, Vector2.ONE).encloses(projected):
+			screen_box = projected
+	capture_key = key
 	still.queue_free()
 	capture_in_progress = false
 	_layout()
-
-func _roller_anchor() -> Transform3D:
-	if game.venue.id == "gent":
-		return Transform3D(Basis.IDENTITY, Vector3(-6.15, 0.0, 2.6))
-	if game.venue.id == "roubaix" and is_instance_valid(game.arena.infield):
-		var infield: Node3D = game.arena.infield
-		return Transform3D(infield.global_basis, infield.to_global(Vector3(0.0, 0.0, 9.0)))
-	var box := game.find_child("RiderBox", true, false) as Node3D
-	if box != null:
-		return Transform3D(box.global_basis, box.to_global(Vector3(0, 0, 2.6)))
-	return Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(preload("res://infield_layout.gd").BOX_X - 3.3, 0, -7.7))
 
 func refresh() -> void:
 	if not shown or controller.manager.state.active.is_empty(): return
@@ -273,6 +244,8 @@ func refresh() -> void:
 			tr("SPRINT_ROUND_" + String(next.round).to_upper()), tr("SPRINT_HEAT"), next.number, names[0], own.score[0], own.score[1], names[1]]
 	var error := String(controller.failure)
 	status.text = tr(error) if not error.is_empty() else (tr("SPRINT_PREPARING_QUALIFICATION") if controller.state == "preparing" else (tr("SPRINT_FINISHING_AI") if controller.state == "ai" and controller.skip else ""))
+	status.visible = not status.text.is_empty()
+	table_button.visible = not event.qualification.is_empty()
 	var has_replay: bool = not controller.playback.is_empty()
 	tv_status.text = "EUROMAX   /   " + tr("SPRINT_REPLAY" if has_replay else "SPRINT_LIVE" if live else "SPRINT_OVERVIEW")
 	if live and has_replay:
@@ -308,20 +281,27 @@ func _rider_caption(rider: Dictionary) -> String:
 	var country: Variant = codes.find_key(rider.country)
 	return String(rider.name) if country == null else "%s · %s" % [rider.name, country]
 
-func _show_table() -> void:
-	var dialog := AcceptDialog.new()
-	dialog.title = tr("SPRINT_OVERVIEW")
-	dialog.theme = root.theme
-	root.add_child(dialog)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(665, 420)
-	dialog.add_child(scroll)
-	var list := VBoxContainer.new()
-	scroll.add_child(list)
-	preload("res://sprint_tournament/sprint_table.gd").fill(list, controller.manager.state.active)
-	dialog.confirmed.connect(dialog.queue_free)
-	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered()
+func is_overview_open() -> bool:
+	return is_instance_valid(overview) and overview.visible
+
+func show_qualification_results() -> void:
+	_show_table(true)
+
+func _show_table(after_qualification: bool = false) -> void:
+	if is_overview_open(): return
+	overview = Overview.new()
+	overview.build(controller.manager.state.active, root.size, after_qualification)
+	root.add_child(overview)
+	overview.confirmed.connect(_close_overview)
+	overview.canceled.connect(_close_overview)
+	overview.close_requested.connect(_close_overview)
+	overview.popup_centered()
+
+func _close_overview() -> void:
+	if not is_instance_valid(overview): return
+	overview.hide()
+	overview.queue_free()
+	overview = null
 
 func _exit_stage() -> void:
 	var archive: bool = controller.manager.state.active.phase == "cooldown"

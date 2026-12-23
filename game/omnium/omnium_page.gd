@@ -84,7 +84,8 @@ func refresh() -> void:
 		tournaments.add_child(tile)
 		var sprint := preload("res://omnium/omnium_tile.gd").new()
 		sprint.menu = menu
-		sprint.manager = manager
+		if menu.sprint_tournament_page != null:
+			sprint.manager = menu.sprint_tournament_page.manager
 		sprint.is_sprint = true
 		sprint.pressed.connect(menu.show_sprint_tournament)
 		tournaments.add_child(sprint)
