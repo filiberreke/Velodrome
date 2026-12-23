@@ -106,6 +106,7 @@ export class PersonalSpace {
   async receive(store: Store, root: string, signal: AbortSignal): Promise<void> {
     const directory = scopedDirectory(root, 'received', this.did)
     const omniums = new Map<string, op.OmniumProgress[]>()
+    const sprints = new Map<string, op.SprintProgress[]>()
     for (const operation of store.published(this.did)) {
       signal.throwIfAborted()
       const change = operation.change
@@ -113,6 +114,11 @@ export class PersonalSpace {
         const snapshots = omniums.get(change.id) ?? []
         snapshots.push(change)
         omniums.set(change.id, snapshots)
+      }
+      if (change.$type === op.sprintProgress.$type) {
+        const snapshots = sprints.get(change.id) ?? []
+        snapshots.push(change)
+        sprints.set(change.id, snapshots)
       }
       if (change.$type !== op.completedRide.$type) continue
       const target = path.join(directory, change.rideId)
@@ -126,6 +132,12 @@ export class PersonalSpace {
         await publishLocal(target, 'track.' + kind, bytes)
       }
       await publishLocal(target, 'ride.json', JSON.stringify(lexToJson(metadata)))
+    }
+    for (const [id, snapshots] of sprints) {
+      const unique = snapshots.filter((value, i) => snapshots.findIndex(other => sameRecord(value, other)) === i)
+      await publishLocal(path.join(directory, 'sprint'), id + '.json', JSON.stringify({
+        checkpoints: unique.map(snapshot => lexToJson(snapshot)),
+      }))
     }
     for (const [id, snapshots] of omniums) {
       snapshots.sort((a, b) => b.stages.length - a.stages.length || Number(b.status !== 'active') - Number(a.status !== 'active'))

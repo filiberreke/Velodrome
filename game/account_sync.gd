@@ -5,6 +5,7 @@ signal configuration_applied(field: String)
 const Ride := preload("res://atproto_ride.gd")
 const Configuration := preload("res://atproto_configuration.gd")
 const OmniumStore := preload("res://omnium/omnium_store.gd")
+const SprintStore := preload("res://sprint_tournament/sprint_store.gd")
 const CONFIG := "user://atproto-sync.cfg"
 const Storage := preload("res://player_storage.gd")
 var config_path := Storage.shared_path("atproto-sync.cfg")
@@ -33,6 +34,8 @@ var auto_scan_needed := true
 var automatic_retry_at := 0
 var omnium_retry_at := 0
 var omnium_scan_needed := true
+var sprint_scan_needed := true
+var sprint_retry_at := 0
 var auto_candidates: Array[String] = []
 var seen_imports := {}
 var ride_consent_changing := ""
@@ -83,6 +86,7 @@ func _select_activity_account() -> void:
 		seen_imports.clear()
 		auto_scan_needed = true
 		omnium_scan_needed = true
+		sprint_scan_needed = true
 		automatic_retry_at = 0
 		omnium_retry_at = 0
 		auto_candidates.clear()
@@ -114,6 +118,7 @@ func enter_player_profile() -> void:
 		if port != 0: _send_pause(false)
 
 func notify_local_change() -> void:
+	sprint_scan_needed = true
 	if did().is_empty() or choosing_profile: return
 	auto_scan_needed = true
 	omnium_scan_needed = true
@@ -667,6 +672,52 @@ func _queue_omnium(tournament: Dictionary, followed: Dictionary, manual: bool = 
 	local.set_value("omniums",did(),followed)
 	return local.save(config_path) == OK
 
+func _sync_sprint_tournaments() -> void:
+	if did().is_empty() or not sprint_scan_needed or Time.get_ticks_msec() < sprint_retry_at:
+		return
+	sprint_scan_needed = false
+	sprint_retry_at = Time.get_ticks_msec() + 15000
+	var loaded := SprintStore.new().load_state()
+	var tournaments: Array = loaded.archive.duplicate()
+	if not loaded.active.is_empty(): tournaments.push_front(loaded.active)
+	var known: Dictionary = local.get_value("sprints", did(), {})
+	for snapshot: Dictionary in tournaments:
+		var encoded := JSON.stringify(snapshot, "", false, true)
+		var digest := encoded.sha256_text()
+		if known.get(snapshot.id) == digest: continue
+		var progress := {
+			"$type": Ride.NS + "sync.operation#sprintProgress",
+			"id": Ride.stable_id(["legacy", "race.sprintTournament", snapshot.id]),
+			"version": 1, "journal": snapshot.journal, "stateJson": encoded,
+		}
+		var request := _operation_id()
+		var filename := _stage(request).path_join("sprint.json")
+		if not uploads.store._write_payload(filename, JSON.stringify(progress).to_utf8_buffer()) or not queue_change({"id": request, "sprint": true}):
+			sprint_scan_needed = true
+			return
+		known[snapshot.id] = digest
+		local.set_value("sprints", did(), known)
+		local.save(config_path)
+
+func synced_sprints() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	if did().is_empty(): return results
+	var folder := _received().path_join("sprint")
+	var directory := DirAccess.open(folder)
+	if directory == null: return results
+	for filename in directory.get_files():
+		if not filename.ends_with(".json"): continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(filename)))
+		if not data is Dictionary or not data.get("checkpoints") is Array: continue
+		for row in data.checkpoints:
+			if not row is Dictionary or row.get("version") != 1 or not row.get("stateJson") is String: continue
+			var snapshot: Variant = JSON.parse_string(row.stateJson)
+			if not SprintStore.valid_tournament(snapshot): continue
+			if row.get("id") != Ride.stable_id(["legacy", "race.sprintTournament", snapshot.id]) or row.get("journal") != snapshot.journal:
+				continue
+			results.append({"snapshot": snapshot, "branches": data.checkpoints.size()})
+	return results
+
 func synced_omniums() -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	if did().is_empty(): return results
@@ -706,7 +757,7 @@ func _finish_outbox(payload: Dictionary, account: String) -> void:
 	_clear_stage(Storage.shared_path("atproto-sync/staging").path_join(account.sha256_text()).path_join(str(payload.id)))
 
 func _clear_stage(directory: String) -> void:
-	for name in ["track.fit","track.samples","ride.json","omnium.json"]:
+	for name in ["track.fit","track.samples","ride.json","omnium.json","sprint.json"]:
 		var filename := directory.path_join(name)
 		if FileAccess.file_exists(filename): DirAccess.remove_absolute(filename)
 	if DirAccess.dir_exists_absolute(directory): DirAccess.remove_absolute(directory)
@@ -791,6 +842,7 @@ func _poll() -> void:
 			# Apply downloaded settings and large ride files only outside gameplay.
 			if not gameplay: _sync_configuration(current,pending)
 			_sync_followed_omniums()
+			_sync_sprint_tournaments()
 			_queue_next_requested_ride()
 			_queue_next_automatic_ride()
 			pending = local.get_value("outbox", current, []).filter(_outbox_can_send)
@@ -814,6 +866,10 @@ func _poll() -> void:
 						local.erase_section_key("omniums", current)
 						omnium_scan_needed = true
 						omnium_retry_at = Time.get_ticks_msec() + 5000
+					if payload.get("sprint", false):
+						local.erase_section_key("sprints", current)
+						sprint_scan_needed = true
+						sprint_retry_at = Time.get_ticks_msec() + 15000
 					if payload.has("configuration"):
 						var blocked: Dictionary = local.get_value("configuration_rejected",current,{})
 						blocked[Configuration.field_for(payload.configuration)] = payload.configuration

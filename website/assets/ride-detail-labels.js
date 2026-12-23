@@ -4,14 +4,14 @@ const labels = {
     lap:'Rondelengte', omnium:'Omniumstand', stages:'onderdelen',
     scratch:'Scratch', pointsRace:'Puntenkoers', elimination:'Afvalling', keirin:'Keirin',
     individualPursuit:'Individuele achtervolging', teamPursuit:'Ploegachtervolging', madison:'Madison',
-    timeTrial:'Tijdrit', tempo:'Temporace', flyingLap:'Vliegende ronde', h2hSprint:'Sprint',
+    timeTrial:'Tijdrit', tempo:'Temporace', flyingLap:'Vliegende ronde', flying200:'Vliegende 200 m', h2hSprint:'Sprint',
   },
   en: {
     discipline:'Discipline', rank:'Placing', participants:'Participants', points:'Race points',
     lap:'Lap length', omnium:'Omnium standing', stages:'events',
     scratch:'Scratch', pointsRace:'Points race', elimination:'Elimination', keirin:'Keirin',
     individualPursuit:'Individual pursuit', teamPursuit:'Team pursuit', madison:'Madison',
-    timeTrial:'Time trial', tempo:'Tempo race', flyingLap:'Flying lap', h2hSprint:'Sprint',
+    timeTrial:'Time trial', tempo:'Tempo race', flyingLap:'Flying lap', flying200:'Flying 200 m', h2hSprint:'Sprint',
   },
 };
 

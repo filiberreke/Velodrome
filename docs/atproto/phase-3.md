@@ -203,3 +203,7 @@ bevatten de discipline, klassering, punten en aantal deelnemers als ze
 beschikbaar zijn. Er gaan geen deelnemerslijsten, omnium-ID's, bestanden
 of trainergegevens mee in de extensie.
 
+
+### Sprinttornooi
+
+De privéoperatie `sprintProgress` gebruikt een stabiele tornooi-ID, een versienummer en een begrensde lokale snapshot met een journal van kwalificatie en afgeronde manches. De service vervangt een voorouder wanneer de nieuwe stand op dezelfde uitslagen voortbouwt. Ze behoudt afzonderlijke causale toppen als twee toestellen verschillende manche-uitslagen vastleggen. De game laat de speler een stand kiezen en bewaart de eerdere lokale stand. Een afgeronde trainingsrit kan via `sprintTournamentId` naar hetzelfde tornooi verwijzen. Replaybestanden blijven lokaal.

@@ -573,6 +573,8 @@ test('sprint details keep their own discipline and the two-rider result', () => 
   const ride = resultRide().value;
   ride.race = {category:{discipline:'h2hSprint',participants:2},performance:{rank:1}};
   assert.deepEqual(projectRideDetails(ride).race, {discipline:'h2hSprint',rank:1,participants:2});
+  ride.race = {category:{discipline:'flying200',participants:1},performance:{finishMs:12000}};
+  assert.deepEqual(projectRideDetails(ride).race, {discipline:'flying200',participants:1});
 });
 
 test('race details use a separate grant and a per-ride preview', async () => {

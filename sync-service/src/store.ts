@@ -2,7 +2,7 @@ import { currentDatetimeString, lexToJson } from '@atproto/lex'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { group, hash, op, uuid, validateOperation, validateCatalogDelta, type Change, type Operation, type FileKind, type ride } from './model.js'
+import { group, hash, op, uuid, validateOperation, validateCatalogDelta, sprintState, type Change, type Operation, type FileKind, type ride } from './model.js'
 
 type Head = { rev: string, state: Uint8Array }
 type Group = ReturnType<typeof group>
@@ -359,6 +359,27 @@ export class Store {
     })
   }
 
+  stageSprint(did: string, change: ReturnType<typeof op.sprintProgress.$build>, requestId: string): void {
+    this.transaction(() => {
+      sprintState(change)
+      const heads = this.heads(did, group(change))
+      const supersedes = (next: op.SprintProgress, previous: op.SprintProgress) => {
+        if (!previous.journal.every((event, i) => event === next.journal[i])) return false
+        const a = sprintState(next)
+        const b = sprintState(previous)
+        if (b.status === 'stopped' || b.status === 'completed') {
+          return a.status === b.status && next.journal.length === previous.journal.length && a.clock >= b.clock
+        }
+        if (a.status === 'stopped' && a.clock < b.clock) return false
+        return next.journal.length > previous.journal.length || a.clock >= b.clock
+      }
+      if (heads.some(row => row.change.$type === op.sprintProgress.$type &&
+        (isDeepStrictEqual(row.change, change) || !supersedes(change, row.change) && supersedes(row.change, change)))) return
+      const parents = heads.filter(row => row.change.$type === op.sprintProgress.$type && supersedes(change, row.change))
+      this.appendChange(did, change, requestId, parents)
+    })
+  }
+
   stageOmnium(did: string, change: Extract<Change, { $type: typeof op.omniumProgress.$type }>, requestId: string): void {
     this.transaction(() => this.appendOmnium(did, change, requestId))
   }
@@ -392,7 +413,7 @@ export class Store {
 
   published(did: string): Operation[] {
     return (this.db.prepare(`SELECT o.body FROM heads h JOIN operations o ON h.did=o.did AND h.id=o.id
-      WHERE h.did=? AND (h.field LIKE 'ride:%' OR h.field LIKE 'omnium:%') AND o.pending=0
+      WHERE h.did=? AND (h.field LIKE 'ride:%' OR h.field LIKE 'omnium:%' OR h.field LIKE 'sprint:%') AND o.pending=0
       ORDER BY o.lamport DESC, o.id DESC`).all(did) as Row[]).map(row => JSON.parse(row.body) as Operation)
   }
 

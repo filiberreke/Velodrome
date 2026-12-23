@@ -56,7 +56,8 @@
               "#completedRide",
               "#deletedRide",
               "#configuration",
-              "#omniumProgress"
+              "#omniumProgress",
+              "#sprintProgress"
             ]
           },
           "createdAt": {
@@ -79,6 +80,20 @@
             "nl"
           ]
         }
+      }
+    },
+    "sprintProgress": {
+      "type": "object",
+      "description": "A private versioned Sprint Tournament checkpoint. The journal preserves divergent race results.",
+      "required": ["id", "version", "journal", "stateJson"],
+      "properties": {
+        "id": { "type": "string", "format": "record-key", "minLength": 66, "maxLength": 66 },
+        "version": { "type": "integer", "minimum": 1, "maximum": 1 },
+        "journal": {
+          "type": "array", "minLength": 1, "maxLength": 86,
+          "items": { "type": "string", "minLength": 64, "maxLength": 64 }
+        },
+        "stateJson": { "type": "string", "maxLength": 160000 }
       }
     },
     "completedRide": {

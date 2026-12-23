@@ -34,6 +34,12 @@ function stageDirectory(root: string, did: string, request: string) {
   return directory
 }
 
+export function readStagedSprint(root: string, did: string, id: string): ReturnType<typeof op.sprintProgress.$build> {
+  const directory = stageDirectory(root, did, id)
+  const value = JSON.parse(stagedFile(directory, 'sprint.json', 220000).toString())
+  return op.sprintProgress.$build(op.sprintProgress.parse(value))
+}
+
 export function readStagedOmnium(root: string, did: string, request: string) {
   const directory = stageDirectory(root, did, request)
   const value = JSON.parse(stagedFile(directory, 'omnium.json', 262144).toString())

@@ -10,7 +10,7 @@ import { desktopVault } from './vault.js'
 import { localServer, body, RequestError } from './ipc.js'
 import { completedRide, deletedRide, fileKinds, fixtureRide, uuid, recordId, op } from './model.js'
 import { rpcError } from './space.js'
-import { readStagedRide, readStagedOmnium } from './activity.js'
+import { readStagedRide, readStagedOmnium, readStagedSprint } from './activity.js'
 import { sync } from './sync.js'
 import { MediaStore, syncMedia } from './media.js'
 
@@ -263,6 +263,12 @@ async function serve(root: string, rendezvous: string) {
           if (error instanceof Error && error.message === 'RideConsentRequired') {
             throw new RequestError(409, 'RideConsentRequired')
           }
+          throw new RequestError(400, classify(error, 'InvalidStage'))
+        }
+      } else if (data.sprint === true) {
+        try {
+          store.stageSprint(did, readStagedSprint(root, did, data.id), data.id)
+        } catch (error) {
           throw new RequestError(400, classify(error, 'InvalidStage'))
         }
       } else if (data.omnium === true) {

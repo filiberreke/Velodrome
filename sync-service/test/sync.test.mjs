@@ -546,3 +546,41 @@ test('catalogue deltas sync per rider, retry offline and preserve deletion/reset
   ]) assert.throws(() => first.stageConfiguration(did,invalid,[],randomUUID()), /InvalidConfiguration/)
 })
 
+
+test('private sprint checkpoints retain divergent offline results and isolate accounts', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  const origin = '0fc64b496f028018f56ef2413ea8f541'
+  const id = derive('legacy', 'race.sprintTournament', origin)
+  const field = 'sprint:' + id
+  const hashEvent = n => n.toString(16).padStart(64, '0')
+  const state = (events, clock, status = 'active') => {
+    const journal = events.map(hashEvent)
+    const entrants = Object.fromEntries(Array.from({length: 8}, (_, i) => ['r' + i, {name: 'Rider ' + i}]))
+    return op.sprintProgress.$build({ id, version: 1, journal, stateJson: JSON.stringify({
+      id: origin, clock, journal, entrants, player: 'r0', status, phase: 'knockout'
+    }) })
+  }
+  first.stageSprint(did, state([1, 2], 0), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  first.stageSprint(did, state([1, 2, 3], 90, 'paused'), randomUUID())
+  second.stageSprint(did, state([1, 2, 4], 85), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  first.stageSprint(did, state([1, 2, 3, 5], 165), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  for (const store of [first, second]) {
+    const heads = store.heads(did, field)
+    assert.equal(heads.length, 2)
+    assert.deepEqual(new Set(heads.map(row => row.change.journal.at(-1))), new Set([hashEvent(4), hashEvent(5)]))
+    assert.equal(store.heads(other, field).length, 0)
+    assert.equal(store.published(other).length, 0)
+    assert.equal(store.published(did).filter(row => row.change.id === id).length, 2)
+    assert.throws(() => store.stageSprint(did, {...state([1, 2], 0), stateJson: '{}'}, randomUUID()), /InvalidSprint/)
+  }
+})

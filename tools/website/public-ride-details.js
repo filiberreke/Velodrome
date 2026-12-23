@@ -4,7 +4,7 @@ export const detailsCollection = 'be.wielerpraat.velodrome.public.rideDetails';
 export const detailsGrant = 'repo:' + detailsCollection + '?action=create&action=update&action=delete';
 
 const disciplines = new Set(['scratch','points','elimination','keirin','individualPursuit',
-  'teamPursuit','madison','timeTrial','tempo','flyingLap','h2hSprint']);
+  'teamPursuit','madison','timeTrial','tempo','flyingLap','h2hSprint','flying200']);
 
 export function hasDetailsGrant(scope) {
   const actions = new Set(scope.split(' ').flatMap((token) => {
