@@ -140,3 +140,62 @@ Executed with the same Godot **4.8 stable** headless fixture:
 - `test_sprint.gd`, `test_scratch_finish.gd` and `git diff --check`: passed.
 
 Completed runs had no script or compilation errors. The pre-existing ObjectDB teardown warnings remain in the headless race fixtures. The actual male/female GLB artwork was unavailable through the source connector; pose and animation-pipeline checks used a skeleton fixture matching the production neck/head contract and varied rest/animated rotations. The complete avatars, hair/helmet deformation, camera views and visual appearance of the new glance still need an in-game check. No trainer or Godot 4.7 test was performed.
+
+## Committed pursuit and carrying speed to the finish — 23 December 2026
+
+A report on Velodrome 250 at 80% difficulty showed a time triallist losing most of its time in lap two and recovering time only in lap three after an attack halfway through the opening lap. A second report described an attacker returning to a 350 W rider, then slowing onto the wheel despite an available finishing effort when the player opened the inside at 100 m.
+
+The earlier regression tests were insufficient: rolling fixtures started with an established wheel, 100% difficulty and matched speed, and checked the first short capture. They did not catch the controller reverting to a conservative power cap after eight seconds, reserving most of W', abandoning urgent pursuit above 30 m, or exiting shelter on a clock-based sprint cue. Those artificial limits are removed. A growing gap is pursued using the actual remaining physical capacity, with the shared CP/W'/fatigue model charging the energy. A physically impossible pursuit can exhaust W' and lose; no power, speed or reserve is invented.
+
+A separate finishing decision handles an arriving rider in the final lap: at least 0.6 m/s closing speed, a safe passing corridor, and enough current W' to sustain the current unsheltered speed to the finish with a 15% demand margin and a 2 m height-change allowance. The finishing power target then maintains that speed while respecting the remaining reserve and physical ceiling. It need not first slow down to the preferred wheel gap. Normal collision anticipation still applies.
+
+### New full-race pursuit regressions
+
+`test_sprint_pursuit_commitment.gd` runs **23 full races**:
+
+- Standing starts, no installed wheel or draft, with the default slot-4 time triallist at 60%, 80%, 100% and 120%, three fixed seeds/forms each.
+- The player rides 200 W to half of the first lap, accelerates at 750 W for five seconds and then sustains 500 W. Three further 80% cases sustain 750 W until the end of lap two, then ease to 400 W.
+- Four controlled pursuit entries start with 5, 15, 35 or 55 m gaps at 80%.
+- Gent and Roubaix standing-start cases cover 80% and 100%.
+
+The assertion monitors the whole chase: while the visible gap exceeds 9 m, is still opening or barely closing, and the AI retains more than 10% W', it cannot spend an extended period below 80% of its currently available physical power. The report includes all lap times, gap history, reserve and per-second power/state traces.
+
+The sustained-750 W example is representative of the supplied 700–800 W estimate, not a reconstruction of the user's unavailable power recording. Same-script comparison against `8115574`, first seed/form, Velodrome 250, 80%:
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Largest gap | 56.60 m | 4.63 m |
+| AI second lap | 20.95 s | 17.79 s |
+| Finish deficit | 3.84 s | 0.09 s |
+| Low-power time while urgently losing the wheel with usable reserve | 21.6 s | 0.0 s |
+
+Across the three 80% sustained-750 W examples, the previous gap reached 41.73–56.60 m; it now reaches 2.87–4.63 m. The revised rider may finish with *more* reserve because retaining shelter avoids a prolonged unsheltered chase. Remaining reserve is not itself a failure when the wheel was retained.
+
+### New momentum regressions
+
+`test_sprint_momentum_finish.gd` runs **12 full races** on all three venues, including:
+
+- A returning attacker 10 m behind a 350 W player, travelling at 13.8 versus 11.0 m/s, with the inside opened and 100 or 150 m left for the player.
+- The same setup with exhausted W', which cannot promise a high-speed unsheltered finish.
+- Standing races with a 350 W attack two laps out and real lane movement when the player reaches 100 m remaining.
+
+A blocked crossing also rejects the finishing decision. With enough reserve, the new decision commits on the first 0.1 s tick, passes after 3.7–5.1 s, and never deliberately coasts before passing. Actual slope effects can still reduce speed: the minimum measured arrival speed was 13.23 m/s. Against `8115574`, the fresh-reserve cases slowed to 11.01–12.09 m/s; some never passed, and the other passes occurred after 6.6–8.8 s. Assertions check physical passing and demanded power, rather than only a controller state name.
+
+### Executed checks
+
+Godot **4.8 stable**, production controller/race geometry/physics, the previously described disposable headless artwork/audio fixture:
+
+- `test_sprint_pursuit_commitment.gd`: **23 races, 47 checks, zero failures**. The identical scenarios produce 16 failed assertions against `8115574`.
+- `test_sprint_momentum_finish.gd`: **12 races, 43 checks, zero failures**.
+- `test_sprint_tactics.gd`: **3,531 checks, zero failures**, including continuing pursuit past eight seconds, fully exhausting a finite reserve without free power, and recovering only when demand falls below sustainable power.
+- `test_sprint_awareness.gd`: **24 races, 5,562 checks, zero failures**.
+- `test_sprint_simulations.gd`: **114 races, 732 checks, zero failures**.
+- `test_sprint_wheel_chase.gd`: **60 races, 228 checks, zero failures** (no report-output assertion in this run).
+- `test_sprint.gd`, `test_scratch_finish.gd` and `git diff --check`: passed.
+
+The completed new and regression runs had no script/compilation errors or failed assertions. Existing ObjectDB teardown warnings persist in the headless fixtures. No trainer or Godot 4.7 validation was performed; these examples do not guarantee capture against an arbitrarily strong human attack. The artwork substitutes do not affect the production physics but do not validate rendered avatars or sounds.
+
+```sh
+VELODROME_PURSUIT_REPORT=/tmp/pursuit-report.json godot --headless --path game --script res://tests/test_sprint_pursuit_commitment.gd
+godot --headless --path game --script res://tests/test_sprint_momentum_finish.gd
+```

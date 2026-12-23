@@ -73,12 +73,19 @@ func check_wheel_defence() -> void:
 			var limit: float = ai.power_limit(1, 0.1)
 			tick(ai, clock + sample * 0.1, [105.0, 100.0], [12.0, 8.0])
 			check(ai.power_w[1] <= limit + 0.001 and ai.wprime[1] >= 0.0, "A prolonged chase cannot create power or reserve")
-		check(ai.wheel_burst_left == 0.0 and ai.power_w[1] <= ai.cp[1] + 0.35 * (ai.pmax[1] - ai.cp[1]) + 0.001, "Peak response expires without restarting while the same gap remains open")
+		check(ai.wheel_chase_active and ai.power_w[1] > ai.cp[1] + 0.65 * (ai.pmax[1] - ai.cp[1]), "An unresolved chase does not fall back to a reserved finish budget after eight seconds")
+		for sample in range(1000):
+			if ai.wprime[1] <= 0.001: break
+			var limit: float = ai.power_limit(1, 0.1)
+			tick(ai, clock + 10.0 + sample * 0.1, [105.0, 100.0], [12.0, 8.0])
+			check(ai.power_w[1] <= limit + 0.001 and ai.wprime[1] >= 0.0, "Continued full commitment spends finite physical reserve, without refilling it")
+		tick(ai, clock + 111.0, [105.0, 100.0], [12.0, 8.0])
+		check(ai.wprime[1] <= 0.001 and ai.power_w[1] <= ai.cp[1] + 0.001, "A physically impossible pursuit eventually exhausts W' and falls to sustainable power")
 		reserve_before = ai.wprime[1]
 		ai.step(0.1, clock + 10.0, [102.7, 100.0], [12.0, 12.0], [1.18, 1.18], [0.0, 0.8], [-1.0, -1.0], [0, profile], 3, 100.0, [0, 0])
 		check(ai.power_w[1] < ai.cp[1] and ai.wprime[1] > reserve_before, "Regaining shelter reduces power and permits recovery")
 		ai.reset([0, profile], [1.0, 1.0], [1.18, 2.38])
-		check(not ai.wheel_chase_active and ai.wheel_burst_left == 0.0 and ai.wheel_burst_energy_j == 0.0, "A new race resets wheel response state")
+		check(not ai.wheel_chase_active and ai.wheel_settled_seconds == 0.0, "A new race resets wheel response state")
 	# A depleted rider may try to follow but never obtains an artificial kick.
 	var ai = make_ai(1)
 	ai.wprime[1] = 0.0

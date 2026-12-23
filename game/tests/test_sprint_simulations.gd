@@ -21,13 +21,13 @@ func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		push_error(message)
-func fixture(venue_id: String, profile: int, sample: int, strength: float = 100.0):
+func fixture(venue_id: String, profile: int, sample: int, strength: float = 100.0, slot: int = 1):
 	var game := Race.new()
 	root.add_child(game)
 	game.VenueRuntime.configure(game, game.VenueCatalog.find(venue_id))
 	game.race_mode = game.SPRINT_MODE
 	game.startlist_mode = game.SPRINT_MODE
-	game.selected_startlist.assign([Catalog.entry(ConfigFile.new(), 1, profile)])
+	game.selected_startlist.assign([Catalog.entry(ConfigFile.new(), slot, profile)])
 	game.ai_difficulty = strength
 	game._configure_peloton()
 	game.rider_forms[1] = [0.975, 1.0, 1.025][sample % 3]
