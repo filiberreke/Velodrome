@@ -31,7 +31,7 @@ func _initialize() -> void:
 		legacy_count += 1
 		var helmet_path := "res://assets/riders/national_kits/%s/helmet.png" % rider.country
 		assert(ResourceLoader.exists(helmet_path, "Texture2D"), "Missing helmet for " + String(rider.country))
-	assert(legacy_count == 48)
+	assert(legacy_count == 62)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 30
 	var player := {"id":"player", "country":"belgium", "name":"Speler"}
