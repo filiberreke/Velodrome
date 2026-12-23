@@ -2542,6 +2542,10 @@ func _player_won() -> bool:
 			return false
 	return true
 
+func _present_rider_look_back(visual: Node, rider: int) -> void:
+	var sprint_opponent := race_mode == SPRINT_MODE and rider == 1 and finish_times[rider] < 0.0 and _riding()
+	visual.call("set_look_back", x_ai.look_back_weight if sprint_opponent else 0.0, x_ai.look_back_side if sprint_opponent else -1.0)
+
 func _update_visuals(dt: float) -> void:
 	if race_mode == 3: keirin._present_pilot(self)
 	if finish_overlay != null and finish_overlay.visible and race_mode != 3:
@@ -2583,6 +2587,7 @@ func _update_visuals(dt: float) -> void:
 			bikes[i].rotation.y = atan2(head.x, head.z)
 			bikes[i].rotation.z = 0.0
 		var visual: Node = bikes[i].get_child(0)
+		_present_rider_look_back(visual, i)
 		var cadence_visual: float = cadence if i == 0 and connected and cadence >= 0.0 else clampf(speeds[i] * 6.0, 0.0, 120.0)
 		if race_mode == 5 and i == 0 and team_race.ours.player_is_out() and watts <= 0.0:
 			cadence_visual = 0.0

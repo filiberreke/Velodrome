@@ -10,6 +10,9 @@ const BANKING_LAUNCH_WINDOW_S := 2.5
 const BANKING_MIN_GRADE := 0.34 # About twenty degrees; avoid a detour on a flat straight.
 const WHEEL_BURST_SECONDS := 8.0
 const WHEEL_SETTLE_SECONDS := 3.0
+const LOOK_BACK_DURATION_S := 1.3
+const LOOK_BACK_TURN_S := 0.25
+const LOOK_BACK_SIGHT_WEIGHT := 0.60
 
 var plan_ready := false
 var sprint_bias := 0.0
@@ -25,6 +28,13 @@ var wheel_chase_active := false
 var wheel_burst_left := 0.0
 var wheel_burst_energy_j := 0.0
 var wheel_settled_seconds := 0.0
+var look_back_weight := 0.0
+var look_back_side := -1.0
+var next_look_back_clock := -1.0
+var look_back_started_clock := -1.0
+var opponent_visible := true
+var last_seen_player_speed := 0.0
+var look_rng := RandomNumberGenerator.new()
 var prefers_lead := false
 var patience_seconds := 5.0
 var reaction_seconds := 0.5
@@ -71,6 +81,12 @@ func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float
 	wheel_burst_left = 0.0
 	wheel_burst_energy_j = 0.0
 	wheel_settled_seconds = 0.0
+	look_back_weight = 0.0
+	look_back_side = -1.0
+	next_look_back_clock = -1.0
+	look_back_started_clock = -1.0
+	opponent_visible = true
+	last_seen_player_speed = 0.0
 
 func prepare_tactics() -> void:
 	if not initialized or cp.size() != 2: return
@@ -88,21 +104,54 @@ func prepare_tactics() -> void:
 	# Commit around the first lap; mixed riders go later, pure sprinters wait.
 	# Use actual capacity ratios, including custom riders and day form.
 	long_attack_progress = clampf(lerpf(0.28, 0.66, sprint_bias) + rng.randf_range(-0.035, 0.035), 0.25, 0.65) if sprint_bias < 0.65 else 1.0
+	look_rng.seed = rng.randi()
 	plan_ready = true
 
+func _update_look_back(dt: float, clock: float, positions: Array[float], speeds: Array[float], lanes: Array[float], opponent_finished: bool) -> void:
+	var may_look := not sprint_started[1] and not opponent_finished and positions[1] > positions[0] and speeds[1] > ROLLING_RESET_SPEED_MPS and clock >= 4.0
+	if not may_look:
+		look_back_weight = move_toward(look_back_weight, 0.0, dt / LOOK_BACK_TURN_S)
+		look_back_started_clock = -1.0
+		next_look_back_clock = -1.0
+		return
+	if next_look_back_clock < 0.0: next_look_back_clock = clock + look_rng.randf_range(2.5, 4.5)
+	if look_back_started_clock < 0.0 and clock >= next_look_back_clock:
+		look_back_started_clock = clock
+		look_back_side = -1.0 if lanes[0] <= lanes[1] else 1.0
+	if look_back_started_clock >= 0.0:
+		var elapsed := clock - look_back_started_clock
+		look_back_weight = smoothstep(0.0, LOOK_BACK_TURN_S, elapsed) * (1.0 - smoothstep(LOOK_BACK_DURATION_S - LOOK_BACK_TURN_S, LOOK_BACK_DURATION_S, elapsed))
+		if elapsed >= LOOK_BACK_DURATION_S:
+			look_back_weight = 0.0
+			look_back_started_clock = -1.0
+			next_look_back_clock = clock + look_rng.randf_range(2.5, 4.5)
+
 func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: Array[float], opponent_finished: bool) -> bool:
+	var gap := positions[0] - positions[1]
+	opponent_visible = not opponent_finished and (gap >= 0.0 or look_back_weight >= LOOK_BACK_SIGHT_WEIGHT)
+	if not opponent_visible:
+		# No rearward speed/acceleration information between glances. Forget
+		# unconfirmed threats; a response to an already seen attack may continue.
+		previous_player_speed = -1.0
+		previous_closing_speed = 0.0
+		player_acceleration = 0.0
+		attack_seen_at = -1.0
+		reaction_pending = false
+		return not opponent_finished and clock <= react_until
+	last_seen_player_speed = speeds[0]
 	var acceleration := (speeds[0] - previous_player_speed) / dt if previous_player_speed >= 0.0 else 0.0
 	player_acceleration = clampf(acceleration, -3.0, 3.0)
 	previous_player_speed = speeds[0]
-	var gap := positions[0] - positions[1]
 	var closing_speed := speeds[0] - speeds[1]
 	var opening_acceleration := (closing_speed - previous_closing_speed) / dt
 	previous_closing_speed = closing_speed
-	var threat := not opponent_finished and gap > -8.0 and (closing_speed > 0.2
+	var threat := not opponent_finished and (closing_speed > 0.2
 		or (maxf(acceleration, opening_acceleration) > 0.25 and speeds[0] > 3.0) or gap > 8.0)
 	if threat:
 		if attack_seen_at < 0.0: attack_seen_at = clock
-		if clock - attack_seen_at >= reaction_seconds: react_until = clock + 2.0
+		# The wheel in front and a rearward glance both give direct sight of
+		# the acceleration. Respond within roughly one simulation step.
+		if clock - attack_seen_at >= clampf(reaction_seconds * 0.15, 0.04, 0.12): react_until = clock + 2.0
 	else:
 		attack_seen_at = -1.0
 	reaction_pending = threat and clock > react_until
@@ -111,7 +160,7 @@ func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: A
 func _defend_wheel(dt: float, reacting: bool, gap: float, speeds: Array[float], draft: float, remaining: float, opponent_finished: bool) -> bool:
 	# Preserve a reachable wheel before committing to our own attack or a
 	# passing line. In the last few seconds the rider must still try to win.
-	if opponent_finished or gap < 1.2 or gap > 30.0 or remaining <= maxf(35.0, speeds[1] * 4.0):
+	if opponent_finished or gap < -30.0 or gap > 30.0 or remaining <= maxf(35.0, speeds[1] * 4.0):
 		wheel_chase_active = false
 		wheel_burst_left = 0.0
 		return false
@@ -135,7 +184,9 @@ func _defend_wheel(dt: float, reacting: bool, gap: float, speeds: Array[float], 
 func _wheel_power(gap: float, speeds: Array[float], aero: float, dt: float) -> float:
 	# Acceleration feed-forward and gap/closing-speed feedback keep the wheel
 	# through an attack, then naturally ease off when shelter is regained.
-	var acceleration := clampf(player_acceleration + 1.6 * (speeds[0] - speeds[1]) + 0.6 * (gap - 2.7), -1.5, 3.0)
+	var gap_error := maxf(0.0, gap - 2.7) if gap < 1.2 else gap - 2.7
+	var speed_error := maxf(0.0, speeds[0] - speeds[1]) if gap < 1.2 else speeds[0] - speeds[1]
+	var acceleration := clampf(player_acceleration + 1.6 * speed_error + 0.6 * gap_error, -1.5, 3.0)
 	var demand := maxf(0.0, (road_power(speeds[1], aero) + MASS * maxf(speeds[1], 2.5) * acceleration) / DRIVETRAIN)
 	var ceiling := cp[1] + 0.35 * (pmax[1] - cp[1])
 	if wheel_burst_left > 0.0 and wheel_burst_energy_j > 0.0:
@@ -249,8 +300,13 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var progress := clampf(positions[1] / maxf(1.0, float(laps) * LAP), 0.0, 1.0)
 	var gap := positions[0] - positions[1]
 	var opponent_finished := finished[0] >= 0.0
+	_update_look_back(dt, clock, positions, speeds, lanes, opponent_finished)
 	var reacting := _observe_attack(dt, clock, positions, speeds, opponent_finished)
-	var defend_wheel := _defend_wheel(dt, reacting, gap, speeds, drafts[1], remaining, opponent_finished)
+	var perceived_speeds: Array[float] = speeds
+	if not opponent_visible:
+		perceived_speeds = speeds.duplicate()
+		perceived_speeds[0] = last_seen_player_speed
+	var defend_wheel := _defend_wheel(dt, reacting, gap, perceived_speeds, drafts[1], remaining, opponent_finished)
 	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
 	var speed_estimate := maxf(speeds[1], 6.0)
 	var seconds_to_attack := minf(estimate - launch_seconds, (long_attack_progress * float(laps) * LAP - positions[1]) / speed_estimate)
@@ -275,7 +331,7 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var wanted := 0.0
 	if defend_wheel:
 		state = "FOLLOW" if wheel_settled_seconds >= WHEEL_SETTLE_SECONDS else "CHASE"
-		wanted = _wheel_power(gap, speeds, aero, dt)
+		wanted = _wheel_power(gap, perceived_speeds, aero, dt)
 	elif sprint_started[1]:
 		state = "SPRINT"
 		var seconds_left := maxf(1.5, remaining / maxf(speeds[1] + 1.0, 4.0))
@@ -298,10 +354,11 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 		state = "SURPLACE"
 	elif reacting and gap > -3.0:
 		state = "CHASE"
-		wanted = minf(_speed_power(speeds[0] + clampf((gap - 2.5) * 0.40, -0.5, 2.5), speeds[1], aero), cp[1] + 0.35 * (pmax[1] - cp[1]))
+		wanted = minf(_speed_power(perceived_speeds[0] + clampf((gap - 2.5) * 0.40, -0.5, 2.5), speeds[1], aero), cp[1] + 0.35 * (pmax[1] - cp[1]))
 	elif prefers_lead and gap >= -3.0 and gap < 6.0 and not reaction_pending:
 		state = "LEAD"
-		wanted = maxf(cp[1] * lerpf(0.88, 1.08, progress), minf(_speed_power(maxf(8.0, speeds[0] + 0.7), speeds[1], aero), cp[1] + 0.18 * (pmax[1] - cp[1])))
+		wanted = cp[1] * lerpf(0.88, 1.08, progress)
+		if opponent_visible: wanted = maxf(wanted, minf(_speed_power(maxf(8.0, speeds[0] + 0.7), speeds[1], aero), cp[1] + 0.18 * (pmax[1] - cp[1])))
 	elif gap > 1.0 and not opponent_finished:
 		state = "FOLLOW"
 		var wheel_speed := minf(speeds[0], speeds[1] + 0.2) if reaction_pending else speeds[0]

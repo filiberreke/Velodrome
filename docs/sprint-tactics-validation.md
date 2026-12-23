@@ -103,3 +103,40 @@ To emit the detailed physical wheel-capture report:
 ```sh
 VELODROME_SPRINT_WHEEL_REPORT=/tmp/sprint-wheel-report.json godot --headless --path game --script res://tests/test_sprint_wheel_chase.gd
 ```
+
+## Position, sight and rearward glances — 23 December 2026
+
+A check against `87bc209` confirmed that a leader could react to an acceleration while the opponent was still behind, without looking. The controller now distinguishes direct forward sight from rearward sight. A wheel ahead and a sufficiently turned rearward glance use the same 40–120 ms response delay. Without rearward sight, unseen speed and acceleration cannot trigger a new reaction or alter ordinary leading power; the passing rider becomes visible at the physical front-wheel position. Responses to an already witnessed attack use the last observed speed while sight is lost.
+
+The leader's glance scheduler runs before attack observation, uses a seeded RNG independent of subsequent tactical draws, and supplies the same pose weight to sight and presentation. A glance lasts 1.3 seconds, with a quarter-second turn at each end and 2.5–4.5 seconds until the next. New glances require the AI to be moving, leading and not committed to its sprint. The pose fades out when those conditions cease to apply. A sight threshold of 0.6 prevents the rider seeing directly behind while barely starting to turn.
+
+`game/contact/look_back_layer.gd` applies an additive neck/head turn to the existing skeleton after cadence animation. It does not change hands, torso, bicycle or crank phase, and requires no new GLB files. The rider visual adds the modifier only while needed and cancels it for finishes, victory poses, shoulder contact and Madison overlays. Automatic presentation is restricted to the Sprint opponent.
+
+Added `test_sprint_awareness.gd`:
+
+- Direct-sight and hidden-attacker cases for 16 seeds at 0.025, 0.05, 0.1 and 0.25 s steps. Wheel sight and looking backwards have identical fast latency. A blind leader acquires neither a pending threat nor acceleration feed-forward before the pass.
+- Identical-power comparisons for hidden slow versus accelerating opponents, guarding against an indirect response through ordinary leading power.
+- Repeated and reproducible glances over 60 seconds at three timesteps, smooth turning, stopping when following or sprinting, and sight beginning only once the neck/head pose has turned enough.
+- Pose tests in both directions and four representative animated/rest rotations. Only neck/head rotate; grips, torso and crank retain their inputs.
+- A live `SkeletonModifier3D` test through Godot's normal processing callbacks: no accumulating rotation between frames, and the incoming riding pose is restored after the glance ends.
+- Presentation tests confirm that the same tactical weight reaches the opponent visual, never controls the player, and clears at the finish.
+- **24 complete physical races**: three venues × three profiles × looking/not-looking at 0.1 s, plus both conditions for each profile at 60 Hz in Velodrome 250. The player starts 4 m behind the leader, accelerates at 1,200 W for three seconds, then sustains 700 W. Physical power, reserve and successful completion are checked throughout.
+
+Measured at 60 Hz (all three sampled profiles):
+
+| Initial view | First reaction after attack | Position when reacting |
+| --- | ---: | --- |
+| Looking backwards | 0.133 s | Attacker still 3.99 m behind |
+| Looking forwards | 2.88–2.92 s | Attacker has just passed; reaction 0.117 s after the pass |
+
+These six races use one fixed tactical seed/day form per profile. They isolate whether the current glance reveals the attack; the schedule and other seeds are checked separately. Results are controlled simulation examples, not human-play guarantees.
+
+Executed with the same Godot **4.8 stable** headless fixture:
+
+- `test_sprint_awareness.gd`: **24 full races, 5,562 checks, zero failures**.
+- `test_sprint_tactics.gd`: **2,800 checks, zero failures**.
+- `test_sprint_wheel_chase.gd`: **60 full races, 229 checks, zero failures**.
+- `test_sprint_simulations.gd`: **114 full races, 732 checks, zero failures** (no report-output assertion in this run).
+- `test_sprint.gd`, `test_scratch_finish.gd` and `git diff --check`: passed.
+
+Completed runs had no script or compilation errors. The pre-existing ObjectDB teardown warnings remain in the headless race fixtures. The actual male/female GLB artwork was unavailable through the source connector; pose and animation-pipeline checks used a skeleton fixture matching the production neck/head contract and varied rest/animated rotations. The complete avatars, hair/helmet deformation, camera views and visual appearance of the new glance still need an in-game check. No trainer or Godot 4.7 test was performed.

@@ -9,6 +9,7 @@ const PURSUIT_SCENE: PackedScene = preload("res://assets/riders/velodrome_pursui
 # Female pursuit rider: same skeleton, bike and clips as velodrome_pursuit.glb, plus three hair meshes.
 const PURSUIT_FEMALE_SCENE: PackedScene = preload("res://assets/riders/velodrome_pursuit_female.glb")
 const ShoulderPush := preload("res://contact/shoulder_push_layer.gd")
+const LookBack := preload("res://contact/look_back_layer.gd")
 
 ## Visual cues for the authored contact and the return to the riding pose.
 signal shoulder_contact(side: String)
@@ -64,6 +65,7 @@ var victory_started: bool = false
 var victory_left: float = 0.0
 var exchange_overlay: Node
 var shoulder_push_layer: ShoulderPush
+var look_back_layer: LookBack
 var body_mesh: MeshInstance3D
 
 func _ready() -> void:
@@ -464,6 +466,7 @@ func set_decal(slot: String, texture: Texture2D) -> void:
 ## Winner's salute: both arms up for VICTORY_SECONDS after crossing the line (keeps pedalling).
 func set_victory(active: bool) -> void:
 	if active and not victory_started:
+		cancel_look_back()
 		cancel_shoulder_push()
 		victory_started = true
 		victory_left = VICTORY_SECONDS
@@ -535,6 +538,7 @@ func finish_pose(_winner: bool) -> void:
 	if stopped:
 		return
 	cancel_shoulder_push()
+	cancel_look_back()
 	stopped = true
 	standing_active = false
 	standing_amount = 0.0
@@ -639,6 +643,25 @@ func cancel_shoulder_push() -> void:
 		shoulder_push_layer.queue_free()
 	shoulder_push_layer = null
 
+func set_look_back(amount: float, side: float = -1.0) -> void:
+	if amount <= 0.0 or rig_scene == null or stopped or victory_left > 0.0 or is_shoulder_push_active() or (exchange_overlay != null and is_instance_valid(exchange_overlay)):
+		cancel_look_back()
+		return
+	if not is_instance_valid(look_back_layer):
+		var skeleton := rig_scene.find_child("Skeleton3D", true, false) as Skeleton3D
+		if skeleton == null: return
+		look_back_layer = LookBack.new()
+		look_back_layer.name = "LookBack"
+		skeleton.add_child(look_back_layer)
+	look_back_layer.weight = clampf(amount, 0.0, 1.0)
+	look_back_layer.side = side
+
+func cancel_look_back() -> void:
+	if is_instance_valid(look_back_layer):
+		look_back_layer.weight = 0.0
+		look_back_layer.queue_free()
+	look_back_layer = null
+
 func _start_shoulder_push(role: String, side: String, duration: float) -> bool:
 	if rig_scene == null or bool(get_meta("pursuit_mode", false)) or stopped or victory_left > 0.0:
 		return false
@@ -654,6 +677,7 @@ func _start_shoulder_push(role: String, side: String, duration: float) -> bool:
 	if not layer.setup(role, side, duration):
 		layer.free()
 		return false
+	cancel_look_back()
 	cancel_shoulder_push()
 	layer.contact.connect(func(s: String) -> void: shoulder_contact.emit(s))
 	layer.finished.connect(func(r: String, s: String) -> void: shoulder_push_finished.emit(r, s))
