@@ -24,15 +24,16 @@ func flat_point(distance: float, lane: float) -> Vector3:
 func check_banking() -> void:
 	var ai = make_ai(2)
 	ai.track_point = Callable(self, "banked_point")
-	var distance: float = 750.0 - (ai.launch_seconds + 6.0) * 12.0
-	tick(ai, 40.0, [distance - 8.0, distance], [12.0, 12.0])
+	var distance: float = 325.0
+	ai.launch_seconds = (750.0-distance)/12.0-6.0 # Prepare before the mandatory final-lap deadline.
+	tick(ai, 40.0, [distance - 9.0, distance], [12.0, 12.0])
 	check(ai.state == "SETUP" and ai.lane_targets[1] > 2.38 and not ai.sprint_started[1], "Sprinter prepares a higher line before its launch on banking")
 	distance = 750.0 - (ai.launch_seconds + 2.0) * 12.0
-	var positions: Array[float] = [distance - 8.0, distance]
+	var positions: Array[float] = [distance - 9.0, distance]
 	var speeds: Array[float] = [12.0, 12.0]
 	tick(ai, 44.0, positions, speeds, [1.18, 4.78])
 	check(ai.state == "SPRINT" and ai.lane_targets[1] < 4.78, "Launch uses the prepared height to dive down the bank")
-	check(positions == [distance - 8.0, distance] and speeds == [12.0, 12.0], "Banking tactics never set either rider's speed or position")
+	check(positions == [distance - 9.0, distance] and speeds == [12.0, 12.0], "Banking tactics never set either rider's speed or position")
 	check(ai.power_w[1] <= ai.pmax[1] and ai.wprime[1] >= 0.0, "A banking launch still spends the real power reserve")
 	tick(ai, 44.1, [distance - 5.0, distance], [16.0, 12.0], [3.58, 4.78])
 	check(ai.lane_targets[1] == 4.78, "A fast rider closing from behind blocks the whole descent")
@@ -40,9 +41,10 @@ func check_banking() -> void:
 	check(ai.lane_targets[1] >= 3.58, "Dive may use an outer passing lane but cannot cross an occupied inner corridor")
 	ai = make_ai(2)
 	ai.track_point = Callable(self, "flat_point")
-	distance = 750.0 - (ai.launch_seconds + 6.0) * 12.0
-	tick(ai, 40.0, [distance - 8.0, distance], [12.0, 12.0])
-	check(ai.state != "SETUP" and ai.banking_setup_lane < 0.0, "A flat track never prompts a pointless uphill setup")
+	distance = 325.0
+	ai.launch_seconds = (750.0-distance)/12.0-6.0
+	tick(ai, 40.0, [distance - 9.0, distance], [12.0, 12.0])
+	check(not ai.sprint_started[1] and ai.state != "SETUP" and ai.banking_setup_lane < 0.0, "A flat track never prompts a pointless uphill setup")
 func check_opportunistic_attack() -> void:
 	for scenario in ["open_lead", "closing", "transient", "depleted"]:
 		var ai = make_ai(2)
@@ -202,6 +204,6 @@ func run() -> void:
 	ai = make_ai(2)
 	ai.prefers_lead = false
 	tick(ai, 20.0, [80.0, 100.0], [0.0, 8.0])
-	check(ai.state == "LEAD" and ai.power_w[1] > 0.0, "Sprinter keeps an established advantage instead of waiting for a distant player")
+	check(ai.state in ["LEAD", "SETUP"] and ai.power_w[1] > 0.0, "Sprinter keeps an established advantage while preparing first-lap height")
 	print("SPRINT_TACTICS checks=", checks, " failures=", failures)
 	quit(0 if failures == 0 else 1)

@@ -141,7 +141,7 @@ func lead_attack(venue_id: String, profile: int, watching: bool, dt: float = 0.1
 	game.x_ai.next_look_back_clock = 1000.0
 	game.x_ai.look_back_started_clock = 19.6 if watching else -1.0
 	game.clock = 20.0
-	var reaction_s := -1.0; var passed_s := -1.0; var gap_at_reaction := INF; var healthy := true
+	var reaction_s := -1.0; var visible_s := -1.0; var gap_at_reaction := INF; var healthy := true
 	while not game._all_riders_finished() and game.clock < 350.0:
 		var elapsed: float = game.clock - 20.0
 		game.watts = 1200.0 if elapsed < 3.0 else 700.0
@@ -149,18 +149,18 @@ func lead_attack(venue_id: String, profile: int, watching: bool, dt: float = 0.1
 		game.clock += dt; game._advance_race(dt)
 		var gap: float = game.distances[0] - game.distances[1]
 		elapsed = game.clock - 20.0
-		if passed_s < 0.0 and gap >= 0.0: passed_s = elapsed
+		if visible_s < 0.0 and gap >= -SprintAI.PERIPHERAL_SIGHT_M: visible_s = elapsed
 		if reaction_s < 0.0 and game.clock <= game.x_ai.react_until:
 			reaction_s = elapsed; gap_at_reaction = gap
-		if not watching and passed_s < 0.0:
-			check(game.clock > game.x_ai.react_until and not game.x_ai.wheel_chase_active, "A blind leader cannot counter before being passed in " + venue_id)
+		if not watching and visible_s < 0.0:
+			check(game.clock > game.x_ai.react_until and not game.x_ai.wheel_chase_active, "A blind leader cannot counter before the attacker is alongside in " + venue_id)
 		if game.finish_times[1] < 0.0: healthy = healthy and game.ai_power_w[1] <= ceiling + 0.001
 		healthy = healthy and game.x_ai.wprime[1] >= 0.0 and is_finite(game.speeds[1]) and game.speeds[1] >= 0.0
 	check(game._all_riders_finished() and healthy, "Awareness scenario completes within real physical budgets")
 	if watching:
-		check(reaction_s >= 0.0 and reaction_s <= 0.12 + 2.0 * dt + 0.001 and gap_at_reaction < 0.0, "A leader looking back counters before the opponent passes")
+		check(reaction_s >= 0.0 and reaction_s <= 0.12 + 2.0 * dt + 0.001 and gap_at_reaction < 0.0, "A leader looking back counters before the opponent is alongside")
 	else:
-		check(passed_s >= 0.0 and reaction_s >= passed_s - 0.001 and reaction_s <= passed_s + 0.12 + 2.0 * dt + 0.001, "A blind leader reacts promptly after the physical pass")
+		check(visible_s >= 0.0 and reaction_s >= visible_s - 0.001 and reaction_s <= visible_s + 0.12 + 2.0 * dt + 0.001, "A blind leader reacts promptly after the attacker is visibly alongside")
 	var cue := Cue.new()
 	game.x_ai.look_back_weight = 0.8; game.x_ai.look_back_side = -1.0
 	game.finish_times[1] = -1.0; game.start_state = "RACING"; game.running = true; game.finished = false
@@ -170,7 +170,7 @@ func lead_attack(venue_id: String, profile: int, watching: bool, dt: float = 0.1
 	check(cue.weight == 0.0, "The automatic glance never controls the player's avatar")
 	game.finish_times[1] = game.clock; game._present_rider_look_back(cue, 1)
 	check(cue.weight == 0.0, "Finishing clears the visible glance")
-	awareness_results.append({"venue":venue_id,"profile":profile,"watching":watching,"dt_s":dt,"reaction_s":reaction_s,"passed_s":passed_s,"gap_at_reaction_m":gap_at_reaction})
+	awareness_results.append({"venue":venue_id,"profile":profile,"watching":watching,"dt_s":dt,"reaction_s":reaction_s,"visible_s":visible_s,"gap_at_reaction_m":gap_at_reaction})
 	cue.free(); game.free()
 
 func run() -> void:

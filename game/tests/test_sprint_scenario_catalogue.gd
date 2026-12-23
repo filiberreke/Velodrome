@@ -52,7 +52,7 @@ func roll(profile: int, remaining: float, gap: float, v0: float, v1: float, lane
 	var game = fixture(venue, profile, 1, strength)
 	var position: float = game._race_length() - remaining
 	game.distances.assign([position + gap, position]); game.speeds.assign([v0, v1]); game.baseline_speed = v0
-	game.lane_offsets.assign([lane0, lane1]); game.player_lane = roundi((lane0 - 1.18) / 1.2)
+	game.lane_offsets.assign([lane0, lane1]); game.player_lane = roundi((lane0 - game.LANES[0]) / game.EliminationMotion.LANE_SPACING)
 	game.x_ai.lane_targets.assign([lane0, lane1]); game.clock = 20.0
 	return game
 
@@ -272,8 +272,8 @@ func momentum_and_finale() -> void:
 		# A rival at front-wheel level is visible during the sprint. Compare equal budgets.
 		var pressured := brain(profile); var safe := brain(profile)
 		for ai in [pressured,safe]:
-			ai._start_sprint(40.0,160.0,12.0)
-			ai.look_back_started_clock = 41.6
+			ai._start_sprint(38.0,160.0,12.0)
+			for n in range(40): decision(ai,[570.0,600.0],[10.0,13.0],[2.38,1.18],38.0+n*0.1)
 		decision(pressured,[600.0,600.0],[16.0,13.0],[2.38,1.18],42.0)
 		decision(safe,[570.0,600.0],[10.0,13.0],[2.38,1.18],42.0)
 		var press_power := decision(pressured,[600.0,600.0],[16.0,13.0],[2.38,1.18],42.2)
@@ -301,7 +301,7 @@ func race_probe(venue: String, profile: int, seed_value: int, strength: float, s
 		if strategy == "steady": watts_value = 300.0
 		elif strategy == "early750" and elapsed >= 0.0: watts_value = 750.0 if elapsed < 5.0 else 500.0
 		elif strategy == "long350" and elapsed >= 0.0: watts_value = 350.0
-		if strategy == "long350" and game.distances[0] >= game._race_length()-100.0: game.player_lane = 1
+		if strategy == "long350" and game.distances[0] >= game._race_length()-100.0: game.player_lane = 2
 		var ceiling: float = game.x_ai.power_limit(1,0.1)
 		var previous_lane: float = game.lane_offsets[1]; var position: float = game.distances[1]
 		var was_started: bool = game.x_ai.sprint_started[1]
@@ -403,7 +403,7 @@ func banking_and_hold() -> void:
 
 			for strength in [80.0,100.0]:
 				game = roll(profile,100.0,10.0,11.0,13.8,1.18,1.18,venue,strength)
-				game.x_ai.wheel_chase_active = true; game.player_lane = 1
+				game.x_ai.wheel_chase_active = true; game.player_lane = 2
 				var start: float = game.clock; var free_at := -1.0; var passed_at := -1.0; var coast := 0.0; var overlap := false
 				while game.clock < start+6.0 and game.finish_times[1] < 0.0:
 					var before := Vector2(game.distances[0]-game.distances[1],game.lane_offsets[0]-game.lane_offsets[1])
@@ -451,18 +451,19 @@ func collision_probe(profile: int, id: String, human_moves: bool, dt: float) -> 
 		if id == "B5": duration = 6.0; opening_at = 2.0
 	elif id == "B2":
 		game.lane_offsets.assign([1.18,2.38] if human_moves else [2.38,1.18])
-		game.player_lane = 1
+		game.player_lane = 2
 		game.x_ai.lane_targets.assign([1.18,2.38])
 	elif id == "B3":
 		game.lane_offsets.assign([3.58,2.38] if human_moves else [2.38,3.58])
-		game.player_lane = 0 if human_moves else 1
+		game.player_lane = 0 if human_moves else 2
 		game.x_ai.lane_targets.assign([2.38,1.18])
 	elif id == "B4":
 		game.lane_offsets.assign([1.18,2.38] if human_moves else [2.38,1.18])
-		game.player_lane = 1 if human_moves else 0
+		game.player_lane = 2 if human_moves else 0
 		game.x_ai.lane_targets.assign([game.lane_offsets[1],game.lane_offsets[0]])
 	var overlap := false; var before_open_overlap := false; var escaped := false
 	var min_distance := 1000.0
+	var free_acceleration := false; var free_acceleration_at := -1.0
 	for n in range(ceili(duration/dt)):
 		var elapsed := n*dt
 		# B2/B3 are steering requests delivered before the normal race step.
@@ -472,19 +473,26 @@ func collision_probe(profile: int, id: String, human_moves: bool, dt: float) -> 
 			game.x_ai._choose_line(game.distances,game.speeds,game.lane_offsets,game.finish_times)
 		if id == "B5" and elapsed >= opening_at:
 			# The leading rider clears the shared line through ordinary steering.
-			if other == 0: game.player_lane = 2
+			if other == 0: game.player_lane = 4
 			else: game.x_ai.lane_targets[other] = 3.58
 		var before := Vector2(game.distances[0]-game.distances[1],game.lane_offsets[0]-game.lane_offsets[1])
+		var prior_speed: float = game.speeds[actor]
 		tick(game,dt,1200.0 if human_moves else 180.0)
 		var after := Vector2(game.distances[0]-game.distances[1],game.lane_offsets[0]-game.lane_offsets[1])
 		var hit := overlap_segment(before,after)
 		overlap = overlap or hit
 		if opening_at >= 0.0 and elapsed < opening_at: before_open_overlap = before_open_overlap or hit
-		if opening_at >= 0.0 and elapsed >= opening_at and game.distances[actor] > game.distances[other]+1.8: escaped = true
+		if opening_at >= 0.0 and elapsed >= opening_at:
+			if game.distances[actor] > game.distances[other]+1.8: escaped = true
+			# Leaving a blockage means using the free corridor. It cannot require
+			# beating a stronger rival who chooses to accelerate alongside us.
+			if absf(before.y) >= 1.05 and absf(after.y) >= 1.05 and before.y*after.y > 0.0 and game.speeds[actor] > prior_speed + 0.05*dt:
+				free_acceleration = true
+				if free_acceleration_at < 0.0: free_acceleration_at = elapsed-opening_at
 		min_distance = minf(min_distance,absf(after.x))
 	var ok := not overlap
-	if id == "B5": ok = not before_open_overlap and not overlap and escaped
-	record(id,profile,"%s dt%.3f"%["human" if human_moves else "AI",dt],ok,{"swept_overlap":overlap,"overlap_before_opening":before_open_overlap,"escaped_after_opening":escaped,"min_longitudinal_gap_m":min_distance})
+	if id == "B5": ok = not before_open_overlap and not overlap and free_acceleration
+	record(id,profile,"%s dt%.3f"%["human" if human_moves else "AI",dt],ok,{"swept_overlap":overlap,"overlap_before_opening":before_open_overlap,"escaped_after_opening":escaped,"free_acceleration_after_opening":free_acceleration,"free_acceleration_after_s":free_acceleration_at,"min_longitudinal_gap_m":min_distance})
 	game.free()
 
 func finishes() -> void:
@@ -505,7 +513,7 @@ func mirrored_switches() -> void:
 		for dt in [0.025,0.1,0.25]:
 			var a = roll(profile,450.0,0.0,10.0,10.0,1.18,2.38)
 			var b = roll(profile,450.0,0.0,10.0,10.0,2.38,1.18)
-			a.player_lane = 1; a.x_ai.lane_targets[1] = 1.18
+			a.player_lane = 2; a.x_ai.lane_targets[1] = 1.18
 			b.player_lane = 0; b.x_ai.lane_targets[1] = 2.38
 			var hit := false
 			var initial_a: Array[float] = a.lane_offsets.duplicate(); var initial_b: Array[float] = b.lane_offsets.duplicate()

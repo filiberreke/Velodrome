@@ -1,5 +1,7 @@
 # Sprint: nulmeting van 39 scenario’s — 23 december 2026
 
+> Aanvulling: deze historische nulmeting bevatte onjuiste stuurposities in enkele fixtures. De herhaalde, vergelijkbare nulmeting en de nieuwe resultaten staan in [sprint-ai-revision-comparison.md](sprint-ai-revision-comparison.md).
+
 **21 scenario’s slagen, 18 slagen nog niet.** Van 722 uitgevoerde varianten slagen er 555; 167 falen. Alle 168 volledige wedstrijden vanaf stilstand eindigen voor beide renners; AI-vermogen en reserve blijven fysiek begrensd.
 
 Getest op `v0.6`, productiecommit `50d7e8e2417f1c4865334e01a57e0a7ae1c76c35`, met Godot 4.8-stable (official). De AI is voor deze nulmeting ongewijzigd. Een scenario telt alleen als geslaagd wanneer **alle** uitgevoerde toepasselijke varianten slagen. Een enkele falende variant maakt het scenario rood. De aantallen varianten zijn geen aantallen volledige wedstrijden.

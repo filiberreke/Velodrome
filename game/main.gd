@@ -40,6 +40,7 @@ var tempo_rules = TempoRules.new()
 const EliminationRules := preload("res://elimination_race_rules.gd")
 const EliminationAI := preload("res://elimination_ai.gd")
 const EliminationMotion := preload("res://elimination_motion.gd")
+const SprintMotion := preload("res://sprint_motion.gd")
 const EliminationPush := preload("res://elimination_push.gd")
 var elimination_push := EliminationPush.new()
 var elimination_outward_pressed := false
@@ -2084,6 +2085,7 @@ func _move_lanes(dt: float) -> Array[float]:
 		return _pursuit_move_lanes(dt)
 	var heights: Array[float] = []; heights.resize(rider_count); heights.fill(0.0)
 	var previous_lanes: Array[float] = []
+	if race_mode == SPRINT_MODE: previous_lanes.assign(lane_offsets)
 	var metrics: Array[float] = []
 	if race_mode == 2:
 		if _elimination_steering_left > 0.0:
@@ -2105,6 +2107,11 @@ func _move_lanes(dt: float) -> Array[float]:
 		lane_offsets[i] = move_toward(previous_lane, target, LANE_CHANGE_MPS * dt)
 		if race_mode != 2:
 			heights[i] = _at(distances[i], lane_offsets[i]).y - _at(distances[i], previous_lane).y
+	if race_mode == SPRINT_MODE:
+		var reference_speeds: Array[float] = []
+		for i in range(rider_count): reference_speeds.append(speeds[i] / _path_metric(distances[i], previous_lanes[i]))
+		lane_offsets = SprintMotion.constrain_lanes(distances, reference_speeds, previous_lanes, lane_offsets, finish_times, dt, LAP)
+		for i in range(rider_count): heights[i] = _at(distances[i], lane_offsets[i]).y - _at(distances[i], previous_lanes[i]).y
 	if race_mode == 2:
 		if not elimination_push.ends.is_empty():
 			elimination_push.glide(previous_lanes, lane_offsets, finish_times, LANE_CHANGE_MPS * dt)
@@ -2262,6 +2269,38 @@ func _elimination_predict_speed(i: int, power: float, dt: float) -> float:
 func elimination_simulation_time() -> float:
 	return _elimination_epoch + _elimination_ticks * ELIMINATION_PHYSICS_STEP
 
+func _integrate_rider_speed(i: int, power: float, dt: float, draft: float, lateral_height: float, prior_lane: float, boost_active: bool) -> float:
+	var previous: float = distances[i]
+	var metric: float
+	metric = _path_metric(previous, lane_offsets[i])
+	if i == 0:
+		# A parallel non-boosted simulation: this is the speed the player
+		# would have had if the arcade boost had never been activated.
+		baseline_speed = _next_speed(baseline_speed, power, dt, draft)
+		if boost_active:
+			boosted_speed = _next_speed(boosted_speed, BOOST_POWER_W, dt, draft)
+			speeds[i] = maxf(baseline_speed, boosted_speed)
+		elif recovery_left > 0.0:
+			# Remove ONLY the arcade speed excess, not the real pedalling speed.
+			recovery_left = maxf(0.0, recovery_left - dt)
+			var share: float = recovery_left / BOOST_RECOVERY_SECONDS
+			speeds[i] = baseline_speed + recovery_excess * share
+		else:
+			speeds[i] = baseline_speed
+	else:
+		speeds[i] = _next_speed(speeds[i], power, dt, draft)
+	# The surface rises/falls along bends as well as across the lanes.
+	# Compute gravity with an initial path estimate, then actual distance.
+	var first_step: float = speeds[i] * dt / metric
+	var slope_dh: float = _at(previous + first_step, lane_offsets[i]).y - _at(previous, lane_offsets[i]).y
+	var lateral_travel: float = absf(lane_offsets[i] - prior_lane)
+	speeds[i] = _banked_speed(speeds[i], slope_dh, lateral_height, lateral_travel, dt, power)
+	if i == 0:
+		baseline_speed = _banked_speed(baseline_speed, slope_dh, lateral_height, lateral_travel, dt, power)
+		if boost_active:
+			boosted_speed = _banked_speed(boosted_speed, slope_dh, lateral_height, lateral_travel, dt, BOOST_POWER_W)
+	return metric
+
 func _advance_race(dt: float) -> void:
 	_completion_geometry.clear()
 	if race_mode == 3:
@@ -2310,6 +2349,21 @@ func _advance_race(dt: float) -> void:
 		player_actual_power = _pc_power(dt)
 	elif not elimination_push.ends.is_empty():
 		elimination_push.advance(LANE_CHANGE_MPS * dt, clock)
+	var sprint_steps: Array[float] = []
+	if race_mode == SPRINT_MODE:
+		sprint_steps.assign([0.0, 0.0])
+		for i in range(rider_count):
+			if finish_times[i] >= 0.0: continue
+			var power: float = player_actual_power if i == 0 else x_powers[i]
+			var metric := _integrate_rider_speed(i, power, dt, effective_drafts[i], lateral_height_changes[i], prior_lanes[i], boost_active)
+			sprint_steps[i] = speeds[i] * dt / metric
+		var accepted := SprintMotion.constrain_steps(previous_distances, prior_lanes, lane_offsets, sprint_steps, finish_times, LAP)
+		for i in range(rider_count):
+			if sprint_steps[i] > 0.0: speeds[i] *= accepted[i] / sprint_steps[i]
+			if i == 0:
+				baseline_speed = minf(baseline_speed, speeds[i])
+				boosted_speed = minf(boosted_speed, speeds[i])
+		sprint_steps = accepted
 	var new_finisher := false
 	for i in range(rider_count):
 		if finish_times[i] >= 0.0:
@@ -2326,37 +2380,13 @@ func _advance_race(dt: float) -> void:
 			speeds[i] = x_ai.planned_speeds[i]
 			if i == 0:
 				baseline_speed = speeds[i]
-		else:
+		elif race_mode == SPRINT_MODE:
 			metric = _path_metric(previous, lane_offsets[i])
-			if i == 0:
-				# A parallel non-boosted simulation: this is the speed the player
-				# would have had if the arcade boost had never been activated.
-				baseline_speed = _next_speed(baseline_speed, power, dt, effective_drafts[i])
-				if boost_active:
-					boosted_speed = _next_speed(boosted_speed, BOOST_POWER_W, dt, effective_drafts[i])
-					speeds[i] = maxf(baseline_speed, boosted_speed)
-				elif recovery_left > 0.0:
-					# Remove ONLY the arcade speed excess, not the real pedalling speed.
-					recovery_left = maxf(0.0, recovery_left - dt)
-					var share: float = recovery_left / BOOST_RECOVERY_SECONDS
-					speeds[i] = baseline_speed + recovery_excess * share
-				else:
-					speeds[i] = baseline_speed
-			else:
-				speeds[i] = _next_speed(speeds[i], power, dt, effective_drafts[i])
-			# The surface rises/falls along bends as well as across the lanes.
-			# Compute gravity with an initial path estimate, then actual distance.
-			var first_step: float = speeds[i] * dt / metric
-			var slope_dh: float = _at(previous + first_step, lane_offsets[i]).y - _at(previous, lane_offsets[i]).y
-			var lateral_travel: float = absf(lane_offsets[i] - prior_lanes[i])
-			speeds[i] = _banked_speed(speeds[i], slope_dh, lateral_height_changes[i], lateral_travel, dt, power)
-			if i == 0:
-				baseline_speed = _banked_speed(baseline_speed, slope_dh, lateral_height_changes[i], lateral_travel, dt, power)
-				if boost_active:
-					boosted_speed = _banked_speed(boosted_speed, slope_dh, lateral_height_changes[i], lateral_travel, dt, BOOST_POWER_W)
+		else:
+			metric = _integrate_rider_speed(i, power, dt, effective_drafts[i], lateral_height_changes[i], prior_lanes[i], boost_active)
 		if i != 0:
 			ai_stall_time[i] = ai_stall_time[i] + dt if speeds[i] < 0.6 and power >= 80.0 else 0.0
-		var actual_step: float = speeds[i] * dt / metric
+		var actual_step: float = sprint_steps[i] if race_mode == SPRINT_MODE else speeds[i] * dt / metric
 		if race_mode != 2:
 			_register_lap_crossings(i, previous, actual_step, dt)
 		distances[i] = previous + actual_step if race_mode in [0, 1, 8] else minf(_race_length(), previous + actual_step)

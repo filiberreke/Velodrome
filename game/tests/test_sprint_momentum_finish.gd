@@ -6,7 +6,7 @@ func arriving(venue_id: String, low_reserve: bool, remaining: float) -> void:
 	var line: float = game._race_length()
 	game.distances.assign([line - remaining, line - remaining - 10.0])
 	game.speeds.assign([11.0, 13.8]); game.baseline_speed = 11.0
-	game.lane_offsets.assign([2.38, 1.18]); game.player_lane = 1
+	game.lane_offsets.assign([2.38, 1.18]); game.player_lane = 2
 	game.x_ai.lane_targets.assign([2.38, 1.18]); game.x_ai.wheel_chase_active = true
 	if low_reserve: game.x_ai.wprime[1] = 0.0
 	game.clock = 60.0
@@ -44,7 +44,7 @@ func full_race(venue_id: String) -> void:
 	while not game._all_riders_finished() and game.clock < 350.0:
 		game.watts = 200.0 if game.distances[0] < game.LAP else 350.0
 		if game.distances[0] >= game._race_length() - 100.0:
-			game.player_lane = 1; opened = true
+			game.player_lane = 2; opened = true
 		var capacity: float = game.x_ai.power_limit(1, 0.1)
 		game.clock += 0.1; game._advance_race(0.1)
 		if game.finish_times[1] < 0.0: healthy = healthy and game.ai_power_w[1] <= capacity + 0.001
