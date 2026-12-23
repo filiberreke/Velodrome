@@ -82,5 +82,35 @@ func apply(game: Node, data: PackedFloat32Array, seconds: float, index: int) -> 
 		game.sprint_event.replay_cadence = lerpf(data[index + 9], data[next + 9], weight)
 	return index
 
+## Alle opgeslagen herhaling-ids (bestandsnamen zonder extensie).
+static func all_ids() -> Array[String]:
+	var result: Array[String] = []
+	for file in DirAccess.get_files_at(DIRECTORY):
+		if file.ends_with(".replay"): result.append(file.trim_suffix(".replay"))
+	return result
+
+## Herhalingen van één tornooi: de id begint met de tornooi-id.
+static func ids_for(tournament_id: String) -> Array[String]:
+	var result: Array[String] = []
+	for id in all_ids():
+		if id.begins_with(tournament_id + "_"): result.append(id)
+	return result
+
+static func exists(id: String) -> bool:
+	return not id.is_empty() and FileAccess.file_exists(DIRECTORY.path_join(id + ".replay"))
+
+static func bytes_of(ids: Array) -> int:
+	var total := 0
+	for id in ids:
+		var file := FileAccess.open(DIRECTORY.path_join(String(id) + ".replay"), FileAccess.READ)
+		if file != null: total += file.get_length()
+	return total
+
+static func delete_ids(ids: Array) -> void:
+	for id in ids:
+		var name := String(id)
+		if name.is_empty() or name != name.validate_filename() or name.contains(".."): continue
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(DIRECTORY.path_join(name + ".replay")))
+
 func _valid_id(id: String) -> bool:
 	return id.length() <= 80 and not id.is_empty() and id == id.validate_filename() and not id.contains("..")

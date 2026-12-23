@@ -4,6 +4,13 @@ const Style := preload("res://menu_theme.gd")
 const RollerRoom := preload("res://sprint_tournament/sprint_roller_room.gd")
 const BroadcastCamera := preload("res://sprint_tournament/sprint_broadcast_camera.gd")
 const Overview := preload("res://sprint_tournament/sprint_overview.gd")
+const RecoveryBar := preload("res://sprint_tournament/sprint_recovery_bar.gd")
+const EuroMaxHud := preload("res://euromax/euromax_hud.gd")
+const EuroMaxStudio := preload("res://euromax/euromax_studio.gd")
+const EuroMaxTicker := preload("res://euromax/euromax_ticker.gd")
+const EuroMaxStyle := preload("res://euromax/euromax_style.gd")
+const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
+const Countries := preload("res://rennersboxen/race_countries.gd")
 const CAPTURE_SIZE := Vector2i(1280, 720)
 const TV_SIZE := Vector2i(960, 540)
 const FRAME_INTERVAL := 1.0 / 30.0
@@ -14,12 +21,17 @@ var root: Control
 var picture: TextureRect
 var tv: Control
 var feed: TextureRect
-var status: Label
-var heading: Label
-var sensor: Label
-var schedule: Label
-var tv_status: Label
-var tv_results: Label
+var bar: RecoveryBar
+var hud: EuroMaxHud
+var hud_state := {}
+var studio: EuroMaxStudio
+## Studioshot (cabine + presentator) of logo-overgang bezig: de controller wacht dan met verder gaan.
+var studio_busy := false
+var studio_on := false
+var studio_tween: Tween
+var studio_callback := Callable()
+var studio_callback_pending := false
+var studio_suite: Node3D
 var watch_button: Button
 var start_button: Button
 var skip_button: Button
@@ -63,24 +75,13 @@ func setup(owner_game: Node3D, owner_controller) -> void:
 	feed.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tv.add_child(feed)
 	feed.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tv_status = Label.new()
-	tv_status.add_theme_stylebox_override("normal", Style.panel(Color("122c50"), Color("547f9d"), 10, 4))
-	tv_status.add_theme_color_override("font_color", Color.WHITE)
-	tv_status.position = Vector2(12, 12)
-	tv.add_child(tv_status)
-	tv_results = Label.new()
-	tv.add_child(tv_results)
-	tv_results.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tv_results.offset_left = 22
-	tv_results.offset_right = -22
-	tv_results.offset_top = 54
-	tv_results.offset_bottom = -18
-	tv_results.add_theme_color_override("font_color", Color("e1edf6"))
-	tv_results.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tv_results.clip_text = true
-	tv_results.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", Style.panel(Style.PAPER, Style.LINE, 14))
+	hud = EuroMaxHud.new()
+	tv.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	studio = EuroMaxStudio.new()
+	tv.add_child(studio)
+	studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bar = RecoveryBar.new()
 	root.add_child(bar)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -88,23 +89,7 @@ func setup(owner_game: Node3D, owner_controller) -> void:
 	bar.offset_right = -20
 	bar.offset_top = -18
 	bar.offset_bottom = -18
-	var content := VBoxContainer.new()
-	bar.add_child(content)
-	var top := HBoxContainer.new()
-	content.add_child(top)
-	heading = Label.new()
-	heading.add_theme_font_size_override("font_size", 25)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(heading)
-	sensor = Label.new()
-	top.add_child(sensor)
-	schedule = Label.new()
-	content.add_child(schedule)
-	status = Label.new()
-	status.add_theme_color_override("font_color", Style.MUTED)
-	content.add_child(status)
-	var actions := HFlowContainer.new()
-	content.add_child(actions)
+	var actions := bar.actions
 	start_button = _button(actions, "SPRINT_START_NEXT", func(): controller.request_start(game))
 	watch_button = _button(actions, "SPRINT_WATCH", func(): controller.watch(game))
 	skip_button = _button(actions, "SPRINT_SKIP", func(): controller.request_skip(game))
@@ -130,6 +115,7 @@ func show_stage() -> void:
 	_layout()
 
 func hide_stage() -> void:
+	abort_studio(false)
 	shown = false
 	root.hide()
 	_close_overview()
@@ -146,9 +132,15 @@ func _layout() -> void:
 	var rect := Rect2(Vector2.ZERO, root.size) if pov else Rect2(picture.position + picture.size * screen_box.position, picture.size * screen_box.size)
 	tv.position = rect.position
 	tv.size = rect.size
+	if is_instance_valid(studio): studio.reserve_px = _reserve()
+	if is_instance_valid(hud) and not hud_state.is_empty():
+		hud.show_state(hud_state, _reserve())
 	_resize_broadcast()
 	if shown:
 		_build_picture()
+
+func _reserve() -> float:
+	return bar.get_combined_minimum_size().y + 28.0 if pov else 0.0
 
 func switch_camera() -> void:
 	pov = not pov
@@ -167,6 +159,9 @@ func broadcast(owner_game: Node3D) -> void:
 		viewport.add_child(broadcast_camera)
 	live = true
 	render_credit = FRAME_INTERVAL
+	# De arena laat beide presentatoren standaard praten; buiten de studiozinnen blijven ze stil.
+	studio_suite = owner_game.arena.get_node_or_null("EuroMaxCyclingCommentaryBox") if owner_game.arena != null else null
+	_studio_silence()
 	_resize_broadcast()
 	feed.texture = viewport.get_texture()
 
@@ -192,6 +187,7 @@ func update_camera(owner_game: Node3D, seconds: float, delta: float) -> void:
 	render_credit = fposmod(render_credit + 0.000001, FRAME_INTERVAL)
 	broadcast_camera.follow_race(owner_game, seconds, not controller.playback.is_empty())
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	hud.update_live(owner_game, seconds)
 
 func _build_picture() -> void:
 	if DisplayServer.get_name() == "headless" or capture_in_progress or not shown:
@@ -230,51 +226,118 @@ func refresh() -> void:
 	var event: Dictionary = controller.manager.state.active
 	var next: Dictionary = controller.manager.next_heat()
 	var cooldown: bool = event.phase == "cooldown"
-	heading.text = tr("SPRINT_COOLDOWN") if cooldown else tr("SPRINT_RECOVERY")
 	var bpm := "—" if game.trainer_heart_rate_bpm == null else str(roundi(game.trainer_heart_rate_bpm))
-	sensor.text = "%.0f W    %s rpm    %s bpm" % [game.watts, str(roundi(game.cadence)) if game.cadence >= 0.0 and game.connected else "—", bpm]
-	var watched: float = controller.watched_seconds if controller.state == "ai" else 0.0
-	var countdown := ceili(maxf(0.0, float(event.recovery) - controller.recovery_buffer - watched))
-	var timer := "%d:%02d" % [countdown / 60, countdown % 60]
-	schedule.text = tr("SPRINT_RECOMMENDED_RECOVERY") % timer if not cooldown else tr("SPRINT_FINAL_RANK") % (event.standings.find(event.player) + 1)
-	if not next.is_empty():
-		var own: Dictionary = event.duels[next.duel]
-		var names: Array = next.riders.map(func(id: String) -> String: return event.entrants[id].name)
-		schedule.text += "   ·   %s   ·   %s %d   ·   %s  %d–%d  %s" % [
-			tr("SPRINT_ROUND_" + String(next.round).to_upper()), tr("SPRINT_HEAT"), next.number, names[0], own.score[0], own.score[1], names[1]]
+	var data := {"heading": tr("SPRINT_COOLDOWN") if cooldown else tr("SPRINT_RECOVERY"),
+		"power": "%.0f" % game.watts, "cadence": str(roundi(game.cadence)) if game.cadence >= 0.0 and game.connected else "—", "heart": bpm}
+	if cooldown:
+		var champion: Dictionary = event.entrants[event.standings[0]]
+		data.merge({"one_caption": tr("SPRINT_BAR_FINAL_RANK"), "one_value": str(event.standings.find(event.player) + 1),
+			"two_caption": tr("SPRINT_BAR_EVENT"), "two_chip": tr("SPRINT_TOURNAMENT"),
+			"three_caption": String(tr("SPRINT_MEDAL_GOLD")).to_upper(), "three_flags": [champion.country], "three_text": String(champion.name)})
+	else:
+		var watched: float = controller.watched_seconds if controller.state == "ai" else 0.0
+		var countdown := ceili(maxf(0.0, float(event.recovery) - controller.recovery_buffer - watched))
+		data.merge({"one_caption": tr("SPRINT_BAR_REMAINING"), "one_value": "%d:%02d" % [countdown / 60, countdown % 60],
+			"two_caption": tr("SPRINT_BAR_ROUND"), "two_chip": "", "three_caption": tr("SPRINT_BAR_SCORE"), "three_flags": [], "three_text": ""})
+		if not next.is_empty():
+			var own: Dictionary = event.duels[next.duel]
+			data.two_chip = "%s · %s %d" % [tr("SPRINT_ROUND_" + String(next.round).to_upper()), tr("SPRINT_HEAT"), next.number]
+			data.three_flags = next.riders.map(func(id: String) -> String: return String(event.entrants[id].country))
+			data.three_text = "%d – %d" % [own.score[0], own.score[1]]
+	bar.set_data(data)
 	var error := String(controller.failure)
-	status.text = tr(error) if not error.is_empty() else (tr("SPRINT_PREPARING_QUALIFICATION") if controller.state == "preparing" else (tr("SPRINT_FINISHING_AI") if controller.state == "ai" and controller.skip else ""))
-	status.visible = not status.text.is_empty()
+	bar.status.text = tr(error) if not error.is_empty() else (tr("SPRINT_PREPARING_QUALIFICATION") if controller.state == "preparing" else (tr("SPRINT_FINISHING_AI") if controller.state == "ai" and controller.skip else ""))
+	bar.status.visible = not bar.status.text.is_empty()
 	table_button.visible = not event.qualification.is_empty()
 	var has_replay: bool = not controller.playback.is_empty()
-	tv_status.text = "EUROMAX   /   " + tr("SPRINT_REPLAY" if has_replay else "SPRINT_LIVE" if live else "SPRINT_OVERVIEW")
-	if live and has_replay:
-		var clip: Dictionary = controller.playback
-		if not String(clip.get("round", "")).is_empty():
-			tv_status.text += "\n%s  ·  %s %d\n%s  /  %s" % [tr("SPRINT_ROUND_" + String(clip.round).to_upper()),
-				tr("SPRINT_HEAT"), int(clip.heat), _rider_caption(clip.riders[0]), _rider_caption(clip.riders[1])]
-	if live and not has_replay and not controller.heat.is_empty():
-		var duel: Dictionary = event.duels[controller.heat.duel]
-		tv_status.text += "\n%s  ·  %s %d\n%s  %d–%d  %s" % [tr("SPRINT_ROUND_" + String(duel.round).to_upper()),
-			tr("SPRINT_HEAT"), controller.heat.number, _rider_caption(event.entrants[controller.heat.riders[0]]), duel.score[0], duel.score[1], _rider_caption(event.entrants[controller.heat.riders[1]])]
-	tv_results.visible = not live
-	if not live:
-		var lines := PackedStringArray()
-		if cooldown:
-			for i in mini(3, event.standings.size()):
-				lines.append("%s   %s" % [tr(["SPRINT_MEDAL_GOLD", "SPRINT_MEDAL_SILVER", "SPRINT_MEDAL_BRONZE"][i]), _rider_caption(event.entrants[event.standings[i]])])
-		elif not next.is_empty():
-			var next_duel: Dictionary = event.duels[next.duel]
-			lines.append(tr("SPRINT_ROUND_" + String(next.round).to_upper()))
-			lines.append("%s   %d–%d   %s" % [_rider_caption(event.entrants[next.riders[0]]),
-				next_duel.score[0], next_duel.score[1], _rider_caption(event.entrants[next.riders[1]])])
-		tv_results.text = "\n".join(lines)
+	hud_state = _euromax_state(event, next, cooldown, has_replay)
+	hud.show_state(hud_state, _reserve())
 	start_button.visible = not cooldown and (event.phase == "knockout" or not error.is_empty())
 	start_button.text = "SPRINT_RETRY" if not error.is_empty() else ("SPRINT_FINISH_REMAINING" if controller.player_eliminated() else "SPRINT_START_NEXT")
 	start_button.disabled = controller.start_requested and error.is_empty()
 	watch_button.visible = controller.state == "recovery" and not next.is_empty() and not next.own
 	skip_button.visible = controller.state == "ai" and not controller.skip or watch_button.visible or has_replay or not controller.replay_queue.is_empty()
 	end_button.text = "SPRINT_END_COOLDOWN" if cooldown else "SPRINT_SAVE_EXIT"
+
+## Gegevens voor de EuroMax-uitzending: wat er nu in beeld is (live, herhaling of overzicht) en het nieuws.
+func _euromax_state(event: Dictionary, next: Dictionary, cooldown: bool, has_replay: bool) -> Dictionary:
+	var rounds: Array = []
+	for round_id: String in Bracket.ROUNDS:
+		for duel: Dictionary in event.duels.values():
+			if duel.round == round_id:
+				rounds.append(round_id)
+				break
+	var qualification := {}
+	for row: Dictionary in event.qualification: qualification[row.id] = row
+	var result := {"mode": "overview", "rounds": rounds, "riders": [], "score": [], "podium": [], "round_id": "", "round_text": tr("SPRINT_TOURNAMENT"), "heat_text": ""}
+	var riders: Array = []
+	var score: Array = []
+	var round_id := ""
+	var heat_number := 0
+	if live and has_replay:
+		var clip: Dictionary = controller.playback
+		result.mode = "replay"
+		round_id = String(clip.get("round", ""))
+		heat_number = int(clip.get("heat", 0))
+		for rider: Dictionary in clip.riders: riders.append(_euromax_rider(rider, qualification))
+	elif live and not controller.heat.is_empty():
+		result.mode = "live"
+		var ids: Array = controller.heat.riders.duplicate()
+		if ids[1] == event.player: ids.reverse()
+		var duel: Dictionary = event.duels[controller.heat.duel]
+		round_id = String(duel.round)
+		heat_number = int(controller.heat.number)
+		for id: String in ids:
+			riders.append(_euromax_rider(event.entrants[id], qualification))
+			score.append(duel.score[controller.heat.riders.find(id)])
+	elif not cooldown and not next.is_empty():
+		var duel: Dictionary = event.duels[next.duel]
+		round_id = String(next.round)
+		heat_number = int(next.number)
+		for k in 2:
+			riders.append(_euromax_rider(event.entrants[next.riders[k]], qualification))
+			score.append(duel.score[k])
+	if not round_id.is_empty():
+		result.round_id = round_id
+		result.round_text = tr("SPRINT_ROUND_" + round_id.to_upper())
+		result.heat_text = "%s %d" % [tr("SPRINT_HEAT"), heat_number]
+	if riders.size() == 2:
+		result.riders = riders
+		if result.mode != "replay": result.score = score
+	var context := {"laps": 2 if event.setup.venue == "roubaix" else 3}
+	if not event.qualification.is_empty():
+		var fastest: Dictionary = event.qualification[0]
+		context.fastest = event.entrants[fastest.id].name
+		context.fastest_t = EuroMaxStyle.decimal(fastest.ms / 1000.0, 3)
+	if cooldown:
+		for i in mini(3, event.standings.size()):
+			var entrant: Dictionary = event.entrants[event.standings[i]]
+			result.podium.append({"name": entrant.name, "country": entrant.country})
+		result.round_text = tr("SPRINT_TOURNAMENT")
+		result.heat_text = tr("EUROMAX_FINAL_STANDINGS")
+		context.winner = event.entrants[event.standings[0]].name
+	elif riders.size() == 2:
+		context.merge({"a": riders[0].short, "b": riders[1].short, "ca": riders[0].code, "cb": riders[1].code, "ra": riders[0].seed, "rb": riders[1].seed,
+			"round": result.round_text, "n": heat_number})
+		if score.size() == 2: context.merge({"sa": score[0], "sb": score[1]})
+		if riders[0].seed == 0: context.erase("ra")
+	result.ticker = EuroMaxTicker.lines(context)
+	# Tussen twee wedstrijden toont de uitzending de tornooiboom met de afgelopen en de volgende wedstrijd.
+	if result.mode == "overview" and not cooldown and not event.duels.is_empty():
+		var names := {}
+		for id: String in event.entrants: names[id] = {"name": event.entrants[id].name, "country": event.entrants[id].country}
+		result.bracket = {"duels": event.duels, "seeds": event.seeds, "entrants": names, "player": event.player,
+			"last": controller.last_duel, "next": String(next.get("duel", ""))}
+	return result
+
+func _euromax_rider(rider: Dictionary, qualification: Dictionary) -> Dictionary:
+	var country := String(rider.get("country", ""))
+	var code := String(Countries.CODES.find_key(country) if Countries.CODES.find_key(country) != null else "")
+	var row: Dictionary = qualification.get(String(rider.get("id", "")), {})
+	var subline := code
+	if not row.is_empty():
+		subline = String(tr("EUROMAX_QUALIFICATION")).replace("{code}", code).replace("{t}", EuroMaxStyle.decimal(row.ms / 1000.0, 3)).replace("{r}", str(row.seed))
+	return {"name": String(rider.name), "short": EuroMaxStyle.display_name(String(rider.name)), "country": country, "code": code, "seed": int(row.get("seed", 0)), "subline": subline}
 
 func _rider_caption(rider: Dictionary) -> String:
 	var codes: Dictionary = preload("res://rennersboxen/race_countries.gd").CODES
@@ -292,6 +355,8 @@ func _show_table(after_qualification: bool = false) -> void:
 	overview = Overview.new()
 	overview.build(controller.manager.state.active, root.size, after_qualification)
 	root.add_child(overview)
+	overview.replay_requested.connect(func(duel_id: String):
+		if controller.request_replay(game, duel_id): _close_overview())
 	overview.confirmed.connect(_close_overview)
 	overview.canceled.connect(_close_overview)
 	overview.close_requested.connect(_close_overview)
@@ -314,3 +379,99 @@ func _exit_stage() -> void:
 		dialog.popup_centered()
 	else:
 		controller.leave(game, archive)
+
+# ---------- studioshots ----------
+## Speelt een korte studio-overgang: logo-swirl op zwart, de cabine met de linker presentator die de zin zegt,
+## en weer logo-swirl terug. `on_done` start wat daarna komt (bijv. de manche) terwijl de sluier nog wegtrekt.
+func play_studio(line: String, on_done: Callable) -> void:
+	studio_suite = game.arena.get_node_or_null("EuroMaxCyclingCommentaryBox") if game.arena != null else null
+	if DisplayServer.get_name() == "headless" or not shown or not is_instance_valid(studio_suite) or game.arena.simple_infield or studio_busy:
+		on_done.call()
+		return
+	studio_busy = true
+	studio_callback = on_done
+	studio_callback_pending = true
+	if not live: broadcast(game)
+	var speak := clampf(float(line.split(" ", false).size()) / 2.6 + 0.9, 2.8, 16.0)
+	studio_tween = create_tween()
+	_veil_in(studio_tween)
+	studio_tween.tween_callback(_studio_enter.bind(line))
+	_veil_out(studio_tween)
+	studio_tween.tween_interval(speak)
+	studio_tween.tween_callback(_studio_silence)
+	_veil_in(studio_tween)
+	studio_tween.tween_callback(_studio_exit)
+	_veil_out(studio_tween)
+
+func _veil_in(t: Tween) -> void:
+	t.tween_method(studio.set_black, studio.get_black(), 1.0, 0.12)
+	t.tween_method(studio.set_amount, 0.0, 1.0, 0.5)
+	t.tween_interval(0.25)
+
+func _veil_out(t: Tween) -> void:
+	t.tween_method(studio.set_amount, 1.0, 0.0, 0.5)
+	t.parallel().tween_method(studio.set_black, 1.0, 0.0, 0.4).set_delay(0.15)
+
+func _studio_enter(line: String) -> void:
+	studio_on = true
+	hud.visible = false
+	studio.show_studio(line)
+	# Alleen de linker presentator spreekt; de arena laat beide standaard praten, dus de rechter expliciet stil.
+	if is_instance_valid(studio_suite):
+		studio_suite.set_speaking(1, false)
+		studio_suite.set_speaking(0, true)
+	_render_studio()
+
+func _studio_silence() -> void:
+	if not is_instance_valid(studio_suite): return
+	studio_suite.set_speaking(0, false)
+	studio_suite.set_speaking(1, false)
+
+func _studio_exit() -> void:
+	studio_on = false
+	hud.visible = true
+	studio.hide_studio()
+	studio_busy = false
+	_studio_call_back()
+
+func _studio_call_back() -> void:
+	if not studio_callback_pending: return
+	studio_callback_pending = false
+	var action := studio_callback
+	studio_callback = Callable()
+	action.call()
+
+## Slaat de studio over (Overslaan-knop): meteen door naar wat erna komt.
+func skip_studio() -> void:
+	abort_studio(true)
+
+func abort_studio(run_callback: bool) -> void:
+	if not studio_busy and not studio_on: return
+	if studio_tween != null and studio_tween.is_valid(): studio_tween.kill()
+	_studio_silence()
+	studio_on = false
+	studio_busy = false
+	if is_instance_valid(hud): hud.visible = true
+	if is_instance_valid(studio):
+		studio.hide_studio()
+		studio.set_amount(0.0)
+		studio.set_black(0.0)
+	if run_callback: _studio_call_back()
+	else:
+		studio_callback_pending = false
+		studio_callback = Callable()
+
+func _process(delta: float) -> void:
+	if not studio_on or not live or not is_instance_valid(studio_suite) or not is_instance_valid(broadcast_camera): return
+	render_credit += delta
+	if render_credit + 0.000001 < FRAME_INTERVAL: return
+	render_credit = fposmod(render_credit + 0.000001, FRAME_INTERVAL)
+	_render_studio()
+
+func _render_studio() -> void:
+	if not is_instance_valid(studio_suite) or not is_instance_valid(broadcast_camera): return
+	var frame: Transform3D = studio_suite.global_transform
+	broadcast_camera.global_position = frame * Vector3(0.0, 2.15, 4.6)
+	broadcast_camera.look_at(frame * Vector3(0.0, 1.65, 0.0))
+	broadcast_camera.fov = 52.0
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -2,13 +2,18 @@ extends Control
 
 const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
 const Style := preload("res://menu_theme.gd")
+const Replay := preload("res://sprint_tournament/sprint_replay.gd")
+const TvIcon := preload("res://sprint_tournament/sprint_tv_icon.gd")
 const ROUND_WIDTH := 154.0
 const ROUND_GAP := 25.0
 const CARD_HEIGHT := 63.0
 const ROW_SPACE := 74.0
 const HEADER_HEIGHT := 38.0
 
+signal replay_requested(duel_id: String)
+
 var tournament: Dictionary
+var icons := {}
 var cards := {}
 var rows := {}
 var columns: Array[String] = []
@@ -51,6 +56,7 @@ func _layout() -> void:
 		var column := columns.find("gold" if round_id == "bronze" else round_id)
 		card.position.x = column * (width + ROUND_GAP)
 		card.size.x = width
+		if icons.has(id): icons[id].position = Vector2(card.position.x + width - 32.0, card.position.y + 4.0)
 	queue_redraw()
 
 func _place(id: String) -> float:
@@ -98,6 +104,14 @@ func _add_card(duel: Dictionary) -> void:
 		var score := _label(str(int(duel.score[seat])) if not rider.is_empty() else "–", 13)
 		row.add_child(score)
 	cards[duel.id] = card
+	var recorded := false
+	for heat: Dictionary in duel.heats:
+		if Replay.exists(String(heat.get("replay", ""))): recorded = true
+	if recorded:
+		var icon := TvIcon.new()
+		icon.pressed.connect(func(): replay_requested.emit(duel.id))
+		add_child(icon)
+		icons[duel.id] = icon
 
 func _seat_text(rider: String, source: String) -> String:
 	if not rider.is_empty():

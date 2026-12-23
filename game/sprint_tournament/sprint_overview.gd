@@ -3,6 +3,8 @@ extends AcceptDialog
 const Style := preload("res://menu_theme.gd")
 const BracketView := preload("res://sprint_tournament/sprint_bracket_view.gd")
 
+signal replay_requested(duel_id: String)
+
 func build(tournament: Dictionary, canvas_size: Vector2, after_qualification: bool) -> void:
 	theme = Style.create()
 	title = tr("SPRINT_QUALIFICATION_RESULTS" if after_qualification else "SPRINT_OVERVIEW")
@@ -55,6 +57,7 @@ func build(tournament: Dictionary, canvas_size: Vector2, after_qualification: bo
 		var bracket := BracketView.new()
 		bracket.name = "TournamentBracket"
 		bracket.tournament = tournament
+		bracket.replay_requested.connect(func(duel_id: String): replay_requested.emit(duel_id))
 		bracket_scroll.add_child(bracket)
 
 func _column(parent: Node) -> VBoxContainer:

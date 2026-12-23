@@ -4,6 +4,7 @@ const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
 const Store := preload("res://sprint_tournament/sprint_store.gd")
 const Recovery := preload("res://omnium/energy_recovery.gd")
 const Venues := preload("res://venues/venue_catalog.gd")
+const Replay := preload("res://sprint_tournament/sprint_replay.gd")
 const RECOVERY_SECONDS := 180.0
 
 var store := Store.new()
@@ -208,6 +209,54 @@ func archive() -> bool:
 	var candidate := state.duplicate(true)
 	if candidate.active.status != "completed":
 		candidate.active.status = "stopped"
+	candidate.active.archived_at = int(Time.get_unix_time_from_system())
+	# Alleen de herhaling van de finale blijft bewaard; een afgebroken tornooi houdt er geen.
+	var keep: Array[String] = []
+	var completed: bool = candidate.active.status == "completed"
+	for duel: Dictionary in candidate.active.duels.values():
+		for heat: Dictionary in duel.heats:
+			if heat.get("replay", "") is String and not String(heat.get("replay", "")).is_empty():
+				if completed and duel.round == "gold": keep.append(String(heat.replay))
+				else: heat.erase("replay")
+	var tournament_id := String(candidate.active.id)
 	candidate.archive.push_front(candidate.active)
 	candidate.active = {}
-	return _commit(candidate)
+	if not _commit(candidate): return false
+	Replay.delete_ids(Replay.ids_for(tournament_id).filter(func(id: String) -> bool: return id not in keep))
+	return true
+
+## Herhalingen die bij geen enkel bewaard tornooi meer horen (bijv. na synchronisatie of een gewist tornooi).
+func orphan_replays() -> Array[String]:
+	var known: Array[String] = []
+	if not state.active.is_empty(): known.append(String(state.active.id))
+	for tournament: Dictionary in state.archive: known.append(String(tournament.id))
+	for tournament: Dictionary in state.get("branches", []): known.append(String(tournament.id))
+	var result: Array[String] = []
+	for id in Replay.all_ids():
+		if known.all(func(tournament_id: String) -> bool: return not id.begins_with(tournament_id + "_")): result.append(id)
+	return result
+
+func replays_of(tournament_id: String) -> Array[String]:
+	return Replay.ids_for(tournament_id)
+
+## Wist de herhalingen (ook van de finale) van bewaarde tornooien; het tornooi zelf blijft in de lijst.
+func strip_replays(tournament_ids: Array) -> bool:
+	var candidate := state.duplicate(true)
+	for tournament: Dictionary in candidate.archive:
+		if String(tournament.id) not in tournament_ids: continue
+		for duel: Dictionary in tournament.duels.values():
+			for heat: Dictionary in duel.heats: heat.erase("replay")
+	if not _commit(candidate): return false
+	for tournament_id in tournament_ids: Replay.delete_ids(Replay.ids_for(String(tournament_id)))
+	return true
+
+## Verwijdert bewaarde tornooien uit de lijst, met al hun herhalingen.
+func remove_archived(tournament_ids: Array) -> bool:
+	var candidate := state.duplicate(true)
+	candidate.archive = candidate.archive.filter(func(tournament: Dictionary) -> bool: return String(tournament.id) not in tournament_ids)
+	if not _commit(candidate): return false
+	for tournament_id in tournament_ids: Replay.delete_ids(Replay.ids_for(String(tournament_id)))
+	return true
+
+func purge_orphan_replays() -> void:
+	Replay.delete_ids(orphan_replays())

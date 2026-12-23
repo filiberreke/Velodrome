@@ -54,6 +54,8 @@ func refresh() -> void:
 			"discipline": "flying_200", "category": "men", "random": false}
 		settings.merge(manager.state.setup.duplicate(true), true)
 	_setup()
+	if not manager.state.archive.is_empty() or not manager.orphan_replays().is_empty():
+		_button("SPRINT_CLEANUP", _cleanup)
 	if not manager.state.archive.is_empty():
 		_button("SPRINT_PREVIOUS", _use_previous)
 		for tournament: Dictionary in manager.state.archive:
@@ -188,6 +190,15 @@ func _confirm_archive() -> void:
 		roster.clear()
 		dialog.queue_free()
 		refresh())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+
+func _cleanup() -> void:
+	var dialog := preload("res://sprint_tournament/sprint_cleanup.gd").new()
+	dialog.build(manager)
+	dialog.cleaned.connect(refresh)
+	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
 	dialog.popup_centered()

@@ -5,6 +5,7 @@ const Qualification := preload("res://sprint_tournament/sprint_qualification.gd"
 const AIResult := preload("res://sprint_tournament/sprint_ai_result.gd")
 const Session := preload("res://sprint_tournament/sprint_session.gd")
 const Replay := preload("res://sprint_tournament/sprint_replay.gd")
+const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
 const STEP := 1.0 / 60.0
 const MAX_HEAT_SECONDS := 300.0
 
@@ -27,6 +28,8 @@ var playback_time := 0.0
 var refresh_left := 0.0
 var watched_seconds := 0.0
 var prep_running := false
+## Duel van de laatst afgewerkte manche; EuroMax licht het op in de tornooiboom.
+var last_duel := ""
 
 func enabled() -> bool:
 	return not state.is_empty()
@@ -140,7 +143,7 @@ func own_tick(game: Node, delta: float) -> bool:
 	if state not in ["qualification", "own"]:
 		return false
 	session.tick(game, delta, game._riding() and (not game.finished or game._training_distance() > session.previous_race_distance))
-	if state == "own" and heat.round in ["bronze", "gold"] and game._riding():
+	if state == "own" and game._riding():
 		replay.record(game)
 	if not game._all_riders_finished():
 		return false
@@ -152,11 +155,15 @@ func own_tick(game: Node, delta: float) -> bool:
 	else:
 		result = _race_result(game, "own")
 		result.session_id = String(session.metadata.get("id", ""))
-		if heat.round in ["bronze", "gold"]:
-			var id := "%s_%s_%d_%d" % [manager.state.active.id, heat.duel, heat.number, heat.seed]
-			if replay.write(id, game): result.replay = id
+		# Elke eigen manche wordt bewaard; na de ronde toont EuroMax de herhaling.
+		var id := "%s_%s_%d_%d" % [manager.state.active.id, heat.duel, heat.number, heat.seed]
+		if replay.write(id, game): result.replay = id
 		state = "save_heat"
+	var played := heat.duplicate()
 	_commit_result(game)
+	# De finale is net beslist: de studio sluit het tornooi af voordat de herhalingen starten.
+	if not played.is_empty() and failure.is_empty() and manager.state.active.get("phase") == "cooldown":
+		_studio_after(game, played)
 	return true
 
 func _race_result(game: Node, method: String) -> Dictionary:
@@ -168,6 +175,8 @@ func _race_result(game: Node, method: String) -> Dictionary:
 		"reserves": reserves, "finish": {ids[0]: game.finish_times[0], ids[1]: game.finish_times[1]}}
 
 func _commit_result(game: Node) -> void:
+	var played := heat.duplicate()
+	if not played.is_empty(): last_duel = String(played.duel)
 	var just_qualified := state == "save_qualification"
 	var saved: bool = manager.finish_qualification(qualification_times, String(session.metadata.get("id", ""))) if just_qualified else manager.finish_heat(heat, result)
 	if not saved:
@@ -181,6 +190,7 @@ func _commit_result(game: Node) -> void:
 	skip = false
 	_recover(game)
 	if just_qualified: display.show_qualification_results()
+	elif manager.state.active.get("phase") != "cooldown": _queue_round_replays(played)
 
 func _recover(game: Node) -> void:
 	state = "recovery"
@@ -217,6 +227,10 @@ func recovery_tick(game: Node, delta: float) -> bool:
 		if refresh_left <= 0.0:
 			refresh_left = 0.20
 			display.refresh()
+	if is_instance_valid(display) and display.studio_busy:
+		# Studioshot: de speler recupereert op de rollen, maar er start niets nieuws.
+		if state == "recovery": recovery_buffer += delta
+		return true
 	if not failure.is_empty() or state in ["preparing", "save_heat", "save_qualification"]:
 		return true
 	if not playback.is_empty():
@@ -272,6 +286,7 @@ func _heat_riders() -> Array:
 
 func watch(game: Node) -> void:
 	var next: Dictionary = manager.next_heat()
+	if is_instance_valid(display) and display.studio_busy: return
 	if state != "recovery" or next.is_empty() or next.own or not _flush_recovery(true):
 		return
 	heat = next
@@ -279,6 +294,13 @@ func watch(game: Node) -> void:
 	_start_ai(game, true)
 
 func _start_ai(game: Node, visible: bool) -> void:
+	if visible and is_instance_valid(display):
+		display.play_studio(_studio_before(), func(): _begin_ai(game, true))
+		return
+	_begin_ai(game, visible)
+
+func _begin_ai(game: Node, visible: bool) -> void:
+	if state != "recovery" or heat.is_empty(): return
 	watched_seconds = 0.0
 	skip = not visible
 	_configure(game, _heat_riders(), game.SPRINT_MODE, true, skip)
@@ -309,7 +331,9 @@ func _advance_ai(game: Node, delta: float) -> void:
 		result = _race_result(game, "simulated" if burst else "live")
 		result.watched_s = watched_seconds
 		state = "save_heat"
+		var played := heat.duplicate()
 		_commit_result(game)
+		if not burst and failure.is_empty(): _studio_after(game, played)
 	elif game.clock >= MAX_HEAT_SECONDS:
 		failure = "SPRINT_SIMULATION_FAILED"
 
@@ -340,8 +364,23 @@ func request_start(game: Node) -> void:
 	else:
 		start_requested = true
 
+## Zendt de opgenomen manches van een duel opnieuw uit (mini-tv in de tornooiboom).
+func request_replay(game: Node, duel_id: String) -> bool:
+	if state != "recovery" or not playback.is_empty() or (is_instance_valid(display) and display.studio_busy): return false
+	var duel: Dictionary = manager.state.active.duels.get(duel_id, {})
+	var ids: Array[String] = []
+	for item: Dictionary in duel.get("heats", []):
+		var id := String(item.get("replay", ""))
+		if Replay.exists(id): ids.append(id)
+	if ids.is_empty(): return false
+	ids.append_array(replay_queue)
+	replay_queue = ids
+	return true
+
 func request_skip(game: Node) -> void:
-	if not playback.is_empty():
+	if is_instance_valid(display) and display.studio_busy:
+		display.skip_studio()
+	elif not playback.is_empty():
 		playback.clear()
 		display.end_broadcast()
 	elif state == "recovery" and not replay_queue.is_empty():
@@ -350,6 +389,20 @@ func request_skip(game: Node) -> void:
 		skip = true
 		if state == "recovery" and manager.state.active.setup.get("ai_mode") == "fast":
 			_plan(game)
+
+## Zodra alle duels van een ronde beslist zijn, komen de eigen manches van die ronde automatisch als herhaling.
+func _queue_round_replays(played: Dictionary) -> void:
+	if played.is_empty(): return
+	var duels: Dictionary = manager.state.active.duels
+	var stage := mini(Bracket.ROUNDS.find(played.round), 4)
+	for duel: Dictionary in duels.values():
+		if mini(Bracket.ROUNDS.find(duel.round), 4) == stage and String(duel.winner).is_empty():
+			return
+	for duel: Dictionary in duels.values():
+		if mini(Bracket.ROUNDS.find(duel.round), 4) != stage: continue
+		for item: Dictionary in duel.heats:
+			var id := String(item.get("replay", ""))
+			if not id.is_empty(): replay_queue.append(id)
 
 func _queue_replays() -> void:
 	replay_queue.clear()
@@ -407,6 +460,7 @@ func leave(game: Node, archive: bool = false, return_to_menu: bool = true) -> bo
 	replay_queue.clear()
 	playback.clear()
 	heat.clear()
+	last_duel = ""
 	skip = false
 	start_requested = false
 	if is_instance_valid(display):
@@ -419,3 +473,27 @@ func leave(game: Node, archive: bool = false, return_to_menu: bool = true) -> bo
 		game._reset()
 		game.setup_panel.show_sprint_tournament()
 	return true
+
+# ---------- studio-zinnen (EuroMax Cycling) ----------
+func _studio_before() -> String:
+	var round_phrase := String(tr("EUROMAX_STUDIO_ROUND_" + String(heat.round).to_upper()))
+	return String(tr("EUROMAX_STUDIO_BEFORE")).replace("{round}", round_phrase)
+
+## De zin van de linker presentator na een manche, afhankelijk van de stand in de reeks.
+func _studio_after(game: Node, played: Dictionary) -> void:
+	if not is_instance_valid(display) or played.is_empty(): return
+	var event: Dictionary = manager.state.active
+	var duel: Dictionary = event.duels[played.duel]
+	var decided := not String(duel.winner).is_empty()
+	var key := "EUROMAX_STUDIO_FIRST"
+	if decided:
+		if duel.round == "gold": key = "EUROMAX_STUDIO_FINAL"
+		elif duel.heats.size() <= 1: key = "EUROMAX_STUDIO_SINGLE"
+		elif duel.heats.size() == 2: key = "EUROMAX_STUDIO_SWEEP"
+		else: key = "EUROMAX_STUDIO_THIRD"
+	elif duel.heats.size() >= 2:
+		key = "EUROMAX_STUDIO_SECOND"
+	var line := String(tr(key))
+	if not replay_queue.is_empty():
+		line += " " + String(tr("EUROMAX_STUDIO_REPLAY" if event.phase == "cooldown" else "EUROMAX_STUDIO_REPLAY_ROUND"))
+	display.play_studio(line, func(): display.end_broadcast())
