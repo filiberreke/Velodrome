@@ -14,6 +14,16 @@ const PERIPHERAL_SIGHT_M := 1.8
 const LOOK_BACK_TURN_S := 0.25
 const LOOK_BACK_SIGHT_WEIGHT := 0.60
 
+const SURPLACE_CHANCE := 0.20
+var surplace_rng := RandomNumberGenerator.new()
+var surplace_offer_speed := -1.0
+var surplace_choice_made := false
+var surplace_intent := false
+var surplace_choices := 0
+var surplace_started_clock := -1.0
+var surplace_rearm_seconds := 0.0
+var surplace_rearm_positions: Array[float] = []
+var braking_accel := 0.0
 var look_back_duration := 3.0
 var decision_clock := 0.0
 var sprint_kick_remaining := 0.0
@@ -64,6 +74,14 @@ var sprint_start_estimate_s := -1.0
 
 func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float]) -> void:
 	super.reset(profiles, forms, initial_lanes)
+	surplace_offer_speed = -1.0
+	surplace_choice_made = false
+	surplace_intent = false
+	surplace_choices = 0
+	surplace_started_clock = -1.0
+	surplace_rearm_seconds = 0.0
+	surplace_rearm_positions.clear()
+	braking_accel = 0.0
 	sprint_kick_remaining = 0.0
 	look_back_duration = 3.0
 	decision_clock = 0.0
@@ -123,6 +141,7 @@ func prepare_tactics() -> void:
 	if sprint_bias < 0.65 and rng.randf() < lerpf(0.35, 0.15, sprint_bias):
 		long_attack_progress = minf(long_attack_progress, rng.randf_range(0.25, 0.31))
 	look_rng.seed = rng.randi()
+	surplace_rng.seed = rng.randi()
 	plan_ready = true
 
 func _look_duration(speed: float) -> float:
@@ -235,6 +254,39 @@ func _wheel_power(gap: float, speeds: Array[float], aero: float) -> float:
 		demand = maxf(demand, pmax[1])
 	return demand
 
+func _consider_surplace(dt: float, clock: float, positions: Array[float], speeds: Array[float], race_progress: float, opponent_finished: bool) -> void:
+	braking_accel = 0.0
+	var gap := positions[0]-positions[1]
+	if surplace_intent:
+		# Let a willing opponent take the lead; never ignore an observed attack.
+		if sprint_started[1] or surplace_exhausted or opponent_finished or gap >= 0.0 or race_progress >= 1.0/3.0 or clock-surplace_started_clock >= 15.0 or (opponent_visible and player_acceleration > 0.25 and speeds[0] > 3.0):
+			surplace_intent = false
+			initiative_taken = true
+		else:
+			braking_accel = 2.5
+			return
+	var eligible := sprint_bias >= 0.65 and has_rolled and clock >= 4.0 and race_progress < 1.0/3.0 and not sprint_started[1] and not surplace_exhausted and not opponent_finished and opponent_visible and gap < 0.0 and gap >= -8.0 and speeds[1] <= 8.0 and speeds[0] <= 5.5 and (player_acceleration < -0.15 or (player_acceleration <= 0.05 and speeds[0] < speeds[1]-0.5))
+	if eligible and not surplace_choice_made:
+		surplace_choice_made = true
+		surplace_offer_speed = speeds[0]
+		surplace_choices += 1
+		surplace_intent = surplace_rng.randf() < SURPLACE_CHANCE
+		surplace_started_clock = clock
+		if surplace_intent: braking_accel = 2.5
+	# No per-frame rerolls or new offer after a mere pedal tap. Both riders
+	# must regroup and genuinely ride on before a new slowing episode can count.
+	var regrouped := not eligible and not surplace_intent and minf(speeds[0],speeds[1]) > 2.0 and absf(gap) <= 6.0 and (gap >= 0.0 or (opponent_visible and speeds[0] > surplace_offer_speed + 1.0))
+	if surplace_choice_made and regrouped:
+		if surplace_rearm_positions.is_empty(): surplace_rearm_positions.assign(positions)
+		surplace_rearm_seconds += dt
+		if surplace_rearm_seconds >= 3.0 and minf(positions[0]-surplace_rearm_positions[0],positions[1]-surplace_rearm_positions[1]) >= 5.0:
+			surplace_choice_made = false
+			surplace_rearm_seconds = 0.0
+			surplace_rearm_positions.clear()
+	else:
+		surplace_rearm_seconds = 0.0
+		surplace_rearm_positions.clear()
+
 func _surplace(dt: float, positions: Array[float], speeds: Array[float], may_wait: bool) -> bool:
 	# Only genuine sustained forward riding rearms a new episode. A pedal tap
 	# or creeping over the detection threshold cannot reset the ten seconds.
@@ -247,7 +299,7 @@ func _surplace(dt: float, positions: Array[float], speeds: Array[float], may_wai
 	else:
 		rolling_reset_seconds = 0.0
 		rolling_reset_positions.clear()
-	var together := absf(positions[0] - positions[1]) < 6.0
+	var together := absf(positions[0] - positions[1]) < 6.0 or (surplace_intent and positions[1] > positions[0])
 	var stopped := maxf(speeds[0], speeds[1]) < SURPLACE_SPEED_MPS
 	if not has_rolled or not may_wait or not together or not stopped or surplace_exhausted: return false
 	surplace_seconds = minf(SURPLACE_LIMIT_S, surplace_seconds + dt)
@@ -304,7 +356,9 @@ func _dive_line(positions: Array[float], speeds: Array[float], lanes: Array[floa
 func _choose_line(positions: Array[float], speeds: Array[float], lanes: Array[float], finished: Array[float]) -> void:
 	var gap := positions[0] - positions[1]
 	var target := lanes[1]
-	if state == "SETUP":
+	if surplace_intent:
+		target = lanes[1]
+	elif state == "SETUP":
 		target = early_positioning_lane if early_positioning else banking_setup_lane
 	elif state == "SPRINT" and gap > 1.0 and gap < 25.0 and not momentum_finish_active and not _passing_affordable(positions, speeds):
 		target = lanes[0]
@@ -382,13 +436,15 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	if opening_corridor:
 		momentum_finish_active = true
 		_start_sprint(clock, remaining, estimate)
-	var defend_wheel := _defend_wheel(dt, reacting, gap, perceived_speeds, drafts[1], remaining, opponent_finished)
+	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
+	_consider_surplace(dt,clock,positions,speeds,race_progress,opponent_finished)
+	var defend_wheel := false if surplace_intent else _defend_wheel(dt, reacting, gap, perceived_speeds, drafts[1], remaining, opponent_finished)
 	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
 	var speed_estimate := maxf(speeds[1], 6.0)
 	var seconds_to_attack := minf(estimate - launch_seconds, (long_attack_progress * float(laps) * LAP - positions[1]) / speed_estimate)
 	# Any profile can turn a lasting, unclosed lead into a long winning effort.
 	# Ignore momentary gaps, a closing opponent and an already depleted reserve.
-	var lasting_advantage := progress >= 0.20 and -gap > 8.0 and perceived_speeds[0] <= speeds[1] + 0.2 and wprime[1] >= 0.30 * wmax[1]
+	var lasting_advantage := not surplace_intent and progress >= 0.20 and -gap > 8.0 and perceived_speeds[0] <= speeds[1] + 0.2 and wprime[1] >= 0.30 * wmax[1]
 	advantage_seconds = advantage_seconds + dt if lasting_advantage else 0.0
 	if advantage_seconds >= 2.0 - 0.000001: seconds_to_attack = minf(seconds_to_attack, 0.0)
 	var banking_setup := false
@@ -399,17 +455,23 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var launch_from_bend := banking_setup and seconds_to_attack <= BANKING_LAUNCH_WINDOW_S and _banking_grade(positions[1]) >= BANKING_MIN_GRADE and lanes[1] >= banking_setup_lane - 0.3
 	var attack_position := gap > 1.0 or gap < -8.0
 	var launch_deadline := race_progress >= lerpf(0.46, 0.64, sprint_bias)
-	if opponent_finished or (has_rolled and clock >= 4.0 and ((attack_position and (seconds_to_attack <= 0.0 or launch_from_bend)) or launch_deadline)):
+	if opponent_finished or (not surplace_intent and has_rolled and clock >= 4.0 and ((attack_position and (seconds_to_attack <= 0.0 or launch_from_bend)) or launch_deadline)):
 		_start_sprint(clock, remaining, estimate)
-	elif reacting and gap > -3.0 and estimate <= launch_seconds * 1.65:
+	elif not surplace_intent and reacting and gap > -3.0 and estimate <= launch_seconds * 1.65:
 		_start_sprint(clock, remaining, estimate)
 	var may_wait := not prefers_lead and not initiative_taken and not reacting and not defend_wheel and not sprint_started[1] and clock >= 4.0 and race_progress < 1.0 / 3.0
-	var waiting_in_surplace := _surplace(dt, positions, speeds, may_wait)
+	var waiting_in_surplace := _surplace(dt, positions, speeds, may_wait or surplace_intent)
+	if surplace_exhausted:
+		surplace_intent = false
+		braking_accel = 0.0
 	early_positioning = not sprint_started[1] and has_rolled and clock >= 4.0 and race_progress < 1.0 / 3.0 and not reacting and not reaction_pending and not defend_wheel and not waiting_in_surplace and not surplace_exhausted
 	early_positioning_lane = maxf(lanes[1], minf(TRACK_LANE_POSITIONS[3], lanes[0] + 2.4))
 	var aero := clampf(1.0 - 0.69 * drafts[1], 0.31, 1.0)
 	var wanted := 0.0
-	if defend_wheel:
+	if surplace_intent:
+		state = "SURPLACE" if waiting_in_surplace else "BRAKE"
+		wanted = 0.0
+	elif defend_wheel:
 		state = "LEAD" if gap < 0.0 else "FOLLOW" if wheel_settled_seconds >= WHEEL_SETTLE_SECONDS else "CHASE"
 		wanted = _wheel_power(gap, perceived_speeds, aero)
 	elif sprint_started[1]:

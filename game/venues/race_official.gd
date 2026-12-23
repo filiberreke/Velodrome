@@ -7,7 +7,8 @@ var official_lap_m := 250.0
 # Distances are measured on the venue reference line; approach cues stay metres.
 const OFFICIAL_START_READY_M := 60.0
 const OFFICIAL_START_SHOT_M := 5.0
-const OFFICIAL_BELL_EARLY_M := 50.0
+const LapCues := preload("res://race_lap_cues.gd")
+const OFFICIAL_BELL_EARLY_M := LapCues.APPROACH_M
 const OFFICIAL_FINISH_EARLY_M := 100.0
 var flag_node: Node3D
 var flag_anim: AnimationPlayer
@@ -183,9 +184,9 @@ func _process(delta: float) -> void:
 		tail = minf(tail, distance)
 		if i < times.size() and float(times[i]) >= 0.0:
 			done += 1
-	# Scratch and tempo officials follow the same peloton clock as the HUD, not odometers.
-	if int(game.get("race_mode")) in [0, 8] and racing:
-		lead = float(game._last_lap_progress())
+	# Use the same eligible leader/team/solo passage as the lap board and bell.
+	if racing:
+		lead = LapCues.progress(game)
 		tail = lead
 	var length: float = float(int(game.get("race_laps"))) * official_lap_m
 	if not official_new_model:
@@ -241,10 +242,8 @@ func _process(delta: float) -> void:
 		official_previous_racing = racing
 		return
 
-	var bell_line: float = length - official_lap_m
-	var bell_approach: bool = (racing or finished) and length > official_lap_m and lead >= bell_line - OFFICIAL_BELL_EARLY_M and tail < bell_line and not official_finish_completed
-	if flying_lap:
-		bell_approach = racing and lead < 25.0
+	var cue: Dictionary = game._last_lap_bell_cue()
+	var bell_approach: bool = cue.active and LapCues.approaching(cue.distance,official_bell_active) and not official_finish_completed
 	if bell_approach and not official_bell_active:
 		official_bell_active = true
 		_official_play("VO_LastLapBell")

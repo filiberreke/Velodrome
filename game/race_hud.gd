@@ -184,6 +184,8 @@ func _ready() -> void:
 	_build_power_meter()
 	signals = preload("res://race_signals.gd").new()
 	add_child(signals)
+	resized.connect(_layout_signals)
+	call_deferred("_layout_signals")
 	madison_exchange = preload("res://madison_hud.gd").new()
 	add_child(madison_exchange)
 	madison_exchange.hide()
@@ -1013,7 +1015,19 @@ func update_madison_exchange(state: Dictionary) -> void:
 	if madison_exchange.visible:
 		status_panel.hide()
 
+func _layout_signals() -> void:
+	if signals == null or left_stack == null: return
+	var left := left_stack.get_rect().end.x+16.0
+	var right := size.x-16.0
+	for card in [map_panel,points_panel,eliminated_panel]:
+		if card != null and card.visible: right = minf(right,card.get_rect().position.x-16.0)
+	var top := power_meter.get_rect().end.y+16.0
+	var bottom := size.y-24.0
+	if bottom_bar.visible: bottom = minf(bottom,bottom_bar.get_rect().position.y-16.0)
+	signals.set_free_view(Rect2(Vector2(left,top),Vector2(maxf(1.0,right-left),maxf(1.0,bottom-top))))
+
 func update_race(data: Dictionary) -> void:
+	_layout_signals()
 	_update_energy(data)
 	_update_pursuit_bar(data)
 	_update_team_laps(data)

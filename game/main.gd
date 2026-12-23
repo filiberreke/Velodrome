@@ -7,6 +7,7 @@ var omnium_race = preload("res://omnium/omnium_scratch_controller.gd").new()
 const MenuSkin := preload("res://menu_theme.gd")
 signal infield_riders_changed
 # Velodrome 250: banked track simulation and local bridge SIM control.
+const LapCues := preload("res://race_lap_cues.gd")
 const TrainerSignal := preload("res://trainer_signal.gd")
 const TrainerControl := preload("res://trainer_control.gd")
 const InterpolationGuard := preload("res://interpolation_guard.gd")
@@ -1018,8 +1019,10 @@ func _finish_flying_start() -> void:
 	pursuit_trace.clear()
 	pursuit_trace.append({"t": 0.0, "d": 0.0, "p": watts, "lane": lane_offsets[0]})
 	start_state = "RACING"
+	# The flying-lap bell rings during the final 40m of the run-up.
+	# Stop it at this physical start passage, before integrating the timed lap.
 	if race_mode == FLYING_LAP_MODE and race_overlay != null:
-		race_overlay.signals.ring_last_lap(true)
+		race_overlay.signals.update_bell(true,0.0,false)
 
 func _training_seconds() -> float:
 	return neutral_start.elapsed + flying_start.elapsed + clock
@@ -1038,10 +1041,18 @@ func _update_countdown_display() -> void:
 	if countdown_label != null:
 		countdown_label.text = value
 		countdown_label.hide()
+	_update_lap_display()
 	if race_overlay == null: return
 	race_overlay.signals.set_countdown(value)
-	if race_mode != FLYING_LAP_MODE or finished:
-		race_overlay.signals.update_last_lap(start_state == "RACING", maxf(0.0, _race_length() - _last_lap_progress()), _race_length(), finished, LAP)
+	var cue := _last_lap_bell_cue()
+	race_overlay.signals.update_bell(cue.active,cue.distance,finished)
+
+func _update_lap_display() -> void:
+	if arena != null and arena.infield != null:
+		preload("res://venues/lap_display.gd").update(arena.infield.lap_display,self,distances)
+
+func _last_lap_bell_cue() -> Dictionary:
+	return LapCues.bell_cue(self)
 
 func _last_lap_progress() -> float:
 	# Once the jury opens the final sprint, a trailing rider cannot ring late.
@@ -2299,6 +2310,8 @@ func _integrate_rider_speed(i: int, power: float, dt: float, draft: float, later
 		baseline_speed = _banked_speed(baseline_speed, slope_dh, lateral_height, lateral_travel, dt, power)
 		if boost_active:
 			boosted_speed = _banked_speed(boosted_speed, slope_dh, lateral_height, lateral_travel, dt, BOOST_POWER_W)
+	if race_mode == SPRINT_MODE and i == 1:
+		speeds[i] = maxf(0.0,speeds[i]-x_ai.braking_accel*dt)
 	return metric
 
 func _advance_race(dt: float) -> void:
@@ -3853,7 +3866,6 @@ func _update_hud() -> void:
 	minimap.set_progress(distances)
 	# camera changes do not alter race state
 	if arena != null:
-		preload("res://venues/lap_display.gd").update(arena.infield.lap_display, self, distances)
 		var board: Label3D = arena.get("board")
 		if race_mode == 4 and board != null:
 			board.text = "ACHTERVOLGING\n%s: %.0f m\n%s: %.0f m" % [_rider_name(0), distances[0], _rider_name(1), distances[1]]
