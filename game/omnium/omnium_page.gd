@@ -24,6 +24,7 @@ var sync_client: Node
 var cloud_digest := ""
 var cloud_message := ""
 var picker_layer: CanvasLayer
+var remembered_selection := ConfigFile.new()
 # Keep signal receivers alive while the detail controls are in use.
 var details = preload("res://omnium/omnium_details.gd").new()
 
@@ -41,6 +42,7 @@ func _ready() -> void:
 	back_button = Button.new(); back_button.text = "RACE_MENU_MAIN_MENU"
 	back_button.pressed.connect(go_back); add_child(back_button)
 	manager.load_session(int(Time.get_unix_time_from_system()))
+	remembered_selection.load("user://omnium/startlist.cfg")
 	draft.venue_id = menu.venue_id
 	refresh()
 
@@ -76,7 +78,16 @@ func refresh() -> void:
 		var tile = preload("res://omnium/omnium_tile.gd").new()
 		tile.menu = menu; tile.manager = manager
 		tile.pressed.connect(func(): opened = true; refresh())
-		body.add_child(tile)
+		var tournaments := HBoxContainer.new()
+		tournaments.add_theme_constant_override("separation", 14)
+		body.add_child(tournaments)
+		tournaments.add_child(tile)
+		var sprint := preload("res://omnium/omnium_tile.gd").new()
+		sprint.menu = menu
+		sprint.manager = manager
+		sprint.is_sprint = true
+		sprint.pressed.connect(menu.show_sprint_tournament)
+		tournaments.add_child(sprint)
 		_render_cloud()
 		return
 	if editing: render_editor(); return
@@ -88,8 +99,21 @@ func refresh() -> void:
 	if not choosing_startlist: render_setup(); return
 	body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_CREATE_START_LIST_CHOOSE_YOUR_RIDER_SOURCE", 26))
 	if draft.catalog.load_catalog():
-		for category in CATEGORY_LABELS:
-			button(tr("OMNIUM_OMNIUM_PAGE_RANDOM_LIST") + tr(CATEGORY_LABELS[category]), generate.bind(category))
+		var categories := CATEGORY_LABELS.keys()
+		var last: String = remembered_selection.get_value("startlist", "category", "men")
+		if categories.has(last):
+			categories.erase(last)
+			categories.push_front(last)
+		var last_random: bool = remembered_selection.get_value("startlist", "random", false)
+		for category in categories:
+			var best_title := "%s %s" % [tr("TOURNAMENT_BEST_LIST"), tr(CATEGORY_LABELS[category]).strip_edges()]
+			var random_title := tr("OMNIUM_OMNIUM_PAGE_RANDOM_LIST") + tr(CATEGORY_LABELS[category])
+			if category == last and last_random:
+				button(random_title, generate.bind(category, true))
+				button(best_title, generate.bind(category))
+			else:
+				button(best_title, generate.bind(category))
+				button(random_title, generate.bind(category, true))
 		button("OMNIUM_OMNIUM_PAGE_BUILD_YOUR_OWN", manual)
 	else:
 		body.add_child(menu.label(draft.catalog.error, 20))
@@ -157,7 +181,7 @@ func _confirm_resume(snapshot: Dictionary) -> void:
 	add_child(dialog)
 	dialog.popup_centered()
 
-func generate(category: String) -> void:
+func generate(category: String, random: bool = false) -> void:
 	if roster_locked(): return
 	var human := player()
 	var count: int = mini(DEFAULT_RIDER_COUNT, draft.catalog.available_count(human, category))
@@ -166,7 +190,12 @@ func generate(category: String) -> void:
 		body.add_child(menu.label("OMNIUM_NOT_ENOUGH_ELIGIBLE_COUNTRIES", 18))
 		return
 	var rng := RandomNumberGenerator.new(); rng.randomize()
-	draft.riders = draft.catalog.generate(human, count, category, rng)
+	draft.riders = draft.catalog.generate(human, count, category, rng, random)
+	if not draft.riders.is_empty():
+		remembered_selection.set_value("startlist", "category", category)
+		remembered_selection.set_value("startlist", "random", random)
+		if DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir().path_join("omnium")) == OK:
+			remembered_selection.save("user://omnium/startlist.cfg")
 	editing = true; refresh()
 
 func manual() -> void:

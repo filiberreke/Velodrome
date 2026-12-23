@@ -174,7 +174,7 @@ func _leave_pressed() -> void:
 	confirming_leave = true
 	settings_button.hide()
 	heading.text = "EXIT_CONFIRM_RACE"
-	detail.text = "EXIT_NO_RESUME"
+	detail.text = "SPRINT_LEAVE_LIVE" if game.sprint_controller.enabled() else "EXIT_NO_RESUME"
 	resume_button.text = "COMMON_BACK"
 	leave_button.text = "EXIT_BACK_OMNIUM" if game.omnium_race.enabled() else "EXIT_MAIN_MENU"
 	resume_button.grab_focus()

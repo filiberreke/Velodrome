@@ -6,7 +6,7 @@ const MODES := {
 	0:"RACE_MENU_SCRATCH_RACE", 1:"RACE_MENU_POINTS_RACE", 2:"RACE_MENU_ELIMINATION_RACE",
 	3:"MENU_KEIRIN", 4:"RACE_MENU_INDIVIDUAL_PURSUIT", 5:"RACE_MENU_TEAM_PURSUIT",
 	6:"RACE_MENU_MADISON", 7:"RACE_MENU_TIME_TRIAL", 8:"RACE_MENU_TEMPO_RACE",
-	9:"FLYING_LAP_TITLE", 10:"MENU_OMNIUM", 11:"SPRINT_TITLE"
+	9:"FLYING_LAP_TITLE", 10:"MENU_OMNIUM", 11:"SPRINT_TITLE", 12:"FLYING_200_TITLE"
 }
 const TRAINING := {
 	"derny":"PERFORMANCE_DERNY", "madison":"PERFORMANCE_MADISON_TRAINING",
@@ -21,7 +21,7 @@ const METRICS := {"finish_seconds":"RECORDS_PAGE_FINISH_TIME", "rank":"PERFORMAN
 const RULES := {
 	0:["rank"], 1:["rank", "points"], 2:["rank"], 3:["rank"], 4:["finish_seconds"],
 	5:["finish_seconds"], 6:["rank", "points"], 7:["finish_seconds"],
-	8:["rank", "points"], 9:["finish_seconds"], 10:["rank", "points"], 11:["rank"]
+	8:["rank", "points"], 9:["finish_seconds"], 10:["rank", "points"], 11:["rank"], 12:["finish_seconds"]
 }
 
 static func source(entry: Dictionary) -> String:

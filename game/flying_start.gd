@@ -22,7 +22,7 @@ func remaining_marker(game) -> int:
 	return maxi(50, ceili(maxf(0.0, length_m - game.distances[0]) / 50.0) * 50)
 
 func notice(game) -> String:
-	if game.race_mode == game.FLYING_LAP_MODE:
+	if game.race_mode in [game.FLYING_LAP_MODE, game.FLYING_200_MODE]:
 		return TranslationServer.translate("FLYING_LAP_RUN_UP") % roundi(maxf(0.0, length_m - game.distances[0]))
 	return "Aanloopronde — nog %d m tot start" % remaining_marker(game)
 

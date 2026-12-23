@@ -86,12 +86,20 @@ var time_trial_reference: Dictionary = {}
 var time_trial_reference_kind := "last"
 var time_trial_start_type := "standing"
 const SPRINT_MODE := 11 # 10 is reserved for the overall omnium archive.
+var sprint_event := {}
+var sprint_first_ai: SprintAI
+var sprint_controller := preload("res://sprint_tournament/sprint_controller.gd").new()
 const SprintAI := preload("res://sprint_ai.gd")
 var sprint_tactics_seed := 0
 const FLYING_LAP_MODE := 9
+const FLYING_200_MODE := 12
+const FLYING_200_M := 200.0
+var flying_closing_crossing := -1.0
+var flying_200_line: MeshInstance3D
 var flying_lap_with_leadout := false
 var flying_lap_leadout := preload("res://flying_lap_leadout.gd").new()
 var flying_lap_records := preload("res://flying_lap_records.gd").new()
+var flying_200_records = preload("res://flying_lap_records.gd").for_two_hundred()
 var flying_lap_new_record := false
 const TeamRace := preload("res://team_race.gd")
 var team_race = TeamRace.new()
@@ -232,17 +240,22 @@ func _form(i: int) -> float:
 	return rider_forms[i] if i < rider_forms.size() else 1.0
 
 func _configure_peloton() -> void:
+	if is_instance_valid(flying_200_line): flying_200_line.queue_free()
+	flying_200_line = null
 	flying_lap_leadout.clear()
 	flying_lap_new_record = false
 	if race_mode == 3: rider_count = 6; race_laps = 6
-	if race_mode == SPRINT_MODE: rider_count = 2; race_laps = 3
+	sprint_first_ai = null
+	if race_mode == SPRINT_MODE:
+		rider_count = 2
+		race_laps = int(sprint_event.get("laps", 3))
 	neutral_start.reset()
 	flying_start.reset()
 	if race_mode == 5:
 		rider_count = team_size * 2
 	elif race_mode == 4:
 		rider_count = 2
-	elif race_mode in [7, FLYING_LAP_MODE]:
+	elif race_mode in [7, FLYING_LAP_MODE, FLYING_200_MODE]:
 		rider_count = 1
 	# Deterministic inside each event; new race = new day form.
 	form_rng.randomize()
@@ -274,6 +287,8 @@ func _configure_peloton() -> void:
 					"country": pursuit_opponent_country, "category": get_player_appearance_base().get("category", "men"),
 					"jersey": {"country_kit": pursuit_opponent_country}}
 		if omnium_race.enabled(): configured = omnium_race.context.riders[i].duplicate(true)
+		if not sprint_event.is_empty():
+			configured = sprint_event.riders[i].duplicate(true)
 		if _restarting_event:
 			configured = replay_setup.riders[i].duplicate(true)
 		rider_identities.append(configured.duplicate(true))
@@ -281,6 +296,7 @@ func _configure_peloton() -> void:
 		rider_names.append(String(configured["name"]))
 		rider_forms.append(float(replay_setup.forms[i]) if _restarting_event else (1.0 if i == 0 or race_mode in [4, 5, 7] else form_rng.randf_range(0.975, 1.025)))
 		if omnium_race.enabled(): rider_forms[i] = 1.0
+		if not sprint_event.is_empty(): rider_forms[i] = float(configured.get("form", 1.0))
 		var kit: Dictionary = configured.get("jersey", {})
 		kit = kit.duplicate()
 		if omnium_race.enabled() and i > 0 and not configured.has("outfit_version") and not kit.has("helmet_png"):
@@ -334,6 +350,12 @@ func _configure_peloton() -> void:
 		ai_lane_targets[i] = lane
 		var type_id := _profile(i)
 		ai_energy_j[i] = 0.0 if i == 0 else AI_CAPACITY_J[type_id] * _form(i)
+	if race_mode == SPRINT_MODE and not sprint_event.is_empty():
+		var inside := 0 if rider_identities[0].id == sprint_event.inside else 1
+		lane_offsets[inside] = LANES[0]
+		lane_offsets[1 - inside] = LANES[1]
+		ai_lane_targets.assign(lane_offsets)
+		player_lane = 0 if inside == 0 else 1
 	if race_mode in [0, 1, 2, 8]:
 		neutral_start.distance_offset = -NEUTRAL_DEPARTURE_M
 	# The scratch AI owns CP, Wprime and fatigue; no older beta.16 energy state.
@@ -351,6 +373,12 @@ func _configure_peloton() -> void:
 			if not _restarting_event: sprint_tactics_seed = form_rng.randi()
 			x_ai.rng.seed = sprint_tactics_seed
 			x_ai.prepare_tactics()
+			if not sprint_event.is_empty():
+				sprint_tactics_seed = int(sprint_event.seed)
+				_configure_sprint_ai(x_ai, 1)
+				if sprint_event.get("ai_only", false):
+					sprint_first_ai = SprintAI.new()
+					_configure_sprint_ai(sprint_first_ai, 0)
 		if omnium_race.enabled(): omnium_race.prepare_ai(self)
 	if race_mode == 2:
 		var rear_positions: Array[float] = []
@@ -382,7 +410,25 @@ func _configure_peloton() -> void:
 	else: keirin.hide()
 	infield_riders_changed.emit()
 
+func _configure_sprint_ai(ai: SprintAI, slot: int) -> void:
+	var opponent := 1 - slot
+	var profiles: Array[int] = [rider_profiles[opponent], rider_profiles[slot]]
+	var forms: Array[float] = [rider_forms[opponent], rider_forms[slot]]
+	var lanes: Array[float] = [lane_offsets[opponent], lane_offsets[slot]]
+	var identities: Array[Dictionary] = [rider_identities[opponent], rider_identities[slot]]
+	ai.LAP = LAP
+	ai.track_point = Callable(self, "_at")
+	ai.reset(profiles, forms, lanes)
+	ai.configure_riders(identities, forms)
+	ai.apply_ai_strength(ai_difficulty)
+	var reserve := clampf(float(rider_identities[slot].get("reserve", 1.0)), 0.0, 1.0)
+	ai.wprime[1] = ai.wmax[1] * reserve
+	ai.fatigue[1] = (1.0 - reserve) * 0.10
+	ai.rng.seed = int(sprint_event.seed) ^ int(sprint_event.inside == rider_identities[slot].id) * 0x9E3779B9
+	ai.prepare_tactics()
+
 func _spawn_peloton() -> void:
+	if sprint_event.get("no_visuals", false): return
 	for i in range(rider_count):
 		var node := Node3D.new()
 		var rider := preload("res://rider_visual.gd").new()
@@ -434,7 +480,7 @@ func apply_player_appearance(apply_shapes: bool = false) -> void:
 	var outfit := get_player_appearance_base()
 	player_display_name = str(outfit.get("name", player_display_name))
 	# Tournament stages use the player identity stored with the roster.
-	if omnium_race.enabled() or bikes.is_empty():
+	if omnium_race.enabled() or not sprint_event.is_empty() or bikes.is_empty():
 		return
 	var player = bikes[0].get_child(0)
 	if player.female != (outfit.get("category", "men") == "women") and start_state == "SETUP":
@@ -871,6 +917,7 @@ func _physics_process(delta: float) -> void:
 	if race_paused:
 		trainer_control.tick(false, 0.0, 1.0, _now_s())
 		return
+	if sprint_controller.recovery_tick(self, delta): return
 	if results_completion.active and finished and finish_overlay != null and finish_overlay.visible:
 		# CPU completion owns the race; don't rebuild the live HUD/3D rider poses.
 		_update_trainer_control()
@@ -910,6 +957,7 @@ func _physics_process(delta: float) -> void:
 	if finished and not results_completion.active and start_state == "RACING" and not _all_riders_finished() and (race_mode != 3 or keirin_player_already_finished):
 		clock += delta
 		_update_race(delta)
+	if sprint_controller.own_tick(self, delta): return
 	# Run each finished rider's coast immediately after THEIR finish, even while
 	# the player is still racing. Their race times/distances remain frozen.
 	if start_state == "RACING":
@@ -958,6 +1006,15 @@ func _riding() -> bool:
 
 func _begin_riding() -> void:
 	running = true
+	if not sprint_event.is_empty():
+		_reset_pc_energy()
+		if not trainer_seen: watts = demo_launch_watts
+		if race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]:
+			flying_start.begin(self, _flying_run_up_length())
+		else:
+			start_state = "RACING"
+		sprint_controller.riding_started(self)
+		return
 	ride_start_unix = int(Time.get_unix_time_from_system())
 	ride_analysis_references = preload("res://player_profile.gd").new().analysis_references()
 	ride_start_local = Time.get_datetime_string_from_system(false, true)
@@ -972,8 +1029,8 @@ func _begin_riding() -> void:
 		neutral_start.begin(self)
 	elif race_mode == 3:
 		keirin.begin(self)
-	elif race_mode == FLYING_LAP_MODE:
-		flying_start.begin(self, flying_start.lap_run_up_length(LAP))
+	elif race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]:
+		flying_start.begin(self, _flying_run_up_length())
 		_capture_flying_lap_boundary()
 	elif race_mode == 7 and time_trial_start_type == "flying":
 		flying_start.begin(self, LAP)
@@ -1035,7 +1092,7 @@ func _update_countdown_display() -> void:
 	var value := ""
 	if not finished and start_state == "COUNTDOWN":
 		value = str(maxi(1, ceili(countdown)))
-	elif not finished and start_state == "RACING" and clock < 1.1 and race_mode != FLYING_LAP_MODE:
+	elif not finished and start_state == "RACING" and clock < 1.1 and race_mode not in [FLYING_LAP_MODE, FLYING_200_MODE]:
 		value = "START!" if race_mode in [0, 1, 2, 8] else "GO!"
 	countdown_shown = value
 	if countdown_label != null:
@@ -1070,7 +1127,7 @@ func _hud_race_lap() -> int:
 	return clampi(floori(progress / LAP) + 1, 1, race_laps)
 
 func _start_requires_standstill() -> bool:
-	return race_mode not in [0, 1, 2, 8, FLYING_LAP_MODE] and not (race_mode == 7 and time_trial_start_type == "flying")
+	return race_mode not in [0, 1, 2, 8, FLYING_LAP_MODE, FLYING_200_MODE] and not (race_mode == 7 and time_trial_start_type == "flying")
 
 func _start_conditions_met() -> bool:
 	if bridge_bind_error != OK:
@@ -1200,7 +1257,7 @@ func _keyboard_race_action(action: String) -> void:
 		"developer":
 			if race_overlay != null and race_overlay.is_visible_in_tree(): race_overlay.toggle_developer()
 		"boost":
-			if not trainer_seen and start_state == "RACING" and running and not finished and not boost_used and race_mode not in [1, 4, 5, FLYING_LAP_MODE]:
+			if not trainer_seen and start_state == "RACING" and running and not finished and not boost_used and race_mode not in [1, 4, 5, FLYING_LAP_MODE, FLYING_200_MODE]:
 				boost_left = BOOST_DURATION
 				boosted_speed = speeds[0]
 				baseline_speed = speeds[0]
@@ -1253,10 +1310,14 @@ func _shutdown_player(reason: String) -> void:
 	if piste_training != null and piste_training.active: piste_training.finish_session(tr(reason), false)
 	if setup_panel != null and setup_panel.ftp_page != null: setup_panel.ftp_page.shutdown()
 	trainer_control.close()
+	if sprint_controller.enabled(): sprint_controller.leave(self, false, false)
 	_save_recording("exit")
 	while video.busy(): await get_tree().process_frame
 
 func _cycle_camera(direction: int) -> void:
+	if is_instance_valid(sprint_controller.display) and sprint_controller.display.shown:
+		sprint_controller.display.switch_camera()
+		return
 	camera_mode = posmod(camera_mode + direction, CAMERA_NAMES.size())
 	if not bikes.is_empty():
 		bikes[0].visible = look_back_held or camera_mode != 2
@@ -1624,6 +1685,7 @@ func _expire_bridge_optional_fields(now: float) -> void:
 		last_bridge_telemetry = -1.0
 
 func _restart_same_race() -> void:
+	if sprint_controller.enabled(): return
 	if omnium_race.enabled():
 		_continue_omnium()
 		return
@@ -1633,7 +1695,7 @@ func _restart_same_race() -> void:
 	_restarting_event = true
 	_reset()
 	_restarting_event = false
-	if race_mode == FLYING_LAP_MODE:
+	if race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]:
 		_prepare_flying_lap()
 	elif race_mode in [4, 5, 7]:
 		_prepare_pursuit(replay_setup.replay, float(replay_setup.cp))
@@ -1646,6 +1708,11 @@ func _restart_same_race() -> void:
 	start_state = "WAIT_STOP"
 
 func _reset(omnium_archive: Dictionary = {}) -> void:
+	if sprint_controller.enabled():
+		if not sprint_controller.leave(self, false, false): return
+		_reset()
+		if setup_panel != null: setup_panel.show_sprint_tournament()
+		return
 	var returning_to_omnium: bool = omnium_race.enabled()
 	if returning_to_omnium:
 		if not omnium_race.may_leave(self):
@@ -1772,7 +1839,7 @@ func _reset(omnium_archive: Dictionary = {}) -> void:
 # An opponent in front and approximately on the same line shields a rider.
 # The game has no collisions yet: gaps < 1.2m are excluded to avoid rewarding overlap.
 func _draft_target(rider: int) -> float:
-	if race_mode in [4, 5, 7, FLYING_LAP_MODE]:
+	if race_mode in [4, 5, 7, FLYING_LAP_MODE, FLYING_200_MODE]:
 		draft_leaders[rider] = -1
 		return 0.0
 	# Bunch races use physical track gaps, regardless of laps gained or lost.
@@ -1852,7 +1919,7 @@ func _update_drafting(dt: float) -> void:
 # Effective (speed-adjusted) draft is shared by physics, AI planning, HUD and CSV.
 # Only scratch uses the new speed ramp. Legacy modes remain unchanged.
 func _effective_draft_strength(rider: int) -> float:
-	if race_mode in [4, 5, 7, FLYING_LAP_MODE]:
+	if race_mode in [4, 5, 7, FLYING_LAP_MODE, FLYING_200_MODE]:
 		return 0.0
 	var strength: float = clampf(draft_strengths[rider], 0.0, 1.0)
 	if race_mode not in [0, 1, 2, 3, SPRINT_MODE]:
@@ -1871,7 +1938,7 @@ func _controls_flying_lap_leadout() -> bool:
 	return race_mode == FLYING_LAP_MODE and flying_lap_with_leadout and start_state == "RUN_UP" and flying_lap_leadout.controls_leadout()
 
 func _next_speed(current_speed: float, power_w: float, dt: float, draft_strength: float = 0.0) -> float:
-	if race_mode in [4, 5, 7, FLYING_LAP_MODE]:
+	if race_mode in [4, 5, 7, FLYING_LAP_MODE, FLYING_200_MODE]:
 		draft_strength = 0.0
 	# Both player and AI use the same force balance in scratch mode, with NO speed cap.
 	if race_mode in [0, 1, 2, 3, 4, 5, 8, SPRINT_MODE]:
@@ -2113,6 +2180,8 @@ func _move_lanes(dt: float) -> Array[float]:
 	for i in range(rider_count):
 		var previous_lane := lane_offsets[i]
 		var target: float = LANES[player_lane] if i == 0 else (x_ai.lane_targets[i] if race_mode in [0, 1, 2, 8, SPRINT_MODE] and x_ai.initialized else ai_lane_targets[i])
+		if sprint_first_ai != null and race_mode == SPRINT_MODE and i == 0:
+			target = sprint_first_ai.lane_targets[1]
 		if race_mode == 2 and i == 0:
 			target = _elimination_player_target()
 		lane_offsets[i] = move_toward(previous_lane, target, LANE_CHANGE_MPS * dt)
@@ -2139,7 +2208,7 @@ func _move_lanes(dt: float) -> Array[float]:
 	return heights
 
 func _race_length() -> float:
-	return float(race_laps) * LAP
+	return FLYING_200_M if race_mode == FLYING_200_MODE else float(race_laps) * LAP
 
 func _all_riders_finished() -> bool:
 	for end_time in finish_times:
@@ -2262,7 +2331,7 @@ func _update_race(dt: float) -> void:
 		current.y -= _elimination_trainer_lateral_rise
 	var grade: float = TrainerControl.route_grade(previous, current)
 	trainer_road_grade = trainer_grade_filter.step(grade, maxf(dt, 0.0))
-	if finished and not ride_result_final and _all_riders_finished(): _archive_completed_ride()
+	if finished and sprint_event.is_empty() and not ride_result_final and _all_riders_finished(): _archive_completed_ride()
 	omnium_race.sample(self)
 
 func _elimination_metric_for(i: int, lane: float) -> float:
@@ -2284,7 +2353,7 @@ func _integrate_rider_speed(i: int, power: float, dt: float, draft: float, later
 	var previous: float = distances[i]
 	var metric: float
 	metric = _path_metric(previous, lane_offsets[i])
-	if i == 0:
+	if i == 0 and sprint_first_ai == null:
 		# A parallel non-boosted simulation: this is the speed the player
 		# would have had if the arcade boost had never been activated.
 		baseline_speed = _next_speed(baseline_speed, power, dt, draft)
@@ -2306,12 +2375,13 @@ func _integrate_rider_speed(i: int, power: float, dt: float, draft: float, later
 	var slope_dh: float = _at(previous + first_step, lane_offsets[i]).y - _at(previous, lane_offsets[i]).y
 	var lateral_travel: float = absf(lane_offsets[i] - prior_lane)
 	speeds[i] = _banked_speed(speeds[i], slope_dh, lateral_height, lateral_travel, dt, power)
-	if i == 0:
+	if i == 0 and sprint_first_ai == null:
 		baseline_speed = _banked_speed(baseline_speed, slope_dh, lateral_height, lateral_travel, dt, power)
 		if boost_active:
 			boosted_speed = _banked_speed(boosted_speed, slope_dh, lateral_height, lateral_travel, dt, BOOST_POWER_W)
-	if race_mode == SPRINT_MODE and i == 1:
-		speeds[i] = maxf(0.0,speeds[i]-x_ai.braking_accel*dt)
+	if race_mode == SPRINT_MODE:
+		if i == 1: speeds[i] = maxf(0.0, speeds[i] - x_ai.braking_accel * dt)
+		elif sprint_first_ai != null: speeds[i] = maxf(0.0, speeds[i] - sprint_first_ai.braking_accel * dt)
 	return metric
 
 func _advance_race(dt: float) -> void:
@@ -2322,13 +2392,13 @@ func _advance_race(dt: float) -> void:
 	if race_mode == 5:
 		team_race.step(self, dt)
 		return
-	if race_mode in [4, 7, FLYING_LAP_MODE]:
+	if race_mode in [4, 7, FLYING_LAP_MODE, FLYING_200_MODE]:
 		_update_pursuit(dt)
 		return
 	if trainer_seen:
 		boost_left = 0.0
 		recovery_left = 0.0
-	var boost_active: bool = race_mode not in [1, 2] and not trainer_seen and boost_left > 0.0
+	var boost_active: bool = sprint_first_ai == null and race_mode not in [1, 2] and not trainer_seen and boost_left > 0.0
 	var previous_distances: Array[float] = distances.duplicate()
 	var prior_lanes: Array[float] = lane_offsets.duplicate()
 	var lateral_height_changes: Array[float] = _move_lanes(dt)
@@ -2358,7 +2428,17 @@ func _advance_race(dt: float) -> void:
 		var tactical_positions: Array[float] = _race_positions() if race_mode in [1, 8] else distances
 		if omnium_race.enabled(): omnium_race.tactics.update(self)
 		x_powers = x_ai.step(dt, clock, tactical_positions, speeds, lane_offsets, effective_drafts, finish_times, rider_profiles, race_laps, ai_difficulty, _lap_credits())
-	if race_mode != 2:
+	if sprint_first_ai != null and race_mode == SPRINT_MODE:
+		var positions: Array[float] = [distances[1], distances[0]]
+		var velocity: Array[float] = [speeds[1], speeds[0]]
+		var lanes: Array[float] = [lane_offsets[1], lane_offsets[0]]
+		var drafts: Array[float] = [effective_drafts[1], effective_drafts[0]]
+		var finishes: Array[float] = [finish_times[1], finish_times[0]]
+		var profiles: Array[int] = [rider_profiles[1], rider_profiles[0]]
+		player_actual_power = sprint_first_ai.step(dt, clock, positions, velocity, lanes, drafts, finishes, profiles, race_laps, ai_difficulty, [0, 0])[1]
+		ai_power_w[0] = player_actual_power
+		ai_energy_j[0] = sprint_first_ai.wprime[1]
+	elif race_mode != 2:
 		player_actual_power = _pc_power(dt)
 	elif not elimination_push.ends.is_empty():
 		elimination_push.advance(LANE_CHANGE_MPS * dt, clock)
@@ -2405,9 +2485,9 @@ func _advance_race(dt: float) -> void:
 		distances[i] = previous + actual_step if race_mode in [0, 1, 8] else minf(_race_length(), previous + actual_step)
 		if _profile(i) == 1:
 			tt_effort_remaining = clampf(1.0 - distances[i] / _race_length(), 0.0, 1.0)
-		if i == 0 and not trainer_seen:
+		if i == 0 and not trainer_seen and sprint_first_ai == null:
 			_capture_demo_fit_sample()
-		if i == 0:
+		if i == 0 and sprint_first_ai == null:
 			player_power_integral += power * dt
 			player_peak_watts = maxf(player_peak_watts, power)
 			player_speed_peak_kmh = maxf(player_speed_peak_kmh, speeds[i] * 3.6)
@@ -2466,7 +2546,7 @@ func _advance_race(dt: float) -> void:
 		peloton_info = peloton_state.sample(distances, _lap_credits(), finish_times)
 	# Capture while the winner is crossing, rather than after the LAST rider
 	# finishes. A subsequently finishing lap winner replaces the earlier photo.
-	if new_finisher and race_mode != 2:
+	if new_finisher and race_mode != 2 and sprint_event.is_empty():
 		var provisional_winner: int = _winner_index()
 		if provisional_winner >= 0 and provisional_winner != finish_photo_rider:
 			_take_finish_photo(provisional_winner)
@@ -2476,7 +2556,7 @@ func _advance_race(dt: float) -> void:
 			recovery_excess = maxf(0.0, boosted_speed - baseline_speed)
 			recovery_left = BOOST_RECOVERY_SECONDS
 	if finish_times[0] >= 0.0 and not finished:
-		if race_mode != 2: _register_performance()
+		if race_mode != 2 and sprint_event.is_empty(): _register_performance()
 		finished = true
 		finish_elapsed = 0.0
 		running = false
@@ -2631,7 +2711,10 @@ func _update_visuals(dt: float) -> void:
 			bikes[i].rotation.z = 0.0
 		var visual: Node = bikes[i].get_child(0)
 		_present_rider_look_back(visual, i)
-		var cadence_visual: float = cadence if i == 0 and connected and cadence >= 0.0 else clampf(speeds[i] * 6.0, 0.0, 120.0)
+		var cadence_visual: float = cadence if i == 0 and connected and cadence >= 0.0 and sprint_first_ai == null else clampf(speeds[i] * 6.0, 0.0, 120.0)
+		if sprint_event.has("replay_cadence"):
+			var saved_cadence := float(sprint_event.replay_cadence)
+			cadence_visual = saved_cadence if i == 0 and saved_cadence >= 0.0 else clampf(speeds[i] * 6.0, 0.0, 120.0)
 		if race_mode == 5 and i == 0 and team_race.ours.player_is_out() and watts <= 0.0:
 			cadence_visual = 0.0
 		if finish_times[i] >= 0.0:
@@ -2642,7 +2725,12 @@ func _update_visuals(dt: float) -> void:
 			visual.call("pedal", dt, clampf(coast_speeds[i] * 5.5, 0.0, 110.0), 120.0)
 		else:
 			visual.call("set_victory", false)
-			visual.call("pedal", dt, cadence_visual, watts if i == 0 else (ai_power_w[i] if race_mode in [0, 1, 2, 3, 8, SPRINT_MODE] or _profile(i) == 1 else ai_power_w[i] * ai_difficulty / 80.0))
+			var displayed_power: float = watts if i == 0 and sprint_first_ai == null else ai_power_w[i]
+			if i > 0 and race_mode not in [0, 1, 2, 3, 8, SPRINT_MODE] and _profile(i) != 1:
+				displayed_power *= ai_difficulty / 80.0
+			if sprint_event.has("replay_power"):
+				displayed_power = float(sprint_event.replay_power[i])
+			visual.call("pedal", dt, cadence_visual, displayed_power)
 	if race_mode == FLYING_LAP_MODE and flying_lap_with_leadout:
 		flying_lap_leadout.present(dt)
 		bikes[0].visible = flying_lap_leadout_leads_camera() or look_back_held or camera_mode != 2
@@ -3465,10 +3553,10 @@ func _confirm_start() -> void:
 	if race_mode == SPRINT_MODE:
 		race_laps = 3
 		rider_count = 2
-	elif race_mode == FLYING_LAP_MODE:
-		race_laps = 1
+	elif race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]:
+		race_laps = ceili(FLYING_200_M / LAP) if race_mode == FLYING_200_MODE else 1
 		rider_count = 1
-		flying_lap_with_leadout = setup_panel.flying_lap_variant.selected == 1
+		flying_lap_with_leadout = race_mode == FLYING_LAP_MODE and setup_panel.flying_lap_variant.selected == 1
 	else:
 		race_laps = roundi(setup_panel.time_trial_distance.get_selected_id() / LAP) if choice == 7 else (roundi(options.distance_m() / LAP) if choice in [1, 2] else ((2 * (int(setup_panel.elimination_count_picker.get_selected_id()) - 2) + 2) if choice == 5 else (clampi(int(laps_input.value) / 10, 1, 12) * 10 if choice in [3, 8] else clampi(int(laps_input.value), 1, 30))))
 		if choice == 6: race_laps = 6
@@ -3490,7 +3578,7 @@ func _confirm_start() -> void:
 		selected_startlist.assign(setup_panel.startlist_page.lineup.duplicate(true))
 		startlist_mode = race_mode
 	_configure_peloton()
-	if race_mode == FLYING_LAP_MODE:
+	if race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]:
 		_prepare_flying_lap()
 	elif choice == 7:
 		time_trial_start_type = "flying" if setup_panel.time_trial_start.selected == 1 else "standing"
@@ -3520,6 +3608,7 @@ func _recording_csv_number(entry: Dictionary, key: String, format: String) -> St
 	return format % float(entry[key]) if entry.get(key) != null else ""
 
 func _save_recording(reason: String) -> void:
+	if not sprint_event.is_empty(): return
 	if reason in ["finish", "elimination"]:
 		if recording_active and _ride_control_mode() == "trainer" and not ride_records.is_empty():
 			var finish: float = neutral_start.elapsed + flying_start.elapsed + finish_times[0]
@@ -4015,7 +4104,7 @@ func _update_compact_hud(order: Array[int]) -> void:
 				pursuit_live_gap = maxf(0.0, clock - first_time) * (1.0 if first == 0 else -1.0)
 			pursuit_delta = -float(pursuit_live_gap)
 
-	race_overlay.update_race({"run_up": start_state == "RUN_UP", "flying_lap": race_mode == FLYING_LAP_MODE, "solo_start_type": time_trial_start_type, "neutralised": start_state == "NEUTRAL", "solo_time_trial": race_mode in [7, FLYING_LAP_MODE], "solo_crossings": pursuit_half_crossings[0], "solo_reference": time_trial_reference, "solo_reference_kind": time_trial_reference_kind, "solo_distance_m": _race_length(), "solo_remaining_m": maxf(0.0, _race_length() - distances[0]), "elimination": race_mode == 2, "eliminated": elimination_rules.eliminated if race_mode == 2 else [], "omnium": omnium_race.enabled(), "points_race": race_mode in [1, 8], "race_positions": race_positions if race_mode in [0,1,8] else [], "peloton": peloton_info, "peloton_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else "","pursuit_live_gap": pursuit_live_gap, "pursuit_stats": pursuit_stats_pair, "pursuit": race_mode == 4, "team_half_crossings": pursuit_half_crossings[0], "opponent_half_crossings": pursuit_half_crossings[1], "pursuit_laps": pursuit_lap_pair, "pursuit_split_delta": pursuit_delta, "pursuit_opponent": _rider_name(1) if pursuit_replay.is_empty() else str(pursuit_replay.get("name", "")), "pursuit_countries": _pursuit_countries(), "draft_enabled": race_mode not in [4, 5, 7, FLYING_LAP_MODE] or _controls_flying_lap_leadout(), "speed_kmh": speeds[0] * 3.6, "draft_reduction": _draft_drag_reduction(0), "draft_max": SCRATCH_DRAFT_MAX_DRAG_REDUCTION if race_mode in [0, 1, 3, 8, SPRINT_MODE, FLYING_LAP_MODE] else DRAFT_MAX_DRAG_REDUCTION, "watts": watts, "gear": trainer_gear if connected else "—", "pc_control": not trainer_seen, "pc_energy_fraction": _pc_energy_fraction(), "pc_delivered_watts": pc_delivered_watts, "pc_power_limit_watts": pc_power_limit_watts, "heart_rate_bpm": trainer_heart_rate_bpm, "cadence_rpm": cadence if cadence >= 0.0 and connected else null, "lap_credit": _lap_credits()[0] if race_mode in [0, 1, 8] else 0, "lap": _hud_race_lap(), "laps": race_laps, "seconds": shown_seconds, "position": order.find(0) + 1, "count": elimination_rules.remaining_count() if race_mode == 2 and not omnium_race.enabled() else rider_count, "leader_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else (_hud_elimination_gap() if race_mode == 2 else _hud_leader_gap(order)), "order": order, "distances": physical_positions, "names": names, "gaps": gaps, "colours": colours, "notice": notice})
+	race_overlay.update_race({"run_up": start_state == "RUN_UP", "flying_lap": race_mode in [FLYING_LAP_MODE, FLYING_200_MODE], "solo_start_type": time_trial_start_type, "neutralised": start_state == "NEUTRAL", "solo_time_trial": race_mode in [7, FLYING_LAP_MODE, FLYING_200_MODE], "solo_crossings": pursuit_half_crossings[0], "solo_reference": time_trial_reference, "solo_reference_kind": time_trial_reference_kind, "solo_distance_m": _race_length(), "solo_remaining_m": maxf(0.0, _race_length() - distances[0]), "elimination": race_mode == 2, "eliminated": elimination_rules.eliminated if race_mode == 2 else [], "omnium": omnium_race.enabled(), "points_race": race_mode in [1, 8], "race_positions": race_positions if race_mode in [0,1,8] else [], "peloton": peloton_info, "peloton_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else "","pursuit_live_gap": pursuit_live_gap, "pursuit_stats": pursuit_stats_pair, "pursuit": race_mode == 4, "team_half_crossings": pursuit_half_crossings[0], "opponent_half_crossings": pursuit_half_crossings[1], "pursuit_laps": pursuit_lap_pair, "pursuit_split_delta": pursuit_delta, "pursuit_opponent": _rider_name(1) if pursuit_replay.is_empty() else str(pursuit_replay.get("name", "")), "pursuit_countries": _pursuit_countries(), "draft_enabled": race_mode not in [4, 5, 7, FLYING_LAP_MODE, FLYING_200_MODE] or _controls_flying_lap_leadout(), "speed_kmh": speeds[0] * 3.6, "draft_reduction": _draft_drag_reduction(0), "draft_max": SCRATCH_DRAFT_MAX_DRAG_REDUCTION if race_mode in [0, 1, 3, 8, SPRINT_MODE, FLYING_LAP_MODE] else DRAFT_MAX_DRAG_REDUCTION, "watts": watts, "gear": trainer_gear if connected else "—", "pc_control": not trainer_seen, "pc_energy_fraction": _pc_energy_fraction(), "pc_delivered_watts": pc_delivered_watts, "pc_power_limit_watts": pc_power_limit_watts, "heart_rate_bpm": trainer_heart_rate_bpm, "cadence_rpm": cadence if cadence >= 0.0 and connected else null, "lap_credit": _lap_credits()[0] if race_mode in [0, 1, 8] else 0, "lap": _hud_race_lap(), "laps": race_laps, "seconds": shown_seconds, "position": order.find(0) + 1, "count": elimination_rules.remaining_count() if race_mode == 2 and not omnium_race.enabled() else rider_count, "leader_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else (_hud_elimination_gap() if race_mode == 2 else _hud_leader_gap(order)), "order": order, "distances": physical_positions, "names": names, "gaps": gaps, "colours": colours, "notice": notice})
 
 func _result_cell(value: String, tint: Color, bg: Color, width: float, right: bool = false, header: bool = false) -> void:
 	var panel := PanelContainer.new()
@@ -4108,6 +4197,7 @@ func _refresh_fullscreen_results() -> void:
 	var player_place: int = ordered.find(0) + 1
 	finish_heading.text = String(TranslationServer.translate("RESULT_TIME_TRIAL")) % int(_race_length()) if race_mode == 7 else String(TranslationServer.translate("RESULT_PURSUIT_D_KM")) % int(_race_length() / 1000.0) if race_mode == 4 else (String(TranslationServer.translate("RESULT_KEIRIN_RESULTS")) if race_mode == 3 else (String(TranslationServer.translate("RESULT_ELIMINATION_RACE_RESULTS")) if race_mode == 2 else String(TranslationServer.translate("RESULT_SCRATCH_RACE_RESULTS"))))
 	if race_mode == FLYING_LAP_MODE: finish_heading.text = "FLYING_LAP_TITLE"
+	if race_mode == FLYING_200_MODE: finish_heading.text = "FLYING_200_TITLE"
 	if race_mode == SPRINT_MODE: finish_heading.text = "SPRINT_RESULTS"
 	if omnium_race.enabled(): finish_heading.text = "Omnium · " + tr(finish_heading.text)
 	if finish_subtitle != null:
@@ -4124,7 +4214,7 @@ func _refresh_fullscreen_results() -> void:
 		for end_time in finish_times:
 			if end_time >= 0.0: classified += 1
 		status = String(TranslationServer.translate("RESULT_RESULTS_BEING_CALCULATED_AT_ACCELERATED_SPEED_D_D_RIDERS_FINISHED")) % [classified, rider_count]
-	if race_mode == FLYING_LAP_MODE:
+	if race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]:
 		finish_badge.text = "%.3f s" % finish_times[0]
 		status = tr("FLYING_LAP_NEW_RECORD") if flying_lap_new_record else ""
 	var summary: String = String(TranslationServer.translate("RESULT_YOUR_TIME_S_AVG_POWER_0F_W_PEAK_0F_W_S")) % [preload("res://omnium/omnium_results.gd").clock(finish_times[0]) if finish_times[0] >= 0.0 else String(TranslationServer.translate("RESULT_STILL_RACING")), player_power_integral / maxf(0.1, finish_times[0]), player_peak_watts, status]
@@ -4179,7 +4269,7 @@ func _refresh_fullscreen_results() -> void:
 			if scratch_rules.credits[rider] != leader_credit:
 				gap = String(TranslationServer.translate("RESULT_D_LAP_S")) % (leader_credit - scratch_rules.credits[rider])
 		if rank == 0:
-			gap = "SOLO" if race_mode in [7, FLYING_LAP_MODE] else String(TranslationServer.translate("RESULT_WINNER"))
+			gap = "SOLO" if race_mode in [7, FLYING_LAP_MODE, FLYING_200_MODE] else String(TranslationServer.translate("RESULT_WINNER"))
 		var laps_display := ""
 		for lap in range(lap_times[rider].size()):
 			if lap > 0:
@@ -4197,17 +4287,48 @@ func _refresh_fullscreen_results() -> void:
 		if race_mode not in [0,2]: _result_cell(laps_display, white, row_bg, 300)
 
 func _rider_distance(rider: int, progress: float) -> float:
+	if race_mode == FLYING_200_MODE:
+		var offset := FLYING_200_M if start_state == "RACING" else FLYING_200_M + _flying_run_up_length()
+		return progress + fposmod(-offset, LAP)
 	if race_mode == 5:
 		return progress + PURSUIT_START_M + float(rider / team_size) * LAP * 0.5
 	return progress + PURSUIT_START_M + float(rider) * LAP * 0.5 if race_mode == 4 else (progress + PURSUIT_START_M if race_mode == 7 else progress)
 
+func _flying_run_up_length() -> float:
+	if race_mode == FLYING_200_MODE:
+		return LAP * (3.5 if LAP < 333.333 else 2.0) - FLYING_200_M
+	return flying_start.lap_run_up_length(LAP)
+
 func _prepare_flying_lap() -> void:
+	flying_closing_crossing = -1.0
 	time_trial_start_type = "flying"
 	time_trial_reference_kind = "none"
 	time_trial_reference = {}
 	_prepare_pursuit({}, 0.0)
-	if flying_lap_with_leadout:
+	if race_mode == FLYING_LAP_MODE and flying_lap_with_leadout:
 		flying_lap_leadout.prepare(self)
+	elif race_mode == FLYING_200_MODE and setup_panel != null:
+		_show_flying_200_line()
+
+func _show_flying_200_line() -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(12):
+		var inside := lerpf(TRACK_EDGE, TRACK_OUTER_EDGE, i / 12.0)
+		var outside := lerpf(TRACK_EDGE, TRACK_OUTER_EDGE, (i + 1) / 12.0)
+		var vertices := [_at(-FLYING_200_M - 0.03, inside), _at(-FLYING_200_M - 0.03, outside),
+			_at(-FLYING_200_M + 0.03, outside), _at(-FLYING_200_M + 0.03, inside)]
+		for index in [0, 1, 2, 0, 2, 3]:
+			surface.add_vertex(vertices[index] + Vector3.UP * 0.012)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("efe7d1")
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	flying_200_line = MeshInstance3D.new()
+	flying_200_line.name = "Flying200TimingLine"
+	flying_200_line.mesh = surface.commit()
+	flying_200_line.material_override = material
+	add_child(flying_200_line)
 
 func _prepare_pursuit(replay: Dictionary, cp: float) -> void:
 	performance_context.clear()
@@ -4225,7 +4346,7 @@ func _prepare_pursuit(replay: Dictionary, cp: float) -> void:
 	boost_left = 0.0
 	recovery_left = 0.0
 	pursuit_pacer = PursuitPacer.new()
-	if pursuit_replay.is_empty() and race_mode not in [7, FLYING_LAP_MODE]:
+	if pursuit_replay.is_empty() and race_mode not in [7, FLYING_LAP_MODE, FLYING_200_MODE]:
 		if not pursuit_opponent_config.is_empty():
 			pursuit_pacer.wprime_j = float(pursuit_opponent_config.get("w_prime_j", 20000.0))
 			pursuit_pacer.max_power_w = float(pursuit_opponent_config.get("max_power_w", 800.0))
@@ -4318,7 +4439,7 @@ func _update_pursuit(dt: float) -> void:
 	draft_leaders.fill(-1)
 	var player_actual_power: float = _pc_power(dt)
 	var new_finisher := false
-	for i in range(1 if race_mode in [7, FLYING_LAP_MODE] else 2):
+	for i in range(1 if race_mode in [7, FLYING_LAP_MODE, FLYING_200_MODE] else 2):
 		if finish_times[i] >= 0.0:
 			continue
 		var previous: float = distances[i]
@@ -4342,7 +4463,20 @@ func _update_pursuit(dt: float) -> void:
 			var result: Dictionary = PursuitPacer.advance(self, previous, speeds[i], power, dt, lane_offsets[i], _rider_distance(i, 0.0), lateral_height[i], absf(lane_offsets[i] - previous_lanes[i]))
 			speeds[i] = result["speed"]
 			step = result["step"]
-			_register_lap_crossings(i, previous, step, dt)
+			if race_mode == FLYING_200_MODE:
+				var origin := _rider_distance(i, 0.0)
+				var line := (floorf((previous + origin) / LAP) + 1.0) * LAP - origin
+				if line <= minf(previous + step, _race_length()) + 0.000001:
+					var crossing := clock - dt + dt * clampf((line - previous) / maxf(step, 0.000001), 0.0, 1.0)
+					lap_times[i].append(crossing - last_lap_crossing[i])
+					last_lap_crossing[i] = crossing
+			else:
+				_register_lap_crossings(i, previous, step, dt)
+			if race_mode in [FLYING_LAP_MODE, FLYING_200_MODE] and flying_closing_crossing < 0.0:
+				var split_distance := 100.0 if race_mode == FLYING_200_MODE or LAP <= 200.0 else 200.0
+				var split_at := _race_length() - split_distance
+				if previous < split_at and previous + step >= split_at:
+					flying_closing_crossing = clock - dt + dt * (split_at - previous) / maxf(step, 0.000001)
 			if previous + step >= _race_length():
 				end_time = clock - dt + dt * (_race_length() - previous) / maxf(step, 0.000001)
 		if i > 0: ai_power_w[i] = power
@@ -4359,7 +4493,7 @@ func _update_pursuit(dt: float) -> void:
 			if player_samples.is_empty() or distances[i] - player_samples[-1].x >= 2.5 or crossed:
 				player_samples.append(Vector2(distances[i], power))
 			_record_pursuit_sample(end_time if crossed else clock, distances[i], crossed)
-			if crossed and race_mode == FLYING_LAP_MODE:
+			if crossed and race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]:
 				clock = end_time
 				_capture_flying_lap_boundary()
 			if not trainer_seen:
@@ -4373,19 +4507,25 @@ func _update_pursuit(dt: float) -> void:
 			coast_distances[i] = _race_length()
 			coast_speeds[i] = speeds[i]
 			new_finisher = true
-	if new_finisher:
+	if new_finisher and sprint_event.is_empty():
 		_take_finish_photo(_winner_index())
 	if finish_times[0] >= 0.0 and not finished:
 		if race_mode == 7:
 			if ride_activity_id.is_empty():
 				time_trial_records.add(roundi(_race_length()), finish_times[0], pursuit_half_crossings[0], time_trial_start_type, venue.id)
-		elif race_mode == FLYING_LAP_MODE:
+		elif race_mode == FLYING_200_MODE and sprint_event.is_empty():
+			if not trainer_seen or setup_panel == null:
+				flying_lap_new_record = flying_200_records.record(venue.id, false, finish_times[0])
+			else:
+				var previous: float = setup_panel.best_flying_lap(venue.id, false, "physical" if _ride_control_mode() == "trainer" else _ride_power_source(), FLYING_200_MODE)
+				flying_lap_new_record = previous <= 0.0 or finish_times[0] < previous
+		elif race_mode == FLYING_LAP_MODE and sprint_event.is_empty():
 			if setup_panel == null:
 				flying_lap_new_record = flying_lap_records.record(venue.id, flying_lap_with_leadout, finish_times[0])
 			else:
 				var previous: float = setup_panel.best_flying_lap(venue.id, flying_lap_with_leadout, "physical" if _ride_control_mode() == "trainer" else _ride_power_source())
 				flying_lap_new_record = previous <= 0.0 or finish_times[0] < previous
-		else:
+		elif sprint_event.is_empty():
 			_register_performance()
 		finished = true
 		running = false
@@ -4449,11 +4589,13 @@ func _strava_activity_title() -> String:
 	return "Velodrome"
 
 func _strava_activity_description() -> String:
-	if race_mode == FLYING_LAP_MODE: return _strava_result_description()
+	if race_mode in [FLYING_LAP_MODE, FLYING_200_MODE]: return _strava_result_description()
 	var level: float = pursuit_opponent_percent if race_mode in [4, 5] else (keirin_percent if race_mode == 3 else ai_difficulty)
 	return tr("STRAVA_LEVEL_AND_RESULTS") % [roundi(level), _strava_result_description()]
 
 func _strava_result_description() -> String:
+	if race_mode == FLYING_200_MODE:
+		return tr("STRAVA_FINISH_TIME") % finish_times[0]
 	if race_mode == FLYING_LAP_MODE:
 		var variant := tr("FLYING_LAP_LEADOUT") if flying_lap_with_leadout else tr("FLYING_LAP_SOLO")
 		return "%s · %s\n%s" % [variant, tr("FLYING_LAP_TITLE"), tr("STRAVA_FINISH_TIME") % finish_times[0]]
@@ -4771,6 +4913,7 @@ func available_pursuit_riders() -> Array[Dictionary]:
 	return result
 
 func _record_ai_performances() -> void:
+	if not sprint_event.is_empty(): return
 	if race_mode in [2, 5]: return # Elimination exits and team results are not individual distance records.
 	if race_mode == 4 and not pursuit_replay.is_empty(): return
 	for i in range(1, mini(rider_count, rider_identities.size())):
@@ -5002,7 +5145,7 @@ func _archived_race_result(complete: bool) -> Dictionary:
 		result.outcome = "PERFORMANCE_ELIMINATED"
 	elif finish_times[0] >= 0.0:
 		result.finish_seconds = finish_times[0]
-	if complete and race_mode not in [7, FLYING_LAP_MODE] and not result.has("rank"):
+	if complete and race_mode not in [7, FLYING_LAP_MODE, FLYING_200_MODE] and not result.has("rank"):
 		if race_mode == 5:
 			result.rank = 2 if team_race.better(1, 0) else 1
 		else:
@@ -5014,7 +5157,7 @@ func _archived_race_result(complete: bool) -> Dictionary:
 		result.points = tempo_rules.points[0] if race_mode == 8 else points_rules.points[0]
 	if complete and race_mode in [0, 1, 8]:
 		result.lap_credit = _lap_credits()[0]
-	if race_mode in [4, 5, 7, FLYING_LAP_MODE]: result.splits = pursuit_half_crossings[0].duplicate()
+	if race_mode in [4, 5, 7, FLYING_LAP_MODE, FLYING_200_MODE]: result.splits = pursuit_half_crossings[0].duplicate()
 	if race_mode == 2 and elimination_rules.eliminated.has(0):
 		result.eliminated_at_s = clock
 	if race_mode in [1, 8]:
@@ -5064,9 +5207,9 @@ func _archive_completed_ride() -> void:
 				metadata["resistance_mode"] = team_resistance_mode
 		7:
 			metadata["start_type"] = time_trial_start_type
-		9:
+		9, 12:
 			metadata["start_type"] = "flying"
-			metadata["leadout"] = flying_lap_with_leadout
+			metadata["leadout"] = race_mode == FLYING_LAP_MODE and flying_lap_with_leadout
 		3:
 			metadata["difficulty"] = keirin_percent
 		_:

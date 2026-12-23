@@ -14,10 +14,10 @@ func run_test() -> void:
 	root.add_child(menu)
 	menu.start_requested.connect(func() -> void: starts += 1)
 	await settle()
-	check(menu.cards.size() == 11 and menu.gallery_grid.columns == 6, "Eleven disciplines fit in two rows")
+	check(menu.cards.size() == 12 and menu.gallery_grid.columns == 6, "Twelve disciplines fit in two rows")
 	var order: Array[String] = []
 	for card in menu.gallery_grid.get_children(): order.append(String(card.name))
-	check(order == ["scratch", "pursuit", "team_pursuit", "points", "elimination", "madison", "keirin", "time_trial", "tempo", "flying_lap", "sprint"], "Sprint is appended after the existing disciplines")
+	check(order == ["scratch", "pursuit", "team_pursuit", "points", "elimination", "madison", "keirin", "time_trial", "tempo", "flying_lap", "sprint", "flying_200"], "Sprint is appended after the existing disciplines")
 	for resolution in [Vector2i(1280,720), Vector2i(1600,900), Vector2i(1920,1080), Vector2i(2560,1440)]:
 		root.size = resolution
 		await settle()

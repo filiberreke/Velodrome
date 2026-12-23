@@ -25,7 +25,7 @@ func run() -> void:
 	var menu = game.setup_panel
 	menu.show_choices()
 	await settle()
-	check(menu.cards.size() == 11 and menu.DISPLAY_ORDER[-1] == menu.SPRINT_INDEX, "Sprint is added after all existing race tiles")
+	check(menu.cards.size() == 12 and menu.DISPLAY_ORDER[-2] == menu.SPRINT_INDEX, "Sprint is added after all existing race tiles")
 	check(root.get_visible_rect().encloses(menu.cards[menu.SPRINT_INDEX].get_global_rect()), "Sprint tile fits the reference viewport")
 	for locale in ["nl", "en"]:
 		TranslationServer.set_locale(locale)

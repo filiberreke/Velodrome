@@ -33,6 +33,7 @@ var flying_lap_settings: VBoxContainer
 var flying_lap_variant: OptionButton
 var flying_lap_record_label: Label
 var flying_lap_records := preload("res://flying_lap_records.gd").new()
+var flying_200_records = preload("res://flying_lap_records.gd").for_two_hundred()
 var bridge_status_text := "MENU_DEMO_AVAILABLE"
 var bridge_seen := false
 var bridge_live := false
@@ -49,7 +50,8 @@ const MODES := [
 	{"key": "time_trial", "title": "RACE_MENU_TIME_TRIAL", "hint": "RACE_MENU_YOU_AGAINST_THE_CLOCK", "detail": "RACE_MENU_500_M_OR_1_KM_WITH_A_STANDING_OR_FLYING_START_AND_COMPARISONS_EVE", "race_id": 7},
 	{"key": "tempo", "title": "RACE_MENU_TEMPO_RACE", "hint": "RACE_MENU_KEEP_THE_PACE_HIGH", "detail": "RACE_MENU_40_LAPS_FROM_LAP_5_THE_FIRST_RIDER_ACROSS_THE_LINE_EARNS_ONE_POIN", "race_id": 8},
 	{"key": "flying_lap", "title": "FLYING_LAP_TITLE", "hint": "FLYING_LAP_HINT", "detail": "FLYING_LAP_DETAIL", "race_id": 9},
-	{"key": "sprint", "title": "SPRINT_TITLE", "hint": "SPRINT_HINT", "detail": "SPRINT_DETAIL", "race_id": 11}
+	{"key": "sprint", "title": "SPRINT_TITLE", "hint": "SPRINT_HINT", "detail": "SPRINT_DETAIL", "race_id": 11},
+	{"key": "flying_200", "title": "FLYING_200_TITLE", "hint": "FLYING_200_HINT", "detail": "FLYING_200_DETAIL", "race_id": 12}
 ]
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
@@ -62,8 +64,9 @@ const RIDER_EDITOR_PAGE := 24
 const RIDER_IMPORT_PAGE := 25
 const SPRINT_INDEX := 10
 const FLYING_LAP_INDEX := 9
-const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX]
-const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX]
+const FLYING_200_INDEX := 11
+const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX, FLYING_200_INDEX]
+const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX, FLYING_200_INDEX]
 var gallery_grid: GridContainer
 var page := 1
 var venue_id := "velodrome"
@@ -122,6 +125,7 @@ var training_history_page: VBoxContainer
 var erg_history_page: VBoxContainer
 var training_store = preload("res://training_store.gd").new()
 var tournament_page: VBoxContainer
+var sprint_tournament_page: VBoxContainer
 var tournament_back: Button
 var ftp_page
 var workout_editor_page: VBoxContainer
@@ -844,6 +848,10 @@ func _build_hub(layout: VBoxContainer) -> void:
 	layout.add_child(tournament_page)
 	tournament_back = tournament_page.back_button
 	place_back(tournament_back, tournament_page)
+	sprint_tournament_page = preload("res://sprint_tournament/sprint_page.gd").new()
+	sprint_tournament_page.menu = self
+	layout.add_child(sprint_tournament_page)
+	place_back(sprint_tournament_page.back_button, sprint_tournament_page)
 	workout_editor_page = preload("res://workout_editor.gd").new()
 	workout_editor_page.library = workout_library
 	layout.add_child(workout_editor_page)
@@ -919,7 +927,7 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
 	if rider_editor != null: rider_editor.stop_preview()
-	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, sprint_tournament_page, ftp_page, workout_editor_page, workout_play_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -1111,6 +1119,10 @@ func _piste_environment(active: bool) -> void:
 		session_panel.hide()
 		menu_margin.show()
 		menu_tint.show()
+
+func show_sprint_tournament() -> void:
+	sprint_tournament_page.refresh()
+	_show_section(29, "SPRINT_TOURNAMENT", sprint_tournament_page)
 
 func show_tournaments() -> void:
 	tournament_page.result_index = -1
@@ -1373,7 +1385,7 @@ func _build_settings(layout: VBoxContainer) -> void:
 	start_button.add_theme_stylebox_override("hover", panel_style(MenuStyle.BLUE.lightened(.10)))
 	MenuStyle.primary(start_button)
 	start_button.pressed.connect(func() -> void:
-		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
+		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX, FLYING_200_INDEX] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
 			if selected in [0, 3, 5, 6, 8, SPRINT_INDEX]: show_startlist()
 			else: start_requested.emit())
 	navigation.add_child(start_button)
@@ -1429,8 +1441,11 @@ func select_mode(index: int) -> void:
 	selected_art.texture = previews[selected].get_texture()
 	race_settings.visible = selected in [0, 3, 5, 6, 8, SPRINT_INDEX]
 	time_trial_settings.visible = selected == 7
-	flying_lap_settings.visible = selected == FLYING_LAP_INDEX
-	if flying_lap_settings.visible: _refresh_flying_lap_record()
+	flying_lap_settings.visible = selected in [FLYING_LAP_INDEX, FLYING_200_INDEX]
+	if flying_lap_settings.visible:
+		flying_lap_settings.get_child(0).visible = selected == FLYING_LAP_INDEX
+		flying_lap_variant.visible = selected == FLYING_LAP_INDEX
+		_refresh_flying_lap_record()
 	count_input.visible = selected not in [5,6,SPRINT_INDEX]
 	count_input.get_meta("caption").visible = selected not in [5,6,SPRINT_INDEX]
 	elimination_count_picker.visible = selected == 5
@@ -1497,6 +1512,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
+	if visible and page == 29 and event is InputEventKey and event.is_pressed() and keyboard_mapping.action_for("menu", event) == "back":
+		sprint_tournament_page._back()
+		get_viewport().set_input_as_handled()
+		return
 	if visible and page in [2, 3, 4, 5] and event is InputEventKey and event.is_pressed() and keyboard_mapping.action_for("menu", event) == "back":
 		if page == 5: startlist_page.back()
 		elif selected in [1,2] and pursuit_flow.visible: pursuit_flow.back()
@@ -1507,6 +1526,9 @@ func bridge_action(button: String) -> void:
 	if not visible:
 		return
 	if page == 7 and tournament_page.handle_navigation(button): return
+	if page == 29 and button == "B":
+		sprint_tournament_page._back()
+		return
 	if page == 20 and is_instance_valid(performance_page.reset_dialog):
 		var dialog: ConfirmationDialog = performance_page.reset_dialog
 		if button == "B": dialog.canceled.emit()
@@ -1581,15 +1603,15 @@ func bridge_action(button: String) -> void:
 func show_records() -> void:
 	show_activity_history("records")
 
-func best_flying_lap(id: String, leadout: bool, source: String) -> float:
+func best_flying_lap(id: String, leadout: bool, source: String, mode: int = 9) -> float:
 	if not is_instance_valid(performance_page):
-		return flying_lap_records.best(id, leadout) if source == "unknown" else 0.0
+		return float((flying_lap_records if mode == 9 else flying_200_records).best(id, leadout)) if source == "unknown" else 0.0
 	var model = performance_page.model
 	var best := 0.0
 	model.flying = flying_lap_records
-	for record in model.best(model.candidates([], 9)):
+	for record in model.best(model.candidates([], mode)):
 		var entry: Dictionary = record.entry
-		if entry.get("race_mode") != 9 or entry.get("venue_id") != id or entry.get("leadout") != leadout: continue
+		if entry.get("race_mode") != mode or entry.get("venue_id") != id or entry.get("leadout") != leadout: continue
 		if preload("res://performance_catalog.gd").source(entry) != source: continue
 		if best <= 0.0 or float(record.value) < best: best = float(record.value)
 	return best
@@ -1692,7 +1714,7 @@ func select_venue(id: String) -> void:
 		for i in time_trial_distance.item_count: time_trial_distance.set_item_text(i, distance_caption(time_trial_distance.get_item_id(i)))
 	if is_instance_valid(pursuit_flow): pursuit_flow.venue_changed()
 	if is_instance_valid(exercise_page): exercise_page.records_table.set_venue(venue_id)
-	if selected == FLYING_LAP_INDEX: _refresh_flying_lap_record()
+	if selected in [FLYING_LAP_INDEX, FLYING_200_INDEX]: _refresh_flying_lap_record()
 	_save_difficulty("venue_id", venue_id)
 
 func _refresh_flying_lap_record() -> void:
@@ -1701,7 +1723,9 @@ func _refresh_flying_lap_record() -> void:
 func _flying_lap_record_text() -> String:
 	var venues := preload("res://venues/venue_catalog.gd")
 	var source := "physical" if bridge_seen else "manual"
-	var seconds := best_flying_lap(venue_id, flying_lap_variant.selected == 1, source)
-	if seconds <= 0.0: seconds = best_flying_lap(venue_id, flying_lap_variant.selected == 1, "unknown")
+	var mode := 12 if selected == FLYING_200_INDEX else 9
+	var leadout := mode == 9 and flying_lap_variant.selected == 1
+	var seconds := best_flying_lap(venue_id, leadout, source, mode)
+	if seconds <= 0.0: seconds = best_flying_lap(venue_id, leadout, "unknown", mode)
 	var result := "%.3f s" % seconds if seconds > 0.0 else tr("FLYING_LAP_NO_RECORD")
 	return tr("FLYING_LAP_TRACK_RECORD") % [venues.lap_length_label(venues.resolved(venue_id).lap_length_m), result]

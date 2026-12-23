@@ -10,9 +10,10 @@ const DISCIPLINE_KEYS := [
 ]
 var menu
 var manager
+var is_sprint := false
 
 func _ready() -> void:
-	name = String(TranslationServer.translate("MENU_OMNIUM"))
+	name = String(TranslationServer.translate("SPRINT_TOURNAMENT" if is_sprint else "MENU_OMNIUM"))
 	custom_minimum_size = Vector2(0, 490)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -31,6 +32,16 @@ func _ready() -> void:
 	copy.alignment = BoxContainer.ALIGNMENT_CENTER
 	copy.add_theme_constant_override("separation", 16)
 	content.add_child(copy)
+	if is_sprint:
+		copy.add_child(menu.label("SPRINT_TOURNAMENT", 36))
+		var art := TextureRect.new()
+		art.texture = menu.previews[menu.SPRINT_INDEX].get_texture()
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.custom_minimum_size = Vector2(220, 220)
+		copy.add_child(art)
+		ignore_children(content)
+		return
 	copy.add_child(menu.label("OMNIUM_FOUR_DISCIPLINES", 16, Style.MUTED))
 	var title: Label = menu.label("Omnium →", 44)
 	title.add_theme_font_override("font", Style.display())

@@ -2028,3 +2028,83 @@ SPRINT_TITLE,Sprint,Sprint
 SPRINT_HINT,Two riders. Three laps. One winner.,Twee renners. Drie ronden. Eén winnaar.
 SPRINT_DETAIL,Start side by side with one opponent and race three laps. Use the slipstream and choose your moment: first across the finish wins.,Start naast één tegenstander en rijd drie ronden. Gebruik de slipstream en kies je moment: de eerste over de finish wint.
 SPRINT_RESULTS,Sprint results,Sprintuitslag
+TOURNAMENT_BEST_LIST,Best,Beste
+FLYING_200_TITLE,Flying 200 m,Vliegende 200 m
+FLYING_200_HINT,Individual timed sprint,Individuele sprint tegen de klok
+FLYING_200_DETAIL,Build speed during the run-up and race the final 200 metres against the clock.,Versnel tijdens de aanloop en rijd de laatste 200 meter tegen de klok.
+SPRINT_TOURNAMENT,Sprint Tournament,Sprinttornooi
+SPRINT_RIDERS,Riders,Deelnemers
+SPRINT_QUALIFICATION,Qualification,Kwalificatie
+SPRINT_FORMAT,Race format,Wedstrijdformaat
+SPRINT_WORLDS,World Championships,WK
+SPRINT_SHORT,Short tournament,Kort tornooi
+SPRINT_CUSTOM,Custom,Aangepast
+SPRINT_HEAT_RANGE,%d–%d heats if you reach the final,%d–%d manches als je de finale bereikt
+SPRINT_ADVANCED,Advanced settings,Geavanceerde instellingen
+SPRINT_ONE_HEAT,One heat,Eén manche
+SPRINT_BEST_OF_THREE,Best of three,Best of drie
+SPRINT_AI,AI race handling,AI-afhandeling
+SPRINT_HYBRID,Hybrid,Hybride
+SPRINT_FAST,Fast,Snel
+SPRINT_REALISTIC,Realistic,Realistisch
+SPRINT_CATEGORY,Category,Categorie
+SPRINT_SELECTION,Selection,Selectie
+SPRINT_BEST,Best,Beste
+SPRINT_RANDOM,Random,Willekeurig
+SPRINT_GENERATE,Generate start list,Stel startlijst samen
+SPRINT_START_QUALIFICATION,Start qualification,Start kwalificatie
+SPRINT_PREVIOUS,Previous tournament,Vorig tornooi
+SPRINT_ARCHIVE_COMPLETED,Completed,Afgerond
+SPRINT_ARCHIVE_STOPPED,Stopped,Gestopt
+SPRINT_RESUME,Resume tournament,Hervat tornooi
+SPRINT_STOP,Stop tournament,Stop tornooi
+SPRINT_ARCHIVE,Archive tournament,Archiveer tornooi
+SPRINT_STOP_CONFIRM,Stop and archive this tournament? You can no longer resume it.,Dit tornooi stoppen en archiveren? Je kunt het daarna niet meer hervatten.
+SPRINT_ARCHIVE_CONFIRM,Archive this tournament and finish the cooldown?,Dit tornooi archiveren en de cooling-down afsluiten?
+SPRINT_NOT_ENOUGH_RIDERS,There are too few unique riders for this selection.,Er zijn te weinig unieke renners voor deze startlijst.
+SPRINT_REPLACE,Replace,Vervang
+SPRINT_REMOVE,Remove,Verwijder
+SPRINT_ADD,Add rider,Voeg renner toe
+SPRINT_START_NEXT,Start next heat,Start volgende manche
+SPRINT_FINISH_REMAINING,Finish remaining heats,Werk overige manches af
+SPRINT_WATCH,Watch live,Kijk live
+SPRINT_SKIP,Skip,Skip
+SPRINT_CAMERA,Switch camera,Wissel camera
+SPRINT_OVERVIEW,Tournament overview,Tornooioverzicht
+SPRINT_SAVE_EXIT,Save and exit,Opslaan en verlaten
+SPRINT_END_COOLDOWN,Finish cooldown,Sluit cooling-down af
+SPRINT_COOLDOWN,Cooldown,Cooling-down
+SPRINT_RECOVERY,Roller recovery,Recuperatie op de rollen
+SPRINT_RECOMMENDED_RECOVERY,Recommended recovery remaining %s,Aanbevolen resterend herstel %s
+SPRINT_FINAL_RANK,Final placing %d,Eindplaats %d
+SPRINT_HEAT,Heat,Manche
+SPRINT_BYE,Bye,Vrijgesteld
+SPRINT_PREPARING_QUALIFICATION,Preparing qualification times…,Kwalificatietijden voorbereiden…
+SPRINT_FINISHING_AI,Finishing the AI heat…,AI-manche afwerken…
+SPRINT_REPLAY,REPLAY,HERHALING
+SPRINT_LIVE,LIVE,LIVE
+SPRINT_RETRY,Retry,Opnieuw proberen
+SPRINT_SAVE_FAILED,Could not save tournament progress.,De tornooivoortgang kon niet worden opgeslagen.
+SPRINT_SIMULATION_FAILED,The race did not finish. Retry the heat.,De wedstrijd raakte niet klaar. Probeer de manche opnieuw.
+SPRINT_QUALIFICATION_FAILED,Could not calculate a qualification time.,Een kwalificatietijd kon niet worden berekend.
+SPRINT_LEAVE_LIVE,Leave now? The current attempt restarts from the last saved result.,Nu verlaten? De lopende poging herstart vanaf de laatst opgeslagen uitslag.
+SPRINT_CLASSIFICATION,Final classification,Eindklassement
+SPRINT_ROUND_SIXTEENTH,Round of 32,1/16 finale
+SPRINT_ROUND_EIGHTH,Round of 16,1/8 finale
+SPRINT_ROUND_QUARTER,Quarter-final,Kwartfinale
+SPRINT_ROUND_SEMI,Semi-final,Halve finale
+SPRINT_ROUND_BRONZE,Bronze final,Kleine finale
+SPRINT_ROUND_GOLD,Gold final,Grote finale
+SPRINT_METHOD_CALCULATED,Calculated,Berekend
+SPRINT_METHOD_SIMULATED,Simulated,Gesimuleerd
+SPRINT_METHOD_LIVE,Live,Live
+SPRINT_METHOD_OWN,Your ride,Eigen rit
+SPRINT_SYNC_CHECKPOINT,Downloaded checkpoint · %s · %d heats,Gesynchroniseerde stand · %s · %d manches
+SPRINT_SYNC_DIVERGED,Different results exist,Er zijn verschillende uitslagen
+SPRINT_LOCAL_CHECKPOINT,Retained local checkpoint · %d heats,Bewaarde lokale stand · %d manches
+SPRINT_SYNC_CHOOSE,Use this checkpoint? Your current results remain available as a separate version.,Deze stand gebruiken? Je huidige uitslagen blijven bewaard als aparte versie.
+SPRINT_VENUE,Track,Piste
+SPRINT_START_LIST,Start list,Startlijst
+SPRINT_MEDAL_GOLD,Gold,Goud
+SPRINT_MEDAL_SILVER,Silver,Zilver
+SPRINT_MEDAL_BRONZE,Bronze,Brons

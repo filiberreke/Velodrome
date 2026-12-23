@@ -3,5 +3,6 @@ strava_config.cfg
 config/*.cfg
 !config/*.example.cfg
 config/*.json
+!config/sprint_qualification.json
 config/*.tmp
 config/*.cfg.bak
