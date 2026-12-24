@@ -1,6 +1,7 @@
 extends RefCounted
 ## Wat de linker presentator van EuroMax Cycling zegt tijdens het sprint-omnium.
-## Zinnen met varianten (_1, _2, ...) wisselen af op basis van het wedstrijdzaad, zodat ze niet telkens dezelfde zijn.
+## De zinnen bevatten bewust geen namen, tijden of reeksnummers: zo kunnen ze één keer ingesproken worden.
+## Elke zin (sleutel) is één opname; langere teksten zijn hele zinnen na elkaar. Zinnen met varianten (_1, _2, ...) wisselen af op basis van het wedstrijdzaad, zodat ze niet telkens dezelfde zijn.
 
 const Rules := preload("res://sprint_omnium/sprint_omnium_rules.gd")
 const S := preload("res://euromax/euromax_style.gd")
@@ -31,15 +32,12 @@ static func _name(active: Dictionary, id: String) -> String:
 	return String(active.entrants[id].name)
 
 static func intro(active: Dictionary) -> String:
-	var index: int = active.events.size() - 1
-	var event: Dictionary = active.events[index]
-	var leader := _name(active, event.start[0])
-	match String(event.kind):
-		"kilo": return say("INTRO_KILO", {"count": active.entrants.size()})
-		"lap": return say("INTRO_200" if Rules.lap_is_flying_200(float(active.geometry.lap_length_m)) else "INTRO_LAP", {"leader": leader})
-		"elimination": return say("INTRO_ELIMINATION", {"leader": leader})
-		"keirin": return say("INTRO_KEIRIN", {"heats": event.races.filter(func(race: Dictionary) -> bool: return race.round == "heat").size(), "leader": leader})
-	return say("INTRO_SPRINT", {"a": leader, "b": _name(active, event.start[1])})
+	match String(active.events[-1].kind):
+		"kilo": return say("INTRO_KILO")
+		"lap": return say("INTRO_200" if Rules.lap_is_flying_200(float(active.geometry.lap_length_m)) else "INTRO_LAP")
+		"elimination": return say("INTRO_ELIMINATION")
+		"keirin": return say("INTRO_KEIRIN")
+	return say("INTRO_SPRINT")
 
 ## Snelste tijd tot nu toe in een tijdrit: {id, seconds} of leeg.
 static func best_time(event: Dictionary) -> Dictionary:
@@ -57,23 +55,16 @@ static func before(active: Dictionary, race: Dictionary, _game: Node) -> String:
 	match String(race.kind):
 		"kilo", "lap":
 			# Niet voor elke starter naar de studio: enkel voor de laatste, de favoriet.
-			if event.races[-1].id != race.id: return ""
-			var best := best_time(event)
-			if best.is_empty(): return ""
-			return say("BEFORE_RIDE", {"rider": _name(active, race.riders[0]), "time": time_text(best.seconds), "best": _name(active, best.id)})
-		"keirin":
-			return _variant("BEFORE_HEAT", 2, seed, {"n": String(race.id).substr(1)})
-		"sprint":
-			var values := {"x": _name(active, race.riders[0]), "y": _name(active, race.riders[1]), "a": int(race.get("place", 1)), "b": int(race.get("place", 1)) + 1}
-			return say("BEFORE_SPRINT_FINAL", values) if race.round == "final" else _variant("BEFORE_SPRINT", 2, seed, values)
+			if event.races[-1].id != race.id or best_time(event).is_empty(): return ""
+			return say("BEFORE_RIDE")
+		"keirin": return _variant("BEFORE_HEAT", 2, seed)
+		"sprint": return say("BEFORE_SPRINT_FINAL") if race.round == "final" else _variant("BEFORE_SPRINT", 2, seed)
 	return ""
 
 static func after(active: Dictionary, race: Dictionary, replay: bool) -> String:
-	var index := int(race.event)
-	var event: Dictionary = active.events[index]
+	var event: Dictionary = active.events[int(race.event)]
 	var played := Rules.race_of(event, String(race.id))
 	if played.is_empty() or played.result.is_empty(): return ""
-	var order: Array = played.result.order
 	var seed := int(race.seed)
 	var own: bool = active.player in played.riders
 	var line := ""
@@ -87,25 +78,19 @@ static func after(active: Dictionary, race: Dictionary, replay: bool) -> String:
 					if other.result.is_empty(): continue
 					riders += 1
 					if float(other.result.times[other.riders[0]]) < time: place += 1
-				var values := {"rider": _name(active, active.player), "time": time_text(time), "place": place}
-				line = say("AFTER_OWN_FIRST", values) if riders == 1 else (say("AFTER_OWN_BEST", values) if place == 1 else say("AFTER_OWN_RIDE", values))
-		"elimination": line = say("AFTER_ELIMINATION", {"a": _name(active, order[0]), "b": _name(active, order[1])})
+				line = say("AFTER_OWN_FIRST" if riders == 1 else ("AFTER_OWN_BEST" if place == 1 else "AFTER_OWN_RIDE"))
+		"elimination": line = say("AFTER_ELIMINATION")
 		"keirin":
 			# Het klassement volgt de tijden over alle reeksen: pas na de laatste reeks staat er een winnaar.
-			if event.done: line = say("AFTER_KEIRIN_FINAL", {"a": _name(active, event.ranking[0]), "b": _name(active, event.ranking[1]), "c": _name(active, event.ranking[2])})
-			elif own: line = say("AFTER_KEIRIN_OWN", {"rider": _name(active, active.player), "place": order.find(active.player) + 1, "time": time_text(float(played.result.times[active.player]))})
-			else: line = _variant("AFTER_HEAT", 2, seed, {"a": _name(active, order[0])})
+			if event.done: line = say("AFTER_KEIRIN_FINAL")
+			elif own: line = say("AFTER_KEIRIN_OWN")
+			else: line = _variant("AFTER_HEAT", 2, seed)
 		"sprint":
-			if race.round != "final": line = _variant("AFTER_SPRINT", 2, seed, {"a": _name(active, order[0]), "b": _name(active, order[1]), "place": int(played.get("place", 1))})
-	if active.phase == "cooldown":
-		var sums := Rules.totals(active.order, active.events)
-		line = say("AFTER_ALL", {"a": _name(active, active.standings[0]), "b": _name(active, active.standings[1]), "c": _name(active, active.standings[2]), "points": sums[active.standings[0]]})
+			if race.round != "final": line = _variant("AFTER_SPRINT", 2, seed)
+	if active.phase == "cooldown": line = say("AFTER_ALL")
 	elif event.done and race.kind != "sprint":
-		var standing: Array = active.events[index + 1].start
-		var sums := Rules.totals(active.order, active.events)
-		var values := {"winner": _name(active, event.ranking[0]), "leader": _name(active, standing[0]), "points": sums[standing[0]]}
-		if race.kind in Rules.TIMED: line = say("AFTER_TIMED", values)
-		line += " " + say("AFTER_EVENT", values)
+		if race.kind in Rules.TIMED: line = say("AFTER_TIMED")
+		line += " " + say("AFTER_EVENT")
 	if replay: line = (line + " " + say("REPLAY")).strip_edges()
 	return line.strip_edges()
 

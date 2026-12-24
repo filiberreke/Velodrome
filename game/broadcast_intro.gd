@@ -28,6 +28,10 @@ var overlay: CanvasLayer
 var subtitle: Label
 var caption_panel: PanelContainer
 var original_cull_mask := 1
+## Close-up van de linker presentator tijdens de welkomstzin; daarna snijdt het beeld naar de vlucht vanaf de cabine.
+const PresenterSet := preload("res://euromax/presenters/presenter_set.gd")
+var presenter_set: PresenterSet
+var close_up: TextureRect
 
 func setup(owner_game: Node3D) -> void:
 	game = owner_game
@@ -40,6 +44,13 @@ func setup(owner_game: Node3D) -> void:
 	overlay.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	close_up = TextureRect.new()
+	close_up.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	close_up.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	close_up.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(close_up)
+	close_up.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	close_up.hide()
 	caption_panel = PanelContainer.new()
 	screen.add_child(caption_panel)
 	caption_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -105,6 +116,7 @@ func start() -> void:
 	if not game.arena.simple_infield:
 		if game.race_mode in [4, 5]: opponent_card.prepare()
 		light_show.start()
+		_open_close_up()
 	overlay.show()
 	_update_dialogue()
 
@@ -113,6 +125,7 @@ func cancel() -> void:
 	active = false
 	holding_chase = false
 	if is_instance_valid(overlay): overlay.hide()
+	_end_close_up()
 	_stop_speaking()
 	light_show.stop()
 	opponent_card.clear()
@@ -122,6 +135,7 @@ func finish() -> void:
 	active = false
 	holding_chase = true
 	overlay.hide()
+	_end_close_up()
 	_stop_speaking()
 	light_show.stop()
 	opponent_card.clear()
@@ -134,8 +148,32 @@ func finish() -> void:
 func advance(delta: float) -> void:
 	if not active: return
 	elapsed = minf(elapsed + delta, duration)
+	if presenter_set != null:
+		if elapsed < WELCOME_END: presenter_set.advance(delta)
+		else: _end_close_up()
 	_update_dialogue()
 	if elapsed >= duration: finish()
+
+## Enkel de presentator en een afbeelding van de cabine: de piste wordt in deze twee seconden niet getekend.
+func _open_close_up() -> void:
+	_end_close_up()
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(suite): return
+	var width := clampi(game.get_window().size.x, 1280, 1920)
+	presenter_set = PresenterSet.new()
+	overlay.add_child(presenter_set)
+	presenter_set.build(Vector2i(width, width * 9 / 16), game.get_viewport().msaa_3d)
+	presenter_set.direct(TranslationServer.translate(WELCOME), WELCOME_END, 0, false)
+	close_up.texture = presenter_set.texture()
+	close_up.show()
+	game.get_viewport().disable_3d = true
+
+func _end_close_up() -> void:
+	if presenter_set == null: return
+	close_up.hide()
+	close_up.texture = null
+	presenter_set.queue_free()
+	presenter_set = null
+	if is_instance_valid(game) and game.is_inside_tree(): game.get_viewport().disable_3d = false
 
 func _stop_speaking() -> void:
 	if is_instance_valid(suite):

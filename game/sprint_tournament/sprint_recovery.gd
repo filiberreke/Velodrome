@@ -7,6 +7,7 @@ const Overview := preload("res://sprint_tournament/sprint_overview.gd")
 const RecoveryBar := preload("res://sprint_tournament/sprint_recovery_bar.gd")
 const EuroMaxHud := preload("res://euromax/euromax_hud.gd")
 const EuroMaxStudio := preload("res://euromax/euromax_studio.gd")
+const PresenterSet := preload("res://euromax/presenters/presenter_set.gd")
 const EuroMaxTicker := preload("res://euromax/euromax_ticker.gd")
 const EuroMaxStyle := preload("res://euromax/euromax_style.gd")
 const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
@@ -32,6 +33,8 @@ var studio_tween: Tween
 var studio_callback := Callable()
 var studio_callback_pending := false
 var studio_suite: Node3D
+## Eigen wereld met enkel de presentatoren voor een gebakken cabine; de piste wordt tijdens de studio niet getekend.
+var presenter_set: PresenterSet
 var watch_button: Button
 var start_button: Button
 var skip_button: Button
@@ -111,6 +114,7 @@ func show_stage() -> void:
 	root.show()
 	end_broadcast()
 	game.get_viewport().disable_3d = true
+	if DisplayServer.get_name() != "headless" and presenter_set == null and not game.arena.simple_infield: PresenterSet.request()
 	_build_picture()
 	_layout()
 
@@ -175,7 +179,8 @@ func _resize_broadcast() -> void:
 	var quality := Vector2i(width, width * 9 / 16) if pov else TV_SIZE
 	if viewport.size != quality:
 		viewport.size = quality
-		if live: viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if live and not studio_on: viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if is_instance_valid(presenter_set): presenter_set.resize(quality)
 
 func end_broadcast() -> void:
 	live = false
@@ -387,9 +392,10 @@ func _exit_stage() -> void:
 		controller.leave(game, archive)
 
 # ---------- studioshots ----------
-## Speelt een korte studio-overgang: logo-swirl op zwart, de cabine met de linker presentator die de zin zegt,
-## en weer logo-swirl terug. `on_done` start wat daarna komt (bijv. de manche) terwijl de sluier nog wegtrekt.
-func play_studio(line: String, on_done: Callable) -> void:
+## Speelt een korte studio-overgang: logo-swirl op zwart, kort de hele cabine, dan de spreker in close-up die de zin
+## zegt, en weer logo-swirl terug. `on_done` start wat daarna komt (bijv. de manche) terwijl de sluier nog wegtrekt.
+## `speaker`: 0 = linker presentator, 1 = rechter.
+func play_studio(line: String, on_done: Callable, speaker := 0) -> void:
 	studio_suite = game.arena.get_node_or_null("EuroMaxCyclingCommentaryBox") if game.arena != null else null
 	if DisplayServer.get_name() == "headless" or not shown or not is_instance_valid(studio_suite) or game.arena.simple_infield or studio_busy:
 		on_done.call()
@@ -398,10 +404,11 @@ func play_studio(line: String, on_done: Callable) -> void:
 	studio_callback = on_done
 	studio_callback_pending = true
 	if not live: broadcast(game)
+	_prepare_set()
 	var speak := clampf(float(line.split(" ", false).size()) / 2.6 + 0.9, 2.8, 16.0)
 	studio_tween = create_tween()
 	_veil_in(studio_tween)
-	studio_tween.tween_callback(_studio_enter.bind(line))
+	studio_tween.tween_callback(_studio_enter.bind(line, speak, speaker))
 	_veil_out(studio_tween)
 	studio_tween.tween_interval(speak)
 	studio_tween.tween_callback(_studio_silence)
@@ -418,23 +425,37 @@ func _veil_out(t: Tween) -> void:
 	t.tween_method(studio.set_amount, 1.0, 0.0, 0.5)
 	t.parallel().tween_method(studio.set_black, 1.0, 0.0, 0.4).set_delay(0.15)
 
-func _studio_enter(line: String) -> void:
+## Laadt de set pas bij de eerste studiozin, zodat een tornooi zonder tv-beeld er niets voor betaalt.
+func _prepare_set() -> void:
+	if presenter_set == null:
+		presenter_set = PresenterSet.new()
+		add_child(presenter_set)
+		presenter_set.build(viewport.size, viewport.msaa_3d)
+	presenter_set.resize(viewport.size)
+
+func _studio_enter(line: String, seconds: float, speaker: int) -> void:
 	studio_on = true
 	hud.visible = false
 	studio.show_studio(line)
-	# Alleen de linker presentator spreekt; de arena laat beide standaard praten, dus de rechter expliciet stil.
-	if is_instance_valid(studio_suite):
-		studio_suite.set_speaking(1, false)
-		studio_suite.set_speaking(0, true)
-	_render_studio()
+	render_credit = 0.0
+	# De sluier heeft vooraan nog ~0,5 s nodig; de zin loopt door tot het einde van de spreektijd.
+	presenter_set.direct(line, seconds + 0.35, speaker)
+	feed.texture = presenter_set.texture()
 
 func _studio_silence() -> void:
+	if is_instance_valid(presenter_set): presenter_set.silence()
 	if not is_instance_valid(studio_suite): return
 	studio_suite.set_speaking(0, false)
 	studio_suite.set_speaking(1, false)
 
-func _studio_exit() -> void:
+## Terug naar het beeld van de piste.
+func _studio_release() -> void:
 	studio_on = false
+	if is_instance_valid(presenter_set): presenter_set.stop()
+	if live and is_instance_valid(feed) and is_instance_valid(viewport): feed.texture = viewport.get_texture()
+
+func _studio_exit() -> void:
+	_studio_release()
 	hud.visible = true
 	studio.hide_studio()
 	studio_busy = false
@@ -455,7 +476,7 @@ func abort_studio(run_callback: bool) -> void:
 	if not studio_busy and not studio_on: return
 	if studio_tween != null and studio_tween.is_valid(): studio_tween.kill()
 	_studio_silence()
-	studio_on = false
+	_studio_release()
 	studio_busy = false
 	if is_instance_valid(hud): hud.visible = true
 	if is_instance_valid(studio):
@@ -468,16 +489,9 @@ func abort_studio(run_callback: bool) -> void:
 		studio_callback = Callable()
 
 func _process(delta: float) -> void:
-	if not studio_on or not live or not is_instance_valid(studio_suite) or not is_instance_valid(broadcast_camera): return
+	if not studio_on or not live or not is_instance_valid(presenter_set): return
 	render_credit += delta
 	if render_credit + 0.000001 < FRAME_INTERVAL: return
+	var elapsed := render_credit
 	render_credit = fposmod(render_credit + 0.000001, FRAME_INTERVAL)
-	_render_studio()
-
-func _render_studio() -> void:
-	if not is_instance_valid(studio_suite) or not is_instance_valid(broadcast_camera): return
-	var frame: Transform3D = studio_suite.global_transform
-	broadcast_camera.global_position = frame * Vector3(0.0, 2.15, 4.6)
-	broadcast_camera.look_at(frame * Vector3(0.0, 1.65, 0.0))
-	broadcast_camera.fov = 52.0
-	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	presenter_set.advance(elapsed - render_credit)

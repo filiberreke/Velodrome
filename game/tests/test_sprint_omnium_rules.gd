@@ -42,6 +42,7 @@ func _tournament(size: int, rng: RandomNumberGenerator, number: int) -> void:
 		var index := int(heat.event)
 		seen[heat.kind] = int(seen.get(heat.kind, 0)) + 1
 		check(not Lines.before(manager.state.active, heat, null).contains("{") and not Lines.intro(manager.state.active).contains("{"), "Presenter lines have no open fields")
+		_check_recordable(Lines.before(manager.state.active, heat, null) + Lines.intro(manager.state.active), manager.state.active)
 		if heat.kind == "keirin": check(heat.riders.size() == 6, "Keirin always has six riders")
 		var order: Array = heat.riders.duplicate()
 		for i in range(order.size() - 1, 0, -1):
@@ -58,6 +59,7 @@ func _tournament(size: int, rng: RandomNumberGenerator, number: int) -> void:
 		check(not manager.finish_heat(heat, wrong), "Incomplete result refused")
 		check(manager.finish_heat(heat, result), "Result accepted")
 		check(not Lines.after(manager.state.active, heat, true).contains("{"), "Presenter lines after the race are complete")
+		_check_recordable(Lines.after(manager.state.active, heat, true), manager.state.active)
 		if guard % 7 == 0:
 			# Opslaan en opnieuw laden midden in het tornooi.
 			var before := String(manager.next_heat().get("id", ""))
@@ -93,3 +95,9 @@ func _tournament(size: int, rng: RandomNumberGenerator, number: int) -> void:
 	manager.load_session()
 	check(manager.state.archive.size() == 1, "Archive survives a reload")
 	check(manager.remove_archived([manager.state.archive[0].id]) and manager.state.archive.is_empty(), "Cleanup")
+
+## De presentator spreekt de zinnen vooraf in: geen rennersnamen, en geen cijfers behalve in "200 meter".
+func _check_recordable(line: String, active: Dictionary) -> void:
+	for id: String in active.entrants: check(not line.contains(String(active.entrants[id].name)), "Rider name in a spoken line: " + line)
+	var digits := RegEx.create_from_string("[0-9]")
+	check(digits.search(line.replace("200 met", "")) == null, "Changing number in a spoken line: " + line)
