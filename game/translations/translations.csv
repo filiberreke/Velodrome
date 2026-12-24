@@ -2332,3 +2332,8 @@ SPRINT_BACK_TO_ROLLERS,Back to the rollers,Naar de rollenbank
 "RIDER_RECORD_1000M","1 km (standing start)","1 km (stilstaande start)"
 "RIDER_RECORD_4000M","4 km (standing start)","4 km (stilstaande start)"
 "PURSUIT_EXPECTED_TIME","Expected time %d km: ≈ %s","Verwachte tijd %d km: ≈ %s"
+"COACH_CHEER_ALLEZ","ALLEZ!","ALLEZ!"
+"COACH_CHEER_COME_ON","COME ON!","KOM OP!"
+"COACH_CHEER_STRONG","STRONG!","STERK!"
+"COACH_CHEER_KEEP_GOING","KEEP GOING!","VOLHOUDEN!"
+"COACH_CHEER_LOOKING_GOOD","LOOKING GOOD!","GOED BEZIG!"

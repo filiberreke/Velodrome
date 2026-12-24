@@ -86,6 +86,7 @@ const PursuitPacer := preload("res://pursuit_pacer.gd")
 const PursuitRecords := preload("res://pursuit_records.gd")
 var pursuit_library = PursuitRecords.new()
 var pursuit_start = preload("res://pursuit_start.gd").new()
+var race_coach = preload("res://race_coach.gd").new()
 const TimeTrialRecords := preload("res://time_trial_records.gd")
 var time_trial_records = TimeTrialRecords.new()
 var time_trial_reference: Dictionary = {}
@@ -425,6 +426,7 @@ func _configure_peloton() -> void:
 		for distance in distances: rear_positions.append(distance - REAR_TRAILING_EDGE_M)
 		elimination_rules.reset(count, rear_positions, _elimination_interval_m())
 	pursuit_start.clear()
+	race_coach.clear()
 	for node in bikes: node.queue_free()
 	bikes.clear()
 	crowded_labels.clear()
@@ -2196,7 +2198,7 @@ func keirin_free_lanes(dt: float, previous_lanes: Array[float]) -> Array[float]:
 	for i in range(rider_count): metrics.append(_path_metric(distances[i], previous_lanes[i]))
 	if elimination_outward_pressed or not _ai_push_targets().is_empty():
 		_elimination_try_pushes(dt, metrics)
-	var human := not x_ai.all_ai
+	var human: bool = not x_ai.all_ai
 	for i in range(rider_count):
 		if finish_times[i] >= 0.0: continue
 		var target: float = _elimination_player_target() if i == 0 and human else x_ai.lane_targets[i]
@@ -2891,6 +2893,7 @@ func _update_visuals(dt: float) -> void:
 		flying_lap_leadout.present(dt)
 		bikes[0].visible = flying_lap_leadout_leads_camera() or look_back_held or camera_mode != 2
 	pursuit_start.update(self, dt)
+	race_coach.update(self)
 	team_race.update_badges(self)
 	_update_bunch_presentation()
 	if race_mode == 3 and finish_overlay != null and finish_overlay.visible:

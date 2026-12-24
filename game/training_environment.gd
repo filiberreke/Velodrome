@@ -2,6 +2,7 @@ extends Node3D
 ## Separate training presentation. Never enters the race start/finish state machine.
 const Kit := preload("res://crowd_kit.gd")
 const Themes := preload("res://rennersboxen/themes.gd")
+const CoachVisual := preload("res://coach_visual.gd")
 const CAMP := Vector3(-12.6, 0.0, -10.0)
 var game: Node3D
 var training_page: Control
@@ -11,6 +12,7 @@ var start_distance := 0.0
 var saved: Array[Dictionary] = []
 var camp: Node3D
 var coach: Node3D
+var coach_seconds := 0.0
 var mechanic: Node3D
 var training_floor: Node3D
 var prepared_venue_id := ""
@@ -59,7 +61,8 @@ func _ready() -> void:
 	sign.pixel_size = 0.004
 	sign.font_size = 45
 	camp.add_child(sign)
-	coach = _staff("Trainer", "coach", "staff_official_m", Vector3(-17.0, 0, -9.0), colour)
+	coach = CoachVisual.new()
+	add_child(coach)
 	mechanic = _staff("Mecanicien", "mechanic", "stand_m_relaxed", Vector3(-14.8, 0, -11.5), colour)
 	_prepare_venue()
 	distance = start_distance
@@ -78,14 +81,12 @@ func _prepare_venue() -> void:
 		outward = outward.normalized()
 		var frame := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
 		camp.transform = Transform3D(frame, center)
-		coach.transform = Transform3D(frame, camp.transform * Vector3(-3.8, 0, 2.4))
 		mechanic.transform = Transform3D(frame, camp.transform * Vector3(3.2, 0, 1.8))
 		return
 	# Vélodrome keeps its original camp and its two floor meshes.
 	for floor_name in ["Middenterrein vloer", "Veiligheidszone naast de cote d azur"]:
 		training_floor.add_child(original.get_node(floor_name).duplicate())
 	camp.transform = Transform3D(Basis.IDENTITY, CAMP)
-	coach.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-17.0, 0, -9.0))
 	mechanic.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-14.8, 0, -11.5))
 	# Locate the actual track point alongside the tent, independent of finish offset.
 	var nearest := INF
@@ -134,7 +135,14 @@ func enter() -> void:
 	_prepare_venue()
 	_enter_training_venue()
 
+## At the boxes, like in a race. Laps count from where this session starts.
+func _start_coach() -> void:
+	coach_seconds = 0.0
+	coach.place(game)
+	coach.begin_training(start_distance, game.LAP)
+
 func _enter_training_venue() -> void:
+	_start_coach()
 	if active:
 		distance = start_distance
 		advance(0.0)
@@ -173,6 +181,8 @@ func advance(dt: float) -> void:
 	var live: bool = (page.test.running() or bool(page.get("twenty_warmup"))) and page.fresh(page.now_s())
 	var speed: float = clampf(page.last_speed_kmh / 3.6, 0.0, 35.0) if live else 0.0
 	distance += speed * dt / game._path_metric(distance, 1.18)
+	if live: coach_seconds += dt
+	coach.observe_training(distance, coach_seconds)
 	var bike: Node3D = game.bikes[0]
 	var point: Vector3 = game._at(distance, 1.18)
 	var forward: Vector3 = game._direction(distance, 1.18)

@@ -187,6 +187,7 @@ func advance(dt: float) -> void:
 			_step(step, demo_power if demo else game.setup_panel.ftp_page.measured)
 			remaining -= step
 			if not session.running(): break
+		coach.observe_training(distance,total_elapsed)
 	var enabled: bool = session.running() and not demo and live
 	_drive_trainer(source,session.running() and not demo,live,now)
 	if enabled and source.live(now) and not source.resume_pending(game.trainer_control) and (not game.trainer_control.error.is_empty() or (now - control_started > 8 and game.trainer_control.last_response < control_started)):
