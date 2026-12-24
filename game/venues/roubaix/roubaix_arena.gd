@@ -4,6 +4,7 @@ const Crowd := preload("res://crowd_kit.gd")
 const CommentaryBox := preload("res://commentary_box.gd")
 const Infield := preload("res://venues/roubaix/roubaix_infield.gd")
 const Surroundings := preload("res://venues/roubaix/roubaix_surroundings.gd")
+const Solid := preload("res://venues/roubaix/solid_mesh.gd")
 const BLUE_BANNER := preload("res://assets/boarding/velodrome-boarding.png")
 const WHITE_BANNER := preload("res://assets/boarding/velodrome-boarding-licht.png")
 const BEND_BANNERS := [
@@ -16,6 +17,18 @@ const ROOF_START := -57.0
 const ROOF_END := 22.0
 const MEDIA_HALF_WIDTH := 7.8
 const ROAD_HALF_WIDTH := 3.1
+const ROAD_CLEARANCE := ROAD_HALF_WIDTH + 0.8
+const STAND_FRONT := RIM + 1.05
+const ROW_DEPTH := 0.91
+const GROUND_Y := -0.045 # Top of the grass, just below street level.
+# Terraces in track metres: [start, end]. The road gate fills in the two zeros.
+const OPEN_TERRACES := [[25.0, 73.0], [77.0, 136.0], [142.0, 217.0], [221.0, 0.0], [0.0, 302.0], [306.0, 369.0], [374.0, 439.0]]
+const CROWD_CELL_M := 20.0
+const CROWD_LODS := [[0, 0.0, 20.0], [1, 20.0, 55.0], [Crowd.FAR_LOD, 55.0, 0.0]]
+const SIMPLE_CROWD_LODS := [[1, 0.0, 30.0], [Crowd.FAR_LOD, 30.0, 0.0]]
+const FAR_SUITE := preload("res://assets/broadcast/euromax_cycling_box_far.glb")
+const SUITE_DETAIL_M := 24.0
+const OFFICIAL_DETAIL_M := 30.0
 
 var simple := false
 var simple_infield: bool:
@@ -47,6 +60,7 @@ func build(host: Node3D, profile: Resource, route: RefCounted) -> void:
 	add_child(neighbourhood)
 	neighbourhood.build(venue, track, crowd, density, road_distance)
 	_infield_public()
+	_lighten_shared_actors()
 
 func set_track_lighting_training(_training: bool) -> void:
 	pass
@@ -63,7 +77,7 @@ func _build_track() -> void:
 	ring("GravelApron", -Infield.GRAVEL_WIDTH, 0, _surface_material(Color("3e2317"), 1), 0, -1, -0.011, true)
 	ring("GravelInnerEdge", -Infield.GRAVEL_WIDTH - 0.09, -Infield.GRAVEL_WIDTH, mat("d6ccae"), 0, -1, -0.009, true)
 	ring("BlueApron", 0, venue.apron_width_m, mat("29b3d5"))
-	ring("WeatheredConcrete", venue.apron_width_m, venue.track_outer_offset_m, _surface_material(Color("c4af83"), 0))
+	ring("WeatheredConcrete", venue.apron_width_m, venue.track_outer_offset_m, _surface_material(Color("8a7f69"), 0))
 	for marking in [[0.20, "454843"], [0.85, "bd6d59"], [2.45, "548eaa"]]:
 		var offset: float = venue.apron_width_m + marking[0]
 		ring("TrackLine", offset, offset + 0.045, mat(marking[1]), 0, -1, 0.012)
@@ -80,6 +94,7 @@ func _build_track() -> void:
 	for i in boarding_slots.size():
 		_boarding(float(boarding_slots[i]), WHITE_BANNER if i % 2 == 0 else BLUE_BANNER)
 	_railings()
+	_rim_wall()
 
 func _print_material(texture: Texture2D) -> StandardMaterial3D:
 	if materials.has(texture.resource_path): return materials[texture.resource_path]
@@ -208,16 +223,16 @@ func _build_road_access() -> void:
 		access.add_child(marker)
 
 func _terrace_point(s: float, row: int) -> Vector3:
-	var p: Vector3 = track.at(s, RIM + 1.05 + row * 0.91)
+	var p: Vector3 = track.at(s, STAND_FRONT + row * ROW_DEPTH)
 	p.y = track.at(s, RIM).y + 0.15 + row * 0.43
 	return p
 
 func _build_stands() -> void:
-	_terrace(ROOF_START, ROOF_END, 9, true)
-	var road_clearance := ROAD_HALF_WIDTH + 0.8
-	for bounds in [[25.0, 73.0], [77.0, 136.0], [142.0, 217.0], [221.0, road_distance - road_clearance],
-			[road_distance + road_clearance, 302.0], [306.0, 369.0], [374.0, 439.0]]:
-		_terrace(bounds[0], bounds[1], 4, false)
+	var people := {}
+	_terrace(ROOF_START, ROOF_END, 9, true, people)
+	for bounds in _terrace_bounds():
+		_terrace(bounds[0], bounds[1], 4, false, people)
+	crowd.emit_cells(self, people, "RoubaixSpectators", SIMPLE_CROWD_LODS if simple else CROWD_LODS, CROWD_CELL_M)
 	var outer: Vector3 = track.outward(0.0)
 	var center: Vector3 = _terrace_point((ROOF_START + ROOF_END) * 0.5, 0)
 	var roof_length := ROOF_END - ROOF_START + 1.0
@@ -229,7 +244,11 @@ func _build_stands() -> void:
 		var roof := box("MainStandRoofSection", base + outer * 4.7 + Vector3.UP * height, Vector3(10.6, 0.27, span), mat("b7c8bd", 0.73))
 		roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		box("MainStandFascia", base - outer * 0.62 + Vector3.UP * (height - 0.13), Vector3(0.23, 0.48, span), mat("f2eee1"))
-	box("MainStandBrickBack", center + outer * 8.5 + Vector3.UP * 2.85, Vector3(0.28, 5.75, roof_length), mat("bd8b73"))
+	# From the street up to the roof.
+	var brick_top := center.y + 5.73
+	var brick_center := center + outer * 8.5
+	brick_center.y = (brick_top + GROUND_Y) * 0.5
+	box("MainStandBrickBack", brick_center, Vector3(0.28, brick_top - GROUND_Y, roof_length), mat("bd8b73"))
 	for s in range(-55, 23, 8):
 		if absf(s) < MEDIA_HALF_WIDTH: continue
 		var base := _terrace_point(float(s), 0)
@@ -290,21 +309,24 @@ func _build_media_deck() -> void:
 		Crowd.add_to_group(crew, "stand_m_relaxed", Transform3D(frame, p), crowd.staff_look(rng, Color("2f516d"), 0.24))
 	crowd.emit_group(self, crew, "BroadcastCameraCrew", [[0, 0.0, 0.0]])
 
-func _terrace(start: float, end: float, rows: int, covered: bool) -> void:
-	var vertices := PackedVector3Array()
+func _terrace(start: float, end: float, rows: int, covered: bool, people: Dictionary) -> void:
+	var solid := Solid.new()
 	var steps := ceili((end - start) * 1.25)
-	var people := {}
 	for row in rows:
 		for i in steps:
 			var s0 := lerpf(start, end, float(i) / steps)
 			var s1 := lerpf(start, end, float(i + 1) / steps)
 			var a := _terrace_point(s0, row)
 			var b := _terrace_point(s1, row)
-			var c: Vector3 = a + track.outward(s0) * 0.91
-			var d: Vector3 = b + track.outward(s1) * 0.91
-			var drop := Vector3.UP * (a.y + 0.045 if row == 0 else 0.43)
-			var drop_b := Vector3.UP * (b.y + 0.045 if row == 0 else 0.43)
-			vertices.append_array(PackedVector3Array([a, b, c, b, d, c, a - drop, a, b, a - drop, b, b - drop_b]))
+			var out0: Vector3 = track.outward(s0)
+			var out1: Vector3 = track.outward(s1)
+			var c := a + out0 * ROW_DEPTH
+			var d := b + out1 * ROW_DEPTH
+			solid.quad(a, b, d, c, Vector3.UP)
+			solid.quad(a, b, _lowered(b, row), _lowered(a, row), -out0)
+			if i == 0: solid.quad(a, c, _grounded(c), _grounded(a), -track.direction(s0))
+			if i == steps - 1: solid.quad(b, d, _grounded(d), _grounded(b), track.direction(s1))
+			if row == rows - 1: _terrace_back(solid, c, d, out0, out1, 0.0 if covered else 0.95, i == 0, i == steps - 1)
 		var s := start + 0.35
 		var row_density := 1.0 - pow(1.0 - density, 2.1 if covered else 2.9)
 		while s < end - 0.35:
@@ -321,8 +343,91 @@ func _terrace(start: float, end: float, rows: int, covered: bool) -> void:
 				Crowd.add_to_group(people, variant, Transform3D(Basis(Vector3.UP.cross(inward), Vector3.UP, inward), p), crowd.random_look(rng))
 			var rate: float = track.at(s + 0.10, RIM + 1.5 + row * 0.91).distance_to(track.at(s - 0.10, RIM + 1.5 + row * 0.91)) / 0.20
 			s += (0.65 if covered else 0.57) / maxf(rate, 1.0)
-	surface("CoveredGrandstand" if covered else "OpenTerrace", vertices, mat("d2ccc0"))
-	crowd.emit_group(self, people, "RoubaixSpectators", [[1, 0.0, 0.0]] if simple else [[0, 0.0, 35.0], [1, 35.0, 0.0]])
+	solid.commit(self, "CoveredGrandstand" if covered else "OpenTerrace", _concrete())
+
+func _terrace_bounds() -> Array:
+	var bounds := OPEN_TERRACES.duplicate(true)
+	bounds[3][1] = road_distance - ROAD_CLEARANCE
+	bounds[4][0] = road_distance + ROAD_CLEARANCE
+	return bounds
+
+func _grounded(p: Vector3) -> Vector3:
+	return Vector3(p.x, GROUND_Y, p.z)
+
+func _lowered(p: Vector3, row: int) -> Vector3:
+	return _grounded(p) if row == 0 else p - Vector3.UP * 0.43
+
+func _concrete() -> StandardMaterial3D:
+	if not materials.has("concrete"):
+		var paint := mat("7f7a70", 0.95).duplicate() as StandardMaterial3D
+		paint.cull_mode = BaseMaterial3D.CULL_BACK
+		materials["concrete"] = paint
+	return materials["concrete"]
+
+## Closed rear wall, with a parapet of the given height behind the top row.
+func _terrace_back(solid: Solid, c: Vector3, d: Vector3, out0: Vector3, out1: Vector3, parapet: float, first: bool, last: bool) -> void:
+	var rise := Vector3.UP * parapet
+	var c2 := c + out0 * 0.14
+	var d2 := d + out1 * 0.14
+	solid.quad(c2 + rise, d2 + rise, _grounded(d2), _grounded(c2), out0)
+	solid.quad(c + rise, d + rise, d2 + rise, c2 + rise, Vector3.UP)
+	if parapet > 0.0: solid.quad(c + rise, d + rise, d, c, -out0)
+	var along := (d - c).normalized()
+	if first: solid.quad(c + rise, c2 + rise, _grounded(c2), _grounded(c), -along)
+	if last: solid.quad(d + rise, d2 + rise, _grounded(d2), _grounded(d), along)
+
+## Walkway behind the railing, and the outside of the track where no stand covers it.
+func _rim_wall() -> void:
+	var solid := Solid.new()
+	var covered := _terrace_bounds()
+	covered.append([ROOF_START, ROOF_END])
+	covered.append([ROOF_START + venue.lap_length_m, ROOF_END + venue.lap_length_m])
+	var start := road_distance + ROAD_HALF_WIDTH
+	var length: float = venue.lap_length_m - ROAD_HALF_WIDTH * 2.0
+	var steps := ceili(length)
+	for i in steps:
+		var s0 := start + length * i / steps
+		var s1 := start + length * (i + 1) / steps
+		var a: Vector3 = track.at(s0, venue.track_outer_offset_m)
+		var b: Vector3 = track.at(s1, venue.track_outer_offset_m)
+		var c: Vector3 = track.at(s0, STAND_FRONT)
+		var d: Vector3 = track.at(s1, STAND_FRONT)
+		c.y = track.at(s0, RIM).y
+		d.y = track.at(s1, RIM).y
+		solid.quad(a, b, d, c, Vector3.UP)
+		var behind_stand := false
+		for bounds in covered:
+			for lap in [0.0, venue.lap_length_m]:
+				if s0 >= bounds[0] + lap and s1 <= bounds[1] + lap: behind_stand = true
+		if not behind_stand: solid.quad(c, d, _grounded(d), _grounded(c), track.outward(s0))
+		if i == 0: solid.quad(a, c, _grounded(c), _grounded(a), -track.direction(s0))
+		if i == steps - 1: solid.quad(b, d, _grounded(d), _grounded(b), track.direction(s1))
+	solid.commit(self, "TrackRimWall", _concrete())
+
+## The official and the commentary box are close-up models of 250k and 320k
+## triangles. On this 500 m track they are mostly a few pixels high.
+func _lighten_shared_actors() -> void:
+	for node: GeometryInstance3D in infield.official.find_children("*", "GeometryInstance3D", true, false):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for part in ["VO_Face", "VO_Cap_Details", "VO_Cap_Logo", "VO_Lanyard", "VO_Radio", "VO_Watch", "VO_Badge", "VO_Belt"]:
+			if String(node.name) == part: _limit_detail(node, OFFICIAL_DETAIL_M)
+	var suite := get_node("EuroMaxCyclingCommentaryBox") as Node3D
+	for node: GeometryInstance3D in suite.find_children("*", "GeometryInstance3D", true, false):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not String(node.name).contains("glazing"): _limit_detail(node, SUITE_DETAIL_M)
+	var far := FAR_SUITE.instantiate() as Node3D
+	far.name = "BroadcastSuiteFar"
+	suite.add_child(far)
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.roughness = 0.7
+	for node: GeometryInstance3D in far.find_children("*", "GeometryInstance3D", true, false):
+		node.material_override = paint
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_begin = SUITE_DETAIL_M
+
+func _limit_detail(node: GeometryInstance3D, distance: float) -> void:
+	node.visibility_range_end = distance
 
 func _infield_public() -> void:
 	var people := {}
@@ -335,7 +440,7 @@ func _infield_public() -> void:
 			if absf(x) < 16.8 and row > 0: continue
 			var variant: String = Crowd.STANDING[rng.randi_range(0, Crowd.STANDING.size() - 1)]
 			Crowd.add_to_group(people, variant, Transform3D(infield.global_basis.rotated(Vector3.UP, PI), p), crowd.random_look(rng))
-	crowd.emit_group(self, people, "FinishPublic", [[1, 0.0, 0.0]] if simple else [[0, 0.0, 34.0], [1, 34.0, 0.0]])
+	crowd.emit_cells(self, people, "FinishPublic", SIMPLE_CROWD_LODS if simple else CROWD_LODS, CROWD_CELL_M)
 	for x in [-36.0, -27.5, 29.0, 34.5]:
 		_flag(infield.to_global(Vector3(x, 0, 5.0)), int(absf(x)) % 3, 3.75)
 	var staff := {}

@@ -8,6 +8,9 @@ const PEOPLE_GLB: PackedScene = preload("res://assets/crowd/crowd_people.glb")
 const PROPS_GLB: PackedScene = preload("res://assets/crowd/infield_props.glb")
 const CROWD_SHADER: Shader = preload("res://crowd.gdshader")
 
+const FarMesh := preload("res://crowd_far_mesh.gd")
+const FAR_LOD := 2 # One shared mesh per posture, for people of a few dozen pixels.
+
 const SEATED := ["seat_m_relaxed", "seat_f_clap", "seat_m_cheer", "seat_f_phone", "seat_m_lean",
 	"seat_f_cheer", "seat_m_crossed", "seat_f_drink", "seat_m_point"]
 # relative frequency of each seated pose (relaxed people are the majority)
@@ -107,13 +110,54 @@ func multimesh(parent: Node3D, mesh_res: Mesh, xforms: Array, looks: Array, labe
 
 # Groups people (variant -> [xforms], [looks]) and emits near/far LOD MultiMeshes.
 # lods: e.g. [[0, 0.0, 22.0], [1, 22.0, 0.0]]  (lod, visible from, visible until; 0 = no limit)
+# FAR_LOD merges all poses into one mesh per posture.
 func emit_group(parent: Node3D, group: Dictionary, label: String, lods: Array) -> int:
 	var count := 0
+	for l in lods:
+		if int(l[0]) != FAR_LOD: continue
+		var postures := {}
+		for variant in group:
+			var key := FarMesh.posture(variant)
+			if not postures.has(key): postures[key] = [[], []]
+			postures[key][0].append_array(group[variant][0])
+			postures[key][1].append_array(group[variant][1])
+		for key in postures:
+			multimesh(parent, FarMesh.get_mesh(key), postures[key][0], postures[key][1], "%s %s L%d" % [label, key, FAR_LOD], float(l[1]), float(l[2]))
 	for variant in group.keys():
 		var data: Array = group[variant]
 		for l in lods:
+			if int(l[0]) == FAR_LOD: continue
 			multimesh(parent, mesh(variant, int(l[0])), data[0], data[1], "%s %s L%d" % [label, variant, int(l[0])], float(l[1]), float(l[2]))
 		count += (data[0] as Array).size()
+	return count
+
+# Same as emit_group, split into square cells: detail and culling then follow the
+# people near the camera instead of a whole grandstand at once.
+func emit_cells(parent: Node3D, group: Dictionary, label: String, lods: Array, cell_m: float) -> int:
+	var cells := {}
+	for variant in group:
+		for i in (group[variant][0] as Array).size():
+			var pose: Transform3D = group[variant][0][i]
+			var cell := Vector2i(floori(pose.origin.x / cell_m), floori(pose.origin.z / cell_m))
+			if not cells.has(cell): cells[cell] = {}
+			add_to_group(cells[cell], variant, pose, group[variant][1][i])
+	var count := 0
+	for cell in cells:
+		var first := parent.get_child_count()
+		count += emit_group(parent, cells[cell], label, lods)
+		# Visibility ranges are measured to the middle of the bounding box. Give all
+		# meshes of a cell the same box, or poses would vanish or double at a switch.
+		var bounds := AABB()
+		for i in range(first, parent.get_child_count()):
+			var node := parent.get_child(i) as MultiMeshInstance3D
+			var box := AABB(node.position + node.get_aabb().position, node.get_aabb().size)
+			bounds = box if i == first else bounds.merge(box)
+		for i in range(first, parent.get_child_count()):
+			var node := parent.get_child(i) as MultiMeshInstance3D
+			node.custom_aabb = AABB(bounds.position - node.position, bounds.size)
+			# With a margin, a camera cut into that zone would leave the cell empty.
+			node.visibility_range_begin_margin = 0.0
+			node.visibility_range_end_margin = 0.0
 	return count
 
 static func add_to_group(group: Dictionary, variant: String, xform: Transform3D, look: Array) -> void:
