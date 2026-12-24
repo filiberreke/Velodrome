@@ -15,9 +15,11 @@ func record(game: Node) -> void:
 		return
 	frames.append(float(game.clock))
 	for i in range(2):
-		frames.append(float(game.distances[i]))
+		# Na de finish telt de uitrolafstand, anders blijft de winnaar in de herhaling op de meet staan.
+		var done: bool = game.finish_times[i] >= 0.0
+		frames.append(float(game.coast_distances[i] if done else game.distances[i]))
 		frames.append(float(game.lane_offsets[i]))
-		frames.append(float(game.speeds[i]))
+		frames.append(float(game.coast_speeds[i] if done else game.speeds[i]))
 		frames.append(float(game.watts if i == 0 else game.ai_power_w[i]))
 	frames.append(float(game.cadence))
 
@@ -85,6 +87,7 @@ func apply(game: Node, data: PackedFloat32Array, seconds: float, index: int) -> 
 ## Alle opgeslagen herhaling-ids (bestandsnamen zonder extensie).
 static func all_ids() -> Array[String]:
 	var result: Array[String] = []
+	if not DirAccess.dir_exists_absolute(DIRECTORY): return result
 	for file in DirAccess.get_files_at(DIRECTORY):
 		if file.ends_with(".replay"): result.append(file.trim_suffix(".replay"))
 	return result

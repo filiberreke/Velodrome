@@ -132,7 +132,9 @@ func _layout() -> void:
 	var rect := Rect2(Vector2.ZERO, root.size) if pov else Rect2(picture.position + picture.size * screen_box.position, picture.size * screen_box.size)
 	tv.position = rect.position
 	tv.size = rect.size
-	if is_instance_valid(studio): studio.reserve_px = _reserve()
+	if is_instance_valid(studio):
+		studio.reserve_px = _reserve()
+		studio._rebuild(false)
 	if is_instance_valid(hud) and not hud_state.is_empty():
 		hud.show_state(hud_state, _reserve())
 	_resize_broadcast()
@@ -235,7 +237,7 @@ func refresh() -> void:
 			"two_caption": tr("SPRINT_BAR_EVENT"), "two_chip": tr("SPRINT_TOURNAMENT"),
 			"three_caption": String(tr("SPRINT_MEDAL_GOLD")).to_upper(), "three_flags": [champion.country], "three_text": String(champion.name)})
 	else:
-		var watched: float = controller.watched_seconds if controller.state == "ai" else 0.0
+		var watched: float = controller.watched_seconds if controller.state in ["ai", "coast"] else 0.0
 		var countdown := ceili(maxf(0.0, float(event.recovery) - controller.recovery_buffer - watched))
 		data.merge({"one_caption": tr("SPRINT_BAR_REMAINING"), "one_value": "%d:%02d" % [countdown / 60, countdown % 60],
 			"two_caption": tr("SPRINT_BAR_ROUND"), "two_chip": "", "three_caption": tr("SPRINT_BAR_SCORE"), "three_flags": [], "three_text": ""})
@@ -256,7 +258,7 @@ func refresh() -> void:
 	start_button.text = "SPRINT_RETRY" if not error.is_empty() else ("SPRINT_FINISH_REMAINING" if controller.player_eliminated() else "SPRINT_START_NEXT")
 	start_button.disabled = controller.start_requested and error.is_empty()
 	watch_button.visible = controller.state == "recovery" and not next.is_empty() and not next.own
-	skip_button.visible = controller.state == "ai" and not controller.skip or watch_button.visible or has_replay or not controller.replay_queue.is_empty()
+	skip_button.visible = controller.state == "ai" and not controller.skip or controller.state == "coast" or watch_button.visible or has_replay or not controller.replay_queue.is_empty()
 	end_button.text = "SPRINT_END_COOLDOWN" if cooldown else "SPRINT_SAVE_EXIT"
 
 ## Gegevens voor de EuroMax-uitzending: wat er nu in beeld is (live, herhaling of overzicht) en het nieuws.
@@ -285,6 +287,10 @@ func _euromax_state(event: Dictionary, next: Dictionary, cooldown: bool, has_rep
 		var ids: Array = controller.heat.riders.duplicate()
 		if ids[1] == event.player: ids.reverse()
 		var duel: Dictionary = event.duels[controller.heat.duel]
+		if controller.state == "coast" and controller.result.has("finish"):
+			var times: Array = []
+			for id: String in ids: times.append(float(controller.result.finish.get(id, -1.0)))
+			result.finish = {"times": times, "winner": ids.find(String(controller.result.winner))}
 		round_id = String(duel.round)
 		heat_number = int(controller.heat.number)
 		for id: String in ids:

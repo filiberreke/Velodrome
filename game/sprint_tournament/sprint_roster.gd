@@ -1,6 +1,7 @@
 extends RefCounted
 
-const QUOTAS := {8: [3, 2, 2], 16: [7, 4, 4], 28: [13, 7, 7]}
+## 12 en 18 renners zijn voor het sprint-omnium (vooral sprinters).
+const QUOTAS := {8: [3, 2, 2], 12: [7, 2, 2], 16: [7, 4, 4], 18: [11, 3, 3], 28: [13, 7, 7]}
 const PROFILES := [2, 1, 3]
 const CATEGORIES := ["men", "women"]
 

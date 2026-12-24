@@ -21,6 +21,8 @@ var result := {}
 var error := ""
 var picker_layer: CanvasLayer
 var cloud_digest := ""
+## "main", "results" of "new".
+var view := "main"
 
 func _ready() -> void:
 	manager.load_session()
@@ -34,6 +36,11 @@ func _ready() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	back_button = _button("MENU_TOURNAMENTS", _back, self)
+	visibility_changed.connect(func():
+		if is_visible_in_tree() and (view != "main" or not result.is_empty()):
+			view = "main"
+			result.clear()
+			refresh.call_deferred())
 
 func refresh() -> void:
 	for child in body.get_children():
@@ -41,27 +48,102 @@ func refresh() -> void:
 		child.queue_free()
 	if not error.is_empty(): body.add_child(menu.label(error, 18))
 	if not result.is_empty():
-		_button("COMMON_BACK", func(): result.clear(); refresh())
+		back_button.text = "SPRINT_RESULTS_TITLE"
 		preload("res://sprint_tournament/sprint_table.gd").fill(body, result)
 		return
+	var active: bool = not manager.state.active.is_empty()
+	if view == "new" and active: view = "main"
+	back_button.text = "SPRINT_TOURNAMENT" if view != "main" else "MENU_TOURNAMENTS"
+	match view:
+		"results": _results()
+		"new": _new_tournament()
+		_: _main()
+
+## Hoofdpagina: twee tegels, de uitslagen en het huidige (of een nieuw) tornooi.
+func _main() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	body.add_child(row)
+	var archive: Array = manager.state.archive
+	var finished := archive.size()
+	var lines: Array[String] = []
+	for tournament: Dictionary in archive.slice(0, 3): lines.append(_summary(tournament))
+	if lines.is_empty(): lines.append(tr("SPRINT_RESULTS_NONE"))
+	_tile(row, "SPRINT_RESULTS_CAPTION", "SPRINT_RESULTS_TITLE", lines, func(): view = "results"; refresh(), tr("SPRINT_RESULTS_COUNT") % finished)
+	var active: Dictionary = manager.state.active
+	if active.is_empty():
+		_tile(row, "SPRINT_TILE_FIELD", "SPRINT_TILE_NEW", [tr("SPRINT_TILE_DESCRIPTION")], func(): view = "new"; refresh(), tr("SPRINT_NEW_ACTION"))
+	else:
+		var phase: String = active.phase
+		var detail: Array[String] = ["%s  ·  %d  ·  %d%%" % [Venues.resolved(active.setup.venue).display_name, active.entrants.size(), int(active.setup.strength)]]
+		var next: Dictionary = manager.next_heat()
+		if phase == "qualification": detail.append(tr("SPRINT_PHASE_QUALIFICATION"))
+		elif phase == "cooldown": detail.append(tr("SPRINT_PHASE_COOLDOWN"))
+		elif not next.is_empty(): detail.append(tr("SPRINT_NEXT_UP") % [tr("SPRINT_ROUND_" + String(next.round).to_upper()), tr("SPRINT_HEAT"), int(next.number)])
+		_tile(row, "SPRINT_CURRENT_CAPTION", "SPRINT_CURRENT_TITLE", detail, _enter, tr("SPRINT_START_QUALIFICATION" if phase == "qualification" else "SPRINT_RESUME"))
+		var actions := HBoxContainer.new()
+		body.add_child(actions)
+		_button("SPRINT_STOP" if active.status != "completed" else "SPRINT_ARCHIVE", _confirm_archive, actions)
 	_render_cloud()
-	if not manager.state.active.is_empty():
-		_active()
+
+func _summary(tournament: Dictionary) -> String:
+	var text := "%s  ·  %d  ·  %s" % [Venues.resolved(tournament.setup.venue).display_name, tournament.entrants.size(), tr("SPRINT_ARCHIVE_" + String(tournament.status).to_upper())]
+	if not tournament.standings.is_empty():
+		var rank: int = tournament.standings.find(tournament.player) + 1
+		if rank > 0: text += "  ·  " + tr("SPRINT_FINAL_RANK") % rank
+	return text
+
+## Grote tegel in dezelfde stijl als de tornooitegels in het hoofdmenu.
+func _tile(parent: Node, caption: String, title: String, lines: Array, action: Callable, footer: String) -> Button:
+	var tile := Button.new()
+	tile.custom_minimum_size = Vector2(0, 330)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "focus"]:
+		tile.add_theme_stylebox_override(state, Style.panel(Style.PAPER if state == "normal" else Style.PALE, Style.LINE if state == "normal" else Style.BLUE, 20, 16))
+	tile.pressed.connect(action)
+	parent.add_child(tile)
+	var content := VBoxContainer.new()
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 26; content.offset_top = 22; content.offset_right = -26; content.offset_bottom = -22
+	content.add_theme_constant_override("separation", 14)
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(content)
+	content.add_child(menu.label(tr(caption), 16, Style.MUTED))
+	var heading: Label = menu.label(tr(title) + " →", 44)
+	heading.add_theme_font_override("font", Style.display())
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(heading)
+	for line: String in lines:
+		var label: Label = menu.label(line, 21)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(label)
+	content.add_child(menu.label(footer, 21, Style.BLUE))
+	return tile
+
+## Lijst van afgeronde tornooien.
+func _results() -> void:
+	if not manager.state.archive.is_empty() or not manager.orphan_replays().is_empty():
+		_button("SPRINT_CLEANUP", _cleanup)
+	if manager.state.archive.is_empty():
+		body.add_child(menu.label("SPRINT_RESULTS_NONE", 22, Style.MUTED))
 		return
+	for tournament: Dictionary in manager.state.archive:
+		var date := ""
+		if tournament.has("archived_at"):
+			date = Time.get_datetime_string_from_unix_time(int(tournament.archived_at)).substr(0, 10) + "  ·  "
+		var row := _button(date + _summary(tournament), func(): result = tournament.duplicate(true); refresh())
+		row.custom_minimum_size.y = 64
+
+## Instellingen van een nieuw tornooi, met keuzetegels zoals bij de andere wedstrijden.
+func _new_tournament() -> void:
 	if settings.is_empty():
 		settings = {"venue": menu.venue_id, "strength": float(menu.difficulty_slider.value), "count": 16,
 			"preset": "worlds", "wins": Bracket.formats("worlds"), "ai_mode": "hybrid",
 			"discipline": "flying_200", "category": "men", "random": false}
 		settings.merge(manager.state.setup.duplicate(true), true)
 	_setup()
-	if not manager.state.archive.is_empty() or not manager.orphan_replays().is_empty():
-		_button("SPRINT_CLEANUP", _cleanup)
-	if not manager.state.archive.is_empty():
-		_button("SPRINT_PREVIOUS", _use_previous)
-		for tournament: Dictionary in manager.state.archive:
-			var details := "%s  ·  %d  ·  %s" % [Venues.resolved(tournament.setup.venue).display_name,
-				tournament.entrants.size(), tr("SPRINT_ARCHIVE_" + String(tournament.status).to_upper())]
-			_button(details, func(): result = tournament.duplicate(true); refresh())
 	if not roster.is_empty():
 		_edit_roster()
 
@@ -103,29 +185,34 @@ func _choose_cloud(snapshot: Dictionary) -> void:
 	dialog.popup_centered()
 
 func _setup() -> void:
-	var options := HBoxContainer.new()
-	body.add_child(options)
-	var venue_titles: Array = []
-	for id: String in Venues.available_ids(): venue_titles.append(Venues.resolved(id).display_name)
-	_options(options, "SPRINT_VENUE", venue_titles, Venues.available_ids().find(settings.venue), func(i: int):
-		settings.venue = Venues.available_ids()[i])
-	_options(options, "SPRINT_RIDERS", ["8", "16", "28"], DRAFT_COUNTS.find(int(settings.count)), func(i: int):
+	body.add_child(menu.label("SPRINT_NEW_TITLE", 30))
+	var venues := preload("res://venues/venue_selector.gd").new()
+	venues.tile_size = Vector2(300, 200)
+	venues.selected_id = String(settings.venue)
+	body.add_child(venues)
+	venues.selected.connect(func(id: String): settings.venue = id)
+	_choice("SPRINT_RIDERS", [["8", ""], ["16", ""], ["28", "SPRINT_BYE_NOTE"]], DRAFT_COUNTS.find(int(settings.count)), func(i: int):
 		settings.count = DRAFT_COUNTS[i]; roster.clear(); refresh())
-	_options(options, "SPRINT_QUALIFICATION", ["FLYING_200_TITLE", "FLYING_LAP_TITLE"], DISCIPLINES.find(settings.discipline), func(i: int):
+	_choice("SPRINT_QUALIFICATION", [["FLYING_200_TITLE", ""], ["FLYING_LAP_TITLE", ""]], DISCIPLINES.find(settings.discipline), func(i: int):
 		settings.discipline = DISCIPLINES[i])
-	_options(options, "SPRINT_FORMAT", ["SPRINT_WORLDS", "SPRINT_SHORT", "SPRINT_BEST_OF_THREE", "SPRINT_CUSTOM"], PRESETS.find(settings.preset), func(i: int):
+	_choice("SPRINT_FORMAT", [["SPRINT_WORLDS", "SPRINT_WORLDS_DETAIL"], ["SPRINT_SHORT", "SPRINT_SHORT_DETAIL"], ["SPRINT_BEST_OF_THREE", "SPRINT_BEST_OF_THREE_DETAIL"], ["SPRINT_CUSTOM", "SPRINT_CUSTOM_DETAIL"]], PRESETS.find(settings.preset), func(i: int):
 		if PRESETS[i] != "custom":
 			settings.preset = PRESETS[i]; settings.wins = Bracket.formats(settings.preset)
 		refresh())
+	var strength_panel := PanelContainer.new()
+	strength_panel.add_theme_stylebox_override("panel", Style.panel(Style.PAPER, Style.LINE, 16, 12))
+	body.add_child(strength_panel)
+	var strength_box := VBoxContainer.new()
+	strength_panel.add_child(strength_box)
 	var strength := HSlider.new()
 	strength.min_value = 40
 	strength.max_value = 120
 	strength.step = 5
 	strength.value = settings.strength
 	strength.custom_minimum_size = Vector2(280, 30)
-	var strength_title: Label = menu.label(tr("RACE_AI_STRENGTH") % int(settings.strength), 18)
-	body.add_child(strength_title)
-	body.add_child(strength)
+	var strength_title: Label = menu.label(tr("RACE_AI_STRENGTH") % int(settings.strength), 20)
+	strength_box.add_child(strength_title)
+	strength_box.add_child(strength)
 	strength.value_changed.connect(func(value: float):
 		settings.strength = value
 		strength_title.text = tr("RACE_AI_STRENGTH") % int(value))
@@ -139,29 +226,79 @@ func _setup() -> void:
 	heats_min += mini(int(settings.wins.bronze), int(settings.wins.gold))
 	heats_max += maxi(int(settings.wins.bronze), int(settings.wins.gold)) * 2 - 1
 	heats_min -= int(settings.wins.sixteenth) if int(settings.count) == 28 else 0
-	body.add_child(menu.label(tr("SPRINT_HEAT_RANGE") % [heats_min, heats_max], 18, Style.MUTED))
+	strength_box.add_child(menu.label(tr("SPRINT_HEAT_RANGE") % [heats_min, heats_max], 18, Style.MUTED))
 	_button(("▾ " if advanced else "▸ ") + tr("SPRINT_ADVANCED"), func(): advanced = not advanced; refresh())
 	if advanced:
 		_advanced_options()
-	var source := HBoxContainer.new()
-	body.add_child(source)
-	_options(source, "SPRINT_CATEGORY", ["OMNIUM_CATEGORY_MEN", "OMNIUM_CATEGORY_WOMEN", "OMNIUM_CATEGORY_MIXED"], ["men", "women", "mixed"].find(settings.category), func(i: int):
+	_choice("SPRINT_CATEGORY", [["OMNIUM_CATEGORY_MEN", ""], ["OMNIUM_CATEGORY_WOMEN", ""], ["OMNIUM_CATEGORY_MIXED", ""]], ["men", "women", "mixed"].find(settings.category), func(i: int):
 		settings.category = ["men", "women", "mixed"][i])
-	_options(source, "SPRINT_SELECTION", ["SPRINT_BEST", "SPRINT_RANDOM"], int(settings.random), func(i: int):
+	_choice("SPRINT_SELECTION", [["SPRINT_BEST", "SPRINT_BEST_DETAIL"], ["SPRINT_RANDOM", "SPRINT_RANDOM_DETAIL"]], int(settings.random), func(i: int):
 		settings.random = i == 1)
-	_button("SPRINT_GENERATE", _generate)
-	var start := _button("SPRINT_START_QUALIFICATION", _start)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	body.add_child(actions)
+	_button("SPRINT_GENERATE", _generate, actions)
+	if not manager.state.archive.is_empty(): _button("SPRINT_PREVIOUS", _use_previous, actions)
+	var start := _button("SPRINT_START_QUALIFICATION", _start, actions)
+	Style.primary(start)
+	start.custom_minimum_size = Vector2(310, 60)
 	start.disabled = not roster.is_empty() and roster.size() != int(settings.count)
 
+## Rij keuzetegels met een kop; de gekozen tegel krijgt dezelfde blauwe omlijsting als de pistekeuze.
+func _choice(title: String, options: Array, selected: int, change: Callable) -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	body.add_child(column)
+	column.add_child(menu.label(title, 22))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	column.add_child(row)
+	var group := ButtonGroup.new()
+	var tiles: Array[Button] = []
+	for index in options.size():
+		var tile := Button.new()
+		tile.toggle_mode = true
+		tile.button_group = group
+		tile.custom_minimum_size = Vector2(190, 78)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row.add_child(tile)
+		var content := VBoxContainer.new()
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		content.offset_left = 12; content.offset_top = 8; content.offset_right = -12; content.offset_bottom = -8
+		content.alignment = BoxContainer.ALIGNMENT_CENTER
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(content)
+		var caption: Label = menu.label(tr(String(options[index][0])), 22)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(caption)
+		if not String(options[index][1]).is_empty():
+			var detail: Label = menu.label(tr(String(options[index][1])), 15, Style.MUTED)
+			detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			content.add_child(detail)
+		tiles.append(tile)
+		tile.pressed.connect(func():
+			_style_choice(tiles, index)
+			change.call(index))
+	_style_choice(tiles, clampi(selected, 0, options.size() - 1))
+	tiles[clampi(selected, 0, options.size() - 1)].set_pressed_no_signal(true)
+
+func _style_choice(tiles: Array[Button], selected: int) -> void:
+	for index in tiles.size():
+		var active := index == selected
+		var panel := Style.panel(Style.PALE if active else Color("e4e4e4"), Style.BLUE if active else Color("a4a4a4"), 10, 8)
+		panel.set_border_width_all(3 if active else 1)
+		for state in ["normal", "hover", "pressed"]: tiles[index].add_theme_stylebox_override(state, panel)
+		tiles[index].add_theme_stylebox_override("focus", Style.focus_ring(10))
+
 func _advanced_options() -> void:
-	var row := HFlowContainer.new()
-	body.add_child(row)
 	for round_id: String in _applicable():
-		_options(row, "SPRINT_ROUND_" + round_id.to_upper(), ["SPRINT_ONE_HEAT", "SPRINT_BEST_OF_THREE"], int(settings.wins[round_id]) - 1, func(i: int):
+		_choice("SPRINT_ROUND_" + round_id.to_upper(), [["SPRINT_ONE_HEAT", ""], ["SPRINT_BEST_OF_THREE", ""]], int(settings.wins[round_id]) - 1, func(i: int):
 			settings.wins[round_id] = i + 1
 			settings.preset = "custom"
 			refresh())
-	_options(row, "SPRINT_AI", ["SPRINT_HYBRID", "SPRINT_FAST", "SPRINT_REALISTIC"], AI_MODES.find(settings.ai_mode), func(i: int):
+	_choice("SPRINT_AI", [["SPRINT_HYBRID", "SPRINT_HYBRID_DETAIL"], ["SPRINT_FAST", "SPRINT_FAST_DETAIL"], ["SPRINT_REALISTIC", "SPRINT_REALISTIC_DETAIL"]], AI_MODES.find(settings.ai_mode), func(i: int):
 		settings.ai_mode = AI_MODES[i])
 
 func _applicable() -> Array[String]:
@@ -173,21 +310,13 @@ func _applicable() -> Array[String]:
 		result_ids.append(id)
 	return result_ids
 
-func _active() -> void:
-	var active: Dictionary = manager.state.active
-	var callback := "SPRINT_START_QUALIFICATION" if active.phase == "qualification" else "SPRINT_RESUME"
-	_button(callback, _enter)
-	_button("SPRINT_STOP" if active.status != "completed" else "SPRINT_ARCHIVE", _confirm_archive)
-	body.add_child(menu.label("%s  ·  %d  ·  %d%%" % [Venues.resolved(active.setup.venue).display_name,
-		active.entrants.size(), int(active.setup.strength)], 20))
-	preload("res://sprint_tournament/sprint_table.gd").fill(body, active)
-
 func _confirm_archive() -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.dialog_text = tr("SPRINT_STOP_CONFIRM" if manager.state.active.status != "completed" else "SPRINT_ARCHIVE_CONFIRM")
 	dialog.confirmed.connect(func():
 		if not manager.archive(): error = "SPRINT_SAVE_FAILED"
 		roster.clear()
+		view = "main"
 		dialog.queue_free()
 		refresh())
 	dialog.canceled.connect(dialog.queue_free)
@@ -211,6 +340,7 @@ func _use_previous() -> void:
 		if not rider.get("is_player", false): roster.append(rider.duplicate(true))
 	settings = previous.setup.duplicate(true)
 	settings.count = roster.size()
+	view = "new"
 	refresh()
 
 func _generate() -> void:
@@ -269,6 +399,7 @@ func _start() -> void:
 		error = "SPRINT_SAVE_FAILED"
 		refresh()
 		return
+	view = "main"
 	_enter()
 
 func _enter() -> void:
@@ -277,11 +408,14 @@ func _enter() -> void:
 	refresh()
 
 func _back() -> void:
+	error = ""
 	if not result.is_empty():
 		result.clear()
 		refresh()
+	elif view != "main":
+		view = "main"
+		refresh()
 	else:
-		error = ""
 		menu.show_tournaments()
 
 func _button(title: String, action: Callable, parent: Node = null) -> Button:
@@ -291,13 +425,3 @@ func _button(title: String, action: Callable, parent: Node = null) -> Button:
 	button.pressed.connect(action)
 	(body if parent == null else parent).add_child(button)
 	return button
-
-func _options(parent: Node, title: String, labels: Array, selected: int, change: Callable) -> void:
-	var column := VBoxContainer.new()
-	parent.add_child(column)
-	column.add_child(menu.label(title, 17))
-	var list := OptionButton.new()
-	for text: String in labels: list.add_item(tr(text))
-	list.select(clampi(selected, 0, labels.size() - 1))
-	list.item_selected.connect(change)
-	column.add_child(list)

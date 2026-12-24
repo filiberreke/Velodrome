@@ -80,7 +80,10 @@ func refresh() -> void:
 		tile.pressed.connect(func(): opened = true; refresh())
 		var tournaments := HBoxContainer.new()
 		tournaments.add_theme_constant_override("separation", 14)
-		body.add_child(tournaments)
+		var rows := VBoxContainer.new()
+		rows.add_theme_constant_override("separation", 14)
+		body.add_child(rows)
+		rows.add_child(tournaments)
 		tournaments.add_child(tile)
 		var sprint := preload("res://omnium/omnium_tile.gd").new()
 		sprint.menu = menu
@@ -89,6 +92,12 @@ func refresh() -> void:
 		sprint.is_sprint = true
 		sprint.pressed.connect(menu.show_sprint_tournament)
 		tournaments.add_child(sprint)
+		for top_tile in [tile, sprint]: top_tile.custom_minimum_size.y = 452
+		var sprint_omnium := preload("res://sprint_omnium/sprint_omnium_tile.gd").new()
+		sprint_omnium.menu = menu
+		if menu.sprint_omnium_page != null: sprint_omnium.manager = menu.sprint_omnium_page.manager
+		sprint_omnium.pressed.connect(menu.show_sprint_omnium)
+		rows.add_child(sprint_omnium)
 		_render_cloud()
 		return
 	if editing: render_editor(); return

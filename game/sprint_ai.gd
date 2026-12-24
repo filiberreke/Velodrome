@@ -37,6 +37,13 @@ var plan_ready := false
 var sprint_bias := 0.0
 var launch_seconds := 20.0
 var long_attack_progress := 1.0
+## Tactiek wordt in meters gerekend, niet in rondes of percenten: een ronde is niet overal 250 m
+## (Roubaix 500 m, Gent 166,7 m). Verhoudingen verwijzen naar de klassieke sprint van 3 x 250 m.
+const REFERENCE_RACE_M := 750.0
+const MOMENTUM_FINISH_M := 500.0
+var race_length_m := 750.0
+## Hoe ver voor de meet een doorstart uit het wiel nog mag beginnen: twee "klassieke" rondes, nooit meer dan 2/3 van de koers.
+var momentum_range_m := 500.0
 var track_point: Callable
 var banking_setup_lane := -1.0
 var banking_dive_done := false
@@ -205,7 +212,7 @@ func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: A
 	return clock <= react_until
 
 func _can_finish_from_momentum(remaining: float, gap: float, positions: Array[float], speeds: Array[float], lanes: Array[float], finished: Array[float]) -> bool:
-	if remaining > 2.0 * LAP or gap < 0.0 or gap > 25.0 or speeds[1] < 8.0 or speeds[1] - speeds[0] < 0.6: return false
+	if remaining > momentum_range_m or gap < 0.0 or gap > 25.0 or speeds[1] < 8.0 or speeds[1] - speeds[0] < 0.6: return false
 	var seconds_left := remaining / speeds[1]
 	var solo_power := road_power(speeds[1], 1.0) / DRIVETRAIN
 	var adjusted_cp := cp[1] * (1.0 - 0.10 * fatigue[1])
@@ -409,7 +416,7 @@ func _choose_line(positions: Array[float], speeds: Array[float], lanes: Array[fl
 		lane_targets[1] = lanes[1]
 
 func _passing_affordable(positions: Array[float], speeds: Array[float]) -> bool:
-	var remaining := maxf(0.0, 3.0 * LAP - positions[1])
+	var remaining := maxf(0.0, race_length_m - positions[1])
 	var speed := maxf(speeds[1], speeds[0] + 0.7)
 	var power := road_power(speed, 1.0) / DRIVETRAIN
 	var energy := maxf(0.0, power - cp[1] * (1.0 - 0.10 * fatigue[1])) * remaining / maxf(speed, 4.0) * 1.15 + MASS * G * 2.0
@@ -422,10 +429,15 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	if not plan_ready: return output
 	decision_clock = clock
 	early_positioning = false
-	var remaining := maxf(0.0, float(laps) * LAP - positions[1])
+	race_length_m = maxf(1.0, float(laps) * LAP)
+	var reference_m := minf(race_length_m, REFERENCE_RACE_M)
+	momentum_range_m = minf(MOMENTUM_FINISH_M, race_length_m * 2.0 / 3.0)
+	var remaining := maxf(0.0, race_length_m - positions[1])
 	var estimate := remaining / maxf(speeds[1], 6.0)
-	var progress := clampf(positions[1] / maxf(1.0, float(laps) * LAP), 0.0, 1.0)
-	var race_progress := clampf(maxf(positions[0], positions[1]) / maxf(1.0, float(laps) * LAP), 0.0, 1.0)
+	# Alles telt vanaf de meet terug: de laatste 750 m zijn "de koers". Wat daarvoor komt hoort bij het afwachten en
+	# positie kiezen, dat dus overal duurt tot 500 m voor de meet (Gent, 500 m lang: tot 333 m).
+	var progress := clampf(1.0 - remaining / reference_m, 0.0, 1.0)
+	var race_progress := clampf(1.0 - maxf(0.0, race_length_m - maxf(positions[0], positions[1])) / reference_m, 0.0, 1.0)
 	var gap := positions[0] - positions[1]
 	var opponent_finished := finished[0] >= 0.0
 	_update_look_back(dt, clock, positions, speeds, lanes, opponent_finished)
@@ -449,7 +461,7 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var defend_wheel := false if surplace_intent else _defend_wheel(dt, reacting, gap, perceived_speeds, drafts[1], remaining, opponent_finished)
 	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
 	var speed_estimate := maxf(speeds[1], 6.0)
-	var seconds_to_attack := minf(estimate - launch_seconds, (long_attack_progress * float(laps) * LAP - positions[1]) / speed_estimate)
+	var seconds_to_attack := minf(estimate - launch_seconds, (race_length_m - (1.0 - long_attack_progress) * reference_m - positions[1]) / speed_estimate)
 	# Any profile can turn a lasting, unclosed lead into a long winning effort.
 	# Ignore momentary gaps, a closing opponent and an already depleted reserve.
 	var lasting_advantage := not surplace_intent and progress >= 0.20 and -gap > 8.0 and perceived_speeds[0] <= speeds[1] + 0.2 and wprime[1] >= 0.30 * wmax[1]

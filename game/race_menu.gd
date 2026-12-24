@@ -126,6 +126,8 @@ var erg_history_page: VBoxContainer
 var training_store = preload("res://training_store.gd").new()
 var tournament_page: VBoxContainer
 var sprint_tournament_page: VBoxContainer
+var sprint_omnium_page: VBoxContainer
+const SPRINT_OMNIUM_PAGE := 36
 var tournament_back: Button
 var ftp_page
 var workout_editor_page: VBoxContainer
@@ -852,6 +854,10 @@ func _build_hub(layout: VBoxContainer) -> void:
 	sprint_tournament_page.menu = self
 	layout.add_child(sprint_tournament_page)
 	place_back(sprint_tournament_page.back_button, sprint_tournament_page)
+	sprint_omnium_page = preload("res://sprint_omnium/sprint_omnium_page.gd").new()
+	sprint_omnium_page.menu = self
+	layout.add_child(sprint_omnium_page)
+	place_back(sprint_omnium_page.back_button, sprint_omnium_page)
 	workout_editor_page = preload("res://workout_editor.gd").new()
 	workout_editor_page.library = workout_library
 	layout.add_child(workout_editor_page)
@@ -927,7 +933,7 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
 	if rider_editor != null: rider_editor.stop_preview()
-	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, sprint_tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, sprint_tournament_page, sprint_omnium_page, ftp_page, workout_editor_page, workout_play_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -1123,6 +1129,20 @@ func _piste_environment(active: bool) -> void:
 func show_sprint_tournament() -> void:
 	sprint_tournament_page.refresh()
 	_show_section(29, "SPRINT_TOURNAMENT", sprint_tournament_page)
+
+func show_sprint_omnium() -> void:
+	sprint_omnium_page.refresh()
+	_show_section(SPRINT_OMNIUM_PAGE, "SPRINT_OMNIUM", sprint_omnium_page)
+
+## Herhaling van een bewaarde finale, vanuit de uitslagenpagina van het sprint-omnium.
+func play_sprint_omnium_film(film_id: String, tournament: Dictionary) -> void:
+	var film := preload("res://sprint_omnium/sprint_omnium_film.gd").read(film_id)
+	if film.is_empty() or avatar_game == null: return
+	var lines := preload("res://sprint_omnium/sprint_omnium_lines.gd")
+	avatar_game.highlight_player.start_clips(avatar_game, preload("res://sprint_omnium/sprint_omnium_film.gd").to_clips(film),
+		"%s · %s" % [tr("SPRINT_OMNIUM"), lines.title(film.kind)], func():
+			show_sprint_omnium()
+			sprint_omnium_page.show_result(tournament))
 
 func show_tournaments() -> void:
 	tournament_page.result_index = -1
@@ -1512,8 +1532,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
-	if visible and page == 29 and event is InputEventKey and event.is_pressed() and keyboard_mapping.action_for("menu", event) == "back":
-		sprint_tournament_page._back()
+	if visible and page in [29, SPRINT_OMNIUM_PAGE] and event is InputEventKey and event.is_pressed() and keyboard_mapping.action_for("menu", event) == "back":
+		(sprint_tournament_page if page == 29 else sprint_omnium_page)._back()
 		get_viewport().set_input_as_handled()
 		return
 	if visible and page in [2, 3, 4, 5] and event is InputEventKey and event.is_pressed() and keyboard_mapping.action_for("menu", event) == "back":
@@ -1526,8 +1546,8 @@ func bridge_action(button: String) -> void:
 	if not visible:
 		return
 	if page == 7 and tournament_page.handle_navigation(button): return
-	if page == 29 and button == "B":
-		sprint_tournament_page._back()
+	if page in [29, SPRINT_OMNIUM_PAGE] and button == "B":
+		(sprint_tournament_page if page == 29 else sprint_omnium_page)._back()
 		return
 	if page == 20 and is_instance_valid(performance_page.reset_dialog):
 		var dialog: ConfirmationDialog = performance_page.reset_dialog
@@ -1680,6 +1700,13 @@ func _start_omnium_race(controller: RefCounted, caption: String) -> void:
 		dialog.dialog_text = caption + String(TranslationServer.translate("MENU_COULD_NOT_BE_STARTED")) + controller.error
 		dialog.confirmed.connect(dialog.queue_free); dialog.canceled.connect(dialog.queue_free)
 		add_child(dialog); dialog.popup_centered()
+
+## Zendt de opgenomen beslissende momenten van een omnium-onderdeel uit op EuroMax Cycling.
+func play_omnium_highlights(race_key: String, archive: Dictionary = {}) -> void:
+	var game: Node = self
+	while game != null and not game.has_method("_configure_peloton"): game = game.get_parent()
+	if game == null or game.omnium_race.enabled(): return
+	game.highlight_player.start(game, race_key, archive)
 
 func show_omnium_details() -> void:
 	tournament_page.result_index = -1

@@ -20,11 +20,13 @@ func _run() -> void:
 	var menu = game.setup_panel
 	menu.show_tournaments()
 	await process_frame
-	var tiles: Node = menu.tournament_page.body.get_child(0)
+	var tiles: Node = menu.tournament_page.body.get_child(0).get_child(0)
 	check(tiles is HBoxContainer and tiles.get_child_count() == 2, "Two tournament tiles")
 	menu.show_sprint_tournament()
 	var page = menu.sprint_tournament_page
 	page.manager.store.folder = "user://test_sprint_flow/" + Crypto.new().generate_random_bytes(6).hex_encode()
+	page.view = "new"
+	page.refresh()
 	page.settings.count = 8
 	page.settings.preset = "short"
 	page.settings.wins = page.Bracket.formats("short")

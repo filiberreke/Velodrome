@@ -25,7 +25,8 @@ static func shot_pose(game: Node3D, seconds: float, replay: bool) -> Dictionary:
 	var leader := 0 if game.distances[0] >= game.distances[1] else 1
 	var separation := a.distance_to(b)
 	var focus := (a + b) * 0.5 if separation < 14.0 else (a if leader == 0 else b)
-	var progress: float = game.distances[leader]
+	# Na de streep rolt de leider nog door; de camera blijft hem volgen.
+	var progress: float = game.coast_distances[leader] if game.finish_times[leader] >= 0.0 else game.distances[leader]
 	var shot := posmod(floori(seconds / 7.0) + int(replay), SHOTS.size())
 	var offset: Vector3 = SHOTS[shot]
 	var camera_progress := progress + offset.x

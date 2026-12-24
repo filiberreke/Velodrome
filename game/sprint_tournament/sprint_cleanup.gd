@@ -67,7 +67,7 @@ func _describe(tournament: Dictionary, replays: Array[String]) -> String:
 		tr("SPRINT_ARCHIVE_" + String(tournament.status).to_upper()), tr("SPRINT_CLEANUP_REPLAY_COUNT") % [replays.size(), _megabytes(replays)]]
 
 func _megabytes(ids: Array) -> String:
-	return "%.1f MB" % (float(preload("res://sprint_tournament/sprint_replay.gd").bytes_of(ids)) / 1048576.0)
+	return "%.1f MB" % (float(manager.replay_bytes(ids)) / 1048576.0)
 
 func _selected() -> Array:
 	var result := []

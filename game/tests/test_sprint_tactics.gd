@@ -106,7 +106,8 @@ func run() -> void:
 			var early = make_ai(1, sample)
 			early.LAP = lap
 			early.prefers_lead = false
-			var distance: float = lap * 3.0 * 0.42
+			# Tactics count back from the finish: 42% of the final 750 m, also in a 1500 m race.
+			var distance: float = lap * 3.0 - 0.58 * minf(lap * 3.0, 750.0)
 			tick(early, 30.0, [distance + 2.7, distance], [8.0, 8.0])
 			check(early.sprint_started[1] and early.power_w[1] > early.cp[1], "Endurance rider commits to a real distant attack on every venue and seed")
 	var stats := {}

@@ -2,7 +2,7 @@
 
 Open **Tornooien → Sprinttornooi**. Kies Gent, Vélodrome of Roubaix, 8, 16 of 28 deelnemers en een kwalificatie over 200 m of één vliegende baanronde. De startlijst kan vóór de kwalificatie worden aangepast. Het tornooi bewaart de uitrusting, lichaamsvorm en huidskleur van elke deelnemer samen met de prestatieparameters.
 
-De boom volgt de kwalificatierang. Bij 28 deelnemers zijn seeds 1–4 vrijgesteld in de 1/16 finale. De WK-preset rijdt de eerste twee rondes in één manche en de latere rondes als best of drie. Een besliste reeks heeft geen extra manche. De kleine en grote finale worden per manche afgewisseld, met de kleine finale eerst. Tornooiduels duren twee ronden op Roubaix en drie ronden op Gent en Vélodrome. Een AI-renner die voorop rijdt wijkt bij een naderende tegenstander niet uit om die door te laten.
+De boom volgt de kwalificatierang. Bij 28 deelnemers zijn seeds 1–4 vrijgesteld in de 1/16 finale. De WK-preset rijdt de eerste twee rondes in één manche en de latere rondes als best of drie. Een besliste reeks heeft geen extra manche. De kleine en grote finale worden per manche afgewisseld, met de kleine finale eerst. Tornooiduels duren twee ronden op Roubaix en drie ronden op Gent en Vélodrome. De AI gebruikt dezelfde tactiek als in een losse H2H-sprint.
 
 ## Referentietijden regenereren
 

@@ -74,7 +74,7 @@ func _check_leading_ai(venue: String, riders: Array) -> void:
 		for gap in [2.4, 7.0, 12.0]:
 			var distances: Array[float] = [35.0 - gap, 35.0]
 			game.x_ai._choose_line(distances, speeds, lanes, finishes)
-			check(is_equal_approx(game.x_ai.lane_targets[1], lane), "Tournament leader keeps its lane while the opponent approaches")
+			check(not game.x_ai.hold_line_when_approached, "Tournament leader uses the regular head-to-head tactics")
 	var separated: Array[float] = [10.0, 35.0]
 	game.x_ai.state = "WAIT"
 	game.x_ai._choose_line(separated, speeds, lanes, finishes)

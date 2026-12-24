@@ -4,9 +4,12 @@ extends RefCounted
 const Qualification := preload("res://sprint_tournament/sprint_qualification.gd")
 const AIResult := preload("res://sprint_tournament/sprint_ai_result.gd")
 const Session := preload("res://sprint_tournament/sprint_session.gd")
+const Notice := preload("res://sprint_tournament/sprint_notice.gd")
 const Replay := preload("res://sprint_tournament/sprint_replay.gd")
 const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
 const STEP := 1.0 / 60.0
+## Na de streep rollen de renners uit terwijl de camera ze volgt en de uitslag in beeld staat.
+const COAST_SECONDS := 6.0
 const MAX_HEAT_SECONDS := 300.0
 
 var manager
@@ -27,6 +30,7 @@ var playback_index := 0
 var playback_time := 0.0
 var refresh_left := 0.0
 var watched_seconds := 0.0
+var coast_left := 0.0
 var prep_running := false
 ## Duel van de laatst afgewerkte manche; EuroMax licht het op in de tornooiboom.
 var last_duel := ""
@@ -48,9 +52,11 @@ func enter(game: Node, owner_manager) -> bool:
 	var tournament: Dictionary = manager.state.active
 	if not game._use_venue(tournament.setup.venue):
 		return false
-	var restored := session.restore(game.get_node("/root/ActivityUploads"))
+	var uploads := game.get_node("/root/ActivityUploads")
+	var restored := session.restore(uploads)
 	if not restored.is_empty():
 		manager.link_session(restored)
+		_publish_session(game, uploads, restored, true)
 	if tournament.phase == "qualification":
 		state = "preparing"
 		_show_recovery(game)
@@ -237,6 +243,8 @@ func recovery_tick(game: Node, delta: float) -> bool:
 		_advance_replay(game, delta)
 	elif state == "ai":
 		_advance_ai(game, delta)
+	elif state == "coast":
+		_advance_coast(game, delta)
 	elif state == "recovery":
 		recovery_buffer += delta
 		if not replay_queue.is_empty():
@@ -325,17 +333,42 @@ func _advance_ai(game: Node, delta: float) -> void:
 			break
 	if not burst:
 		watched_seconds += delta
+		# De winnaar rolt al uit terwijl de tweede nog naar de meet rijdt.
+		game._update_coasting(delta)
 		game._update_visuals(delta)
 		display.update_camera(game, game.clock, delta)
 	if game._all_riders_finished():
 		result = _race_result(game, "simulated" if burst else "live")
 		result.watched_s = watched_seconds
+		if not burst and is_instance_valid(display):
+			state = "coast"
+			coast_left = COAST_SECONDS
+			display.refresh()
+			return
 		state = "save_heat"
 		var played := heat.duplicate()
 		_commit_result(game)
 		if not burst and failure.is_empty(): _studio_after(game, played)
 	elif game.clock >= MAX_HEAT_SECONDS:
 		failure = "SPRINT_SIMULATION_FAILED"
+
+## Uitbollen na de finish: de renners rollen visueel door, de camera blijft volgen en de uitslag staat in beeld.
+func _advance_coast(game: Node, delta: float) -> void:
+	watched_seconds += delta
+	game._update_coasting(delta)
+	game._update_visuals(delta)
+	display.update_camera(game, game.clock, delta)
+	coast_left -= delta
+	if coast_left <= 0.0 or skip:
+		_finish_coast(game)
+
+func _finish_coast(game: Node) -> void:
+	result.watched_s = watched_seconds
+	state = "save_heat"
+	skip = false
+	var played := heat.duplicate()
+	_commit_result(game)
+	if failure.is_empty(): _studio_after(game, played)
 
 func _flush_recovery(force: bool) -> bool:
 	if recovery_buffer <= 0.0 or (not force and recovery_buffer < 5.0):
@@ -438,6 +471,11 @@ func _advance_replay(game: Node, delta: float) -> void:
 
 func leave(game: Node, archive: bool = false, return_to_menu: bool = true) -> bool:
 	if not enabled(): return true
+	if state == "coast":
+		result.watched_s = watched_seconds
+		state = "save_heat"
+		skip = false
+		_commit_result(game)
 	if state in ["save_qualification", "save_heat"]:
 		_commit_result(game)
 		if state in ["save_qualification", "save_heat"]: return false
@@ -448,10 +486,12 @@ func leave(game: Node, archive: bool = false, return_to_menu: bool = true) -> bo
 		failure = "SPRINT_SAVE_FAILED"
 		return false
 	var uploads := game.get_node("/root/ActivityUploads")
+	var had_session: bool = not session.metadata.is_empty()
 	var id := session.finish(uploads)
 	if not session.metadata.is_empty() or (not id.is_empty() and not manager.link_session(id)):
 		failure = "SPRINT_SAVE_FAILED"
 		return false
+	_publish_session(game, uploads, id, had_session)
 	if not (manager.archive() if archive else manager.pause()):
 		failure = "SPRINT_SAVE_FAILED"
 		return false
@@ -471,8 +511,21 @@ func leave(game: Node, archive: bool = false, return_to_menu: bool = true) -> bo
 	game.sprint_first_ai = null
 	if return_to_menu:
 		game._reset()
-		game.setup_panel.show_sprint_tournament()
+		show_menu(game)
 	return true
+
+func show_menu(game: Node) -> void:
+	if game.setup_panel != null: game.setup_panel.show_sprint_tournament()
+
+## Zet de afgesloten tornooisessie op Strava (bij pauzeren, verlaten of afronden)
+## en toont daarover een melding. Zonder vermogensdata is er geen activiteit.
+func _publish_session(game: Node, uploads: Node, id: String, had_session: bool) -> void:
+	if not had_session: return
+	if id.is_empty():
+		Notice.show_message(game, uploads, "SPRINT_STRAVA_NODATA")
+		return
+	Notice.show_message(game, uploads, "SPRINT_STRAVA_QUEUED")
+	uploads.request_upload(id)
 
 # ---------- studio-zinnen (EuroMax Cycling) ----------
 func _studio_before() -> String:

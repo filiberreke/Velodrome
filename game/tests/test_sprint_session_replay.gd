@@ -19,6 +19,10 @@ class RiderFeed extends Node:
 	var lane_offsets := [1.18, 2.38]
 	var ai_power_w := [0.0, 900.0]
 	var finish_times := [23.0, 24.0]
+	var coast_distances: Array:
+		get: return distances
+	var coast_speeds: Array:
+		get: return speeds
 	var race_laps := 3
 	var sprint_event := {}
 	var sprint_controller := {"heat": {}}

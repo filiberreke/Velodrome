@@ -280,7 +280,7 @@ func present(dt: float) -> void:
 	var distance := distances[0]
 	var tangent: Vector3 = game._direction(distance, lane)
 	var roll: float = game._smooth_rider_lean(leadout.rotation.z, distance, speeds[0], dt)
-	leadout.position = _at(distance - game.FRONT_WHEEL_TIP_M, lane) + Vector3.UP * game._rider_model_lift(roll)
+	leadout.position = _at(distance - game.FRONT_WHEEL_TIP_M, lane) + Vector3.UP * game._rider_lift_on_track(distance - game.FRONT_WHEEL_TIP_M, lane)
 	leadout.rotation = Vector3(0.0, atan2(tangent.x, tangent.z), roll)
 	leadout.get_child(0).pedal(dt, clampf(speeds[0] * 6.0, 0.0, 120.0), leader_power_w)
 	animation.update_pair(self, dt)

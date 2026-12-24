@@ -27,10 +27,12 @@ static func target_kmh(p: float) -> float:
 	return 45.0 + (clampf(p, 40.0, 120.0) - 70.0) / 6.0
 
 func configure(g) -> void:
-	EXIT_M = 3.0 * g.LAP; FINISH_M = 6.0 * g.LAP
+	# In het sprint-omnium hangt de afstand niet van de pistelengte af (1500 m, derny van de baan op 750 m).
+	FINISH_M = float(g.race_laps) * g.LAP; EXIT_M = FINISH_M * 0.5
 	phase = "READY"; time = 0.0; accumulator = 0.0; exit_time = -1.0
 	distance = 0.0; speed = 25.0/3.6; lane = 1.78; look_lap = 0; look_count = 0
 	events.clear(); order.clear(); rng.randomize()
+	if g.get("sprint_event") is Dictionary and g.sprint_event.has("seed"): rng.seed = int(g.sprint_event.seed)
 	for i in range(6): order.append(i)
 	# Shuffle this RNG, not global state used by other disciplines.
 	for i in range(5, 0, -1):
@@ -71,7 +73,7 @@ func _tick(g, dt: float) -> void:
 	var next_time := time + dt
 	g.clock = next_time
 	if phase == "PACED":
-		speed = lerpf(25.0, target_kmh(percent), clampf(distance / (2.5 * g.LAP), 0.0, 1.0)) / 3.6
+		speed = lerpf(25.0, target_kmh(percent), clampf(distance / (EXIT_M / 1.2), 0.0, 1.0)) / 3.6
 		distance += speed * dt / g._path_metric(distance, lane)
 		for slot in range(order.size()):
 			var i: int = order[slot]

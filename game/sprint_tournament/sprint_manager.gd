@@ -236,6 +236,9 @@ func orphan_replays() -> Array[String]:
 		if known.all(func(tournament_id: String) -> bool: return not id.begins_with(tournament_id + "_")): result.append(id)
 	return result
 
+func replay_bytes(ids: Array) -> int:
+	return Replay.bytes_of(ids)
+
 func replays_of(tournament_id: String) -> Array[String]:
 	return Replay.ids_for(tournament_id)
 
