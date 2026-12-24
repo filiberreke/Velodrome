@@ -21,37 +21,52 @@ func fixture():
 	return g
 func run_test() -> void:
 	var g = fixture()
+	g.distances[1] = 903.0
 	g.keirin._free_step(g, 0.25, 10.25)
-	check(g.distances[0] > g.distances[1], "Human player can pass through a slower rider in the same lane")
-	check(g.speeds[0] > 15.0, "Slower rider does not cap human speed")
+	check(g.distances[0] <= g.distances[1] - 2.0 + 0.001, "Human player cannot ride through a slower rider in the same lane")
+	check(g.speeds[0] < 15.0, "Slower rider in the same lane caps human speed")
 	g.free()
+	# A rider in another lane is passed freely.
+	g = fixture()
+	g.distances[1] = 903.0
+	g.lane_offsets[1] = g.LANES[2]; g.x_ai.lane_targets[1] = g.LANES[2]
+	g.keirin._free_step(g, 0.25, 10.25)
+	check(g.distances[0] > g.distances[1], "Human player passes a slower rider in another lane")
+	check(g.speeds[0] > 15.0, "Rider in another lane does not cap human speed")
+	g.free()
+	# The whole track can be used, not only three corridors.
+	g = fixture()
+	g.speeds.fill(15.0); g.distances.assign([900.0, 950.0, 960.0, 970.0, 980.0, 990.0])
+	g.player_lane = 8
+	for i in range(40): g.keirin._free_step(g, 0.1, 10.1 + i * 0.1)
+	check(g.lane_offsets[0] > g.LANES[2] + 0.5, "Human can steer beyond the third corridor")
+	g.free()
+	# Steering into an occupied corridor is refused by the shared lateral constraint.
 	g = fixture()
 	g.speeds.fill(15.0); g.distances[1] = 900.1
-	g.lane_offsets[1] = g.LANES[2]; g.x_ai.lane_targets[1] = g.LANES[2]
-	g.player_lane = 2
+	g.lane_offsets[1] = g.LANES[1]; g.x_ai.lane_targets[1] = g.LANES[1]
+	g.player_lane = 1
 	g.keirin._free_step(g, 0.1, 10.1)
-	check(g.lane_offsets[0] > g.LANES[0], "Human can steer across an occupied passing corridor")
+	check(g.lane_offsets[0] < g.LANES[1] - 0.01, "Human cannot steer into an occupied corridor")
 	g.free()
-	# A player crossing just ahead must not stop the AI rider behind.
+	# A fast AI rider is blocked by the player ahead in the same lane.
 	g = fixture()
-	g.distances[0] = 900.4; g.distances[1] = 900.0
+	g.distances[0] = 903.0; g.distances[1] = 900.0
 	g.speeds[0] = 5.0; g.speeds[1] = 20.0
 	g.keirin._free_step(g, 0.25, 10.25)
-	check(g.distances[1] > g.distances[0], "AI can pass through the player without a hard boundary")
-	check(g.speeds[1] > 15.0, "Overlapping player does not abruptly stop AI")
+	check(g.distances[1] <= g.distances[0] - 1.99, "AI cannot ride through the player")
 	g.free()
-	# The same freedom applies between AI riders, including diagnostic rider zero.
+	# Between AI riders too, including diagnostic rider zero.
 	g = fixture(); g.x_ai.all_ai = true
+	g.distances[1] = 903.0
 	g.keirin._free_step(g, 0.25, 10.25)
-	check(g.distances[0] > g.distances[1], "AI diagnostic rider can pass slower traffic")
-	check(g.speeds[0] > 15.0, "AI diagnostic rider retains physical speed integration")
+	check(g.distances[0] <= g.distances[1] - 1.99, "AI diagnostic rider cannot ride through slower traffic")
 	g.free()
 	g = fixture()
-	g.distances[1] = 900.0; g.distances[2] = 900.4
+	g.distances[1] = 900.0; g.distances[2] = 903.0
 	g.speeds[1] = 20.0; g.speeds[2] = 5.0
 	g.keirin._free_step(g, 0.25, 10.25)
-	check(g.distances[1] > g.distances[2], "AI can pass through another AI rider")
-	check(g.speeds[1] > 15.0, "Slower AI does not impose a hard speed cap")
+	check(g.distances[1] <= g.distances[2] - 1.99, "AI cannot ride through another AI rider")
 	g.free()
 	print("KEIRIN_PLAYER_TRAFFIC failures=", failures)
 	quit(1 if failures else 0)

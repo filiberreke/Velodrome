@@ -1,0 +1,491 @@
+diff --git a/game/coach_visual.gd b/game/coach_visual.gd
+new file mode 100644
+index 0000000..7cf09b4
+--- /dev/null
++++ b/game/coach_visual.gd
+@@ -0,0 +1,114 @@
++extends Node3D
++## Trackside coach with lap board (source: assets/source_blender/build_coach_model.py).
++## Purely visual: she reads times that the race or training already measured.
++const MODEL := preload("res://assets/coach/coach_lapboard.glb")
++const FONT_PATH := "res://assets/fonts/Saira-BlackItalic.ttf"
++## She stands at the riders' boxes, on the straight opposite the finish: in the staff passage
++## between two boxes, just past the middle where the pursuit opponent's start gate stands.
++const PAST_MIDDLE_M := 9.55
++## On the safety strip between the box fence and the inner riding edge (0).
++const OFFSET_M := -1.0
++## Turned from the track towards the oncoming rider.
++const FACE_RIDER := deg_to_rad(60.0)
++## Front of LapBoard_Screen in the model, in metres.
++const SCREEN_CENTER := Vector3(-0.31, 0.80, 0.59)
++const SCREEN_SIZE := Vector2(0.46, 0.26)
++const TEXT_SIZE := 150
++const CHEERS := ["COACH_CHEER_ALLEZ", "COACH_CHEER_COME_ON", "COACH_CHEER_STRONG", "COACH_CHEER_KEEP_GOING", "COACH_CHEER_LOOKING_GOOD"]
++var main_label: Label3D
++var small_label: Label3D
++# Lap clock for training sessions; races pass their own official lap times.
++var lap_length := 250.0
++var next_line := INF
++var laps := 0
++var last_crossing_s := 0.0
++var last_lap_s := -1.0
++var _seen_distance := 0.0
++var _seen_seconds := 0.0
++
++func _init() -> void:
++	name = "Coach"
++	set_meta("role", "coach")
++	# She stands still: never glide between two places after a restart.
++	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
++
++func _ready() -> void:
++	add_child(MODEL.instantiate())
++	main_label = _label(0.036, TEXT_SIZE, Color.WHITE)
++	small_label = _label(-0.088, 56, Color("ffd23c"))
++
++func _label(height: float, size: int, colour: Color) -> Label3D:
++	var label := Label3D.new()
++	label.font = load(FONT_PATH)
++	label.font_size = size
++	label.outline_size = 0
++	label.pixel_size = 0.00135
++	label.modulate = colour
++	label.double_sided = false
++	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
++	label.position = SCREEN_CENTER + Vector3(0, height, 0.003)
++	add_child(label)
++	return label
++
++static func spot(game: Node3D) -> float:
++	return game.OPPOSITE_STRAIGHT_GATE_M + PAST_MIDDLE_M
++
++func place(game: Node3D) -> void:
++	var at := spot(game)
++	var forward: Vector3 = game._direction(at, 0.0)
++	forward.y = 0.0
++	forward = forward.normalized()
++	var outward: Vector3 = game._at(at, 1.0) - game._at(at, 0.0)
++	outward.y = 0.0
++	outward = outward.normalized()
++	var facing := outward * cos(FACE_RIDER) - forward * sin(FACE_RIDER)
++	var ground: Vector3 = game._at(at, OFFSET_M)
++	ground.y = 0.0
++	transform = Transform3D(Basis(Vector3.UP.cross(facing), Vector3.UP, facing), ground)
++
++static func lap_text(seconds: float) -> String:
++	if seconds < 99.95: return "%.1f" % seconds
++	return clock_text(seconds)
++
++static func clock_text(seconds: float) -> String:
++	var tenths := roundi(seconds * 10.0)
++	return "%d:%02d.%d" % [tenths / 600, (tenths / 10) % 60, tenths % 10]
++
++func _write(main: String, small: String) -> void:
++	if main_label.text != main:
++		main_label.text = main
++		# Shrink long words and minute-long laps to the board width.
++		var width: float = main_label.font.get_string_size(main, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE).x * main_label.pixel_size
++		main_label.font_size = floori(TEXT_SIZE * minf(1.0, (SCREEN_SIZE.x - 0.04) / maxf(width, 0.01)))
++	if small_label.text != small: small_label.text = small
++
++func clear_board() -> void:
++	_write("", "")
++
++func show_race_lap(lap_s: float, total_s: float) -> void:
++	_write(lap_text(lap_s), clock_text(total_s))
++
++# --- training: own lap clock, plus encouragement ---
++func begin_training(line: float, lap: float) -> void:
++	lap_length = lap
++	next_line = line + lap
++	laps = 0
++	last_crossing_s = 0.0
++	last_lap_s = -1.0
++	_seen_distance = line
++	_seen_seconds = 0.0
++	_write(cheer(0), "")
++
++static func cheer(index: int) -> String:
++	return String(TranslationServer.translate(CHEERS[index % CHEERS.size()]))
++
++func observe_training(distance: float, seconds: float) -> void:
++	while distance >= next_line and distance > _seen_distance:
++		var crossing := lerpf(_seen_seconds, seconds, clampf((next_line - _seen_distance) / (distance - _seen_distance), 0.0, 1.0))
++		last_lap_s = crossing - last_crossing_s
++		last_crossing_s = crossing
++		laps += 1
++		next_line += lap_length
++		_write(lap_text(last_lap_s), cheer(laps))
++	_seen_distance = distance
++	_seen_seconds = seconds
+diff --git a/game/coach_visual.gd.uid b/game/coach_visual.gd.uid
+new file mode 100644
+index 0000000..0b79e79
+--- /dev/null
++++ b/game/coach_visual.gd.uid
+@@ -0,0 +1 @@
++uid://cjjwsj5j5adn0
+diff --git a/game/derny_environment.gd b/game/derny_environment.gd
+index b4e26d9..087607b 100644
+--- a/game/derny_environment.gd
++++ b/game/derny_environment.gd
+@@ -187,6 +187,7 @@ func advance(dt: float) -> void:
+ 			_step(step, demo_power if demo else game.setup_panel.ftp_page.measured)
+ 			remaining -= step
+ 			if not session.running(): break
++		coach.observe_training(distance,total_elapsed)
+ 	var enabled: bool = session.running() and not demo and live
+ 	_drive_trainer(source,session.running() and not demo,live,now)
+ 	if enabled and source.live(now) and not source.resume_pending(game.trainer_control) and (not game.trainer_control.error.is_empty() or (now - control_started > 8 and game.trainer_control.last_response < control_started)):
+diff --git a/game/main.gd b/game/main.gd
+index bfb0e49..3e427f8 100644
+--- a/game/main.gd
++++ b/game/main.gd
+@@ -86,6 +86,7 @@ const PursuitPacer := preload("res://pursuit_pacer.gd")
+ const PursuitRecords := preload("res://pursuit_records.gd")
+ var pursuit_library = PursuitRecords.new()
+ var pursuit_start = preload("res://pursuit_start.gd").new()
++var race_coach = preload("res://race_coach.gd").new()
+ const TimeTrialRecords := preload("res://time_trial_records.gd")
+ var time_trial_records = TimeTrialRecords.new()
+ var time_trial_reference: Dictionary = {}
+@@ -417,6 +418,7 @@ func _configure_peloton() -> void:
+ 		for distance in distances: rear_positions.append(distance - REAR_TRAILING_EDGE_M)
+ 		elimination_rules.reset(count, rear_positions, _elimination_interval_m())
+ 	pursuit_start.clear()
++	race_coach.clear()
+ 	for node in bikes: node.queue_free()
+ 	bikes.clear()
+ 	crowded_labels.clear()
+@@ -2850,6 +2852,7 @@ func _update_visuals(dt: float) -> void:
+ 		flying_lap_leadout.present(dt)
+ 		bikes[0].visible = flying_lap_leadout_leads_camera() or look_back_held or camera_mode != 2
+ 	pursuit_start.update(self, dt)
++	race_coach.update(self)
+ 	team_race.update_badges(self)
+ 	_update_bunch_presentation()
+ 	if race_mode == 3 and finish_overlay != null and finish_overlay.visible:
+diff --git a/game/race_coach.gd b/game/race_coach.gd
+new file mode 100644
+index 0000000..7667865
+--- /dev/null
++++ b/game/race_coach.gd
+@@ -0,0 +1,36 @@
++extends RefCounted
++## Puts the coach at the riders' boxes in rides against the clock and shows our last lap.
++const CoachVisual := preload("res://coach_visual.gd")
++var coach: Node3D
++var _placed := ""
++
++static func rides_against_clock(game) -> bool:
++	return game.race_mode in [4, 5, 7, game.FLYING_LAP_MODE, game.FLYING_200_MODE]
++
++func clear() -> void:
++	if is_instance_valid(coach): coach.queue_free()
++	coach = null
++	_placed = ""
++
++func update(game) -> void:
++	var wanted: bool = rides_against_clock(game) and game.start_state != "SETUP" and not game.highlight_player.active
++	if not wanted:
++		if is_instance_valid(coach): coach.hide()
++		return
++	if not is_instance_valid(coach):
++		coach = CoachVisual.new()
++		game.add_child(coach)
++	if game.venue.id != _placed:
++		_placed = game.venue.id
++		coach.place(game)
++	coach.show()
++	_write(game)
++
++func _write(game) -> void:
++	# Rider 0 is the player; in the team pursuit index 0 holds our team's laps.
++	if not game.lap_times.is_empty() and not game.lap_times[0].is_empty():
++		coach.show_race_lap(float(game.lap_times[0][-1]), game.last_lap_crossing[0])
++	elif game.race_mode == game.FLYING_200_MODE and game.finish_times[0] >= 0.0:
++		coach.show_race_lap(game.finish_times[0], game.finish_times[0])
++	else:
++		coach.clear_board()
+diff --git a/game/race_coach.gd.uid b/game/race_coach.gd.uid
+new file mode 100644
+index 0000000..e06cf91
+--- /dev/null
++++ b/game/race_coach.gd.uid
+@@ -0,0 +1 @@
++uid://cn3ciffkogcq5
+diff --git a/game/tests/capture_coach.gd b/game/tests/capture_coach.gd
+new file mode 100644
+index 0000000..8ae1605
+--- /dev/null
++++ b/game/tests/capture_coach.gd
+@@ -0,0 +1,52 @@
++extends SceneTree
++## Coach beside the track in each venue, from the real race and training cameras.
++class Screen extends "res://main.gd":
++	func _bind_bridge(_port: int = UDP_PORT) -> Error: return super._bind_bridge(0)
++	func _save_recording(_reason: String) -> void: pass
++const Coach := preload("res://coach_visual.gd")
++const OUTPUT := "res://verification/coach/"
++var game: Screen
++func _initialize() -> void: call_deferred("capture")
++func shot(file_name: String) -> void:
++	for i in range(3): await RenderingServer.frame_post_draw
++	root.get_texture().get_image().save_png(OUTPUT + file_name + ".png")
++	print("CAPTURED ", file_name)
++func capture() -> void:
++	DirAccess.make_dir_recursive_absolute(OUTPUT)
++	TranslationServer.set_locale("nl")
++	root.size = Vector2i(1600, 900)
++	game = Screen.new()
++	root.add_child(game)
++	game.set_physics_process(false)
++	await process_frame
++	for venue_id in ["velodrome", "gent", "roubaix"]:
++		game._use_venue(venue_id)
++		game.race_mode = 7
++		game.race_laps = 4
++		game._configure_peloton()
++		game._set_menu_visible(false)
++		game.broadcast_intro.cancel()
++		game.start_state = "RACING"
++		game.clock = 18.44
++		game._register_lap_crossings(0, game.LAP - 0.5, 0.5, 0.02)
++		game.speeds[0] = 14.0
++		for view in [[1, 5.0, "wide"], [0, 4.0, "close"], [2, 4.5, "pov"]]:
++			game.camera_mode = view[0]
++			game.distances[0] = game.LAP * 2.0 + Coach.spot(game) - game._rider_distance(0, 0.0) - float(view[1])
++			for i in range(60): game._update_visuals(0.1)
++			await shot("%s_%s" % [venue_id, view[2]])
++		var coach: Node3D = game.race_coach.coach
++		game.camera.global_position = coach.transform * Vector3(-0.9, 1.4, 3.0)
++		game.camera.look_at(coach.transform * Vector3(-0.1, 0.7, 0))
++		game.camera.fov = 45.0
++		await shot(venue_id + "_detail")
++		game.start_state = "SETUP"
++	game._use_venue("velodrome")
++	game.setup_panel.venue_id = "velodrome"
++	game.setup_panel.show_piste_exercise("free_ride")
++	game.setup_panel.exercise_page.begin()
++	var scene = game.exercise_training_environment
++	while scene.distance < scene.start_distance - fposmod(scene.start_distance, game.LAP) + game.LAP + Coach.spot(game) - 4.0: scene.advance(0.05)
++	await shot("training_free_ride")
++	game.free()
++	quit()
+diff --git a/game/tests/capture_coach.gd.uid b/game/tests/capture_coach.gd.uid
+new file mode 100644
+index 0000000..ed3b277
+--- /dev/null
++++ b/game/tests/capture_coach.gd.uid
+@@ -0,0 +1 @@
++uid://beegbj5orf3jv
+diff --git a/game/tests/test_coach.gd b/game/tests/test_coach.gd
+new file mode 100644
+index 0000000..66fbf87
+--- /dev/null
++++ b/game/tests/test_coach.gd
+@@ -0,0 +1,115 @@
++extends SceneTree
++class Screen extends "res://main.gd":
++	func _bind_bridge(_port: int = UDP_PORT) -> Error: return super._bind_bridge(0)
++	func _save_recording(_reason: String) -> void: pass
++	func _capture_player_demo_fit_sample(_force: bool = false) -> void: pass
++const Coach := preload("res://coach_visual.gd")
++var failures := 0
++func check(ok: bool, message: String) -> void:
++	if not ok:
++		failures += 1
++		push_error(message)
++func _initialize() -> void: call_deferred("run")
++
++func check_place(game, coach: Node3D, label: String) -> void:
++	var at := Coach.spot(game)
++	check(absf(at - game.OPPOSITE_STRAIGHT_GATE_M) < game.STRAIGHT * 0.5, label + ": on the straight opposite the finish")
++	if game.venue.id == "velodrome": check(preload("res://infield_layout.gd").coach_gate(Vector3(-12.0, 0, coach.position.z)), label + ": at the staff passage between the boxes")
++	var beside: Vector3 = game._at(at, 0.0)
++	beside.y = 0.0
++	check(absf(coach.position.distance_to(beside) - 1.0) < 0.03, label + ": coach stands beside the track")
++	var forward: Vector3 = game._direction(at, 0.0)
++	check(coach.basis.z.dot(forward) < -0.8, label + ": board faces the oncoming rider")
++	var outward: Vector3 = (game._at(at, 0.5) - beside)
++	outward.y = 0.0
++	outward = outward.normalized()
++	for x in [-1.0, 1.0]:
++		var corner: Vector3 = coach.transform * (Coach.SCREEN_CENTER + Vector3(x * Coach.SCREEN_SIZE.x * 0.5, 0, 0))
++		check((corner - beside).dot(outward) < 0.0, label + ": board never sticks out over the riding surface")
++
++func run() -> void:
++	TranslationServer.set_locale("nl")
++	check(Coach.lap_text(18.44) == "18.4" and Coach.lap_text(99.96) == "1:40.0" and Coach.clock_text(59.97) == "1:00.0", "Times never show 60 seconds")
++	var game := Screen.new()
++	root.add_child(game)
++	game.set_physics_process(false)
++	await process_frame
++	for venue_id in ["velodrome", "gent", "roubaix"]:
++		game._set_menu_visible(false)
++		check(game._use_venue(venue_id), "Venue " + venue_id)
++		for mode in [4, 5, 7, 9, 12]:
++			game.race_mode = mode
++			game.race_laps = 4
++			game._configure_peloton()
++			game._update_visuals(0.0)
++			check(game.race_coach.coach == null, "No coach before the race is opened")
++			game.start_state = "WAIT_STOP"
++			game._update_visuals(0.0)
++			var coach = game.race_coach.coach
++			var label := "%s mode %d" % [venue_id, mode]
++			check(coach != null and coach.visible, label + ": coach present")
++			check_place(game, coach, label)
++			check(coach.main_label.text.is_empty(), label + ": empty board before the first lap")
++			game.start_state = "RACING"
++			if mode == 12: game.finish_times[0] = 10.52
++			else:
++				game.clock = 18.44
++				game._register_lap_crossings(0, game.LAP - 0.5, 0.5, 0.02)
++			game._update_visuals(0.0)
++			check(coach.main_label.text == ("10.5" if mode == 12 else "18.4"), label + ": last lap on the board, got " + coach.main_label.text)
++			if mode != 12:
++				game.clock = 35.0
++				game._register_lap_crossings(0, game.LAP * 2.0 - 0.5, 0.5, 0.02)
++				game._update_visuals(0.0)
++				check(coach.main_label.text == "16.6" and coach.small_label.text == "0:35.0", label + ": lap and total are updated")
++			game.start_state = "SETUP"
++		game.race_mode = 0
++		game.rider_count = 4
++		game._configure_peloton()
++		game.start_state = "RACING"
++		game._update_visuals(0.0)
++		check(game.race_coach.coach == null, "No coach in bunch races")
++		game.start_state = "SETUP"
++		game._set_menu_visible(true)
++		var menu = game.setup_panel
++		menu.venue_id = venue_id
++		menu.ftp_page.set_process(false)
++		# FTP test: 36 km/h on the trainer, constant speed on the lowest lane.
++		menu.show_ftp()
++		var packet := {"type":"telemetry", "valid":true, "power_w":200.0, "speed_kmh":36.0, "cadence_rpm":85.0, "sample_id":1, "power_sample_id":1, "power_age_s":0.0, "gear":4}
++		game._process_bridge_packet(packet)
++		menu.ftp_page.begin()
++		var scene = game.training_environment
++		check(scene.active and scene.coach.is_visible_in_tree(), venue_id + ": coach at the FTP test")
++		check_place(game, scene.coach, venue_id + " FTP")
++		check(scene.coach.main_label.text == "ALLEZ!", "Encouragement until the first lap time")
++		var seconds := 0.0
++		var sample := 1
++		while scene.distance < scene.start_distance + game.LAP + 1.0 and seconds < 120.0:
++			sample += 1
++			packet.sample_id = sample; packet.power_sample_id = sample
++			game._process_bridge_packet(packet)
++			scene.advance(0.05)
++			seconds += 0.05
++		check(scene.coach.laps == 1 and absf(scene.coach.last_lap_s - seconds) < 0.25, venue_id + ": measured FTP lap on the board")
++		check(scene.coach.main_label.text == Coach.lap_text(scene.coach.last_lap_s) and scene.coach.small_label.text == "KOM OP!", "Lap time with encouragement")
++		menu.ftp_page.leave()
++		check(not scene.coach.is_visible_in_tree(), "Coach leaves with the training")
++		game.trainer_seen = false
++		for kind in ["free_ride", "flying_start", "take_lap"]:
++			menu.show_piste_exercise(kind)
++			menu.exercise_page.begin()
++			var exercise = game.exercise_training_environment
++			check(exercise != null and exercise.active and exercise.coach.is_visible_in_tree(), venue_id + " " + kind + ": coach present")
++			if exercise == null or not exercise.active: continue
++			check_place(game, exercise.coach, venue_id + " " + kind)
++			check(exercise.coach.laps == 0 and exercise.coach.main_label.text == "ALLEZ!", kind + ": every session starts afresh")
++			if kind == "free_ride":
++				for i in range(4000):
++					exercise.advance(0.05)
++					if exercise.session.laps.size() >= 2: break
++				check(exercise.coach.laps == 2 and absf(exercise.coach.last_lap_s - float(exercise.session.laps[-1].seconds)) < 0.02, venue_id + ": board equals the lap times in the HUD")
++			menu.exercise_page.leave()
++	game.free()
++	print("COACH failures=", failures)
++	quit(0 if failures == 0 else 1)
+diff --git a/game/tests/test_coach.gd.uid b/game/tests/test_coach.gd.uid
+new file mode 100644
+index 0000000..28748b2
+--- /dev/null
++++ b/game/tests/test_coach.gd.uid
+@@ -0,0 +1 @@
++uid://cj0fv7uy81dnn
+diff --git a/game/training_environment.gd b/game/training_environment.gd
+index cd645f8..09790d9 100644
+--- a/game/training_environment.gd
++++ b/game/training_environment.gd
+@@ -2,6 +2,7 @@ extends Node3D
+ ## Separate training presentation. Never enters the race start/finish state machine.
+ const Kit := preload("res://crowd_kit.gd")
+ const Themes := preload("res://rennersboxen/themes.gd")
++const CoachVisual := preload("res://coach_visual.gd")
+ const CAMP := Vector3(-12.6, 0.0, -10.0)
+ var game: Node3D
+ var training_page: Control
+@@ -11,6 +12,7 @@ var start_distance := 0.0
+ var saved: Array[Dictionary] = []
+ var camp: Node3D
+ var coach: Node3D
++var coach_seconds := 0.0
+ var mechanic: Node3D
+ var training_floor: Node3D
+ var prepared_venue_id := ""
+@@ -59,7 +61,8 @@ func _ready() -> void:
+ 	sign.pixel_size = 0.004
+ 	sign.font_size = 45
+ 	camp.add_child(sign)
+-	coach = _staff("Trainer", "coach", "staff_official_m", Vector3(-17.0, 0, -9.0), colour)
++	coach = CoachVisual.new()
++	add_child(coach)
+ 	mechanic = _staff("Mecanicien", "mechanic", "stand_m_relaxed", Vector3(-14.8, 0, -11.5), colour)
+ 	_prepare_venue()
+ 	distance = start_distance
+@@ -78,14 +81,12 @@ func _prepare_venue() -> void:
+ 		outward = outward.normalized()
+ 		var frame := Basis(Vector3.UP.cross(outward), Vector3.UP, outward)
+ 		camp.transform = Transform3D(frame, center)
+-		coach.transform = Transform3D(frame, camp.transform * Vector3(-3.8, 0, 2.4))
+ 		mechanic.transform = Transform3D(frame, camp.transform * Vector3(3.2, 0, 1.8))
+ 		return
+ 	# Vélodrome keeps its original camp and its two floor meshes.
+ 	for floor_name in ["Middenterrein vloer", "Veiligheidszone naast de cote d azur"]:
+ 		training_floor.add_child(original.get_node(floor_name).duplicate())
+ 	camp.transform = Transform3D(Basis.IDENTITY, CAMP)
+-	coach.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-17.0, 0, -9.0))
+ 	mechanic.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-14.8, 0, -11.5))
+ 	# Locate the actual track point alongside the tent, independent of finish offset.
+ 	var nearest := INF
+@@ -134,7 +135,14 @@ func enter() -> void:
+ 	_prepare_venue()
+ 	_enter_training_venue()
+ 
++## At the boxes, like in a race. Laps count from where this session starts.
++func _start_coach() -> void:
++	coach_seconds = 0.0
++	coach.place(game)
++	coach.begin_training(start_distance, game.LAP)
++
+ func _enter_training_venue() -> void:
++	_start_coach()
+ 	if active:
+ 		distance = start_distance
+ 		advance(0.0)
+@@ -173,6 +181,8 @@ func advance(dt: float) -> void:
+ 	var live: bool = (page.test.running() or bool(page.get("twenty_warmup"))) and page.fresh(page.now_s())
+ 	var speed: float = clampf(page.last_speed_kmh / 3.6, 0.0, 35.0) if live else 0.0
+ 	distance += speed * dt / game._path_metric(distance, 1.18)
++	if live: coach_seconds += dt
++	coach.observe_training(distance, coach_seconds)
+ 	var bike: Node3D = game.bikes[0]
+ 	var point: Vector3 = game._at(distance, 1.18)
+ 	var forward: Vector3 = game._direction(distance, 1.18)
+diff --git a/game/translations/translations.csv b/game/translations/translations.csv
+index 586611e..1b15df3 100644
+--- a/game/translations/translations.csv
++++ b/game/translations/translations.csv
+@@ -2332,3 +2332,8 @@ SPRINT_BACK_TO_ROLLERS,Back to the rollers,Naar de rollenbank
+ "RIDER_RECORD_200M","200 m (flying start)","200 m (vliegende start)"
+ "RIDER_RECORD_1000M","1 km (standing start)","1 km (stilstaande start)"
+ "RIDER_RECORD_4000M","4 km (standing start)","4 km (stilstaande start)"
++"COACH_CHEER_ALLEZ","ALLEZ!","ALLEZ!"
++"COACH_CHEER_COME_ON","COME ON!","KOM OP!"
++"COACH_CHEER_STRONG","STRONG!","STERK!"
++"COACH_CHEER_KEEP_GOING","KEEP GOING!","VOLHOUDEN!"
++"COACH_CHEER_LOOKING_GOOD","LOOKING GOOD!","GOED BEZIG!"
