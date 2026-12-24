@@ -4,6 +4,7 @@ const MenuStyle := preload("res://menu_theme.gd")
 signal selected(entry: Dictionary)
 signal records_requested(entry: Dictionary)
 const Catalog := preload("res://rider_catalog.gd")
+const TimeRecords := preload("res://rider_time_records.gd")
 const Appearance := preload("res://player_appearance.gd")
 var entry: Dictionary = {}
 var venue_id := "velodrome"
@@ -136,8 +137,7 @@ func _ready() -> void:
 	var trophy := Emblem.new()
 	trophy.kind = "record";trophy.tint = accent;trophy.custom_minimum_size = Vector2(26,26)
 	record_row.add_child(trophy)
-	var record_s := best_1000m()
-	record_caption = text("1 km  ·  %d s" % roundi(record_s) if record_s > 0 else String(TranslationServer.translate("RIDER_NO_1_KM_RECORD")),16,MenuStyle.MUTED)
+	record_caption = text(_record_text(),16,MenuStyle.MUTED)
 	record_row.add_child(record_caption)
 	if interactive:
 		var actions := HBoxContainer.new()
@@ -235,12 +235,21 @@ func _build_compact() -> void:
 	change.pressed.connect(func() -> void: selected.emit(entry))
 	column.add_child(change)
 
-func best_1000m() -> float:
-	var best := float(preload("res://rider_time_records.gd").known(entry).get("record_1000m_%s_s" % venue_id, 0.0))
+## Both pursuit distances for the selected venue.
+func _record_text() -> String:
+	var parts := PackedStringArray()
+	for distance in [1000, 4000]:
+		var seconds := best_time(distance)
+		if seconds > 0.0: parts.append("%d km  ·  %s" % [distance / 1000, TimeRecords.format_time(seconds)])
+	if parts.is_empty(): return "1 / 4 km  ·  " + String(TranslationServer.translate("RIDER_NO_RECORD_YET"))
+	return "      ".join(parts)
+
+func best_time(distance: int) -> float:
+	var best := float(TimeRecords.known(entry).get(Catalog.time_record_key("%dm" % distance, venue_id), 0.0))
 	var saved := preload("res://rider_records.gd").new().personal(entry.id)
 	for key in saved:
 		var record: Dictionary = saved[key]
-		if int(record.get("mode",-1)) != 4 or int(record.get("distance_m",0)) != 1000 or roundi(record.get("ai_percent",0.0)) != 80: continue
+		if int(record.get("mode",-1)) != 4 or int(record.get("distance_m",0)) != distance or roundi(record.get("ai_percent",0.0)) != 80: continue
 		var parameters: Dictionary = record.get("parameters",{})
 		if String(parameters.get("venue_id", "velodrome")) != venue_id: continue
 		if not is_equal_approx(float(parameters.get("cp_w",0.0)),float(entry.cp_w)): continue
@@ -263,5 +272,4 @@ func _request_photo(url: String, portrait: TextureRect, fallback: Control) -> vo
 func set_venue(id: String) -> void:
 	venue_id = id
 	if is_instance_valid(record_caption):
-		var seconds := best_1000m()
-		record_caption.text = "1 km  ·  %d s" % roundi(seconds) if seconds > 0 else String(TranslationServer.translate("RIDER_NO_1_KM_RECORD"))
+		record_caption.text = _record_text()

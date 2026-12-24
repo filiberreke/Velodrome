@@ -42,6 +42,17 @@ static func known(rider: Dictionary) -> Dictionary:
 	records.merge(_estimates(rider, _bundled, Callable()))
 	return records
 
+## Estimated pursuit time (standing start, best tactic) at an opponent strength in percent; 0 when
+## unknown. Scales the record with the calibrated exponent, so it needs no simulation. A pursuit has
+## no daily form: 100 % is the base time, slightly slower than the record.
+static func pursuit_time(rider: Dictionary, venue: String, distance_m: int, percent: float) -> float:
+	var kind := "%dm" % distance_m
+	if not DISCIPLINES.has(kind) or percent <= 0.0: return 0.0
+	var record := float(known(rider).get(Catalog.time_record_key(kind, venue), 0.0))
+	if record <= 0.0: return 0.0
+	var exponent: float = _bundled.basics.get("calibration", {}).get(venue, {}).get(DISCIPLINES[kind], 1.0 / 3.0)
+	return record * pow(clampf(percent, 40.0, 120.0) / STRENGTH / BEST_FORM, -exponent)
+
 static func lines(records: Dictionary) -> PackedStringArray:
 	var result := PackedStringArray()
 	for venue: String in Catalog.VENUE_IDS:

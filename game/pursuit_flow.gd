@@ -2,6 +2,7 @@ extends VBoxContainer
 ## Two explicit steps. Legacy option controls remain a hidden race configuration model.
 const MenuStyle:=preload("res://menu_theme.gd")
 const Paths:=preload("res://config_paths.gd")
+const TimeRecords:=preload("res://rider_time_records.gd")
 var menu
 var options
 var team:=false
@@ -37,6 +38,7 @@ var replay_tab:Button
 var strength_slider:HSlider
 var strength_input:SpinBox
 var strength_hint:Label
+var strength_time:Label
 var demo_row:HBoxContainer
 var demo_input:SpinBox
 var previous_button:Button
@@ -106,6 +108,7 @@ func _ready()->void:
 	var strength_row:=center_row(opponent_page);strength_row.add_child(text("PURSUIT_OPPONENT_STRENGTH",20))
 	strength_slider=HSlider.new();strength_slider.min_value=40;strength_slider.max_value=120;strength_slider.step=5;strength_slider.custom_minimum_size=Vector2(320,36);strength_row.add_child(strength_slider)
 	strength_input=SpinBox.new();strength_input.min_value=40;strength_input.max_value=120;strength_input.step=5;strength_input.suffix="%";strength_input.custom_minimum_size=Vector2(115,40);strength_row.add_child(strength_input)
+	strength_time=text("",20,MenuStyle.BLUE);strength_time.custom_minimum_size.x=300;strength_time.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT;strength_row.add_child(strength_time)
 	strength_slider.value_changed.connect(_strength_changed);strength_input.value_changed.connect(_strength_changed)
 	strength_hint=text("",16,MenuStyle.MUTED);opponent_page.add_child(strength_hint)
 	demo_row=center_row(distance_options);demo_row.add_child(text("PURSUIT_DEMO_POWER",16));demo_input=SpinBox.new();demo_input.min_value=0;demo_input.max_value=900;demo_input.step=25;demo_input.suffix="W";demo_input.custom_minimum_size=Vector2(130,36);demo_row.add_child(demo_input)
@@ -231,8 +234,19 @@ func _draw_card()->void:
 			if kind==0:card.data["name"]="Team "+String(entry.name);card.data["cp_w"]=options.configured_cp()
 			card_holder.add_child(card);current_card=card
 		counter.text="%d / %d"%[current+1,candidates.size()]
+	_update_strength_time()
 	strength_hint.text="PURSUIT_100_FULL_CAPACITY_OF_THE_AI_PROFILE"if kind==0 else "PURSUIT_100_EXACT_PERSONAL_PERFORMANCE_HIGHER_PERCENTAGE_FASTER_PACE"
 	update_bridge()
+
+## Only for a single AI rider: a team has no calculated time and a saved ride shows its own.
+func _update_strength_time()->void:
+	var seconds:=0.0
+	if not team and kind==0 and not candidates.is_empty():
+		seconds=TimeRecords.pursuit_time(candidates[current],menu.venue_id,options.distance_m(),strength_input.value)
+	strength_time.visible=seconds>0.0
+	if seconds<=0.0:return
+	var whole:=roundi(seconds)
+	strength_time.text=String(TranslationServer.translate("PURSUIT_EXPECTED_TIME"))%[options.distance_m()/1000,"%d:%02d"%[whole/60,whole%60]]
 
 func _strength_changed(value:float)->void:
 	if syncing:return
@@ -240,6 +254,7 @@ func _strength_changed(value:float)->void:
 	if options==null:return
 	options.opponent_percent=value
 	if kind==1:_draw_card()
+	_update_strength_time()
 	_save()
 
 func can_start()->bool:
@@ -356,6 +371,7 @@ func venue_changed()->void:
 	if not is_instance_valid(venue_picker): return
 	venue_picker.select(menu.venue_id, false)
 	if is_instance_valid(current_card) and current_card.has_method("set_venue"): current_card.set_venue(menu.venue_id)
+	if options!=null: _update_strength_time()
 	for i in distance_buttons.size(): distance_buttons[i].text=menu.distance_caption(1000 if i==0 else 4000)
 	if options!=null:
 		options.library.venue_id=menu.venue_id
