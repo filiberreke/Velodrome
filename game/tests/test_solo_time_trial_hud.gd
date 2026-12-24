@@ -81,8 +81,9 @@ func run_test() -> void:
 		check(ui.solo_bottom.visible and ui.solo_elapsed_label.text == "00:20.0", "Bottom shows elapsed time")
 		check(ui.solo_estimate_label.text == ("00:45" if distance == 500 else "01:35"), "Estimate uses actual race progress rather than shifted track position")
 		check(not ui.slipstream_heading.visible and not ui.slipstream_bar.visible, "Solo has no drafting HUD")
-		check(ui.solo_rows[0].elapsed.text == "9.000" and ui.solo_rows[1].elapsed.text == "11.000", "Latest 125 m duration appears first, with three decimals")
-		check(ui.solo_rows[0].distance.text == "250 m" and ui.solo_rows[1].distance.text == "125 m", "Newest distance is at the top")
+		check(ui.solo_rows[0].elapsed.text == "11.000" and ui.solo_rows[1].elapsed.text == "9.000", "Every 125 m duration keeps its own row, with three decimals")
+		check(ui.solo_rows[0].distance.text == "125 m" and ui.solo_rows[1].distance.text == "250 m", "First distance is at the top and later times fill in below")
+		check(ui.solo_rows[2].elapsed.text == "—", "Checkpoints not yet ridden stay empty")
 		check(ui.solo_rows[distance / 125 - 1].row.visible, "Final checkpoint visible")
 		if distance == 500: check(not ui.solo_rows[4].row.visible, "500 m has four checkpoints")
 		for row in ui.solo_rows: check(row.delta.text.is_empty(), "No comparison omits deltas")
@@ -90,8 +91,8 @@ func run_test() -> void:
 			game.time_trial_reference_kind = kind
 			game.time_trial_reference = {"splits": [12.2, 19.6]}
 			game._update_hud()
-			check(ui.solo_rows[1].delta.text == "-1.200 s" and ui.solo_rows[1].delta.get_theme_color("font_color") == Color("7ee2a8"), "Faster is negative and green for " + kind)
-			check(ui.solo_rows[0].delta.text == "+1.600 s" and ui.solo_rows[0].delta.get_theme_color("font_color") == Color("ff9a9a"), "Slower is positive and red for " + kind)
+			check(ui.solo_rows[0].delta.text == "-1.200 s" and ui.solo_rows[0].delta.get_theme_color("font_color") == Color("7ee2a8"), "Faster is negative and green for " + kind)
+			check(ui.solo_rows[1].delta.text == "+1.600 s" and ui.solo_rows[1].delta.get_theme_color("font_color") == Color("ff9a9a"), "Slower is positive and red for " + kind)
 		game.time_trial_reference = {}
 		game.speeds[0] = 0.0
 		game._update_hud()
@@ -101,6 +102,9 @@ func run_test() -> void:
 		game.clock = 60.0
 		game._update_hud()
 		check(ui.solo_elapsed_label.text == "00:45.1" and ui.solo_estimate_label.text == "00:45", "Finish uses tenths for elapsed and whole seconds for estimate")
+	# Meer halve rondes dan rijen (4 km): de nieuwste tijd staat bovenaan en de rest schuift mee.
+	ui._update_solo({"solo_time_trial": true, "seconds": 20.0, "run_up": false, "solo_crossings": [11.0, 20.0], "solo_distance_m": 4000, "solo_remaining_m": 3000.0, "speed_kmh": 36.0})
+	check(ui.solo_rows[0].elapsed.text == "9.000" and ui.solo_rows[0].distance.text == "250 m" and ui.solo_rows[1].distance.text == "125 m", "Long rides still show the newest split first")
 	game._reset()
 	game.setup_panel.select_mode(1)
 	game.setup_panel.pursuit_flow.next_step()

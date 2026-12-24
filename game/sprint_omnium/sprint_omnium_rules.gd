@@ -17,8 +17,8 @@ const KILO_M := 1000.0
 const KEIRIN_M := 1500.0
 const SPRINT_M := 750.0
 const KEIRIN_SIZE := 6
-## Volgorde van de rondes in de keirintabel; "b" en "c" zijn de finales om plaats 7-12 en 13-18.
-const KEIRIN_ROUNDS := ["heat", "c_final", "semi", "b_final", "final"]
+## De keirin bestaat enkel uit reeksen van zes: elke renner rijdt één reeks en het klassement volgt de gereden tijden.
+const KEIRIN_ROUNDS := ["heat"]
 
 static func points_for(kind: String) -> Array:
 	return TIME_POINTS if kind in TIMED else RACE_POINTS
@@ -74,12 +74,6 @@ static func build_event(index: int, standing: Array, player: String, entrants: D
 				var column := i % heats
 				groups[column if row % 2 == 0 else heats - 1 - column].append(standing[i])
 			for i in heats: event.races.append(_race("H%d" % (i + 1), kind, "heat", groups[i], rng))
-			if standing.size() == 18:
-				event.races.append(_race("C1", kind, "c_final", [], rng))
-				event.races.append(_race("S1", kind, "semi", [], rng))
-				event.races.append(_race("S2", kind, "semi", [], rng))
-			event.races.append(_race("B1", kind, "b_final", [], rng))
-			event.races.append(_race("F1", kind, "final", [], rng))
 		"sprint":
 			# Plaats 1 tegen 2 om de zege, 3 tegen 4 om plaats 3, enzovoort; de hoogste finale komt laatst.
 			for pair in range(standing.size() / 2 - 1, -1, -1):
@@ -101,46 +95,9 @@ static func race_of(event: Dictionary, id: String) -> Dictionary:
 
 static func next_race(event: Dictionary) -> Dictionary:
 	for race: Dictionary in event.races:
-		if race.result.is_empty(): return race
+		# Een nog niet ingevulde ronde (oude opslag met halve finales en finale) komt niet meer aan bod.
+		if race.result.is_empty() and not race.riders.is_empty(): return race
 	return {}
-
-## Vult na een uitslag de volgende rondes van de keirintabel in.
-static func advance_keirin(event: Dictionary) -> void:
-	var heats: Array = event.races.filter(func(race: Dictionary) -> bool: return race.round == "heat")
-	var semis: Array = event.races.filter(func(race: Dictionary) -> bool: return race.round == "semi")
-	if heats.any(func(race: Dictionary) -> bool: return race.result.is_empty()): return
-	if semis.is_empty():
-		_fill(race_of(event, "F1"), _places(heats, 0, 3))
-		_fill(race_of(event, "B1"), _places(heats, 3, 6))
-		return
-	# Drie reeksen: de eerste vier naar de halve finales, de rest rijdt om plaats 13 tot 18.
-	_fill(race_of(event, "C1"), _places(heats, 4, 6))
-	var qualified := _places(heats, 0, 4)
-	var first: Array = []
-	var second: Array = []
-	for i in qualified.size():
-		(first if (i / 2 + i) % 2 == 0 else second).append(qualified[i])
-	_fill(semis[0], first)
-	_fill(semis[1], second)
-	if semis.any(func(race: Dictionary) -> bool: return race.result.is_empty()): return
-	_fill(race_of(event, "F1"), _places(semis, 0, 3))
-	_fill(race_of(event, "B1"), _places(semis, 3, 6))
-
-## Renners van plaats `from` tot `until` uit elke reeks, plaats per plaats.
-static func _places(races: Array, from: int, until: int) -> Array:
-	var result: Array = []
-	for place in range(from, until):
-		for race: Dictionary in races: result.append(race.result.order[place])
-	return result
-
-static func _fill(race: Dictionary, riders: Array) -> void:
-	if race.riders.is_empty(): race.riders = riders
-
-## Hoeveel renners van deze wedstrijd naar de volgende ronde gaan (0 = finale).
-static func qualifiers(event: Dictionary, race: Dictionary) -> int:
-	if race.kind != "keirin": return 0
-	if race.round == "heat": return 4 if event.races.any(func(other: Dictionary) -> bool: return other.round == "semi") else 3
-	return 3 if race.round == "semi" else 0
 
 ## Eindstand van een onderdeel zodra alle wedstrijden gereden zijn.
 static func ranking(event: Dictionary) -> Array:
@@ -156,9 +113,16 @@ static func ranking(event: Dictionary) -> Array:
 			for row: Dictionary in rows: result.append(row.id)
 		"elimination": result = event.races[0].result.order.duplicate()
 		"keirin":
-			for id in ["F1", "B1", "C1"]:
-				var race := race_of(event, id)
-				if not race.is_empty(): result.append_array(race.result.order)
+			# Elke renner rijdt één reeks; het totaalklassement volgt de gereden tijden over alle reeksen.
+			var rows: Array = []
+			for race: Dictionary in event.races:
+				for id: String in race.result.get("order", []):
+					var seconds := float(race.result.times.get(id, 0.0))
+					rows.append({"id": id, "ms": roundi(seconds * 1000.0) if seconds > 0.0 else 1 << 40})
+			var start: Array = event.start
+			rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return a.ms < b.ms if a.ms != b.ms else start.find(a.id) < start.find(b.id))
+			for row: Dictionary in rows: result.append(row.id)
 		"sprint":
 			for i in range(event.races.size() - 1, -1, -1): result.append_array(event.races[i].result.order)
 	return result

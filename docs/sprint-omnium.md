@@ -12,7 +12,7 @@ Open **Tornooien → Sprint-omnium**. Kies Vélodrome, Gent of Roubaix en 12 of 
 
 De laatste twee renners van de afvalling rijden nog twee afvallijnen verder om de zege.
 
-**Keirin.** Reeksen van zes, slangverdeling volgens het klassement. Met 12 renners: twee reeksen, de eerste drie naar de finale, de rest rijdt om plaats 7-12. Met 18 renners: drie reeksen, de eerste vier naar twee halve finales, daarna de eerste drie naar de finale.
+**Keirin.** Reeksen van zes, slangverdeling volgens het klassement. Elke renner rijdt één reeks: met 12 renners twee reeksen, met 18 renners drie. Er zijn geen halve finales of finales; het totaalklassement volgt de gereden tijden over alle reeksen (bij gelijke tijd telt de startvolgorde).
 
 **Sprint.** Nummer 1 tegen 2 om de zege, 3 tegen 4 om plaats 3, enzovoort. Eén manche per duel, de hoogste finale als laatste.
 
@@ -29,13 +29,13 @@ Eigen keuzes, omdat de bron er niets over zegt: de afvalling telt als wedstrijd 
 
 Alle AI-wedstrijden worden echt gereden met de bestaande racefysica en AI (keirin-AI, afvallings-AI, sprint-AI). Niets wordt geschat. Ook een overgeslagen wedstrijd wordt versneld gesimuleerd. De tijdritten rijden op hetzelfde CP/W'-model, zie `sprint_omnium_solo.gd`.
 
-Elke AI-renner neemt zijn W'-reserve en vermoeidheid mee naar het volgende onderdeel, zoals in het sprinttornooi (`wprime = wmax * reserve`, `fatigue = (1 - reserve) * 0.10`). Het herstel volgt de curve van `omnium/energy_recovery.gd` op de tornooiklok. Daarop tellen de wedstrijden, de echte tijd op de rollen en een programmapauze mee: 45 minuten na elk onderdeel en 30 minuten tussen twee keirinrondes (`EVENT_BREAK_S` en `ROUND_BREAK_S` in `sprint_omnium_manager.gd`). Korter maakt de AI vermoeider, langer frisser. Met deze waarden start de AI de onderdelen 2 tot 5 met ongeveer 70 tot 85% reserve.
+Elke AI-renner neemt zijn W'-reserve en vermoeidheid mee naar het volgende onderdeel, zoals in het sprinttornooi (`wprime = wmax * reserve`, `fatigue = (1 - reserve) * 0.10`). Het herstel volgt de curve van `omnium/energy_recovery.gd` op de tornooiklok. Daarop tellen de wedstrijden, de echte tijd op de rollen en een programmapauze mee: 45 minuten na elk onderdeel (`EVENT_BREAK_S` in `sprint_omnium_manager.gd`). Korter maakt de AI vermoeider, langer frisser. Met deze waarden start de AI de onderdelen 2 tot 5 met ongeveer 70 tot 85% reserve.
 
 ## Uitzending en opnames
 
-- **Hybride**: de laatste vier starters van een tijdrit, de reeksen, halve finales en finale van de keirin, en de duels om plaats 1 en 3 komen vanzelf op tv. **Realistisch** toont alles, **Snel** niets. Elke uitzending is over te slaan en elke overgeslagen AI-wedstrijd is met *Kijk live* toch te volgen.
+- **Hybride**: de laatste vier starters van een tijdrit, de reeksen van de keirin, en de duels om plaats 1 en 3 komen vanzelf op tv. **Realistisch** toont alles, **Snel** niets. Elke uitzending is over te slaan en elke overgeslagen AI-wedstrijd is met *Kijk live* toch te volgen.
 - Wie in de afvalling uitgeschakeld is of in de keirin al binnen is, gaat naar de rollen en volgt de rest live.
-- Elke eigen wedstrijd en elke afvalling, keirin en sprint wordt opgenomen (`user://sprint_omnium/replays`). Eigen herhalingen volgen vanzelf na het onderdeel; de andere staan met een mini-tv in het tornooioverzicht. Bij het afsluiten blijven enkel de finales van keirin en sprint bewaard. Die zijn te bekijken vanuit de uitslag.
+- Elke eigen wedstrijd en elke afvalling, keirin en sprint wordt opgenomen (`user://sprint_omnium/replays`). Eigen herhalingen volgen vanzelf na het onderdeel; de andere staan met een mini-tv in het tornooioverzicht. Bij het afsluiten blijven enkel de winnende keirinreeks en de sprintfinale bewaard. Die zijn te bekijken vanuit de uitslag.
 - De zinnen van de presentator staan als `SPRINT_OMNIUM_TV_*` in `translations.csv`, de keuze ervan in `sprint_omnium_lines.gd`.
 
 De Strava-activiteit loopt per sessie, zoals in het sprinttornooi. Het tornooi zelf wordt lokaal bewaard en nog niet gesynchroniseerd tussen toestellen; het zit wel in de lokale profielback-up.

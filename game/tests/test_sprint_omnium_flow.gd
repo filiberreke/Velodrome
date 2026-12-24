@@ -124,7 +124,7 @@ func _run() -> void:
 		_tick()
 		if before and not controller.playback.is_empty(): played += 1
 		if controller.playback.is_empty() and controller.replay_queue.is_empty(): break
-	check(expected >= 6 and played == expected, "Own replays played: %d of %d" % [played, expected])
+	check(expected >= 5 and played == expected, "Own replays played: %d of %d" % [played, expected])
 	controller.display._show_table()
 	check(controller.display.is_overview_open(), "Overview opens")
 	controller.display._close_overview()

@@ -19,16 +19,17 @@ func _ready() -> void:
 	theme.set_color("font_color", "Label", Color.WHITE)
 	rows = VBoxContainer.new(); rows.add_theme_constant_override("separation", 2); add_child(rows)
 
-func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
+## `custom_title` vervangt de titel "Virtueel omnium" (bijvoorbeeld in het sprint-omnium).
+func update_standings(data: Array[Dictionary], race_title: String = "", custom_title: String = "") -> void:
 	var standalone := not race_title.is_empty()
-	var key := JSON.stringify([race_title, data])
+	var key := JSON.stringify([race_title, custom_title, data])
 	if key == last_key or rows == null: return
 	var show_bonus := not data.is_empty() and data[0].has("bonus")
 	var show_race_points := not data.is_empty() and data[0].has("race_points")
 	offset_left = -264 if standalone else (-348 if show_race_points else (-346 if show_bonus else -304))
 	last_key = key
 	for child in rows.get_children(): rows.remove_child(child); child.queue_free()
-	var title := Label.new(); title.text = race_title if standalone else String(TranslationServer.translate("OMNIUM_VIRTUAL_OMNIUM")); title.add_theme_font_size_override("font_size", 18); title.add_theme_font_override("font", Style.display()); rows.add_child(title)
+	var title := Label.new(); title.text = race_title if standalone else (custom_title if not custom_title.is_empty() else String(TranslationServer.translate("OMNIUM_VIRTUAL_OMNIUM"))); title.add_theme_font_size_override("font_size", 18); title.add_theme_font_override("font", Style.display()); rows.add_child(title)
 	if show_race_points:
 		var headings := HBoxContainer.new(); headings.add_theme_constant_override("separation", 5); rows.add_child(headings)
 		for column in [["", 102], [String(TranslationServer.translate("OMNIUM_LAPS")), 85], ["TEMPO", 44], ["OMNIUM", 52]]:

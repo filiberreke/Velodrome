@@ -261,7 +261,7 @@ func _on_television(race: Dictionary) -> bool:
 		"kilo", "lap":
 			var others: Array = manager.event().races.filter(func(other: Dictionary) -> bool: return manager.state.active.player not in other.riders)
 			return others.map(func(other: Dictionary) -> String: return other.id).find(race.id) >= others.size() - HYBRID_RIDES
-		"keirin": return race.round in ["heat", "semi", "final"]
+		"keirin": return true
 	return int(race.get("place", 99)) <= 3
 
 func watch(game: Node) -> void:
@@ -416,6 +416,37 @@ func request_replay(_game: Node, film_id: String) -> bool:
 
 func player_eliminated() -> bool:
 	return false
+
+# ---------- HUD ----------
+## Naam van de lopende wedstrijd voor de HUD: {head: "SPRINT-OMNIUM 2/5", name: "Keirintornooi · Reeks 2"}, of leeg.
+func hud_event(game: Node) -> Dictionary:
+	if heat.is_empty() or manager.state.active.is_empty() or not playback.is_empty(): return {}
+	var head := "%s %d/%d" % [String(TranslationServer.translate("SPRINT_OMNIUM")).to_upper(), int(heat.event) + 1, Rules.EVENTS.size()]
+	var name := Lines.title(String(heat.kind), game.LAP)
+	var round_text := Lines.round_title(heat)
+	if not round_text.is_empty(): name += " · " + round_text
+	return {"head": head, "name": name}
+
+## Tussenstand van het omnium tijdens de afvalling: de punten van vóór dit onderdeel plus die van de huidige plaats.
+## Wie al uitgeschakeld is, heeft zijn plaats en punten vast ("earned").
+func hud_standings(game: Node) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if heat.is_empty() or String(heat.kind) != "elimination" or manager.state.active.is_empty() or game.rider_identities.size() < game.rider_count: return rows
+	var active: Dictionary = manager.state.active
+	var totals := Rules.totals(active.order, active.events)
+	var indices: Array[int] = []
+	for i in game.rider_count: indices.append(i)
+	indices.sort_custom(func(a: int, b: int) -> bool: return game._race_better(a, b))
+	for place in indices.size():
+		var i: int = indices[place]
+		var rider: Dictionary = game.rider_identities[i]
+		var id := String(rider.id)
+		var earned := Rules.place_points("elimination", place + 1)
+		var row := {"id": id, "name": rider.name, "country": rider.country, "score": int(totals.get(id, 0)) + earned, "player": i == 0, "laps": 0, "place": place}
+		if i in game.elimination_rules.eliminated: row["earned"] = earned
+		rows.append(row)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.place < b.place if a.score == b.score else a.score > b.score)
+	return rows
 
 # ---------- herhalingen ----------
 func _next_replay(game: Node) -> void:

@@ -183,13 +183,14 @@ func _finish_layout(result: Dictionary, active: Dictionary, race: Dictionary, ri
 
 func _result_rows(active: Dictionary, race: Dictionary, outcome: Dictionary, limit: int) -> Array:
 	var rows: Array = []
-	var through := Rules.qualifiers(active.events[-1], race)
 	var best := float(outcome.times[outcome.order[0]])
 	for i in mini(limit, outcome.order.size()):
 		var id: String = outcome.order[i]
 		var value := Lines.time_text(best) if i == 0 else "+" + EuroMaxStyle.decimal(maxf(0.0, float(outcome.times[id]) - best), 3)
 		if race.kind == "elimination": value = Lines.time_text(best) if i == 0 else ("+" + EuroMaxStyle.decimal(maxf(0.0, float(outcome.times[id]) - best), 3) if i == 1 else tr("SPRINT_OMNIUM_OUT"))
-		rows.append({"place": i + 1, "name": active.entrants[id].name, "country": active.entrants[id].country, "value": value, "own": id == active.player, "through": i < through if through > 0 else i == 0})
+		# Keirin: het klassement volgt de tijden, dus elke renner toont zijn eigen tijd.
+		if race.kind == "keirin": value = Lines.time_text(float(outcome.times[id]))
+		rows.append({"place": i + 1, "name": active.entrants[id].name, "country": active.entrants[id].country, "value": value, "own": id == active.player, "through": i == 0})
 	return rows
 
 func _live_order(owner_game: Node3D) -> Array:
@@ -277,6 +278,19 @@ static func event_rows(active: Dictionary, event: Dictionary) -> Array:
 		for race: Dictionary in event.races:
 			if race.result.is_empty(): rows.append(make.call(race.riders[0], 0, ""))
 		return rows
+	if event.kind == "keirin":
+		# Eén klassement op gereden tijd over alle reeksen; wie nog moet rijden staat onderaan.
+		var times := {}
+		for race: Dictionary in event.races:
+			for id: String in race.result.get("order", []): times[id] = float(race.result.times[id])
+		var ranked: Array = event.ranking.duplicate() if event.done else times.keys()
+		if not event.done: ranked.sort_custom(func(a: String, b: String) -> bool: return times[a] < times[b])
+		for i in ranked.size():
+			var time: float = times[ranked[i]]
+			rows.append(make.call(ranked[i], i + 1, Lines.time_text(time) if i == 0 else "+" + EuroMaxStyle.decimal(time - float(times[ranked[0]]), 3)))
+		for id: String in event.start:
+			if not times.has(id): rows.append(make.call(id, 0, ""))
+		return rows
 	if event.done:
 		for i in event.ranking.size(): rows.append(make.call(event.ranking[i], i + 1, _race_value(event, event.ranking[i])))
 		return rows
@@ -301,25 +315,15 @@ static func _race_value(event: Dictionary, id: String) -> String:
 func keirin_grid(active: Dictionary, event: Dictionary, next_id: String) -> Dictionary:
 	var by_round := {}
 	for race: Dictionary in event.races:
-		var through := Rules.qualifiers(event, race)
 		var rows: Array = []
 		var ids: Array = race.riders if race.result.is_empty() else race.result.order
 		for i in ids.size():
 			var id: String = ids[i]
 			rows.append({"name": active.entrants[id].name, "country": active.entrants[id].country, "own": id == active.player,
-				"place": i + 1 if not race.result.is_empty() else 0, "through": not race.result.is_empty() and (i < through if through > 0 else (race.round == "final" and i == 0))})
-		var from: Array = []
-		if race.round == "semi" or (race.round == "c_final"): from = ["H1", "H2", "H3"]
-		elif race.round in ["final", "b_final"]: from = ["S1", "S2"] if not Rules.race_of(event, "S1").is_empty() else ["H1", "H2"]
-		var column := 0 if race.round == "heat" else (1 if race.round in ["semi", "c_final"] else 2)
-		if not by_round.has(column): by_round[column] = []
-		by_round[column].append({"id": race.id, "title": Lines.round_title(race), "mark": "next" if race.id == next_id else ("last" if race.id == controller.last_duel else ""), "from": from, "rows": rows})
-	var columns: Array = []
-	for column in [0, 1, 2]:
-		if by_round.has(column):
-			if column == 2: by_round[column].reverse()
-			columns.append(by_round[column])
-	return {"title": Lines.title("keirin"), "columns": columns}
+				"place": i + 1 if not race.result.is_empty() else 0, "through": not race.result.is_empty() and i == 0})
+		if not by_round.has(0): by_round[0] = []
+		by_round[0].append({"id": race.id, "title": Lines.round_title(race), "mark": "next" if race.id == next_id else ("last" if race.id == controller.last_duel else ""), "from": [], "rows": rows})
+	return {"title": Lines.title("keirin"), "columns": [by_round[0]] if by_round.has(0) else []}
 
 # ---------- overzicht en verlaten ----------
 func _show_table(_after_qualification: bool = false) -> void:

@@ -122,7 +122,11 @@ func prepare() -> void:
 		profile["target_w"] = pacer.target_w
 		_label("Kopvermogen" if team else "Capaciteiten", 15, Color("69dff4"))
 		_label("CP  %d W     Reserve  %.1f kJ" % [pacer.cp_w, pacer.WPRIME_J / 1000.0], 18)
-		_label("Wedstrijdvermogen  %d W" % pacer.target_w, 17, Color("bfcede"))
+		if pacer.start_sprint:
+			profile["start_w"] = pacer.start_w
+			_label("Start  %d W     Daarna  %d W" % [pacer.start_w, pacer.target_w], 17, Color("bfcede"))
+		else:
+			_label("Wedstrijdvermogen  %d W" % pacer.target_w, 17, Color("bfcede"))
 	else:
 		profile["time_s"] = replay.get("time_s", 0.0)
 		_label("Gereden tijd  %.2f s" % float(replay.get("source_time_s", profile.time_s)), 18)

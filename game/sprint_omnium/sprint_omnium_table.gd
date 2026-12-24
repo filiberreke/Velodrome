@@ -71,7 +71,9 @@ static func event_card(active: Dictionary, event: Dictionary, watch: Callable) -
 			grid.add_child(row)
 			_cell(row, str(place + 1) if not race.result.is_empty() else "·", 26, 16, Style.MUTED)
 			_rider(row, active.entrants[ids[place]], 16, ids[place] == active.player)
-			if event.done and event.ranking.find(ids[place]) < 6 and race.round in ["final", "race", "places"] and int(event.points.get(ids[place], 0)) > 0:
+			if race.kind == "keirin" and not race.result.is_empty():
+				_cell(row, Lines.time_text(float(race.result.times[ids[place]])) + " s", 90, 16, Style.INK, true)
+			if event.done and event.ranking.find(ids[place]) < 6 and (race.kind == "keirin" or race.round in ["final", "race", "places"]) and int(event.points.get(ids[place], 0)) > 0:
 				_cell(row, "+%d" % int(event.points[ids[place]]), 40, 16, Style.BLUE, true)
 	return panel
 

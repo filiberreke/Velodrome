@@ -6,9 +6,8 @@ const Film := preload("res://sprint_omnium/sprint_omnium_film.gd")
 
 ## Op een zesdaagse liggen de sprintnummers verspreid over de avond. Die programmatijd telt op de tornooiklok mee
 ## voor het herstel van de AI-renners (zelfde herstelcurve als in het omnium en het sprinttornooi):
-## na een onderdeel krijgen ze 45 minuten, tussen twee rondes van de keirin 30 minuten.
+## na een onderdeel krijgen ze 45 minuten.
 const EVENT_BREAK_S := 2700.0
-const ROUND_BREAK_S := 1800.0
 
 func _init() -> void:
 	store = preload("res://sprint_omnium/sprint_omnium_store.gd").new()
@@ -75,10 +74,6 @@ func finish_heat(heat: Dictionary, result: Dictionary) -> bool:
 	saved.erase("reserves")
 	Rules.race_of(current, heat.id).result = saved
 	_advance(active, duration, result.get("reserves", {}))
-	if current.kind == "keirin":
-		var known := _drawn(current)
-		Rules.advance_keirin(current)
-		if _drawn(current) > known: _advance(active, ROUND_BREAK_S, {})
 	if heat.own: active.recovery = RECOVERY_SECONDS
 	else: active.recovery = maxf(0.0, float(active.recovery) - clampf(float(result.get("watched_s", 0.0)), 0.0, duration))
 	var ranking := Rules.ranking(current)
@@ -98,9 +93,6 @@ func finish_heat(heat: Dictionary, result: Dictionary) -> bool:
 			active.events.append(Rules.build_event(active.events.size(), standing, active.player, active.entrants, rng))
 	return _commit(candidate)
 
-func _drawn(event: Dictionary) -> int:
-	return event.races.filter(func(race: Dictionary) -> bool: return not race.riders.is_empty()).size()
-
 func recover(seconds: float) -> bool:
 	if state.active.get("phase") not in ["racing", "cooldown"] or not is_finite(seconds) or seconds <= 0.0: return false
 	var candidate := state.duplicate(true)
@@ -118,7 +110,7 @@ func set_replay(event_index: int, race_id: String, film_id: String) -> bool:
 	race.result.replay = film_id
 	return _commit(candidate)
 
-## Bij het afsluiten blijven, net als in het sprinttornooi, enkel de opnames van de finales bewaard.
+## Bij het afsluiten blijven enkel de opnames van de sprintfinale en de winnende keirinreeks bewaard.
 func archive() -> bool:
 	if state.active.is_empty(): return false
 	var candidate := state.duplicate(true)
@@ -127,10 +119,15 @@ func archive() -> bool:
 	closing.archived_at = int(Time.get_unix_time_from_system())
 	var keep: Array[String] = []
 	for event: Dictionary in closing.events:
+		# Van de keirin blijft de reeks van de winnaar bewaard.
+		var decisive := ""
+		if event.kind == "keirin" and not event.ranking.is_empty():
+			for race: Dictionary in event.races:
+				if event.ranking[0] in race.result.get("order", []): decisive = String(race.id)
 		for race: Dictionary in event.races:
 			var id := String(race.result.get("replay", ""))
 			if id.is_empty(): continue
-			if closing.status == "completed" and race.kind in ["keirin", "sprint"] and race.round == "final": keep.append(id)
+			if closing.status == "completed" and ((race.kind == "sprint" and race.round == "final") or (race.kind == "keirin" and race.id == decisive)): keep.append(id)
 			else: race.result.erase("replay")
 	candidate.archive.push_front(closing)
 	candidate.active = {}

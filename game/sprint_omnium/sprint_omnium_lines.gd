@@ -62,8 +62,7 @@ static func before(active: Dictionary, race: Dictionary, _game: Node) -> String:
 			if best.is_empty(): return ""
 			return say("BEFORE_RIDE", {"rider": _name(active, race.riders[0]), "time": time_text(best.seconds), "best": _name(active, best.id)})
 		"keirin":
-			if race.round == "heat": return _variant("BEFORE_HEAT", 2, seed, {"n": String(race.id).substr(1), "q": Rules.qualifiers(event, race)})
-			return say("BEFORE_" + String(race.round).to_upper(), {"n": String(race.id).substr(1)})
+			return _variant("BEFORE_HEAT", 2, seed, {"n": String(race.id).substr(1)})
 		"sprint":
 			var values := {"x": _name(active, race.riders[0]), "y": _name(active, race.riders[1]), "a": int(race.get("place", 1)), "b": int(race.get("place", 1)) + 1}
 			return say("BEFORE_SPRINT_FINAL", values) if race.round == "final" else _variant("BEFORE_SPRINT", 2, seed, values)
@@ -92,11 +91,10 @@ static func after(active: Dictionary, race: Dictionary, replay: bool) -> String:
 				line = say("AFTER_OWN_FIRST", values) if riders == 1 else (say("AFTER_OWN_BEST", values) if place == 1 else say("AFTER_OWN_RIDE", values))
 		"elimination": line = say("AFTER_ELIMINATION", {"a": _name(active, order[0]), "b": _name(active, order[1])})
 		"keirin":
-			if race.round == "final": line = say("AFTER_KEIRIN_FINAL", {"a": _name(active, order[0]), "b": _name(active, order[1]), "c": _name(active, order[2])})
-			elif race.round in ["heat", "semi"] and own:
-				var through: bool = order.find(active.player) < Rules.qualifiers(event, played)
-				line = say("AFTER_KEIRIN_THROUGH" if through else "AFTER_KEIRIN_OUT", {"rider": _name(active, active.player), "place": order.find(active.player) + 1})
-			elif race.round in ["heat", "semi"]: line = _variant("AFTER_HEAT", 2, seed, {"a": _name(active, order[0])})
+			# Het klassement volgt de tijden over alle reeksen: pas na de laatste reeks staat er een winnaar.
+			if event.done: line = say("AFTER_KEIRIN_FINAL", {"a": _name(active, event.ranking[0]), "b": _name(active, event.ranking[1]), "c": _name(active, event.ranking[2])})
+			elif own: line = say("AFTER_KEIRIN_OWN", {"rider": _name(active, active.player), "place": order.find(active.player) + 1, "time": time_text(float(played.result.times[active.player]))})
+			else: line = _variant("AFTER_HEAT", 2, seed, {"a": _name(active, order[0])})
 		"sprint":
 			if race.round != "final": line = _variant("AFTER_SPRINT", 2, seed, {"a": _name(active, order[0]), "b": _name(active, order[1]), "place": int(played.get("place", 1))})
 	if active.phase == "cooldown":

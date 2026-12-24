@@ -50,7 +50,7 @@ func _tournament(size: int, rng: RandomNumberGenerator, number: int) -> void:
 		var times := {}
 		var reserves := {}
 		for i in order.size():
-			times[order[i]] = 60.0 + rng.randf_range(0.0, 8.0) if heat.kind in Rules.TIMED else 100.0 + i * 0.2
+			times[order[i]] = 60.0 + rng.randf_range(0.0, 8.0) if heat.kind in Rules.TIMED else 100.0 + i * 0.2 + (0.05 * (int(String(heat.id).substr(1)) % 3) if heat.kind == "keirin" else 0.0)
 			reserves[order[i]] = 0.1
 		var result := {"method": "own" if heat.own else "simulated", "order": order, "times": times, "seconds": 100.0, "reserves": reserves}
 		var wrong := result.duplicate(true)
@@ -68,7 +68,15 @@ func _tournament(size: int, rng: RandomNumberGenerator, number: int) -> void:
 	var active: Dictionary = manager.state.active
 	check(active.phase == "cooldown" and active.status == "completed", "Five events lead to the end")
 	check(active.events.size() == 5 and seen.kilo == size and seen.lap == size and seen.elimination == 1, "Every event once")
-	check(seen.keirin == (4 if size == 12 else 8) and seen.sprint == size / 2, "Keirin bracket and sprint duels")
+	check(seen.keirin == (2 if size == 12 else 3) and seen.sprint == size / 2, "Keirin heats of six and sprint duels")
+	var keirin: Dictionary = active.events[3]
+	check(keirin.races.all(func(race: Dictionary) -> bool: return race.round == "heat" and race.riders.size() == 6), "Keirin has heats only and every rider rides once")
+	var slowest := -INF
+	for id: String in keirin.ranking:
+		for race: Dictionary in keirin.races:
+			if id in race.result.order:
+				check(float(race.result.times[id]) >= slowest, "Keirin ranked on time over all heats")
+				slowest = float(race.result.times[id])
 	for event: Dictionary in active.events:
 		var unique := {}
 		for id in event.ranking: unique[id] = true

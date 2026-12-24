@@ -18,6 +18,12 @@ var slipstream_bar: ProgressBar
 var slipstream_label: Label
 var slipstream_heading: HBoxContainer
 var left_stack: VBoxContainer
+## Naam van de lopende wedstrijd (sprint-omnium), onder het logo.
+var event_panel: PanelContainer
+var event_head: Label
+var event_name: Label
+var event_shift := 0.0
+const EVENT_SHIFT := 62.0
 var map_panel: Control
 var heart_label: Label
 var cadence_label: Label
@@ -157,6 +163,7 @@ func _ready() -> void:
 	left_stack.add_theme_constant_override("separation", 16)
 	add_child(left_stack)
 	_build_power()
+	_build_event_title()
 	row_normal = style(Color.TRANSPARENT, Color.TRANSPARENT)
 	row_normal.set_content_margin_all(8)
 	row_player = style(MenuStyle.TRACK_GOLD, MenuStyle.NAVY)
@@ -196,6 +203,40 @@ func _ready() -> void:
 	tree_exiting.connect(func():
 		visible = false
 		_place_toolbar())
+
+func _build_event_title() -> void:
+	event_panel = panel(self, Control.PRESET_TOP_LEFT, 24, 98, 384, 156)
+	var skin := style(Color(MenuStyle.NAVY, 0.88), MenuStyle.TRACK_GOLD)
+	skin.content_margin_left = 14.0
+	skin.content_margin_right = 14.0
+	skin.content_margin_top = 5.0
+	skin.content_margin_bottom = 5.0
+	skin.set_corner_radius_all(12)
+	event_panel.add_theme_stylebox_override("panel", skin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	event_panel.add_child(column)
+	event_head = text("", 13, MUTED)
+	column.add_child(event_head)
+	event_name = text("", 20, ACCENT)
+	event_name.clip_text = true
+	event_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	column.add_child(event_name)
+	event_panel.hide()
+
+## Zet de naam van de lopende wedstrijd in beeld en schuift de linkerkolom er net onder.
+func _update_event_title(event: Dictionary) -> void:
+	var shown := not event.is_empty()
+	event_panel.visible = shown
+	if shown:
+		event_head.text = str(event.get("head", ""))
+		event_name.text = str(event.get("name", ""))
+		event_panel.tooltip_text = event_name.text
+	var shift := EVENT_SHIFT if shown else 0.0
+	if shift == event_shift: return
+	left_stack.offset_top += shift - event_shift
+	left_stack.offset_bottom += shift - event_shift
+	event_shift = shift
 
 func _build_power_meter() -> void:
 	power_meter = preload("res://power_meter.gd").new()
@@ -735,10 +776,13 @@ func _update_solo(data: Dictionary) -> void:
 	var crossings: Array = data.get("solo_crossings", [])
 	var count := roundi(float(data.get("solo_distance_m", 500)) / (lap_length_m * .5))
 	var completed: int = mini(crossings.size(), count)
+	# Past elke halve ronde op een eigen rij (zoals de 1 km), dan blijft elke tijd op zijn vaste rij staan:
+	# ronde 1 bovenaan en de tijden worden ingevuld. Anders schuift de nieuwste tijd bovenaan.
+	var fixed_rows := count <= solo_rows.size()
 	for i in range(solo_rows.size()):
 		var row: Dictionary = solo_rows[i]
 		row.row.visible = i < count
-		var split_index: int = completed - 1 - i if i < completed else i
+		var split_index: int = i if fixed_rows else (completed - 1 - i if i < completed else i)
 		row.distance.text = "%d m" % roundi((split_index + 1) * lap_length_m * .5)
 		var segment: float = float(crossings[split_index]) - (float(crossings[split_index - 1]) if split_index > 0 else 0.0) if split_index < completed else 0.0
 		row.elapsed.text = "%.3f" % segment if split_index < completed else "—"
@@ -1035,6 +1079,7 @@ func update_race(data: Dictionary) -> void:
 	_update_pursuit_bar(data)
 	_update_team_laps(data)
 	_update_solo(data)
+	_update_event_title(data.get("event", {}))
 	slipstream_heading.visible = bool(data.get("draft_enabled", true))
 	slipstream_bar.visible = bool(data.get("draft_enabled", true))
 	var team: bool = bool(data.get("team_mode", false))
