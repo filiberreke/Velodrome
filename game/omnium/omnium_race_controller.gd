@@ -99,7 +99,10 @@ func standings(game: Node) -> Array[Dictionary]:
 	for place in range(indices.size()):
 		var i: int = indices[place]
 		var rider: Dictionary = game.rider_identities[i]
-		rows.append({"id":rider.id, "name":rider.name, "country":rider.country, "score":int(totals[rider.id]) + Scores.place_points(place + 1), "player":i == 0, "laps":credits[i]})
+		var row := {"id":rider.id, "name":rider.name, "country":rider.country, "score":int(totals[rider.id]) + Scores.place_points(place + 1), "player":i == 0, "laps":credits[i]}
+		# Wie afgevallen is, heeft zijn plaats en punten al vast: grijze lijn met de definitieve punten.
+		if game.race_mode == 2 and i in game.elimination_rules.eliminated: row["earned"] = Scores.place_points(place + 1)
+		rows.append(row)
 	rows.sort_custom(func(a: Dictionary, b: Dictionary): return a.score > b.score)
 	return rows
 

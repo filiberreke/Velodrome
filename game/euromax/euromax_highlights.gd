@@ -176,9 +176,13 @@ func _write(id: String, clip: Dictionary, first: int, last: int, game: Node) -> 
 	for i in range(rider_count):
 		var identity: Dictionary = game.rider_identities[i]
 		riders.append(identity.duplicate(true))
+	# Tijdstip van afvallen per renner (-1: nog in koers), zodat de herhaling hem na het uitrollen van de baan haalt.
+	var out: Array[float] = []
+	for i in range(rider_count):
+		out.append(float(game.finish_times[i]) if discipline == "elimination" and i in game.elimination_rules.eliminated else -1.0)
 	var header := {"version": VERSION, "kind": clip.kind, "label_key": clip.label_key, "label_arg": clip.label_arg,
 		"discipline": discipline, "venue": game.venue.id, "lap_length_m": game.LAP, "hz": HZ, "stride": stride,
-		"riders": riders, "laps": game.race_laps, "start_s": clip.start, "end_s": clip.end}
+		"riders": riders, "out": out, "laps": game.race_laps, "start_s": clip.start, "end_s": clip.end}
 	var path := DIRECTORY.path_join(id + ".clip")
 	var file := FileAccess.open_compressed(path + ".tmp", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null: return false

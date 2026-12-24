@@ -236,7 +236,7 @@ func _build_compact() -> void:
 	column.add_child(change)
 
 func best_1000m() -> float:
-	var best := float(entry.records.get("record_1000m_s",0.0)) if venue_id == "velodrome" else 0.0
+	var best := float(preload("res://rider_time_records.gd").known(entry).get("record_1000m_%s_s" % venue_id, 0.0))
 	var saved := preload("res://rider_records.gd").new().personal(entry.id)
 	for key in saved:
 		var record: Dictionary = saved[key]

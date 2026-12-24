@@ -5,6 +5,8 @@ const VERSION := 1
 const REFERENCE_STRENGTH := 100.0
 const BASICS_PATH := "res://config/sprint_qualification.json"
 const CACHE_PATH := "user://sprint_tournament/qualification.cfg"
+## Flying start (sprint tournament) and standing start (1 km / 4 km pursuit pacer).
+const DISCIPLINES := ["flying_200", "flying_lap", "standing_1000", "standing_4000"]
 
 var basics := {}
 var cache := ConfigFile.new()
@@ -25,18 +27,13 @@ static func fingerprint(rider: Dictionary, venue: String, discipline: String) ->
 
 func estimate(rider: Dictionary, venue: String, discipline: String, strength: float, simulator: Callable) -> Dictionary:
 	var key := fingerprint(rider, venue, discipline)
-	var reference: Dictionary = basics.get("riders", {}).get(rider.id, {}).get(venue, {}).get(discipline, {})
-	if reference.get("fingerprint") != key:
-		reference = cache.get_value("reference", key, {})
+	var reference := _lookup(rider, venue, discipline, key)
 	if not _is_valid(reference):
 		if not simulator.is_valid(): return {}
 		reference = simulator.call(rider, venue, discipline, REFERENCE_STRENGTH, 1.0)
 		if not _is_valid(reference):
 			return {}
-		cache.set_value("reference", key, reference)
-		if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_PATH.get_base_dir())) == OK:
-			if cache.save(CACHE_PATH + ".tmp") == OK:
-				DirAccess.rename_absolute(ProjectSettings.globalize_path(CACHE_PATH + ".tmp"), ProjectSettings.globalize_path(CACHE_PATH))
+		_store(key, reference)
 	var exponent: float = basics.get("calibration", {}).get(venue, {}).get(discipline, 1.0 / 3.0)
 	var relative := strength / REFERENCE_STRENGTH * float(rider.get("form", 1.0))
 	var factor := pow(relative, -exponent)
@@ -45,6 +42,45 @@ func estimate(rider: Dictionary, venue: String, discipline: String, strength: fl
 		"split_ms": roundi(float(reference.split_ms) * factor),
 		"reserve": float(reference.reserve),
 	}
+
+func _lookup(rider: Dictionary, venue: String, discipline: String, key: String) -> Dictionary:
+	var reference: Dictionary = basics.get("riders", {}).get(rider.id, {}).get(venue, {}).get(discipline, {})
+	if reference.get("fingerprint") != key:
+		reference = cache.get_value("reference", key, {})
+	return reference
+
+func _store(key: String, reference: Dictionary) -> bool:
+	cache.set_value("reference", key, reference)
+	return _save_cache()
+
+func _save_cache() -> bool:
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_PATH.get_base_dir())) != OK:
+		return false
+	if cache.save(CACHE_PATH + ".tmp") != OK:
+		return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(CACHE_PATH + ".tmp"), ProjectSettings.globalize_path(CACHE_PATH)) == OK
+
+## Measures and stores the base time of one rider on every venue and discipline,
+## so a new or edited rider is ready before a tournament starts. References that
+## are still valid (unchanged specs) are not measured again. Riders with equal specs share
+## a reference, so outdated ones are kept. `progress` is called with (done, total) before each measurement.
+func refresh_rider(rider: Dictionary, simulator: Callable, progress: Callable = Callable()) -> bool:
+	cache.load(CACHE_PATH)
+	var jobs := []
+	for venue: String in Venues.available_ids():
+		for discipline: String in DISCIPLINES:
+			var key := fingerprint(rider, venue, discipline)
+			if not _is_valid(_lookup(rider, venue, discipline, key)):
+				jobs.append([venue, discipline, key])
+	var complete := true
+	for index in jobs.size():
+		if progress.is_valid(): await progress.call(index, jobs.size())
+		var reference: Dictionary = simulator.call(rider, jobs[index][0], jobs[index][1], REFERENCE_STRENGTH, 1.0)
+		if _is_valid(reference):
+			cache.set_value("reference", jobs[index][2], reference)
+		else:
+			complete = false
+	return _save_cache() and complete
 
 func _is_valid(reference: Dictionary) -> bool:
 	var ms := float(reference.get("ms", 0))

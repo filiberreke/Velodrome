@@ -3,6 +3,7 @@ extends RefCounted
 ## Het spel staat dan stil: de renners worden uit de opname geplaatst en een infield-camera volgt de kop van de koers.
 
 const Highlights := preload("res://euromax/euromax_highlights.gd")
+const ELIMINATED_VISIBLE_S := 2.5
 const EuroMaxHud := preload("res://euromax/euromax_hud.gd")
 const EuroMaxStyle := preload("res://euromax/euromax_style.gd")
 const EuroMaxTicker := preload("res://euromax/euromax_ticker.gd")
@@ -184,6 +185,10 @@ func _apply(game: Node3D, delta: float) -> void:
 		game.speeds[i] = lerpf(frames[index + base + 2], frames[next + base + 2], weight)
 		game.finish_times[i] = -1.0
 	game._update_visuals(delta)
+	var out: Array = header.get("out", [])
+	for i in range(mini(count, game.bikes.size())):
+		var gone := float(out[i]) if i < out.size() else -1.0
+		game.bikes[i].visible = gone < 0.0 or time < gone + ELIMINATED_VISIBLE_S
 	_place_camera(game)
 	_update_order(game)
 

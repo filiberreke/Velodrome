@@ -514,7 +514,10 @@ func _update_eliminated(data: Dictionary) -> void:
 	eliminated_scroll.custom_minimum_size.y = minf(360.0, out.size() * 30.0)
 	eliminated_panel.offset_bottom = RIGHT_TOP + 182.0 + minf(528.0, 100.0 + out.size() * 30.0)
 	while eliminated_rows.get_child_count() < out.size():
-		eliminated_rows.add_child(text("", 19))
+		var line := text("", 19)
+		# Zelfde grijze lijn als in de omniumstand: deze plaats staat vast.
+		line.draw.connect(func() -> void: line.draw_rect(Rect2(Vector2(-6, -1), line.size + Vector2(12, 2)), StandingsPanel.OUT_BAND))
+		eliminated_rows.add_child(line)
 	for i in range(eliminated_rows.get_child_count()):
 		var row: Label = eliminated_rows.get_child(i)
 		row.visible = i < out.size()
@@ -522,7 +525,7 @@ func _update_eliminated(data: Dictionary) -> void:
 		var index: int = out.size() - 1 - i
 		var id: int = int(out[index])
 		row.text = "%d.  %s" % [data.names.size() - index, data.names[id]]
-		row.add_theme_color_override("font_color", ACCENT if id == 0 else INK)
+		row.add_theme_color_override("font_color", ACCENT if id == 0 else StandingsPanel.OUT_TEXT)
 
 func _build_team_laps() -> void:
 	team_laps_panel = panel(left_stack, Control.PRESET_TOP_LEFT, 0, 0, 0, 0)
@@ -1077,7 +1080,8 @@ func update_race(data: Dictionary) -> void:
 	gap_caption.text = String(TranslationServer.translate("RACE_HUD_TO_LAST")) if bool(data.get("elimination", false)) else (String(TranslationServer.translate("HUD_PELOTON")) if not str(data.get("peloton_gap", "")).is_empty() else String(TranslationServer.translate("HUD_LEAD_POSITION")))
 	status_label.text = data.get("notice", "")
 	status_panel.visible = not madison_exchange.visible and not status_label.text.is_empty() and signals.countdown_label.text.is_empty()
-	map.set_eliminated_riders(data.get("eliminated", []) if bool(data.get("elimination", false)) else [])
+	# In de afvalling verdwijnt het bolletje van wie niet meer rijdt: afgevallen of in de finale over de streep.
+	map.set_eliminated_riders(data.get("off_track", data.get("eliminated", [])) if bool(data.get("elimination", false)) else [])
 	map.set_progress(data["distances"])
 	map.set_race_leader(data.get("race_positions", []) if bool(data.get("points_race", false)) else [])
 	map.set_colors(data["colours"])

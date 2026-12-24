@@ -5,7 +5,7 @@ const Catalog := preload("res://rider_catalog.gd")
 const Qualification := preload("res://sprint_tournament/sprint_qualification.gd")
 const Simulation := preload("res://sprint_tournament/qualification_simulation.gd")
 const Venues := preload("res://venues/venue_catalog.gd")
-const DISCIPLINES := ["flying_200", "flying_lap"]
+const DISCIPLINES := Qualification.DISCIPLINES
 
 func _initialize() -> void:
 	call_deferred("_generate")

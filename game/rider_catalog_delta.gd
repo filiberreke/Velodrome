@@ -5,7 +5,7 @@ const Countries := preload("res://rennersboxen/race_countries.gd")
 const TYPE := "be.wielerpraat.velodrome.temp.sync.operation#catalogRiderDelta"
 const FIELD := "settings:catalogRiderDelta:"
 const TEXT := ["name", "profile", "category", "country", "country_kit", "jersey_color", "jersey_secondary", "shorts_color", "helmet_color", "jersey_design", "visor", "hair_style", "hair_color", "skin_color", "bike_frame_color", "bike_accent_color", "bike_disc_color", "skinsuit_png", "helmet_png"]
-const NUMBERS := ["number", "cp_factor", "max_power_factor", "w_prime_factor", "shoulder_width", "torso_mass", "hip_width", "thigh_mass", "calf_mass", "arm_mass", "record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"]
+const NUMBERS := ["number", "cp_factor", "max_power_factor", "w_prime_factor", "shoulder_width", "torso_mass", "hip_width", "thigh_mass", "calf_mass", "arm_mass", "record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w", "record_lap_velodrome_s", "record_200m_velodrome_s", "record_1000m_velodrome_s", "record_4000m_velodrome_s", "record_lap_gent_s", "record_200m_gent_s", "record_1000m_gent_s", "record_4000m_gent_s", "record_lap_roubaix_s", "record_200m_roubaix_s", "record_1000m_roubaix_s", "record_4000m_roubaix_s"]
 const FLAGS := ["helmet_default"]
 const SCALE := 1000000.0
 const FIRST_CUSTOM_SLOT := 201
@@ -301,7 +301,7 @@ static func validate(delta: Dictionary) -> bool:
 			var value := float(item.number) / SCALE
 			if key in ["cp_factor", "max_power_factor", "w_prime_factor"] and (value < 0.1 or value > 3.0): return false
 			if key in ["shoulder_width", "torso_mass", "hip_width", "thigh_mass", "calf_mass", "arm_mass"] and absf(value) > 1.0: return false
-			if key in ["number", "record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"] and value < 0: return false
+			if (key == "number" or key.begins_with("record_") or key.begins_with("best_")) and value < 0: return false
 		elif not item.get("flag") is bool: return false
 	if delta.kind == "custom":
 		var fields := {}

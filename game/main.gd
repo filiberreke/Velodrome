@@ -187,6 +187,19 @@ var CORNER_BANK_DEG: float = venue.corner_bank_deg
 var BANK_TRANSITION_M: float = venue.transition_m
 var track_geometry := preload("res://track_geometry.gd").new(venue)
 const LANE_CHANGE_MPS := 1.15
+# Uitbollen van een afgevallen renner in de afvalling, zie _roll_out_eliminated.
+const EXIT_SAFETY_LANE := preload("res://keirin_race.gd").SAFETY_LANE
+const EXIT_CLIMB_M := 1.2
+const EXIT_CLIMB_MAX_M := 2.4
+const EXIT_DROP_MPS := 3.0
+const EXIT_CLIMB_SECONDS := 1.4
+const EXIT_CLIMB_MPS := 1.5
+const EXIT_DESCEND_MPS := 2.0
+const EXIT_LATERAL_MPS2 := 3.0
+const EXIT_BRAKE_MPS2 := 2.0
+const EXIT_CRUISE_MPS := 8.5
+const EXIT_GATE_MPS := 4.5
+const EXIT_CLEAR_M := 3.0
 var lane_offsets: Array[float] = [1.18, 2.38, 3.58, 4.78]
 var ai_lane_targets: Array[float] = [1.18, 2.38, 3.58, 4.78]
 var rider_count := 8
@@ -2248,8 +2261,7 @@ func _move_lanes(dt: float) -> Array[float]:
 	if race_mode == 2:
 		if not elimination_push.ends.is_empty():
 			elimination_push.glide(previous_lanes, lane_offsets, finish_times, LANE_CHANGE_MPS * dt)
-		lane_offsets = EliminationMotion.constrain_lanes(distances, speeds, previous_lanes, lane_offsets, finish_times, metrics, dt, elimination_push.ends,
-			elimination_push.remaining_m / LANE_CHANGE_MPS, LAP)
+		lane_offsets = _constrain_elimination_lanes(previous_lanes, metrics, dt)
 		if _elimination_steering_left > 0.0 and is_equal_approx(lane_offsets[0], _elimination_player_target()):
 			_elimination_steering_left = 0.0
 			elimination_outward_pressed = false
@@ -2259,6 +2271,25 @@ func _move_lanes(dt: float) -> Array[float]:
 		if elimination_push.ends.has(0):
 			_elimination_trainer_lateral_rise += heights[0]
 	return heights
+
+## Een afgevallen renner die nog op de baan uitbolt, blijft een obstakel: niemand stuurt op hem in.
+func _constrain_elimination_lanes(previous_lanes: Array[float], metrics: Array[float], dt: float) -> Array[float]:
+	var places := distances
+	var velocities := speeds
+	var done := finish_times
+	var wanted := lane_offsets
+	var rolling: Array[int] = []
+	for out in elimination_exit:
+		if int(elimination_exit[out]["stage"]) == 0 and lane_offsets[out] > EXIT_SAFETY_LANE + 0.02: rolling.append(out)
+	if not rolling.is_empty():
+		places = distances.duplicate(); velocities = speeds.duplicate(); done = finish_times.duplicate(); wanted = lane_offsets.duplicate()
+		for out in rolling:
+			places[out] = coast_distances[out]; velocities[out] = coast_speeds[out]; done[out] = -1.0; wanted[out] = previous_lanes[out]
+			metrics[out] = _path_metric(coast_distances[out], previous_lanes[out])
+	var result := EliminationMotion.constrain_lanes(places, velocities, previous_lanes, wanted, done, metrics, dt, elimination_push.ends,
+		elimination_push.remaining_m / LANE_CHANGE_MPS, LAP)
+	for out in rolling: result[out] = previous_lanes[out]
+	return result
 
 func _race_length() -> float:
 	return FLYING_200_M if race_mode == FLYING_200_MODE else float(race_laps) * LAP
@@ -2780,7 +2811,7 @@ func _update_visuals(dt: float) -> void:
 		display_distance = _rider_distance(i, display_distance)
 		var position: Vector3 = _at(display_distance - FRONT_WHEEL_TIP_M - starting_grid, lateral)
 		var model_lift := _rider_lift_on_track(display_distance - FRONT_WHEEL_TIP_M - starting_grid, lateral)
-		if race_mode == 3 and lateral < 0.0: position.y = 0.015
+		if race_mode in [2, 3] and lateral < 0.0: position.y = 0.015
 		bikes[i].position = position + Vector3(0.0, model_lift, 0.0)
 		var tangent: Vector3 = _direction(display_distance, lateral)
 		bikes[i].rotation.y = atan2(tangent.x, tangent.z)
@@ -4188,7 +4219,7 @@ func _update_compact_hud(order: Array[int]) -> void:
 				pursuit_live_gap = maxf(0.0, clock - first_time) * (1.0 if first == 0 else -1.0)
 			pursuit_delta = -float(pursuit_live_gap)
 
-	race_overlay.update_race({"run_up": start_state == "RUN_UP", "flying_lap": race_mode in [FLYING_LAP_MODE, FLYING_200_MODE], "solo_start_type": time_trial_start_type, "neutralised": start_state == "NEUTRAL", "solo_time_trial": race_mode in [7, FLYING_LAP_MODE, FLYING_200_MODE], "solo_crossings": pursuit_half_crossings[0], "solo_reference": time_trial_reference, "solo_reference_kind": time_trial_reference_kind, "solo_distance_m": _race_length(), "solo_remaining_m": maxf(0.0, _race_length() - distances[0]), "elimination": race_mode == 2, "eliminated": elimination_rules.eliminated if race_mode == 2 else [], "omnium": omnium_race.enabled(), "points_race": race_mode in [1, 8], "race_positions": race_positions if race_mode in [0,1,8] else [], "peloton": peloton_info, "peloton_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else "","pursuit_live_gap": pursuit_live_gap, "pursuit_stats": pursuit_stats_pair, "pursuit": race_mode == 4, "team_half_crossings": pursuit_half_crossings[0], "opponent_half_crossings": pursuit_half_crossings[1], "pursuit_laps": pursuit_lap_pair, "pursuit_split_delta": pursuit_delta, "pursuit_opponent": _rider_name(1) if pursuit_replay.is_empty() else str(pursuit_replay.get("name", "")), "pursuit_countries": _pursuit_countries(), "draft_enabled": race_mode not in [4, 5, 7, FLYING_LAP_MODE, FLYING_200_MODE] or _controls_flying_lap_leadout(), "speed_kmh": speeds[0] * 3.6, "draft_reduction": _draft_drag_reduction(0), "draft_max": SCRATCH_DRAFT_MAX_DRAG_REDUCTION if race_mode in [0, 1, 3, 8, SPRINT_MODE, FLYING_LAP_MODE] else DRAFT_MAX_DRAG_REDUCTION, "watts": watts, "gear": trainer_gear if connected else "—", "pc_control": not trainer_seen, "pc_energy_fraction": _pc_energy_fraction(), "pc_delivered_watts": pc_delivered_watts, "pc_power_limit_watts": pc_power_limit_watts, "heart_rate_bpm": trainer_heart_rate_bpm, "cadence_rpm": cadence if cadence >= 0.0 and connected else null, "lap_credit": _lap_credits()[0] if race_mode in [0, 1, 8] else 0, "lap": _hud_race_lap(), "laps": race_laps, "seconds": shown_seconds, "position": order.find(0) + 1, "count": elimination_rules.remaining_count() if race_mode == 2 and not omnium_race.enabled() else rider_count, "leader_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else (_hud_elimination_gap() if race_mode == 2 else _hud_leader_gap(order)), "order": order, "distances": physical_positions, "names": names, "gaps": gaps, "colours": colours, "notice": notice})
+	race_overlay.update_race({"run_up": start_state == "RUN_UP", "flying_lap": race_mode in [FLYING_LAP_MODE, FLYING_200_MODE], "solo_start_type": time_trial_start_type, "neutralised": start_state == "NEUTRAL", "solo_time_trial": race_mode in [7, FLYING_LAP_MODE, FLYING_200_MODE], "solo_crossings": pursuit_half_crossings[0], "solo_reference": time_trial_reference, "solo_reference_kind": time_trial_reference_kind, "solo_distance_m": _race_length(), "solo_remaining_m": maxf(0.0, _race_length() - distances[0]), "elimination": race_mode == 2, "eliminated": elimination_rules.eliminated if race_mode == 2 else [], "off_track": range(rider_count).filter(func(i: int) -> bool: return finish_times[i] >= 0.0) if race_mode == 2 else [], "omnium": omnium_race.enabled(), "points_race": race_mode in [1, 8], "race_positions": race_positions if race_mode in [0,1,8] else [], "peloton": peloton_info, "peloton_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else "","pursuit_live_gap": pursuit_live_gap, "pursuit_stats": pursuit_stats_pair, "pursuit": race_mode == 4, "team_half_crossings": pursuit_half_crossings[0], "opponent_half_crossings": pursuit_half_crossings[1], "pursuit_laps": pursuit_lap_pair, "pursuit_split_delta": pursuit_delta, "pursuit_opponent": _rider_name(1) if pursuit_replay.is_empty() else str(pursuit_replay.get("name", "")), "pursuit_countries": _pursuit_countries(), "draft_enabled": race_mode not in [4, 5, 7, FLYING_LAP_MODE, FLYING_200_MODE] or _controls_flying_lap_leadout(), "speed_kmh": speeds[0] * 3.6, "draft_reduction": _draft_drag_reduction(0), "draft_max": SCRATCH_DRAFT_MAX_DRAG_REDUCTION if race_mode in [0, 1, 3, 8, SPRINT_MODE, FLYING_LAP_MODE] else DRAFT_MAX_DRAG_REDUCTION, "watts": watts, "gear": trainer_gear if connected else "—", "pc_control": not trainer_seen, "pc_energy_fraction": _pc_energy_fraction(), "pc_delivered_watts": pc_delivered_watts, "pc_power_limit_watts": pc_power_limit_watts, "heart_rate_bpm": trainer_heart_rate_bpm, "cadence_rpm": cadence if cadence >= 0.0 and connected else null, "lap_credit": _lap_credits()[0] if race_mode in [0, 1, 8] else 0, "lap": _hud_race_lap(), "laps": race_laps, "seconds": shown_seconds, "position": order.find(0) + 1, "count": elimination_rules.remaining_count() if race_mode == 2 and not omnium_race.enabled() else rider_count, "leader_gap": PelotonState.gap_text(race_positions[0], peloton_info) if race_mode in [0,1,8] else (_hud_elimination_gap() if race_mode == 2 else _hud_leader_gap(order)), "order": order, "distances": physical_positions, "names": names, "gaps": gaps, "colours": colours, "notice": notice})
 
 func _result_cell(value: String, tint: Color, bg: Color, width: float, right: bool = false, header: bool = false) -> void:
 	var panel := PanelContainer.new()
@@ -5096,6 +5127,78 @@ func _venue_exit_waypoints(rider: int, target: Vector3) -> PackedVector3Array:
 		return PackedVector3Array([Vector3(-10.9, 0.15, 0.0), Vector3(-10.5, 0.15, target.z), target])
 	return PackedVector3Array()
 
+## Uitbollen na het afvallen: eerst omhoog sturen en snelheid verliezen, het peloton laten wegrijden, en pas als
+## alles eronder vrij is naar de veiligheidsstrook en zo naar de opening bij de box. Nooit door iemand heen.
+func _roll_out_eliminated(rider: int, route: Dictionary, dt: float) -> void:
+	var lane: float = lane_offsets[rider]
+	var speed: float = coast_speeds[rider]
+	var place: float = coast_distances[rider]
+	var elapsed: float = float(route.get("elapsed", 0.0)) + dt
+	route["elapsed"] = elapsed
+	if not route.has("lane_up"):
+		var highest := lane + EXIT_CLIMB_M
+		for other in range(rider_count):
+			if finish_times[other] < 0.0 and absf(EliminationMotion.signed_gap(place, distances[other], LAP)) < 6.0:
+				highest = maxf(highest, lane_offsets[other] + EliminationMotion.LANE_SPACING)
+		route["lane_up"] = clampf(minf(highest, lane + EXIT_CLIMB_MAX_M), lane, maxf(lane, LANES[-1]))
+	var gate_left := fposmod(_race_exit_distance() - place, LAP)
+	var descending: bool = route.get("descending", false)
+	if not descending and elapsed >= EXIT_CLIMB_SECONDS and (lane >= float(route["lane_up"]) - 0.1 or elapsed >= EXIT_CLIMB_SECONDS * 3.0):
+		descending = _exit_corridor_clear(rider, lane, speed, EXIT_SAFETY_LANE)
+		route["descending"] = descending
+	# Zijwaarts: enkel verder als de strook waar hij naartoe stuurt vrij is.
+	var wanted := 0.0
+	if descending:
+		if _exit_corridor_clear(rider, lane, speed, EXIT_SAFETY_LANE): wanted = -minf(EXIT_DESCEND_MPS, sqrt(2.0 * EXIT_LATERAL_MPS2 * maxf(0.0, lane - EXIT_SAFETY_LANE)))
+	elif _exit_climb_clear(rider, lane, speed): wanted = minf(EXIT_CLIMB_MPS, sqrt(2.0 * EXIT_LATERAL_MPS2 * maxf(0.0, float(route["lane_up"]) - lane)))
+	var sideways := move_toward(float(route.get("sideways", 0.0)), wanted, EXIT_LATERAL_MPS2 * dt) if wanted != 0.0 else 0.0
+	route["sideways"] = sideways
+	lane = clampf(lane + sideways * dt, EXIT_SAFETY_LANE, maxf(lane, float(route["lane_up"])))
+	if descending and lane - EXIT_SAFETY_LANE < 0.02: lane = EXIT_SAFETY_LANE
+	lane_offsets[rider] = lane
+	# Snelheid: eerst duidelijk trager dan het pak, daarna rustig naar de opening toe.
+	var target := minf(EXIT_CRUISE_MPS, sqrt(EXIT_GATE_MPS * EXIT_GATE_MPS + 2.0 * 1.2 * gate_left))
+	var braking := EXIT_BRAKE_MPS2
+	for other in range(rider_count):
+		if other == rider or finish_times[other] >= 0.0: continue
+		var gap := EliminationMotion.signed_gap(place, distances[other], LAP)
+		if gap > -3.0 and gap < 8.0: target = minf(target, maxf(EXIT_GATE_MPS, speeds[other] - EXIT_DROP_MPS))
+		if absf(lane_offsets[other] - lane) >= EliminationMotion.LATERAL_CLEARANCE: continue
+		if gap > 0.0 and gap < 3.0:
+			target = minf(target, maxf(0.0, speeds[other] - 1.5))
+			# Vlak achter een wiel: meteen inhouden, zodat het voorwiel nooit overlapt.
+			braking = maxf(braking, 10.0 if gap < 2.3 else 4.0)
+	coast_speeds[rider] = move_toward(speed, minf(speed, target), braking * dt)
+	var step: float = (speed + coast_speeds[rider]) * 0.5 * dt / _path_metric(_rider_distance(rider, place), lane)
+	coast_distances[rider] = place + step
+	if gate_left > step: return
+	if lane > LANES[0] + 0.02 or (lane > EXIT_SAFETY_LANE and not _exit_corridor_clear(rider, lane, speed, EXIT_SAFETY_LANE)): return
+	route["stage"] = 1
+	route["position"] = _at(_rider_distance(rider, coast_distances[rider]) - FRONT_WHEEL_TIP_M, lane)
+	route["heading"] = _direction(_rider_distance(rider, coast_distances[rider]), lane)
+
+## Is alles onder de renner vrij, nu en zolang het duurt om helemaal naar binnen te sturen?
+func _exit_corridor_clear(rider: int, lane: float, speed: float, inner: float) -> bool:
+	var seconds := (lane - inner) / EXIT_DESCEND_MPS + 0.6
+	for other in range(rider_count):
+		if other == rider or finish_times[other] >= 0.0 or lane_offsets[other] >= lane - 0.05: continue
+		var gap := EliminationMotion.signed_gap(coast_distances[rider], distances[other], LAP)
+		var later: float = gap + (speeds[other] - speed) * seconds
+		# Wie van achteren komt, loopt nog wat sneller in doordat de afgevallen renner vertraagt.
+		if gap < 0.0: later += 0.5 * EXIT_BRAKE_MPS2 * seconds * seconds
+		if gap * later <= 0.0 or minf(absf(gap), absf(later)) < EXIT_CLEAR_M: return false
+	return true
+
+func _exit_climb_clear(rider: int, lane: float, speed: float) -> bool:
+	for other in range(rider_count):
+		if other == rider or finish_times[other] >= 0.0: continue
+		var above: float = lane_offsets[other] - lane
+		if above < 0.05 or above > EliminationMotion.LANE_SPACING * 2.0: continue
+		var gap := EliminationMotion.signed_gap(coast_distances[rider], distances[other], LAP)
+		var later: float = gap + (speeds[other] - speed) * 0.6
+		if gap * later <= 0.0 or minf(absf(gap), absf(later)) < EliminationMotion.MIN_GAP: return false
+	return true
+
 func _update_eliminated_exit(rider: int, dt: float) -> void:
 	if race_mode == 3:
 		keirin.update_finish_exit(self, rider, dt)
@@ -5110,20 +5213,7 @@ func _update_eliminated_exit(rider: int, dt: float) -> void:
 		coast_speeds[rider] = 0.0
 		return
 	if stage == 0:
-		var travelled: float = coast_distances[rider] - float(route["start_d"])
-		# Stay clear of the still-racing bunch before descending toward the apron.
-		if travelled > 25.0:
-			lane_offsets[rider] = move_toward(lane_offsets[rider], LANES[0], LANE_CHANGE_MPS * dt)
-		# Keep rolling until the gate halfway along the opposite straight.
-		var target_coast_speed: float = 5.0 if travelled > 62.0 else (8.0 if travelled > 28.0 else 13.0)
-		var braking: float = 2.2 if travelled > 62.0 else 1.1
-		coast_speeds[rider] = move_toward(coast_speeds[rider], target_coast_speed, braking * dt)
-		coast_distances[rider] += coast_speeds[rider] * dt / _path_metric(_rider_distance(rider, coast_distances[rider]), lane_offsets[rider])
-		var gate := _race_exit_distance()
-		if travelled >= 75.0 and absf(wrapf(coast_distances[rider] - gate, -LAP * 0.5, LAP * 0.5)) <= 0.4:
-			route["stage"] = 1
-			route["position"] = _at(_rider_distance(rider, coast_distances[rider]) - FRONT_WHEEL_TIP_M, lane_offsets[rider])
-			route["heading"] = _direction(_rider_distance(rider, coast_distances[rider]), lane_offsets[rider])
+		_roll_out_eliminated(rider, route, dt)
 	else:
 		# Follow the stadium's infield access corridor to the assigned waiting place.
 		var current: Vector3 = route["position"]
@@ -5132,7 +5222,7 @@ func _update_eliminated_exit(rider: int, dt: float) -> void:
 		if not custom_route.is_empty(): destination = custom_route[stage - 1]
 		var vector: Vector3 = destination - current
 		vector.y = 0.0
-		var speed: float = minf(3.1, maxf(0.0, vector.length() * 1.5))
+		var speed: float = move_toward(coast_speeds[rider], minf(3.1, maxf(0.0, vector.length() * 1.5)), 3.0 * dt)
 		coast_speeds[rider] = speed
 		if vector.length() > 0.01:
 			route["heading"] = vector.normalized()

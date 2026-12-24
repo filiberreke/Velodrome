@@ -2,15 +2,21 @@
 	"calibration": {
 		"gent": {
 			"flying_200": 0.39883,
-			"flying_lap": 0.40204
+			"flying_lap": 0.40204,
+			"standing_1000": 0.4449,
+			"standing_4000": 0.40438
 		},
 		"roubaix": {
 			"flying_200": 0.44781,
-			"flying_lap": 0.45749
+			"flying_lap": 0.45749,
+			"standing_1000": 0.44399,
+			"standing_4000": 0.40409
 		},
 		"velodrome": {
 			"flying_200": 0.43433,
-			"flying_lap": 0.43044
+			"flying_lap": 0.43044,
+			"standing_1000": 0.44405,
+			"standing_4000": 0.40397
 		}
 	},
 	"reference_strength": 100.0,
@@ -28,6 +34,24 @@
 					"ms": 10187,
 					"reserve": 0.43537,
 					"split_ms": 5981
+				},
+				"standing_1000": {
+					"constant_ms": 76532,
+					"fingerprint": "4edb68a0e4391a54c15dd9a31bb0ef0eb2167278355e74f45c4835a9e95b672c",
+					"ms": 76044,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76044,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367372,
+					"fingerprint": "164dd4480acdb96821c5cfed8e95b6dd3cdeb88ee6c0f1df9e99b99501913d5f",
+					"ms": 365151,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365151,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -42,6 +66,24 @@
 					"ms": 30169,
 					"reserve": 0.11096,
 					"split_ms": 11915
+				},
+				"standing_1000": {
+					"constant_ms": 74349,
+					"fingerprint": "d778a5f05171953df94c98b37a1296067dc3cec628377c330a992051ae368e2b",
+					"ms": 73940,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73940,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 357981,
+					"fingerprint": "ef429dec01fbe809e0a4163d4f9910cea8734926952a2e74b45c935baf4b75c4",
+					"ms": 355825,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 355825,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -56,6 +98,24 @@
 					"ms": 14974,
 					"reserve": 0.318462,
 					"split_ms": 11832
+				},
+				"standing_1000": {
+					"constant_ms": 75536,
+					"fingerprint": "df7a5ae098cd67af58e242916cb295f1c3bd3fbf15011c13643a2b6d6cce0dab",
+					"ms": 75074,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75074,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363144,
+					"fingerprint": "ddea572786d9f6f7260124c567ca4e29a0d16c38a3ca049b0dd654d2a20bd22e",
+					"ms": 360953,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 360953,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -72,6 +132,24 @@
 					"ms": 11199,
 					"reserve": 0.121034,
 					"split_ms": 6578
+				},
+				"standing_1000": {
+					"constant_ms": 98918,
+					"fingerprint": "0f8ffd98a3932765a6ebe8aaa291a603fdf53fa3bf11c19314bb9248261ab913",
+					"ms": 96052,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 96052,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 454281,
+					"fingerprint": "644e317e885ef142328a138b54a3925818dc996fbf90067deead4001f4a862f8",
+					"ms": 451246,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 451246,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -86,6 +164,24 @@
 					"ms": 39362,
 					"reserve": 0.107992,
 					"split_ms": 15613
+				},
+				"standing_1000": {
+					"constant_ms": 96130,
+					"fingerprint": "58c0f3869c91d5ef8c5686c1dcf8469d647c32bbc906c91ae84e56842c13592b",
+					"ms": 93345,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 93345,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 442742,
+					"fingerprint": "3f67c538198b68fe151fa60c5dc4f9d421ddcb6897199ff3c1b191f24cb19f9b",
+					"ms": 439839,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 439839,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -100,6 +196,24 @@
 					"ms": 17625,
 					"reserve": 0.115814,
 					"split_ms": 13910
+				},
+				"standing_1000": {
+					"constant_ms": 97634,
+					"fingerprint": "59fc9780e124b04b16cf079253d4fcc17edf38a3da7a6e7392bbc4f7076fda45",
+					"ms": 94795,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 94795,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 449013,
+					"fingerprint": "cfaa8a1986dde25f813f8a9c656be1a64a49275c50f4424d1aa98b1d6d27061d",
+					"ms": 446082,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 446082,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -116,6 +230,24 @@
 					"ms": 8973,
 					"reserve": 0.144032,
 					"split_ms": 5257
+				},
+				"standing_1000": {
+					"constant_ms": 78683,
+					"fingerprint": "47bbad462a52a48478322858a73c30e9032ab9139ad2314ea51f79049ebc03a4",
+					"ms": 76766,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76766,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372241,
+					"fingerprint": "dc3fe52bbb2425fe863c00d944c7a8ee1e71fb6b2c16cd444b467ae5300f11a1",
+					"ms": 369922,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 369922,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -130,6 +262,24 @@
 					"ms": 31150,
 					"reserve": 0.110583,
 					"split_ms": 12316
+				},
+				"standing_1000": {
+					"constant_ms": 76473,
+					"fingerprint": "9e9e27eac57cad0e04fc77fc34d43c1f54db5b28dddb71a6bc92f14549319807",
+					"ms": 74629,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74629,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 362770,
+					"fingerprint": "e896beabd5d2f3f41f80acf17758e360c5946377ddb93227508c597a24f1d158",
+					"ms": 360532,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 360532,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -144,6 +294,24 @@
 					"ms": 13858,
 					"reserve": 0.120875,
 					"split_ms": 10926
+				},
+				"standing_1000": {
+					"constant_ms": 77670,
+					"fingerprint": "b2a9794d987d3c9b6e3a817f0952cd8dfb2a93c75345569500d5370f7131f636",
+					"ms": 75784,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75784,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367965,
+					"fingerprint": "87e87b8221aa6a91fa97d094282ac07e0d9ba89d7a2b9e52cb8f15c2b39cde01",
+					"ms": 365690,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365690,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -160,6 +328,24 @@
 					"ms": 11788,
 					"reserve": 0.228887,
 					"split_ms": 6924
+				},
+				"standing_1000": {
+					"constant_ms": 95196,
+					"fingerprint": "aec10631ae1b4ce352294affd6b2a433528e090e4e09473abfdffc2459b587de",
+					"ms": 94024,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 94024,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 424853,
+					"fingerprint": "acca2ecfcfee32e1073467b59bb1c686f1bf62e5ae5b2dcc9b92ae384c12808f",
+					"ms": 422391,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 422391,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -174,6 +360,24 @@
 					"ms": 38339,
 					"reserve": 0.108169,
 					"split_ms": 15227
+				},
+				"standing_1000": {
+					"constant_ms": 92587,
+					"fingerprint": "95bd1c288a2b6dd229d849a72d4bdd2ef490f20b6f223e21fda14cc951ce66de",
+					"ms": 91481,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91481,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 414248,
+					"fingerprint": "5d3d70ee00d2dc5ea2345f3ed9d7ba7ac938940252b699a489b331151b2abef1",
+					"ms": 411876,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 411876,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -188,6 +392,24 @@
 					"ms": 17440,
 					"reserve": 0.117874,
 					"split_ms": 13776
+				},
+				"standing_1000": {
+					"constant_ms": 93986,
+					"fingerprint": "3076a14683e4f5c7b01ebf28f398564c526b45cd3e6fa9fad390639f7363827c",
+					"ms": 92846,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92846,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 420034,
+					"fingerprint": "70039b6ed87eb25be73ade25dbee72e4139cd475d62700449fe07caaa0c983ea",
+					"ms": 417635,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 417635,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -204,6 +426,24 @@
 					"ms": 11298,
 					"reserve": 0.452573,
 					"split_ms": 6648
+				},
+				"standing_1000": {
+					"constant_ms": 82045,
+					"fingerprint": "1f1e434a21d833e002267b9b9b97c3e9456ccfa40c0743740d1c23c26f675296",
+					"ms": 81974,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81974,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367244,
+					"fingerprint": "2facfe7e01ecd09069bb47ff39b374398b90c46b146f22a4e0486d8ebb40ef06",
+					"ms": 365726,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365726,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -218,6 +458,24 @@
 					"ms": 33108,
 					"reserve": 0.109595,
 					"split_ms": 13142
+				},
+				"standing_1000": {
+					"constant_ms": 79833,
+					"fingerprint": "37f04d92b9fcf1a6fea650394a18f5825297803970df52c836c10b6a7a12ae4d",
+					"ms": 79820,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79820,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358145,
+					"fingerprint": "d673abba4ddc057a038913371fe92acb3087ac3fdd9c9560e145f4ddd11f21d1",
+					"ms": 356672,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 356672,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -232,6 +490,24 @@
 					"ms": 16633,
 					"reserve": 0.339099,
 					"split_ms": 13162
+				},
+				"standing_1000": {
+					"constant_ms": 81033,
+					"fingerprint": "411243aab6770263f23b096774d88eb4b8e6a95a0cb49b286c5ee3cbf2985ea3",
+					"ms": 80977,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80977,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363134,
+					"fingerprint": "0e977762dbd801c1e0b54ff9ae68f7668e808282148345aa0fbcb38087c16b5a",
+					"ms": 361646,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361646,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -248,6 +524,24 @@
 					"ms": 11878,
 					"reserve": 0.142086,
 					"split_ms": 6972
+				},
+				"standing_1000": {
+					"constant_ms": 99548,
+					"fingerprint": "d0af11cbfd084ac4fd0aa3f17b6288ea77b33eba5e917d7ffed8ebd552377cf1",
+					"ms": 97934,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 97934,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 442227,
+					"fingerprint": "27a72ea84442e804114c8ed84d3ac45f545079eeb2cf2b5ab29e6b71c4a0b6ab",
+					"ms": 439468,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 439468,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -262,6 +556,24 @@
 					"ms": 40121,
 					"reserve": 0.107743,
 					"split_ms": 15945
+				},
+				"standing_1000": {
+					"constant_ms": 96812,
+					"fingerprint": "9476134361bcfbbcec243ea7274a0baec0fd62c8a5e5ae5400479d072f1a7ee0",
+					"ms": 95270,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 95270,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 431172,
+					"fingerprint": "f6c0613d30a0c6055ece570cd56c00a6942b54cdc6797572cdd7d4ccb762ea97",
+					"ms": 428526,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 428526,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -276,6 +588,24 @@
 					"ms": 18177,
 					"reserve": 0.115041,
 					"split_ms": 14363
+				},
+				"standing_1000": {
+					"constant_ms": 98263,
+					"fingerprint": "278d4bc1447bcbb19872166c7adfc6392d06f9898fdfe5c1fadbd210b1579a42",
+					"ms": 96691,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 96691,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 437190,
+					"fingerprint": "e129f841d6435aaa6ec2c0759965722dc16bc9cb7669adce97c559066c57a7e8",
+					"ms": 434508,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 434508,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -292,6 +622,24 @@
 					"ms": 10046,
 					"reserve": 0.4595,
 					"split_ms": 5900
+				},
+				"standing_1000": {
+					"constant_ms": 74248,
+					"fingerprint": "b96562c59ee972b3fff4e210d200135d7d61d7fbdb3fa48432bfebadff0ced31",
+					"ms": 73940,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73940,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 355729,
+					"fingerprint": "c4ad55b1ccd2f752878a6f26c8bbc867b8f1314900bbcb1e940c25f04c046741",
+					"ms": 353649,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 353649,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -306,6 +654,24 @@
 					"ms": 29310,
 					"reserve": 0.111356,
 					"split_ms": 11578
+				},
+				"standing_1000": {
+					"constant_ms": 72154,
+					"fingerprint": "d8934d7e2995385e62bf9d018b34341c7ad1ac8bdd8bdf12c115613fbe812f1c",
+					"ms": 71890,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 71890,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 346657,
+					"fingerprint": "19e7cce4201c1a33242469e07ed2253866fad4f178df576a490beaa4c7ec8c04",
+					"ms": 344636,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 344636,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -320,6 +686,24 @@
 					"ms": 14770,
 					"reserve": 0.34766,
 					"split_ms": 11672
+				},
+				"standing_1000": {
+					"constant_ms": 73280,
+					"fingerprint": "edf9b451b5d04c65b406a52b50c919b6d9e1a766d1f689e5df529e2616988fab",
+					"ms": 72992,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 72992,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 351636,
+					"fingerprint": "51e2217b89c0988eb4cd0dd85a9ed4cf2ecdf3be807d88a72d083f400b52558b",
+					"ms": 349584,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 349584,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -336,6 +720,24 @@
 					"ms": 10851,
 					"reserve": 0.310466,
 					"split_ms": 6369
+				},
+				"standing_1000": {
+					"constant_ms": 86716,
+					"fingerprint": "f7c1eae6874b9b5e0f40872a5b1aee32342198480a59ad8b356c9ce6e8d91e57",
+					"ms": 85610,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85610,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 405533,
+					"fingerprint": "4396c6681baa23b99c1e84a0d5ff66543662bc341d463949a8a6d7c2e8c3a37f",
+					"ms": 402934,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 402934,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -350,6 +752,24 @@
 					"ms": 34374,
 					"reserve": 0.109438,
 					"split_ms": 13604
+				},
+				"standing_1000": {
+					"constant_ms": 84256,
+					"fingerprint": "f6428cfbbaccf10cfcde2337c88f339d92909045dd5f4ace4664b55fbe835f43",
+					"ms": 83233,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83233,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 395233,
+					"fingerprint": "4de1b773bb95978715f4dc8dfa380db174ffa77023d2ec9e5d3eb77bf43ad075",
+					"ms": 392721,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 392721,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -364,6 +784,24 @@
 					"ms": 15973,
 					"reserve": 0.174206,
 					"split_ms": 12614
+				},
+				"standing_1000": {
+					"constant_ms": 85569,
+					"fingerprint": "90ed3fbf53282cf2d44783a91cedd1ca9f5ca121edeecff997893e0fe00011ba",
+					"ms": 84519,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84519,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 400859,
+					"fingerprint": "c19359d5c8b435bac51439dc9bd15ea3922bdf26a3f1b9643bbc815a20a0112e",
+					"ms": 398325,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 398325,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -380,6 +818,24 @@
 					"ms": 11301,
 					"reserve": 0.444918,
 					"split_ms": 6649
+				},
+				"standing_1000": {
+					"constant_ms": 82371,
+					"fingerprint": "e7184871fa4e269dc307833f2d9a2d14d1d0691fe42cf92474dd41e306a4015a",
+					"ms": 82269,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82269,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 368558,
+					"fingerprint": "5e62bf6df615232ef2eabcde56ddb7384c346227ba2424bc8540c10be6dca23f",
+					"ms": 367013,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 367013,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -394,6 +850,24 @@
 					"ms": 33245,
 					"reserve": 0.109593,
 					"split_ms": 13196
+				},
+				"standing_1000": {
+					"constant_ms": 80149,
+					"fingerprint": "c0a123739bd9dfbd688d91293e5e694628f5fc8545acbd2fcaf0e118d0ae5139",
+					"ms": 80087,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80087,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 359428,
+					"fingerprint": "9ad4731ee1324a975efc32f4f5cda05c300454447dff85e3c36949e58c123bce",
+					"ms": 357929,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 357929,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -408,6 +882,24 @@
 					"ms": 16637,
 					"reserve": 0.329862,
 					"split_ms": 13165
+				},
+				"standing_1000": {
+					"constant_ms": 81352,
+					"fingerprint": "d47e6a4b8c76ebd87b2b00c62b9ae8146f299705f52666edd64581d04f89959d",
+					"ms": 81268,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81268,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364434,
+					"fingerprint": "a6929297fd91a08e1b8387a2306d040a8ecbe1cd2c58d89eadd9bddc66e92c03",
+					"ms": 362919,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362919,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -424,6 +916,24 @@
 					"ms": 11769,
 					"reserve": 0.251709,
 					"split_ms": 6914
+				},
+				"standing_1000": {
+					"constant_ms": 94179,
+					"fingerprint": "b216c98d9ca8f376966cd8c1a86afd08487882138ebdf6799434249c8fdaab28",
+					"ms": 93096,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 93096,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 420811,
+					"fingerprint": "9238c7fe2ec4f8e74b775f0528d47af04d15025bf4ad9c71e4a1ede8e1e2afde",
+					"ms": 418409,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 418409,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -438,6 +948,24 @@
 					"ms": 37917,
 					"reserve": 0.108233,
 					"split_ms": 15057
+				},
+				"standing_1000": {
+					"constant_ms": 91595,
+					"fingerprint": "79ff911cf9060ddea986b6543b64c165839b0b91c2ad893aeb35e4bb6e8585ef",
+					"ms": 90584,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90584,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 410309,
+					"fingerprint": "d9f5d532ac8257d68f622abb8652f61feab2bc86d132b41446c342d3dbf67170",
+					"ms": 407994,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 407994,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -452,6 +980,24 @@
 					"ms": 17369,
 					"reserve": 0.124825,
 					"split_ms": 13722
+				},
+				"standing_1000": {
+					"constant_ms": 92981,
+					"fingerprint": "cce7a1ee973286bb856f38448550fb6a1a65e7bb78e3314d0b6f5297998251e8",
+					"ms": 91939,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91939,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 416044,
+					"fingerprint": "80f89ce8dd0904c4878e80ff5ca3dee7d461a2718d45233d055fab7516f905fa",
+					"ms": 413698,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 413698,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -468,6 +1014,24 @@
 					"ms": 10982,
 					"reserve": 0.163181,
 					"split_ms": 6438
+				},
+				"standing_1000": {
+					"constant_ms": 93948,
+					"fingerprint": "8d33b5c45edf111259d99b16c467dce020866bb892ff376284c6b22a51ec967d",
+					"ms": 92091,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92091,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 435500,
+					"fingerprint": "411a3661e04e725f6b618d1e55a5bb19596e1355d8e33b6721aba2bb1d94107d",
+					"ms": 432504,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 432504,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -482,6 +1046,24 @@
 					"ms": 37298,
 					"reserve": 0.108573,
 					"split_ms": 14777
+				},
+				"standing_1000": {
+					"constant_ms": 91283,
+					"fingerprint": "a465614283d6780ae5697daf6df6075d28a8bbf84c7eec482e1cc58020c5addc",
+					"ms": 89530,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89530,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 424432,
+					"fingerprint": "219b841b18a215800264facfc84b60236db1219f366e2000ffad049905302e38",
+					"ms": 421547,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 421547,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -496,6 +1078,24 @@
 					"ms": 16660,
 					"reserve": 0.116822,
 					"split_ms": 13144
+				},
+				"standing_1000": {
+					"constant_ms": 92723,
+					"fingerprint": "94a2a57ddc0fb020b60b75f997f61a5c3224aa74828d700fb5e205cead59dd16",
+					"ms": 90917,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90917,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 430462,
+					"fingerprint": "c2541c63df0ad0b808009c11e96813183ab71206225bbb87873e70c33a63d00f",
+					"ms": 427549,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 427549,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -512,6 +1112,24 @@
 					"ms": 10148,
 					"reserve": 0.432953,
 					"split_ms": 5959
+				},
+				"standing_1000": {
+					"constant_ms": 76137,
+					"fingerprint": "09a134216d8795eeba37587dfc1e9a2c9859366d3c034bbf6e53c648abcc676c",
+					"ms": 75665,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75665,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 362745,
+					"fingerprint": "a4bc3e7300fb6355b5657b40c1e1b16203937995065f0e0d38f14f2d72d8141d",
+					"ms": 360576,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 360576,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -526,6 +1144,24 @@
 					"ms": 30088,
 					"reserve": 0.110963,
 					"split_ms": 11890
+				},
+				"standing_1000": {
+					"constant_ms": 73974,
+					"fingerprint": "832daeb8d4f1de3d095d8363be81f7941c116b3b3bc6897b90565e6dcee84716",
+					"ms": 73602,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73602,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 353496,
+					"fingerprint": "26f21d8adac284bc251a1faf0e7686be50663d08736e335ee1fcb9cf9ada1641",
+					"ms": 351416,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 351416,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -540,6 +1176,24 @@
 					"ms": 14919,
 					"reserve": 0.315973,
 					"split_ms": 11789
+				},
+				"standing_1000": {
+					"constant_ms": 75145,
+					"fingerprint": "d72fed0ed0e45232b585caac6c1002d5181382c58af5414b2df6e0441bcc9ce3",
+					"ms": 74727,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74727,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358573,
+					"fingerprint": "4555e6812e935227b1ab3f28b241ca6cbab8d5cce0f092565d30a88589ad5cbe",
+					"ms": 356458,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 356458,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -556,6 +1210,24 @@
 					"ms": 11736,
 					"reserve": 0.292762,
 					"split_ms": 6896
+				},
+				"standing_1000": {
+					"constant_ms": 92330,
+					"fingerprint": "2d03a90a765b15b1dc06ed21dcfb4bec70ce5350c26d565dfce6fae66f5c9157",
+					"ms": 91425,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91425,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 413357,
+					"fingerprint": "fe468f56637495af6eb1fefa773dc044455836ef5ae4631b5f93ae78baa75ec1",
+					"ms": 411087,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 411087,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -570,6 +1242,24 @@
 					"ms": 37150,
 					"reserve": 0.108455,
 					"split_ms": 14749
+				},
+				"standing_1000": {
+					"constant_ms": 89787,
+					"fingerprint": "9f0f082dc0526991a44bd7ee38ecf26900c52d875c64ca94ac3052cfd0257ee8",
+					"ms": 88955,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 88955,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 403044,
+					"fingerprint": "e0b1c2b44ac13b4ff0cf77cffbe102fe3ae5d5d470309e973c1f26b039b526c6",
+					"ms": 400856,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 400856,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -584,6 +1274,24 @@
 					"ms": 17284,
 					"reserve": 0.151388,
 					"split_ms": 13662
+				},
+				"standing_1000": {
+					"constant_ms": 91153,
+					"fingerprint": "30711893f3b7fa2b24a8f56dafd0f3d216bd75c987ea07ae629b0c420beee35c",
+					"ms": 90282,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90282,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 408675,
+					"fingerprint": "5fcc803f7043e07f6e0a473180eb21328bec0290abb138d68069de5779d663c9",
+					"ms": 406461,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 406461,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -600,6 +1308,24 @@
 					"ms": 11320,
 					"reserve": 0.473824,
 					"split_ms": 6663
+				},
+				"standing_1000": {
+					"constant_ms": 81127,
+					"fingerprint": "da6b8b1ae47cdb1c5da9ee8a233662036b60f0ef9d192e34ef4a663d2f1b6bbb",
+					"ms": 81124,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81124,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 361145,
+					"fingerprint": "c6e707006dbd86e794a16f4f06589936909005d9b24e0e87bb5e72050941f00e",
+					"ms": 359785,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 359785,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -614,6 +1340,24 @@
 					"ms": 32818,
 					"reserve": 0.109655,
 					"split_ms": 13030
+				},
+				"standing_1000": {
+					"constant_ms": 78940,
+					"fingerprint": "41cec1aaefd227bca79e1b2daf8a36e191ac4a5111a99d2c41ede7b91360c798",
+					"ms": 78940,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 78940,
+					"tactic": "constant"
+				},
+				"standing_4000": {
+					"constant_ms": 352226,
+					"fingerprint": "a1b268eb2625c1bc1e56f65b44f2352f6d4e23fc066375f8a69a9d63de7d3122",
+					"ms": 350919,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 350919,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -628,6 +1372,24 @@
 					"ms": 16670,
 					"reserve": 0.364778,
 					"split_ms": 13195
+				},
+				"standing_1000": {
+					"constant_ms": 80126,
+					"fingerprint": "e405788e611a445df32f3ca483bc50327f4f82af2e6e7283df8f6e9016b7f5d6",
+					"ms": 80123,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80123,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 357120,
+					"fingerprint": "ae245090709732c540a4eab1e23774dbe695b60903ea3b84e6eee00c62e652ef",
+					"ms": 355786,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 355786,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -644,6 +1406,24 @@
 					"ms": 10196,
 					"reserve": 0.170534,
 					"split_ms": 5977
+				},
+				"standing_1000": {
+					"constant_ms": 86994,
+					"fingerprint": "da659f194b041c4ead62ff68e2ea7a49af9bac5327c4c4b5bb26d602afdff751",
+					"ms": 85243,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85243,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 405299,
+					"fingerprint": "6300cd5f0cfbd4018ecc671ffcd11ea0ae03a7eb3144c191406fb802feaefef9",
+					"ms": 402556,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 402556,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -658,6 +1438,24 @@
 					"ms": 34539,
 					"reserve": 0.109371,
 					"split_ms": 13673
+				},
+				"standing_1000": {
+					"constant_ms": 84557,
+					"fingerprint": "4f6037b85b84fe2cd1df08c00523f0fe3f14657748e6ab7940d8f73579d0acf6",
+					"ms": 82868,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82868,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 395029,
+					"fingerprint": "50ead70b6e458208f0c75e4b64ce79900b4196d52cc90a61b561252fcd67f121",
+					"ms": 392370,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 392370,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -672,6 +1470,24 @@
 					"ms": 15418,
 					"reserve": 0.118522,
 					"split_ms": 12161
+				},
+				"standing_1000": {
+					"constant_ms": 85865,
+					"fingerprint": "ad63eafc8a023367b6169f24323ba2fd552d1b1a777afe7ae64e45c87f201c81",
+					"ms": 84154,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84154,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 400643,
+					"fingerprint": "7350d90557041c7153cd5958441ab80925af18012fc0a9e6d1d4acc2e416bfeb",
+					"ms": 397962,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 397962,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -688,6 +1504,24 @@
 					"ms": 10053,
 					"reserve": 0.434342,
 					"split_ms": 5903
+				},
+				"standing_1000": {
+					"constant_ms": 75436,
+					"fingerprint": "32eed8a5d9a3fd354280404c1bcdfef1cb4e3f01c039bc8bb7829374264e7dce",
+					"ms": 74965,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74965,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 360761,
+					"fingerprint": "a2fc795eb37a9fcd94b2dc5296d15a83f8fe69425e9319bda7f60f1a53dbc4f0",
+					"ms": 358582,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358582,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -702,6 +1536,24 @@
 					"ms": 29785,
 					"reserve": 0.111121,
 					"split_ms": 11767
+				},
+				"standing_1000": {
+					"constant_ms": 73312,
+					"fingerprint": "6db42bd295db531f51a11af564fd04d5dcd14f70ce96c128b7c34364307f7a80",
+					"ms": 72911,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 72911,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 351564,
+					"fingerprint": "dc9fd2988abb739c3ba3b0a8015aa1a1e5653eb52e5502976f1e8580becb82ae",
+					"ms": 349456,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 349456,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -716,6 +1568,24 @@
 					"ms": 14778,
 					"reserve": 0.317416,
 					"split_ms": 11677
+				},
+				"standing_1000": {
+					"constant_ms": 74456,
+					"fingerprint": "c6efcd41ef91a0d6d29563cd36a45c0c77d0f14c07774d252e48b95d652f0678",
+					"ms": 74029,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74029,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 356595,
+					"fingerprint": "1f9206ac5d39878819e7fbfb55d36e039fe96376746d59a0458af478a0f22335",
+					"ms": 354480,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 354480,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -732,6 +1602,24 @@
 					"ms": 10479,
 					"reserve": 0.12281,
 					"split_ms": 6153
+				},
+				"standing_1000": {
+					"constant_ms": 92851,
+					"fingerprint": "e1ca12e6a1528dcf886d6cd03dbf79a22e884cbb56467106b92e8f8effe59fc5",
+					"ms": 90525,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90525,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 429406,
+					"fingerprint": "c4fffdf1963f975b039a6ad5f57746cc217c1e2ecf0e342a4b797999ff5a95ac",
+					"ms": 426478,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 426478,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -746,6 +1634,24 @@
 					"ms": 36902,
 					"reserve": 0.10862,
 					"split_ms": 14621
+				},
+				"standing_1000": {
+					"constant_ms": 90234,
+					"fingerprint": "deba8df83ccbf22f2ddc024f486249d944ae5af8f5df3db9a9e2bf708169d6c7",
+					"ms": 87988,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 87988,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 418511,
+					"fingerprint": "8c0e868eeb05a3b844050723ded66fa33a10555035f0a833bdd2fafdaf598ca8",
+					"ms": 415693,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 415693,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -760,6 +1666,24 @@
 					"ms": 16498,
 					"reserve": 0.117119,
 					"split_ms": 13016
+				},
+				"standing_1000": {
+					"constant_ms": 91641,
+					"fingerprint": "5e6d9cebc512d46d886a545ec23a22d4902931668f9990121044aef72128734f",
+					"ms": 89356,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89356,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 424455,
+					"fingerprint": "7cd7f66470061e152c2cb4ebe7334fe6f19b969fe6413347527d8cac5461a9f4",
+					"ms": 421606,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 421606,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -776,6 +1700,24 @@
 					"ms": 9992,
 					"reserve": 0.410222,
 					"split_ms": 5867
+				},
+				"standing_1000": {
+					"constant_ms": 75885,
+					"fingerprint": "ceb1547c77d4e639ea45a7530e89a5a103dbe0fedd0959627296e228a378dce6",
+					"ms": 75328,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75328,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 360825,
+					"fingerprint": "07b542d5c6cd5737d60dd69372a1e1e10ec59c19fe140223304415decc691117",
+					"ms": 358635,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358635,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -790,6 +1732,24 @@
 					"ms": 30020,
 					"reserve": 0.110975,
 					"split_ms": 11864
+				},
+				"standing_1000": {
+					"constant_ms": 73758,
+					"fingerprint": "e7effab0bd28dcd1cc46b4d5296e84527612f81ca7e7122b1c90b65dd9abe82e",
+					"ms": 73246,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73246,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 351650,
+					"fingerprint": "8e0e2807da7fdaac3a9eac4aafc093bfc68a47ad549bd07afb92ba6109a8f186",
+					"ms": 349523,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 349523,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -804,6 +1764,24 @@
 					"ms": 14689,
 					"reserve": 0.288444,
 					"split_ms": 11607
+				},
+				"standing_1000": {
+					"constant_ms": 74930,
+					"fingerprint": "8f72dcf16e8d738fd91f36b68e446bc985f3e58a01e43e366938deadcc086c42",
+					"ms": 74367,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74367,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 356679,
+					"fingerprint": "614697739d066d18f4b9e0ee33c101a93c65657d6ec0456af69553cbee0e8462",
+					"ms": 354536,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 354536,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -820,6 +1798,24 @@
 					"ms": 10827,
 					"reserve": 0.339768,
 					"split_ms": 6356
+				},
+				"standing_1000": {
+					"constant_ms": 85248,
+					"fingerprint": "b79bd93f93a1c24e7b00dd79531d16e2ee230c48801a0acb21a80268ce01f647",
+					"ms": 84309,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84309,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 399467,
+					"fingerprint": "c6730f1430b58309cf1d58224ac4e227fde5f7177b9adba18f0e138b434d45dd",
+					"ms": 396963,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 396963,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -834,6 +1830,24 @@
 					"ms": 33788,
 					"reserve": 0.109615,
 					"split_ms": 13370
+				},
+				"standing_1000": {
+					"constant_ms": 82848,
+					"fingerprint": "3f84d1d37382110ae72ec5b7fef2f4ffd11f050c30d929c24a2d212c16ede23f",
+					"ms": 81970,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81970,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 389325,
+					"fingerprint": "ff9c6f41ac451d7f995d2c3a7a5faa31b713b761e177836b2d45d43131f64e5f",
+					"ms": 386885,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 386885,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -848,6 +1862,24 @@
 					"ms": 15928,
 					"reserve": 0.206366,
 					"split_ms": 12582
+				},
+				"standing_1000": {
+					"constant_ms": 84144,
+					"fingerprint": "58d330f850f3fda4c0afb6277d1424eed16a8d2af87ff7ef757dc1edb7082bcd",
+					"ms": 83231,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83231,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 394870,
+					"fingerprint": "8199f2a3ddaee58e883773094f5e9bf0b1725ad6bd3cdd7a7f61a2017593eeb3",
+					"ms": 392425,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 392425,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -864,6 +1896,24 @@
 					"ms": 11050,
 					"reserve": 0.411217,
 					"split_ms": 6501
+				},
+				"standing_1000": {
+					"constant_ms": 81746,
+					"fingerprint": "6a161ba6261dd44f2e57720423fb58a4693ee1af12b65afa7081ef480c4c1d8e",
+					"ms": 81485,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81485,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364381,
+					"fingerprint": "040042ae27f9d31e892a17fab3fbe692a56a6ad7767e1dc3e5077185972354e3",
+					"ms": 362775,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362775,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -878,6 +1928,24 @@
 					"ms": 33047,
 					"reserve": 0.109619,
 					"split_ms": 13121
+				},
+				"standing_1000": {
+					"constant_ms": 79545,
+					"fingerprint": "96ed97ac6c51e33a7b737f0602a191c1b24abe0dcdd3327aedd01e254ac51bf6",
+					"ms": 79345,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79345,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 355380,
+					"fingerprint": "ab0e5b796f308f0c9cb4c2a831a9aa81d1f8a0fcbb3e8ae810fe7afc4cc8c032",
+					"ms": 353817,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 353817,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -892,6 +1960,24 @@
 					"ms": 16267,
 					"reserve": 0.288908,
 					"split_ms": 12870
+				},
+				"standing_1000": {
+					"constant_ms": 80736,
+					"fingerprint": "d17cb9841dba084bc026d90e1b040bc674df11b8e48cf7d42fdf3332f6e836d2",
+					"ms": 80515,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80515,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 360324,
+					"fingerprint": "90b208a0ab9b192e8e89936dd3e6a01aa0d872580b0fbc06aacf7f2ca154b05b",
+					"ms": 358740,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358740,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -908,6 +1994,24 @@
 					"ms": 11644,
 					"reserve": 0.388239,
 					"split_ms": 6845
+				},
+				"standing_1000": {
+					"constant_ms": 87722,
+					"fingerprint": "d4a70fd726dfe0bccf9a63c8cc00ab72e934e61be937874220f9b9ed56c69518",
+					"ms": 87269,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 87269,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 394834,
+					"fingerprint": "84ab476adf592c7ff1e6f4780c02882d42d1bf0117436a477b19a974e8cf3d51",
+					"ms": 392893,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 392893,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -922,6 +2026,24 @@
 					"ms": 35263,
 					"reserve": 0.108997,
 					"split_ms": 13992
+				},
+				"standing_1000": {
+					"constant_ms": 85327,
+					"fingerprint": "bff52b4dc422bec0e0c553bb9578b19a3d338416dcae3028d3a9da38e7447de0",
+					"ms": 84933,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84933,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 384986,
+					"fingerprint": "894dc0fd4eb407f4391e06f8d391020258e795d25a7dfd5c0834cc207a91277e",
+					"ms": 383128,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 383128,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -936,6 +2058,24 @@
 					"ms": 17135,
 					"reserve": 0.261214,
 					"split_ms": 13552
+				},
+				"standing_1000": {
+					"constant_ms": 86616,
+					"fingerprint": "9a674f5480a8d85ad13e9d9c75f833e44666c06ed05638f485bd547aee0756eb",
+					"ms": 86206,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86206,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 390372,
+					"fingerprint": "22fdd3f806bf78454060bf78b9ff5f50a26f841839edfd8fc5cc2881e9f7fc43",
+					"ms": 388478,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 388478,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -952,6 +2092,24 @@
 					"ms": 11249,
 					"reserve": 0.440201,
 					"split_ms": 6621
+				},
+				"standing_1000": {
+					"constant_ms": 81780,
+					"fingerprint": "5b13d8858e4db7bf9a64e1f6b4e2e5ab1774acddc15665e3987dcf7640f692bc",
+					"ms": 81729,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81729,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 362119,
+					"fingerprint": "ae5b368d49835036cf224770a705aa9901971e5800c1574cecd41b994a438838",
+					"ms": 360690,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 360690,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -966,6 +2124,24 @@
 					"ms": 33158,
 					"reserve": 0.109524,
 					"split_ms": 13172
+				},
+				"standing_1000": {
+					"constant_ms": 79610,
+					"fingerprint": "b1a4c65cdda9fbc94642fbfd354495ddb0fd364554cd09630f28b312dbb7cc6f",
+					"ms": 79571,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79571,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 353183,
+					"fingerprint": "81dca4567e6c218428b3b8df66ee8440017fe82f29849267030fed082283e372",
+					"ms": 351819,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 351819,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -980,6 +2156,24 @@
 					"ms": 16565,
 					"reserve": 0.324245,
 					"split_ms": 13111
+				},
+				"standing_1000": {
+					"constant_ms": 80775,
+					"fingerprint": "87767d78bed41533e7a3059643265b0ab4f8f3ac076ff83947ec75a0d0afca8e",
+					"ms": 80741,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80741,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358086,
+					"fingerprint": "fffa77507787f25a4f0078b215581d9eb226c7d7ec7e779157884916c74b5e60",
+					"ms": 356689,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 356689,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -996,6 +2190,24 @@
 					"ms": 11815,
 					"reserve": 0.194843,
 					"split_ms": 6938
+				},
+				"standing_1000": {
+					"constant_ms": 96759,
+					"fingerprint": "f8ec4c1f5b84fc06c820b7c12df332f5d741567f3c0dff8ec8eb47f48b3122c0",
+					"ms": 95417,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 95417,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 431127,
+					"fingerprint": "1b3db9c60a028659f781a5751616001a1538fe386e242ea3c9576de55d9abe77",
+					"ms": 428554,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 428554,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1010,6 +2222,24 @@
 					"ms": 38973,
 					"reserve": 0.107999,
 					"split_ms": 15482
+				},
+				"standing_1000": {
+					"constant_ms": 94091,
+					"fingerprint": "4f5abc7d0ea908d555a094d35cf7af424c1145211284bd02f579806f36cf9124",
+					"ms": 92833,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92833,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 420358,
+					"fingerprint": "2be4a2c9055c27b7aee95c7b247a3524a4b8ba634812ccdd5f94fceb5d812782",
+					"ms": 417881,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 417881,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1024,6 +2254,24 @@
 					"ms": 17642,
 					"reserve": 0.115594,
 					"split_ms": 13939
+				},
+				"standing_1000": {
+					"constant_ms": 95530,
+					"fingerprint": "1f4fdf26203998f59c9f44d27ed5e25568bc7a3504986e0aa9d0d92d6bdd948f",
+					"ms": 94222,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 94222,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 426230,
+					"fingerprint": "6bbf36e74def84ec8f64c677e7725ad3c7695ad5f4962376798ea969eeac0e6f",
+					"ms": 423724,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 423724,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1040,6 +2288,24 @@
 					"ms": 10124,
 					"reserve": 0.419476,
 					"split_ms": 5943
+				},
+				"standing_1000": {
+					"constant_ms": 76734,
+					"fingerprint": "780931d3499e485323700d5ba72ecb334ca2bd7d07ef35f618a561b6387fcb8f",
+					"ms": 76154,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76154,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367744,
+					"fingerprint": "474c18d5e776eb771b466f1e387a80d3289cdcd59407bb98dbfe404c1d3a4cbf",
+					"ms": 365474,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365474,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1054,6 +2320,24 @@
 					"ms": 30261,
 					"reserve": 0.110893,
 					"split_ms": 11953
+				},
+				"standing_1000": {
+					"constant_ms": 74547,
+					"fingerprint": "a1dcaf0f71869edff5be140dc084799b9ca4f15800f724ae56d6bad5ca1f92a0",
+					"ms": 74048,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74048,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358350,
+					"fingerprint": "983e17e78b7c01e210aa74aba4460eeab1c30b6babcb646283b34a8866e9ade3",
+					"ms": 356147,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 356147,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1068,6 +2352,24 @@
 					"ms": 14881,
 					"reserve": 0.299759,
 					"split_ms": 11758
+				},
+				"standing_1000": {
+					"constant_ms": 75736,
+					"fingerprint": "c5f2cb8ca0ccd15ccbe85710b06d03613a63bfedf065341ae2e61b5970663697",
+					"ms": 75183,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75183,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363485,
+					"fingerprint": "35e2d21ba05afe0aa1dd673ebe60adbfd397f60c5d3317f80abf0a9c861f130c",
+					"ms": 361276,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361276,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1084,6 +2386,24 @@
 					"ms": 10833,
 					"reserve": 0.331127,
 					"split_ms": 6359
+				},
+				"standing_1000": {
+					"constant_ms": 85654,
+					"fingerprint": "cd41ba7a39f96d988bc849cb016a88372f92273e24909434a0ab82cc006a9fa9",
+					"ms": 84660,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84660,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 401153,
+					"fingerprint": "eefd595b63df7890aca31981c7dfde975b9c776ac9f6f1872e42976616512df6",
+					"ms": 398624,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 398624,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1098,6 +2418,24 @@
 					"ms": 33953,
 					"reserve": 0.109503,
 					"split_ms": 13436
+				},
+				"standing_1000": {
+					"constant_ms": 83246,
+					"fingerprint": "ffea137bf8cbe67f9a6c63502805c629ae4583de9a4f8bc424a9618b2e3c28c7",
+					"ms": 82326,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82326,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 390964,
+					"fingerprint": "db11a236c6731ab4b7c745d4a70f30212bd015dc647b7bba8db021b97454b39e",
+					"ms": 388520,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 388520,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1112,6 +2450,24 @@
 					"ms": 15939,
 					"reserve": 0.197266,
 					"split_ms": 12590
+				},
+				"standing_1000": {
+					"constant_ms": 84545,
+					"fingerprint": "93ae3bc380f4d85caae1a39681c990c64c5ab49e1cefcbdbd3627ae80fa92647",
+					"ms": 83600,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83600,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 396537,
+					"fingerprint": "b642ece51338352a403d1a3c55107bb2770974dcc0924239b8d0e1fc5717777f",
+					"ms": 394062,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 394062,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1128,6 +2484,24 @@
 					"ms": 11183,
 					"reserve": 0.438484,
 					"split_ms": 6580
+				},
+				"standing_1000": {
+					"constant_ms": 81605,
+					"fingerprint": "c75dccddd7cf7aa6dd72734c5a68fab7e11fd6446f74387912362701a10b08a4",
+					"ms": 81476,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81476,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363377,
+					"fingerprint": "1a4f887f759ac7574d37dc166335b9ce26bef7b2745dce66ae84e42057a37736",
+					"ms": 361877,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361877,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1142,6 +2516,24 @@
 					"ms": 32998,
 					"reserve": 0.109658,
 					"split_ms": 13103
+				},
+				"standing_1000": {
+					"constant_ms": 79408,
+					"fingerprint": "4878c36dbf138939d10ff677c1241e697a27559d3070a8c71918a041c74533f2",
+					"ms": 79339,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79339,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 354388,
+					"fingerprint": "7fc875fc4eb9e3829aba0424eeaea983c3ce9b14efe67880959f4e30cad68ba4",
+					"ms": 352946,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 352946,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1156,6 +2548,24 @@
 					"ms": 16465,
 					"reserve": 0.322138,
 					"split_ms": 13030
+				},
+				"standing_1000": {
+					"constant_ms": 80576,
+					"fingerprint": "93e06148f82aef5e529e428bbbbcce2c989118b414c7041eb16c80c0fd3cae67",
+					"ms": 80487,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80487,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 359326,
+					"fingerprint": "1119036e5594ae2e36a9bd773d752af5bc9e8da833b65276907523502f5d3076",
+					"ms": 357854,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 357854,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1172,6 +2582,24 @@
 					"ms": 10239,
 					"reserve": 0.145474,
 					"split_ms": 6000
+				},
+				"standing_1000": {
+					"constant_ms": 88654,
+					"fingerprint": "e8a2351590baf39a33e6d25b3d35c75f8bf9146fff922ada6e062bf6f8684891",
+					"ms": 86737,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86737,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 412180,
+					"fingerprint": "31f195b93413db7c0843dca6e48bcd76c43433922b2b3a0902ef0318c230f439",
+					"ms": 409370,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 409370,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1186,6 +2614,24 @@
 					"ms": 35208,
 					"reserve": 0.109107,
 					"split_ms": 13941
+				},
+				"standing_1000": {
+					"constant_ms": 86161,
+					"fingerprint": "988fbab4a12e2694b6a83ca1f87a086d068a1c4d28f7b25a6e16a220e1c6678c",
+					"ms": 84329,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84329,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 401731,
+					"fingerprint": "ffe167f8e168b74a6f16e7841e6c549b4514285aa3c7f7679bbe9855ec4b2740",
+					"ms": 398998,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 398998,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1200,6 +2646,24 @@
 					"ms": 15723,
 					"reserve": 0.11798,
 					"split_ms": 12403
+				},
+				"standing_1000": {
+					"constant_ms": 87521,
+					"fingerprint": "74faa2890a75da53814595d15ee2978e2df76222221667149d2e33c99a20486c",
+					"ms": 85636,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85636,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 407439,
+					"fingerprint": "fb7c1a6660ea9444796a6c5f329a85212e9305e66bb19b76c9a3ca369098171e",
+					"ms": 404683,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 404683,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1216,6 +2680,24 @@
 					"ms": 11193,
 					"reserve": 0.423139,
 					"split_ms": 6585
+				},
+				"standing_1000": {
+					"constant_ms": 82382,
+					"fingerprint": "6222abddf903a0a93944c0ac445b4e003100362958c5ef57bc7703c4ea6d2e83",
+					"ms": 82186,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82186,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367754,
+					"fingerprint": "f6bbdbf6787402b78cce2952de42e479abdc47bbe9c8ea5163b58e191d621f6b",
+					"ms": 366155,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 366155,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1230,6 +2712,24 @@
 					"ms": 33283,
 					"reserve": 0.109561,
 					"split_ms": 13214
+				},
+				"standing_1000": {
+					"constant_ms": 80163,
+					"fingerprint": "fde202d2243d1a44d706afc9a89b40c2956b6c056916e7effbbd67261985823f",
+					"ms": 80023,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80023,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358652,
+					"fingerprint": "786ca1c9aa52f8b1c3d149da5b4561f24ab23fc3c0bcb0ea95407aa4603d21e6",
+					"ms": 357093,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 357093,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1244,6 +2744,24 @@
 					"ms": 16476,
 					"reserve": 0.303606,
 					"split_ms": 13037
+				},
+				"standing_1000": {
+					"constant_ms": 81364,
+					"fingerprint": "6a18eca8cc0f950427a6ceec295dfe6c7102631f3bb46cf751074759593b0504",
+					"ms": 81183,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81183,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363644,
+					"fingerprint": "2eabcb0f1ec0c5611476080ec87866f3888e2f14eb9819f8b73104942f63b66b",
+					"ms": 362075,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362075,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1260,6 +2778,24 @@
 					"ms": 10805,
 					"reserve": 0.362655,
 					"split_ms": 6344
+				},
+				"standing_1000": {
+					"constant_ms": 84071,
+					"fingerprint": "bfa3d4fd628f62a46d6e5010d391c25b5196448f12060ff531cd0f3723af8e82",
+					"ms": 83249,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83249,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 394693,
+					"fingerprint": "34521a59feb0e591f4764ca638407286ed09c93e2b982f67f140e2f8b80ecd62",
+					"ms": 392266,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 392266,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1274,6 +2810,24 @@
 					"ms": 33314,
 					"reserve": 0.109778,
 					"split_ms": 13179
+				},
+				"standing_1000": {
+					"constant_ms": 81721,
+					"fingerprint": "fdc0518deaae4023fe63a930eed66c35072e8459441f8291b7075cfdf7cfc80c",
+					"ms": 80951,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80951,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 384670,
+					"fingerprint": "81263bb1bacf1e6c6ae8ea80732acad9aaf1dc40b0dc794024ef4057c82902e5",
+					"ms": 382322,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 382322,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1288,6 +2842,24 @@
 					"ms": 15891,
 					"reserve": 0.232973,
 					"split_ms": 12555
+				},
+				"standing_1000": {
+					"constant_ms": 83004,
+					"fingerprint": "4f2b362f1477606f829013517100dab89676b65aa4b2f787d094e112708d0079",
+					"ms": 82203,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82203,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 390154,
+					"fingerprint": "2b38d15d7a9d54fd662949b1db82a4efc3c94a0fac0dfbdfd6449f6cb32627ca",
+					"ms": 387778,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 387778,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1304,6 +2876,24 @@
 					"ms": 10121,
 					"reserve": 0.422893,
 					"split_ms": 5942
+				},
+				"standing_1000": {
+					"constant_ms": 76475,
+					"fingerprint": "d610fb80f2cef530fd850462db2bc5eebd2d0da90969a7243d9c87a7aba7d7da",
+					"ms": 75947,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75947,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 365695,
+					"fingerprint": "aba51bb9d36655ab2284264ab01632c5834ea1ee3f0d9f84c950bf6263657583",
+					"ms": 363478,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 363478,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1318,6 +2908,24 @@
 					"ms": 30192,
 					"reserve": 0.110936,
 					"split_ms": 11928
+				},
+				"standing_1000": {
+					"constant_ms": 74329,
+					"fingerprint": "4431981e0b40a91fe294fd38511def5cbdd1bfd19d572d01f8ba6eac1f4b2685",
+					"ms": 73849,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73849,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 356379,
+					"fingerprint": "b4eb3d339dc5d5603458b07a6d779890bedbbdf4d61bb67879bc25caacf43427",
+					"ms": 354217,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 354217,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1332,6 +2940,24 @@
 					"ms": 14878,
 					"reserve": 0.303682,
 					"split_ms": 11756
+				},
+				"standing_1000": {
+					"constant_ms": 75482,
+					"fingerprint": "44b44d34ffca3300c9855e68e3d6191c3a0534f4945a4a24f944df6b1bfa7cb4",
+					"ms": 74980,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74980,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 361483,
+					"fingerprint": "3f736d4d103309a1d7e4b6f21641b0065c3e7481c3b33a2a5bb48e93f2ab0f31",
+					"ms": 359298,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 359298,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1348,6 +2974,24 @@
 					"ms": 11025,
 					"reserve": 0.139888,
 					"split_ms": 6462
+				},
+				"standing_1000": {
+					"constant_ms": 95663,
+					"fingerprint": "40f555fd3ef044dd3e6846e74f6633b9da867a4e9528e61da12ae82242995ef4",
+					"ms": 93642,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 93642,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 442556,
+					"fingerprint": "3285970832053b6ea76e1b2656bb9907f8344ab610e3070e32b8fd237bff9d06",
+					"ms": 439478,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 439478,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1362,6 +3006,24 @@
 					"ms": 37994,
 					"reserve": 0.10837,
 					"split_ms": 15058
+				},
+				"standing_1000": {
+					"constant_ms": 92959,
+					"fingerprint": "a09c99a028128c897beedfa03c20546a70374c7677d63b234a3addc7ab01b986",
+					"ms": 91030,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91030,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 431299,
+					"fingerprint": "67cbdf35126527df2438edd64fd9a7eccc2d3538910f4f47049ca92a53b7a565",
+					"ms": 428344,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 428344,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1376,6 +3038,24 @@
 					"ms": 16979,
 					"reserve": 0.116471,
 					"split_ms": 13396
+				},
+				"standing_1000": {
+					"constant_ms": 94393,
+					"fingerprint": "f10245692340399b531d81a60378ed7fba795355dfe2371e58abae3c1025e10a",
+					"ms": 92437,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92437,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 437431,
+					"fingerprint": "54a9c4ab1ccb0964f08b6a66024c36a4b6b1448e8341ced147525f813d790e40",
+					"ms": 434440,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 434440,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1392,6 +3072,24 @@
 					"ms": 8965,
 					"reserve": 0.153866,
 					"split_ms": 5250
+				},
+				"standing_1000": {
+					"constant_ms": 78651,
+					"fingerprint": "79698591e8778e835f90d013a000d6af49e3a9e0f0ef78cab667ba5f996099f6",
+					"ms": 76718,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76718,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 377171,
+					"fingerprint": "f5123e795094b3b52965f294a8d74c72cbdf82e214853499c5b30791f1057c2b",
+					"ms": 374850,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 374850,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1406,6 +3104,24 @@
 					"ms": 30997,
 					"reserve": 0.110637,
 					"split_ms": 12244
+				},
+				"standing_1000": {
+					"constant_ms": 76424,
+					"fingerprint": "b0fce1b1dd352759b674698995f1b26cdd76602152ac3f607033ec976f0f2cc2",
+					"ms": 74549,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74549,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367533,
+					"fingerprint": "e04d96cabedd11a2c87be6c3378b9cff698b7d8e6bf07641be981113aa08fd69",
+					"ms": 365270,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365270,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1420,6 +3136,24 @@
 					"ms": 13740,
 					"reserve": 0.121143,
 					"split_ms": 10829
+				},
+				"standing_1000": {
+					"constant_ms": 77633,
+					"fingerprint": "761d61e43197edd61333e76e1196c5536bbedfd436e8446e14d54efb848f1f03",
+					"ms": 75734,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75734,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372800,
+					"fingerprint": "e6849b96a698bd8f38819f21c9871b9a3573999bc69a65bdac58b05ff739bde6",
+					"ms": 370546,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 370546,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1436,6 +3170,24 @@
 					"ms": 10895,
 					"reserve": 0.255529,
 					"split_ms": 6393
+				},
+				"standing_1000": {
+					"constant_ms": 89359,
+					"fingerprint": "081ca04116745746bd8a795360373a3ed63e96df871adc0a36336cc1806169a6",
+					"ms": 87983,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 87983,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 416599,
+					"fingerprint": "06daddb681ed060c3e7e489446043a35ed381a37f310f3e5dad60db7ede49d38",
+					"ms": 413843,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 413843,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1450,6 +3202,24 @@
 					"ms": 35449,
 					"reserve": 0.109068,
 					"split_ms": 14035
+				},
+				"standing_1000": {
+					"constant_ms": 86844,
+					"fingerprint": "426951bd2134b423520af3a0166e419a19cf3534959a07a6310842138dc38cd4",
+					"ms": 85544,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85544,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 406014,
+					"fingerprint": "f4aff66115682649b77edb20aff7ea75ab41997f40be3165504e597c1ab6932e",
+					"ms": 403354,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 403354,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1464,6 +3234,24 @@
 					"ms": 16079,
 					"reserve": 0.129879,
 					"split_ms": 12689
+				},
+				"standing_1000": {
+					"constant_ms": 88193,
+					"fingerprint": "d8d92b43b1e9ca195cdbf33602f3e8a9b397fdceeec393b6f265af3dcf2e1d9b",
+					"ms": 86859,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86859,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 411794,
+					"fingerprint": "ead46d9fb38b5fee019a9d6f0b181334656c523dcc8a9eb7d367815927418754",
+					"ms": 409101,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 409101,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1480,6 +3268,24 @@
 					"ms": 9113,
 					"reserve": 0.165693,
 					"split_ms": 5340
+				},
+				"standing_1000": {
+					"constant_ms": 78447,
+					"fingerprint": "a30f02cdaacb573099c404a2a8526a522998d631ec93534c2595eb58ad1ab3e8",
+					"ms": 76687,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76687,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 370189,
+					"fingerprint": "20897d89c73995e1012d67cef33b97b15892928b1a06f9ea09b2c78cf726ce3f",
+					"ms": 367826,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 367826,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1494,6 +3300,24 @@
 					"ms": 31075,
 					"reserve": 0.110559,
 					"split_ms": 12288
+				},
+				"standing_1000": {
+					"constant_ms": 76244,
+					"fingerprint": "61a6c12efb9c7737c1e2c2d284eb8167b7101e7e79efdf8193e6eb59842c4ed4",
+					"ms": 74559,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74559,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 360797,
+					"fingerprint": "40e49e67b4c6ba9ab7a8be851fd97f1f4fbfbeffc58c1c7e7cbfa7ec47a874b0",
+					"ms": 358488,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358488,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1508,6 +3332,24 @@
 					"ms": 13835,
 					"reserve": 0.120852,
 					"split_ms": 10909
+				},
+				"standing_1000": {
+					"constant_ms": 77439,
+					"fingerprint": "51b15df46021cd269103406538674a3887d7ccbb3310d6f1e290f1ff3ef55fd2",
+					"ms": 75731,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75731,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 365960,
+					"fingerprint": "4c7f673c0a5409bf23a8cda629588980371ac631ddfbb516842c005ca5aeaa0c",
+					"ms": 363635,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 363635,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1524,6 +3366,24 @@
 					"ms": 10227,
 					"reserve": 0.150282,
 					"split_ms": 5994
+				},
+				"standing_1000": {
+					"constant_ms": 88252,
+					"fingerprint": "0b22c7c0ef17d4764f35a84096d0a01e9d4766e743c799925dc97c16e05337df",
+					"ms": 86368,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86368,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 410455,
+					"fingerprint": "a9239837252deea3e4514129c1c77fc3eb9fd890c498138f6c7a3e61b24b9a0c",
+					"ms": 407661,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 407661,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1538,6 +3398,24 @@
 					"ms": 35047,
 					"reserve": 0.109174,
 					"split_ms": 13877
+				},
+				"standing_1000": {
+					"constant_ms": 85768,
+					"fingerprint": "04d348835a2d73b7095289f9f8948f7d7081a8704a5da51d8f8b7d1467e006c8",
+					"ms": 83964,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83964,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 400049,
+					"fingerprint": "f71f916bddafbfbe0ddff6ec8c060a6dd7f1216ae5506f56c9b6aaa4ccc07e43",
+					"ms": 397348,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 397348,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1552,6 +3430,24 @@
 					"ms": 15651,
 					"reserve": 0.11817,
 					"split_ms": 12345
+				},
+				"standing_1000": {
+					"constant_ms": 87122,
+					"fingerprint": "6988f16f2a933a4988389f760122551f7b12e39cb1dc45a71a9a07545ff89480",
+					"ms": 85266,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85266,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 405735,
+					"fingerprint": "48d45ce7e05529cd01be04053ca48a4c63152ab8ae94a7a0036479952ae709ba",
+					"ms": 402993,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 402993,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1568,6 +3464,24 @@
 					"ms": 10120,
 					"reserve": 0.414033,
 					"split_ms": 5942
+				},
+				"standing_1000": {
+					"constant_ms": 76764,
+					"fingerprint": "61f12329367573b72bd5c5279f0230843d3f7b442de7ed5a8d0ae42db2b9525b",
+					"ms": 76190,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76190,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 365394,
+					"fingerprint": "b9f8b318006c76b91ac42fba9fa5c74969768bdf3c1bc0818a8f7a66f713788d",
+					"ms": 363178,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 363178,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1582,6 +3496,24 @@
 					"ms": 30343,
 					"reserve": 0.11085,
 					"split_ms": 11991
+				},
+				"standing_1000": {
+					"constant_ms": 74586,
+					"fingerprint": "e7e96af5abda99f78b181094675209f2f03f4563466dadb4780a8fce4bc023a1",
+					"ms": 74084,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74084,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 356094,
+					"fingerprint": "ca1cf0efb2c7ad5928da8354bb3a17ec21c20c1f74805d7fde2d69a1f839ac23",
+					"ms": 353951,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 353951,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1596,6 +3528,24 @@
 					"ms": 14878,
 					"reserve": 0.293105,
 					"split_ms": 11755
+				},
+				"standing_1000": {
+					"constant_ms": 75772,
+					"fingerprint": "e47cb624963f6c3d759771795c38189c36f8dee275b9767e984e16f9a8715893",
+					"ms": 75236,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75236,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 361194,
+					"fingerprint": "dc30fbe5db42852ab92eac3d617f704e5036f46c975e57fb317f87810b09ccf8",
+					"ms": 359034,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 359034,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1612,6 +3562,24 @@
 					"ms": 10939,
 					"reserve": 0.204916,
 					"split_ms": 6416
+				},
+				"standing_1000": {
+					"constant_ms": 91835,
+					"fingerprint": "adf87924a77a2fbb0348b6a1c66c4ca50fb56cc7045eb546bbcd890b8dcf0658",
+					"ms": 90194,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90194,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 426751,
+					"fingerprint": "7c952c511036bc37870b2b18589df2828336f0a3df10dacf67e657c77b75de54",
+					"ms": 423865,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 423865,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1626,6 +3594,24 @@
 					"ms": 36447,
 					"reserve": 0.108761,
 					"split_ms": 14435
+				},
+				"standing_1000": {
+					"constant_ms": 89242,
+					"fingerprint": "88efd95ffb46c66fc4bd4bcc3940eb12b93f299cff68292aa7930f70b6221ff1",
+					"ms": 87687,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 87687,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 415903,
+					"fingerprint": "b77d9a176fa5ec6e83d4924f6f65daf342eaa10023382f20821e144b426e0e58",
+					"ms": 413127,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 413127,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1640,6 +3626,24 @@
 					"ms": 16285,
 					"reserve": 0.117587,
 					"split_ms": 12846
+				},
+				"standing_1000": {
+					"constant_ms": 90635,
+					"fingerprint": "4852f58b13f42ea57da609d8025267214ad3a0669346cc2a5398135af6113098",
+					"ms": 89044,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89044,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 421816,
+					"fingerprint": "9abe4cf5b49ad75c4f88cf563961656f1e899b762bbc4beff4421530a1ff68cd",
+					"ms": 419007,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 419007,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1656,6 +3660,24 @@
 					"ms": 8991,
 					"reserve": 0.151551,
 					"split_ms": 5267
+				},
+				"standing_1000": {
+					"constant_ms": 78664,
+					"fingerprint": "9da4eea0920c6485cdcbd1fd9a5d858b29eac6f1fbacefdbef97d3f6515bc9e5",
+					"ms": 76762,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76762,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 374671,
+					"fingerprint": "c6efe3e35d8e1fc8be013238b2dcef4e9d76de147ab23adff6f90009f416503d",
+					"ms": 372333,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 372333,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1670,6 +3692,24 @@
 					"ms": 31073,
 					"reserve": 0.110595,
 					"split_ms": 12279
+				},
+				"standing_1000": {
+					"constant_ms": 76450,
+					"fingerprint": "fb5709d02f60a2efc1fe427c82b75849afcd0eb4bd7428fb91e4d18902756ac0",
+					"ms": 74618,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74618,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 365124,
+					"fingerprint": "b54916c16e5b0cfc069438e6dae370e5b3604841af21feeb391f24b646a8a5d5",
+					"ms": 362850,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362850,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1684,6 +3724,24 @@
 					"ms": 13799,
 					"reserve": 0.121072,
 					"split_ms": 10877
+				},
+				"standing_1000": {
+					"constant_ms": 77654,
+					"fingerprint": "bc7c1526b31b331a354f2e190499e823d87c3fb5783ee68610d8a5542103841c",
+					"ms": 75776,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75776,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 370355,
+					"fingerprint": "bdb8d6f2ad20df0797a49c5a07761696a6eeadbd7d95bd26a11aea13ee53a666",
+					"ms": 368070,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 368070,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1700,6 +3758,24 @@
 					"ms": 11864,
 					"reserve": 0.150646,
 					"split_ms": 6964
+				},
+				"standing_1000": {
+					"constant_ms": 98950,
+					"fingerprint": "47b009ee44ac974a8d343c480f86474ec3527ebf0ae12a8a43cd6ef8d761cd15",
+					"ms": 97384,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 97384,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 439861,
+					"fingerprint": "b670e99d32fcd2fd122a8d1b6c9c9f2ae2e23f5c49394908b18f4a30ac0fc5fd",
+					"ms": 437145,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 437145,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1714,6 +3790,24 @@
 					"ms": 39873,
 					"reserve": 0.107749,
 					"split_ms": 15845
+				},
+				"standing_1000": {
+					"constant_ms": 96235,
+					"fingerprint": "6d54b0cc72aeacb1a1092f2acfbd70c015f4be566f1bd0811a337c2b015e3340",
+					"ms": 94754,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 94754,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 428869,
+					"fingerprint": "f55b416ff3d35c2e25624191ff778385ff38161e9ee3b0950d3b75a164bdce4c",
+					"ms": 426258,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 426258,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1728,6 +3822,24 @@
 					"ms": 18062,
 					"reserve": 0.115131,
 					"split_ms": 14272
+				},
+				"standing_1000": {
+					"constant_ms": 97673,
+					"fingerprint": "a12e0ac3e127de8e5876e32c24d033ae55d29578fe7a8152ce07485d55d29fc2",
+					"ms": 96169,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 96169,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 434856,
+					"fingerprint": "b6d8c31abb167c55c05b2eaf50da71fa45a51f73e53216d6bb4ad67b2582f344",
+					"ms": 432211,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 432211,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1744,6 +3856,24 @@
 					"ms": 9759,
 					"reserve": 0.388493,
 					"split_ms": 5729
+				},
+				"standing_1000": {
+					"constant_ms": 74954,
+					"fingerprint": "4cb24dbeaddf73baa32840ac6ed1e72054ce59fc0304b5dbc0cf44c05441454a",
+					"ms": 74269,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74269,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 355548,
+					"fingerprint": "b0ac0fbb4104923b73cd3c51844b840525668fb65ae6218d210247985f65c844",
+					"ms": 353362,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 353362,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1758,6 +3888,24 @@
 					"ms": 29677,
 					"reserve": 0.111137,
 					"split_ms": 11731
+				},
+				"standing_1000": {
+					"constant_ms": 72852,
+					"fingerprint": "e35ce2b66ac75d957c94787a03567334004014dafcec162caa3398c468f7ac63",
+					"ms": 72236,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 72236,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 346525,
+					"fingerprint": "8688a272b81fc73e41465dfc060a4b4a9304d0c909bd5410cbe215e2945311b3",
+					"ms": 344386,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 344386,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1772,6 +3920,24 @@
 					"ms": 14348,
 					"reserve": 0.263134,
 					"split_ms": 11336
+				},
+				"standing_1000": {
+					"constant_ms": 74008,
+					"fingerprint": "9688ec8d7f83839b2060d954350f09effbac06d6b974cb0609adc3b0b5de6575",
+					"ms": 73344,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73344,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 351474,
+					"fingerprint": "62eb76120ee8d01192e29167f1ae0844c3722a46d6afa27fd4b718ff6f7c67e1",
+					"ms": 349333,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 349333,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1788,6 +3954,24 @@
 					"ms": 10880,
 					"reserve": 0.273634,
 					"split_ms": 6385
+				},
+				"standing_1000": {
+					"constant_ms": 88460,
+					"fingerprint": "ceb60e4c08bb8c65b8b76333e264173852aa6b73d2c976356c5048e49f246358",
+					"ms": 87180,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 87180,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 412826,
+					"fingerprint": "098aab0fe52f41e4925c13039c77c368047bd77f22749df508b2c43b470bdacc",
+					"ms": 410121,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 410121,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1802,6 +3986,24 @@
 					"ms": 35088,
 					"reserve": 0.10917,
 					"split_ms": 13890
+				},
+				"standing_1000": {
+					"constant_ms": 85966,
+					"fingerprint": "996b030a94c0df4393902b78acfc1914494ee732b821147b371515dfc5381542",
+					"ms": 84761,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84761,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 402339,
+					"fingerprint": "5ec59287982f3251da368a29bda2404e69d7c4ba63cb07fe41bd9dfbd181ba56",
+					"ms": 399727,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 399727,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1816,6 +4018,24 @@
 					"ms": 16038,
 					"reserve": 0.140162,
 					"split_ms": 12660
+				},
+				"standing_1000": {
+					"constant_ms": 87326,
+					"fingerprint": "7e5e72e2919facc95ccdce42fb0d0eac58ae31b0da9ecb92952542e35fabb0e2",
+					"ms": 86065,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86065,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 408063,
+					"fingerprint": "0259071c0d0f915aca16f461ab39640d9bd47cc973947e83a95b8d508f339dd5",
+					"ms": 405426,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 405426,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1832,6 +4052,24 @@
 					"ms": 11338,
 					"reserve": 0.446293,
 					"split_ms": 6671
+				},
+				"standing_1000": {
+					"constant_ms": 82550,
+					"fingerprint": "7acb818b3358403f0fc56b5fd5127d1a497c0611066847957d7d3937a4ca5dc1",
+					"ms": 82464,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82464,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 368818,
+					"fingerprint": "ce7869694875f077096fffc3ba4ddce8af4499cd8ad660e475d0904e6eb60ea7",
+					"ms": 367287,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 367287,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1846,6 +4084,24 @@
 					"ms": 33333,
 					"reserve": 0.109499,
 					"split_ms": 13233
+				},
+				"standing_1000": {
+					"constant_ms": 80330,
+					"fingerprint": "f2ef1abf07306e884fe349e2a7352350af938668a4a37f32dddbb94b7f6ebe51",
+					"ms": 80274,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80274,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 359681,
+					"fingerprint": "e95299a25982420ce454d7cef925c36626ba89f6001fee6b3acaae3a04682642",
+					"ms": 358195,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358195,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1860,6 +4116,24 @@
 					"ms": 16691,
 					"reserve": 0.331109,
 					"split_ms": 13208
+				},
+				"standing_1000": {
+					"constant_ms": 81533,
+					"fingerprint": "61beea57f53a7e17e32a82a9fe8c07224bf5724396f52be20bfa071e64c84541",
+					"ms": 81461,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81461,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364680,
+					"fingerprint": "506d8068e7bd0919d33b8a75ab13dd80bb06ed5ef173f04a97f6b050b7cc3ea2",
+					"ms": 363185,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 363185,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1876,6 +4150,24 @@
 					"ms": 11751,
 					"reserve": 0.272574,
 					"split_ms": 6904
+				},
+				"standing_1000": {
+					"constant_ms": 93234,
+					"fingerprint": "d106ec219c1643f21cfc3298b40f92327b7b585724a0b799389156302116606f",
+					"ms": 92235,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92235,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 416939,
+					"fingerprint": "846e2a068bd9121d41ded091178f7f51aae138b9c2caea85f16ddb7524d7272b",
+					"ms": 414601,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 414601,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1890,6 +4182,24 @@
 					"ms": 37523,
 					"reserve": 0.108337,
 					"split_ms": 14899
+				},
+				"standing_1000": {
+					"constant_ms": 90669,
+					"fingerprint": "cc24920119665ab825e87c2e923752c63e694729bab65b8a1106dc41aa3d59ae",
+					"ms": 89745,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89745,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 406535,
+					"fingerprint": "d67defdfbdf3a9565892136b5d9746294fb22f2d8486909182f0a47700d4f9aa",
+					"ms": 404282,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 404282,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1904,6 +4214,24 @@
 					"ms": 17318,
 					"reserve": 0.135394,
 					"split_ms": 13685
+				},
+				"standing_1000": {
+					"constant_ms": 92046,
+					"fingerprint": "0334497108274376828a31be3e78a60461a846fee107678b034cb46fe28149b7",
+					"ms": 91082,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91082,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 412211,
+					"fingerprint": "1add1cffba621ee051077a9d2250cdaade49bdb11709d1d05ec0e55ae53e604c",
+					"ms": 409937,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 409937,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1920,6 +4248,24 @@
 					"ms": 8930,
 					"reserve": 0.142455,
 					"split_ms": 5231
+				},
+				"standing_1000": {
+					"constant_ms": 78936,
+					"fingerprint": "b7f6ce72a1652c31736b82078e6dedbf10091f841942ca611ca6f827126cdf0f",
+					"ms": 76931,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76931,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 376797,
+					"fingerprint": "8caa67ebec601e85e84c824b09b38c15272ce97fe8652d5bfefce29d74ba43ba",
+					"ms": 374524,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 374524,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1934,6 +4280,24 @@
 					"ms": 31148,
 					"reserve": 0.110564,
 					"split_ms": 12307
+				},
+				"standing_1000": {
+					"constant_ms": 76683,
+					"fingerprint": "2260e64f2b60998006d0fd47f729802c9e5673ad6ef15ad2dd9eb3a35f68ecbc",
+					"ms": 74755,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74755,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367181,
+					"fingerprint": "7a58f5256320e5b7435072fc05964cb93349f691d7b87f6983543d5197786f37",
+					"ms": 364972,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 364972,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1948,6 +4312,24 @@
 					"ms": 13823,
 					"reserve": 0.120902,
 					"split_ms": 10895
+				},
+				"standing_1000": {
+					"constant_ms": 77889,
+					"fingerprint": "df796e5e19253bfdc823a571fce22c0ca55047f71f4078ab28e8f09ecc1335cd",
+					"ms": 75941,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75941,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372465,
+					"fingerprint": "89c67e923281aa5fbb400300ddea31542b6f6345aee65161c70642b0a31e6b53",
+					"ms": 370233,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 370233,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -1964,6 +4346,24 @@
 					"ms": 11067,
 					"reserve": 0.129929,
 					"split_ms": 6487
+				},
+				"standing_1000": {
+					"constant_ms": 96866,
+					"fingerprint": "1da7e149716d12d9f15b213707c3f84da5c3f2d8c05489a48a8921b294e68f4c",
+					"ms": 94731,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 94731,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 447493,
+					"fingerprint": "9d55491a4b4f150cee2eac99f6f0f02c4ea93aaa99c4b14f05d9b3c469a1d26e",
+					"ms": 444364,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 444364,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -1978,6 +4378,24 @@
 					"ms": 38482,
 					"reserve": 0.1082,
 					"split_ms": 15254
+				},
+				"standing_1000": {
+					"constant_ms": 94134,
+					"fingerprint": "7d27a84e9c89a34193fa3e1294b749ecf47ed3e100c841cec8a3dd7dce5dcf5a",
+					"ms": 92078,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92078,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 436108,
+					"fingerprint": "39728c1877c41a0d39f52dc50a5f3e7d8d812190ee8f25fefabd0e96427a6263",
+					"ms": 433103,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 433103,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -1992,6 +4410,24 @@
 					"ms": 17203,
 					"reserve": 0.11629,
 					"split_ms": 13574
+				},
+				"standing_1000": {
+					"constant_ms": 95581,
+					"fingerprint": "777ebd64d4eebc22c02312c30727a8e9d186403c4c80cdbbda293b8c740deead",
+					"ms": 93499,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 93499,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 442304,
+					"fingerprint": "d2449ba80d98efa2fb29464382b2ef8ebbc8729b1e1594c5d3af810ecd053881",
+					"ms": 439265,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 439265,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2008,6 +4444,24 @@
 					"ms": 8950,
 					"reserve": 0.143641,
 					"split_ms": 5243
+				},
+				"standing_1000": {
+					"constant_ms": 78750,
+					"fingerprint": "abe4bac6a0c0fcd22c17b017fe01c1a1629b2c2c7ed5f18d9840193b912e9468",
+					"ms": 76781,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76781,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 373969,
+					"fingerprint": "717211a1e1fb355ed934f539ca4846143595ad25046e03a8ab5eef7a36504a20",
+					"ms": 371661,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 371661,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2022,6 +4476,24 @@
 					"ms": 31131,
 					"reserve": 0.110517,
 					"split_ms": 12305
+				},
+				"standing_1000": {
+					"constant_ms": 76533,
+					"fingerprint": "d53bbff54872bf2d525aa3d00272572108201a901ad039e069e0b47292496737",
+					"ms": 74638,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74638,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364450,
+					"fingerprint": "a99554f737f349b727dac4a8c6ef37eaf5d8e55681706a0caa38c844922a39eb",
+					"ms": 362198,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362198,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2036,6 +4508,24 @@
 					"ms": 13835,
 					"reserve": 0.120929,
 					"split_ms": 10906
+				},
+				"standing_1000": {
+					"constant_ms": 77735,
+					"fingerprint": "0f278237e46cd37edf38a8216d2205e140506d75c1360aab82b0d86fa1b48cd6",
+					"ms": 75814,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75814,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 369666,
+					"fingerprint": "c9dbc192a4c50f3cd2420149a80b14882c2ea0894760978ce9cef2a20cde7269",
+					"ms": 367417,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 367417,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2052,6 +4542,24 @@
 					"ms": 10786,
 					"reserve": 0.121955,
 					"split_ms": 6335
+				},
+				"standing_1000": {
+					"constant_ms": 95439,
+					"fingerprint": "fd0538d10b3d16663418c6788d8776684e46fc037d6054f8632d617f737ef1ee",
+					"ms": 92864,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92864,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 439979,
+					"fingerprint": "f839097665eab78037806d6a8d33e28d9da1f068dc7e15f132e1ec08e747f0a5",
+					"ms": 436991,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 436991,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2066,6 +4574,24 @@
 					"ms": 37951,
 					"reserve": 0.108328,
 					"split_ms": 15043
+				},
+				"standing_1000": {
+					"constant_ms": 92747,
+					"fingerprint": "5d4a3d47c4fe09a69efbc8b104c5542ed91d70ff10e5a7deec39e8e9d69fbd73",
+					"ms": 90261,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90261,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 428808,
+					"fingerprint": "9939364fc43f92474dbe1d0266a98de6f863fd58567093497ef2c3367908d018",
+					"ms": 425945,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 425945,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2080,6 +4606,24 @@
 					"ms": 16978,
 					"reserve": 0.116422,
 					"split_ms": 13397
+				},
+				"standing_1000": {
+					"constant_ms": 94175,
+					"fingerprint": "cbc5545ccfda73809dee2e083a4c4554108663a60887539b03b9d975099530fd",
+					"ms": 91671,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91671,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 434892,
+					"fingerprint": "3f27d51d0ca1387c48027a64644c15bb31bd83e8e730e37ae7db4ce3853598a8",
+					"ms": 431997,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 431997,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2096,6 +4640,24 @@
 					"ms": 10090,
 					"reserve": 0.42829,
 					"split_ms": 5923
+				},
+				"standing_1000": {
+					"constant_ms": 76076,
+					"fingerprint": "d42bf293bd93f0e9065ba5347562e15a8e46535bae0a45ab82e0d94891caf5cc",
+					"ms": 75565,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75565,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364993,
+					"fingerprint": "97bf76cc31837ecca0664b1499bfd2746c23358bf61637e842ef0ee24a9c2b7f",
+					"ms": 362772,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362772,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2110,6 +4672,24 @@
 					"ms": 30009,
 					"reserve": 0.110992,
 					"split_ms": 11853
+				},
+				"standing_1000": {
+					"constant_ms": 73934,
+					"fingerprint": "9e91134e421514ac014eb10adecb558160710a3efe81d4163760ab1b1f73283c",
+					"ms": 73473,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73473,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 355672,
+					"fingerprint": "2076d1e7b37b7a2d48df74dfca8a4df539f4dffd203b96a0eb2b9e7920e3eb2a",
+					"ms": 353499,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 353499,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2124,6 +4704,24 @@
 					"ms": 14831,
 					"reserve": 0.310156,
 					"split_ms": 11718
+				},
+				"standing_1000": {
+					"constant_ms": 75114,
+					"fingerprint": "f78ff2d0c436ad2cfafee0ac927b7b084a093b2c177730c589b52d907d0353e3",
+					"ms": 74625,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74625,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 360783,
+					"fingerprint": "d5f2837e69ffd4d56fb7c727d1e6bfb0ffe1e6969aaf651e75c3511f5996c4b0",
+					"ms": 358594,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358594,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2140,6 +4738,24 @@
 					"ms": 9431,
 					"reserve": 0.1256,
 					"split_ms": 5540
+				},
+				"standing_1000": {
+					"constant_ms": 83236,
+					"fingerprint": "78582ee155f8a4b3360b4a11cd8fe4e93ed2beede060985f014fff46298a743f",
+					"ms": 80779,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80779,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 384932,
+					"fingerprint": "17f0c8e80fe1967c0a331a3c6296de0d43cd54060a4c7c3acc07db8552742862",
+					"ms": 382799,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 382799,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2154,6 +4770,24 @@
 					"ms": 33156,
 					"reserve": 0.109761,
 					"split_ms": 13130
+				},
+				"standing_1000": {
+					"constant_ms": 80922,
+					"fingerprint": "1b83e01b4d2802a9d0bf976b92d62b994897715a6cee14bffecd22ca922767d8",
+					"ms": 78534,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 78534,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 375234,
+					"fingerprint": "826472673785811338554ac9dbfcdb7882f45af012a696524f16a406f4340143",
+					"ms": 373187,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 373187,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2168,6 +4802,24 @@
 					"ms": 14841,
 					"reserve": 0.119171,
 					"split_ms": 11710
+				},
+				"standing_1000": {
+					"constant_ms": 82160,
+					"fingerprint": "ac42457659480c7e80df6820478d0abc7f04bb58dd2b5c11bf631b3115eee34e",
+					"ms": 79757,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79757,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 380543,
+					"fingerprint": "739d289b86f849c166b915e3f21e609e4cae8fb4ffbb3ed5ea02e174d588c6ea",
+					"ms": 378485,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 378485,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2184,6 +4836,24 @@
 					"ms": 9077,
 					"reserve": 0.184159,
 					"split_ms": 5320
+				},
+				"standing_1000": {
+					"constant_ms": 77655,
+					"fingerprint": "301ae77c903c63299944c56316a63234fdcc6d8e86aeec66d9dea2bfa4a0eff0",
+					"ms": 75964,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75964,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 368850,
+					"fingerprint": "4a6efdb138bfa2e3101789a2690abd4bc2b7f57e9081ae4c0a049ab375363529",
+					"ms": 366476,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 366476,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2198,6 +4868,24 @@
 					"ms": 30706,
 					"reserve": 0.110746,
 					"split_ms": 12137
+				},
+				"standing_1000": {
+					"constant_ms": 75464,
+					"fingerprint": "15d8b10d7bde3c26ae2a9485c6bbb2738e43d8e6269d1395544cb0a168edde91",
+					"ms": 73844,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73844,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 359466,
+					"fingerprint": "56ee7b1aefe376a8353ed454de842f2cf0e96e1b768f1763f1034a6672a7f284",
+					"ms": 357160,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 357160,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2212,6 +4900,24 @@
 					"ms": 13647,
 					"reserve": 0.121265,
 					"split_ms": 10759
+				},
+				"standing_1000": {
+					"constant_ms": 76653,
+					"fingerprint": "1da1f5d66d922132908251df42035201f7c2e5a75a1bcf74927673e703017135",
+					"ms": 74987,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74987,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364595,
+					"fingerprint": "8bc3805c7996c5081c931df8dc9caea3995f3e42a5bdbb609a2b43e4b0a9ce3c",
+					"ms": 362280,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362280,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2228,6 +4934,24 @@
 					"ms": 9826,
 					"reserve": 0.124441,
 					"split_ms": 5773
+				},
+				"standing_1000": {
+					"constant_ms": 86362,
+					"fingerprint": "d838066c36112f204eaee35049a52917fd063563ddb407cbf79c33a142666a70",
+					"ms": 83640,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83640,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 396688,
+					"fingerprint": "ea8d81b2a113b40dc170adcb109e02b7cd414a6dc5acb851e6b1f1749fc7a684",
+					"ms": 394875,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 394875,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2242,6 +4966,24 @@
 					"ms": 34462,
 					"reserve": 0.109299,
 					"split_ms": 13655
+				},
+				"standing_1000": {
+					"constant_ms": 83964,
+					"fingerprint": "5dd02a03e03fffd1eaec7d3bd341521c01a4ea3ccbe7fdbe43430d324c62ac38",
+					"ms": 81291,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81291,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 386704,
+					"fingerprint": "9d74107159a8b3022f0f92bd0dc469529284cd64658ba45e878d525257651c83",
+					"ms": 384976,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 384976,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2256,6 +4998,24 @@
 					"ms": 15454,
 					"reserve": 0.118381,
 					"split_ms": 12196
+				},
+				"standing_1000": {
+					"constant_ms": 85257,
+					"fingerprint": "223bddb6636c19fc5d974dcea3857582470739d222b0157ea470abbce716d468",
+					"ms": 82569,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82569,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 392167,
+					"fingerprint": "dcefddbd0b4d887f4acb5e900c95e041f800a9516585a2e841a9734a1d638c1d",
+					"ms": 390426,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 390426,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2272,6 +5032,24 @@
 					"ms": 9221,
 					"reserve": 0.227979,
 					"split_ms": 5406
+				},
+				"standing_1000": {
+					"constant_ms": 77671,
+					"fingerprint": "1769f96912e01d9465715d6cce95cdd2dcaade60963679d1f0111fa9766fdf9f",
+					"ms": 76096,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76096,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372896,
+					"fingerprint": "eb36e879802847e48fb9c301a583fd5c97e7bc03428f356890370ee23259e9ab",
+					"ms": 370469,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 370469,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2286,6 +5064,24 @@
 					"ms": 30611,
 					"reserve": 0.110752,
 					"split_ms": 12090
+				},
+				"standing_1000": {
+					"constant_ms": 75466,
+					"fingerprint": "89d03c7a40f57d4fb6048b636cd63da52b18a860a729bc156fc8e09e6d0896f5",
+					"ms": 73969,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73969,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363372,
+					"fingerprint": "59bcb4ba25cae285ea931007c51359a65965d6a06f18940755570a6dd53e7eee",
+					"ms": 360988,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 360988,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2300,6 +5096,24 @@
 					"ms": 13662,
 					"reserve": 0.124736,
 					"split_ms": 10770
+				},
+				"standing_1000": {
+					"constant_ms": 76663,
+					"fingerprint": "6979a03d4cc677ed245b2a4efc50a9363aed7cdf889dc032d03c04876e72b7cd",
+					"ms": 75139,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75139,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 368586,
+					"fingerprint": "e1bd36b4c6037baef93cd18367417b19b6054c8865b077185ac6d3fa902a8a00",
+					"ms": 366199,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 366199,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2316,6 +5130,24 @@
 					"ms": 8951,
 					"reserve": 0.13252,
 					"split_ms": 5250
+				},
+				"standing_1000": {
+					"constant_ms": 78744,
+					"fingerprint": "c41f3c9274db842cc1ff0347586c33b7f1aa77aa45513bc0752ee4b7ba8b0f2a",
+					"ms": 76776,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76776,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367576,
+					"fingerprint": "6aa5b3add1466d2f70a8980cb11a1d8bebe3db88f218fa40a9c7338df512195f",
+					"ms": 365298,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365298,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2330,6 +5162,24 @@
 					"ms": 31305,
 					"reserve": 0.110417,
 					"split_ms": 12389
+				},
+				"standing_1000": {
+					"constant_ms": 76549,
+					"fingerprint": "a82eb28b7a0c7dfa3f819b35a813aa64b67f3134110f139428fdd559f59cf993",
+					"ms": 74653,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74653,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358297,
+					"fingerprint": "1f56f5bce28d6e6104f4ec4494d71fd3ecbfa07a6a8ad3275748d5fb400e9383",
+					"ms": 356087,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 356087,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2344,6 +5194,24 @@
 					"ms": 13980,
 					"reserve": 0.120492,
 					"split_ms": 11027
+				},
+				"standing_1000": {
+					"constant_ms": 77740,
+					"fingerprint": "c5b2193bfb396295a7eae1eb7de81d1b844919d7b6b883bf8ea72f634fdc38c3",
+					"ms": 75818,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75818,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363385,
+					"fingerprint": "7c85a6df0e3eae08425abfb11d96c2553482ba631eb44ca4ff33aec385cecb54",
+					"ms": 361171,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361171,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2360,6 +5228,24 @@
 					"ms": 9033,
 					"reserve": 0.147053,
 					"split_ms": 5290
+				},
+				"standing_1000": {
+					"constant_ms": 79663,
+					"fingerprint": "1346d15e55a419541fb723edde2a0b9f346b6a10cbf931ae55d1cd3a0b3eef87",
+					"ms": 77662,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 77662,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 381624,
+					"fingerprint": "7392e17b003a758a94102a459b3c0d16ddc2c186c77b3863de35ae3f7ebd3a0d",
+					"ms": 379273,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 379273,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2374,6 +5260,24 @@
 					"ms": 31399,
 					"reserve": 0.110466,
 					"split_ms": 12404
+				},
+				"standing_1000": {
+					"constant_ms": 77386,
+					"fingerprint": "824ee1203676bc5e618050e6927b76efe0de232c38247b8e93ba1d4520052985",
+					"ms": 75465,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75465,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 371856,
+					"fingerprint": "19ab9a27f6d100aa662eaeef1118bf1ba27674540ad8af92d0a1814e6d057f8f",
+					"ms": 369582,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 369582,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2388,6 +5292,24 @@
 					"ms": 13920,
 					"reserve": 0.120762,
 					"split_ms": 10970
+				},
+				"standing_1000": {
+					"constant_ms": 78633,
+					"fingerprint": "910d3f70212d257358630716ee273d8273a2ead3fb9fe7012d6ba58a569b10c4",
+					"ms": 76667,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76667,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 377187,
+					"fingerprint": "86f1e2b7ddc5874255be0db81141657e48e9a61ebb0e2831c59a89cf331f5965",
+					"ms": 374921,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 374921,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2404,6 +5326,24 @@
 					"ms": 9894,
 					"reserve": 0.141173,
 					"split_ms": 5796
+				},
+				"standing_1000": {
+					"constant_ms": 86968,
+					"fingerprint": "168b902c80d58aa55746034b708495568453170fed5af18b0635f0f9fe704c86",
+					"ms": 84919,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84919,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 410928,
+					"fingerprint": "04edd2d9a13936e89476331ae3689e5352162334814399f9f5db76a224c4ff8f",
+					"ms": 408160,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 408160,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2418,6 +5358,24 @@
 					"ms": 34368,
 					"reserve": 0.109434,
 					"split_ms": 13593
+				},
+				"standing_1000": {
+					"constant_ms": 84523,
+					"fingerprint": "196b6f6457f38bfbdec4a8d3db8ae1d14c2a00a2541637158a1e83bd0bb67bf6",
+					"ms": 82526,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82526,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 400434,
+					"fingerprint": "4de469ac6c3dd97ce7530cfde6e1416f234c247ae0ed26fb30dcc10fdc29e7b1",
+					"ms": 397762,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 397762,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2432,6 +5390,24 @@
 					"ms": 15280,
 					"reserve": 0.118708,
 					"split_ms": 12047
+				},
+				"standing_1000": {
+					"constant_ms": 85842,
+					"fingerprint": "cb9dcabfd63006f5cc2cb41e7d6b709794458876de085233540f4c9c314343e0",
+					"ms": 83823,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83823,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 406162,
+					"fingerprint": "ac074c13d03cce09d0d8dda909e67456002a4f72788d654eced59a36fe946dbb",
+					"ms": 403471,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 403471,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2448,6 +5424,24 @@
 					"ms": 10563,
 					"reserve": 0.122493,
 					"split_ms": 6205
+				},
+				"standing_1000": {
+					"constant_ms": 93062,
+					"fingerprint": "6ea61867162f086859f9904342e86029959dd4ef38cfba02848ef466dc4e9791",
+					"ms": 90192,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90192,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 427267,
+					"fingerprint": "b5d01bed85b8e85a93c88b98de4693fc354a548d9297e3f5763cf02082e589f4",
+					"ms": 424779,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 424779,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2462,6 +5456,24 @@
 					"ms": 37082,
 					"reserve": 0.108556,
 					"split_ms": 14699
+				},
+				"standing_1000": {
+					"constant_ms": 90456,
+					"fingerprint": "52ede9700ddb0973788bfed9594d32dd627c8d451d9afe153d67fe322533bb2f",
+					"ms": 87660,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 87660,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 416465,
+					"fingerprint": "0faca9fb4178e3428e77f822148d6b1161bcf5f80adfeb2fb083026e864cc33c",
+					"ms": 414085,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 414085,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2476,6 +5488,24 @@
 					"ms": 16616,
 					"reserve": 0.116941,
 					"split_ms": 13113
+				},
+				"standing_1000": {
+					"constant_ms": 91855,
+					"fingerprint": "b433c87b6e87224b1f3f79bb4662c54159993413e3e5893a0898d4ae0f79ecdb",
+					"ms": 89039,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89039,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 422357,
+					"fingerprint": "170d819d9717dac8cf0f27fcef12b2be1e34e9bf22a56e3afc313f4a474c7a20",
+					"ms": 419969,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 419969,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2492,6 +5522,24 @@
 					"ms": 9960,
 					"reserve": 0.237569,
 					"split_ms": 5840
+				},
+				"standing_1000": {
+					"constant_ms": 83401,
+					"fingerprint": "d5de7d86bb6ce2cb5310e1951ceca1564a938cef4d7579610a316cc702139f54",
+					"ms": 81821,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81821,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 397963,
+					"fingerprint": "e31d99a84379c2f4c127d6ec23960f8cdf578e0d44753dee28c4737b45a0968e",
+					"ms": 395260,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 395260,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2506,6 +5554,24 @@
 					"ms": 32871,
 					"reserve": 0.109941,
 					"split_ms": 12990
+				},
+				"standing_1000": {
+					"constant_ms": 81019,
+					"fingerprint": "ca354a2fd027879d5a6bbca825c01cc8174c4cd27bb54d8e62525161a10f871e",
+					"ms": 79523,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79523,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 387773,
+					"fingerprint": "e894c827d17b039e74ea5b7af0b4fc5aac73bf50969d2679b549db73b559fa68",
+					"ms": 385156,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 385156,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2520,6 +5586,24 @@
 					"ms": 14733,
 					"reserve": 0.12565,
 					"split_ms": 11617
+				},
+				"standing_1000": {
+					"constant_ms": 82305,
+					"fingerprint": "12d0d89b427df67573deea3939d3d1e7e49e2b792ec34a7bac430a6904e6d7b3",
+					"ms": 80766,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80766,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 393347,
+					"fingerprint": "f4b46ad3276c7bfa17dd3a4b35e9f23b27f8b9700feba827f983cfb749ce71fc",
+					"ms": 390690,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 390690,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2536,6 +5620,24 @@
 					"ms": 9684,
 					"reserve": 0.133423,
 					"split_ms": 5675
+				},
+				"standing_1000": {
+					"constant_ms": 85730,
+					"fingerprint": "e45c3457f36d054649b92db5ddf005af443cae6ceb1888329bb6e2451e9ec9a7",
+					"ms": 83589,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83589,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 404164,
+					"fingerprint": "9e8d2ca36715eda3ca1572d302c922269702b85b5bd7cb3090753651ea5cd931",
+					"ms": 401488,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 401488,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2550,6 +5652,24 @@
 					"ms": 33903,
 					"reserve": 0.109554,
 					"split_ms": 13410
+				},
+				"standing_1000": {
+					"constant_ms": 83311,
+					"fingerprint": "a24f994bff8e66c1515dec269f89def4b4ad5658af30a88f2652874ffeeec070",
+					"ms": 81241,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81241,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 393863,
+					"fingerprint": "b61ee1f215dd7b1d66961b7f73027300a3513cd645cf3af24f9d1f724ea78303",
+					"ms": 391279,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 391279,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2564,6 +5684,24 @@
 					"ms": 15083,
 					"reserve": 0.118956,
 					"split_ms": 11892
+				},
+				"standing_1000": {
+					"constant_ms": 84616,
+					"fingerprint": "40aed06e7939c439286bf28938a4d8626fb5ffc3e739f2133fd7776a943977e4",
+					"ms": 82527,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82527,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 399492,
+					"fingerprint": "32b2ab585864abec4fb374c108a70097df530303fcfdfdc501c3a278db5cc01a",
+					"ms": 396888,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 396888,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2580,6 +5718,24 @@
 					"ms": 10156,
 					"reserve": 0.203232,
 					"split_ms": 5953
+				},
+				"standing_1000": {
+					"constant_ms": 86546,
+					"fingerprint": "956bbe56c091be74d021d04db7427491018432274e18bfdda1f175a992c914f2",
+					"ms": 84766,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84766,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 412588,
+					"fingerprint": "e72dddb11541f0a105471d696622663e3869457e96c4cec3b65df02ba54aa6bf",
+					"ms": 409746,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 409746,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2594,6 +5750,24 @@
 					"ms": 34101,
 					"reserve": 0.109559,
 					"split_ms": 13479
+				},
+				"standing_1000": {
+					"constant_ms": 84068,
+					"fingerprint": "b566205c20bfd1e8072f9758136ff9fc11de3b2241287ef8083b69d14745f1f5",
+					"ms": 82373,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82373,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 402004,
+					"fingerprint": "974443585d283388e6b1b36aa39a6ef14cff60eb65cbb4c36b683539798ec5c3",
+					"ms": 399260,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 399260,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2608,6 +5782,24 @@
 					"ms": 15135,
 					"reserve": 0.119124,
 					"split_ms": 11929
+				},
+				"standing_1000": {
+					"constant_ms": 85419,
+					"fingerprint": "c8c2f4edfa8d7bc3d5106a2771c71b883b6b891ebbf036ae0fc82745cbe351a6",
+					"ms": 83669,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83669,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 407785,
+					"fingerprint": "7729f5980f385490b55324b7767b2e2d61d6b8ce3d88f5b2515d82ef5bcb7c06",
+					"ms": 404997,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 404997,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2624,6 +5816,24 @@
 					"ms": 10076,
 					"reserve": 0.123891,
 					"split_ms": 5913
+				},
+				"standing_1000": {
+					"constant_ms": 90389,
+					"fingerprint": "dcf4570f408decfa2c09e1bd59e146b73e233d57576c767c7c96fd46d7dd2fc3",
+					"ms": 87854,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 87854,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 425648,
+					"fingerprint": "73a554f0286ea79a790d6baf096c83bc4ab3e87654ca4a8b7eb00dc435886089",
+					"ms": 422949,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 422949,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2638,6 +5848,24 @@
 					"ms": 35729,
 					"reserve": 0.108981,
 					"split_ms": 14138
+				},
+				"standing_1000": {
+					"constant_ms": 87828,
+					"fingerprint": "24970e2239ead0bffea2502c3f45b6b33b8f56b076544e0e4e851c4322bda539",
+					"ms": 85360,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85360,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 414767,
+					"fingerprint": "ff895c6c9a34ef3d5186803d3721f1d42e2cf47bbea7b151ba3c4adcaf68c707",
+					"ms": 412176,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 412176,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2652,6 +5880,24 @@
 					"ms": 15893,
 					"reserve": 0.117926,
 					"split_ms": 12531
+				},
+				"standing_1000": {
+					"constant_ms": 89214,
+					"fingerprint": "5c40f0c22757a026562e63c6b75f59ae4e0674257cd748ae9fe1f8f80c422ee6",
+					"ms": 86726,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86726,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 420699,
+					"fingerprint": "0fc9a94906635171de284c5e429563e1279f5ba8b626607d60b694895415e0a8",
+					"ms": 418073,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 418073,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2668,6 +5914,24 @@
 					"ms": 9779,
 					"reserve": 0.163935,
 					"split_ms": 5730
+				},
+				"standing_1000": {
+					"constant_ms": 84449,
+					"fingerprint": "d5ca32610c24561ff06a051b2bd6630e744e5469e8a0825316fdb717e4098030",
+					"ms": 82576,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82576,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 398732,
+					"fingerprint": "176facdd526784cdb1ade6738156ef8cfa5974102c30b0489ad080c1b0804ccb",
+					"ms": 396052,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 396052,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2682,6 +5946,24 @@
 					"ms": 33392,
 					"reserve": 0.10977,
 					"split_ms": 13205
+				},
+				"standing_1000": {
+					"constant_ms": 82053,
+					"fingerprint": "4c44e54c35ee9fa5423d30790bd158832358d7ffe3f3448a0ce25de69f1b44f0",
+					"ms": 80264,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80264,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 388569,
+					"fingerprint": "ef70f5cf7a16568963621b75d5a509ec2f2179f81341c7e2988e95225d8264da",
+					"ms": 385976,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 385976,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2696,6 +5978,24 @@
 					"ms": 14852,
 					"reserve": 0.119355,
 					"split_ms": 11710
+				},
+				"standing_1000": {
+					"constant_ms": 83344,
+					"fingerprint": "778cb1ad91a18c38134d5a047406e2526a42d769b33f18f3c94426d72787bf23",
+					"ms": 81530,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81530,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 394128,
+					"fingerprint": "2263be06cb6eb90f45a1f27ea9710ac7b356603c5af692ab9ae6297726e11d83",
+					"ms": 391498,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 391498,
+					"tactic": "start_sprint"
 				}
 			}
 		},
@@ -2712,6 +6012,24 @@
 					"ms": 9410,
 					"reserve": 0.149344,
 					"split_ms": 5515
+				},
+				"standing_1000": {
+					"constant_ms": 81136,
+					"fingerprint": "67146719189e9792d9fdebac52792838aad0a2866ce29f4b90bb89db37d4e3f7",
+					"ms": 79350,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79350,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 377145,
+					"fingerprint": "b6ad2255343d0c5c294f4f6b1d36687fb22f867840c31704b3757d4beef089d1",
+					"ms": 374677,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 374677,
+					"tactic": "start_sprint"
 				}
 			},
 			"roubaix": {
@@ -2726,6 +6044,24 @@
 					"ms": 32282,
 					"reserve": 0.110029,
 					"split_ms": 12780
+				},
+				"standing_1000": {
+					"constant_ms": 78873,
+					"fingerprint": "c1f2d9223f2faa83faeb3a881f1c13cb239f2d5dacbff48757fb43a9122115fe",
+					"ms": 77158,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 77158,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367641,
+					"fingerprint": "306dc879daa71dccc9178d18733050c8aef6a846e9ff5ca11f572c92716695ac",
+					"ms": 365247,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365247,
+					"tactic": "start_sprint"
 				}
 			},
 			"velodrome": {
@@ -2740,6 +6076,24 @@
 					"ms": 14431,
 					"reserve": 0.119815,
 					"split_ms": 11384
+				},
+				"standing_1000": {
+					"constant_ms": 80107,
+					"fingerprint": "7c944384fd347640db7f266ae27290b1b9fa2a598dce9ec6980ab8bcd1028886",
+					"ms": 78353,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 78353,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372852,
+					"fingerprint": "11d324fefeb872741ef51e016cce724c4331e99ecd7056104f1ecc3f65334734",
+					"ms": 370443,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 370443,
+					"tactic": "start_sprint"
 				}
 			}
 		}

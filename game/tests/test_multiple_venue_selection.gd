@@ -103,7 +103,7 @@ func check_roubaix_exit(game: Game) -> void:
 	game.lane_offsets[rider] = game.LANES[0]
 	game.coast_distances[rider] = gate - 0.5
 	game.coast_speeds[rider] = 5.0
-	game.elimination_exit[rider] = {"stage": 0, "start_d": gate - 80.0, "target": target, "gate_z": 0.0}
+	game.elimination_exit[rider] = {"stage": 0, "start_d": gate - 80.0, "elapsed": 6.0, "descending": true, "target": target, "gate_z": 0.0}
 	for step in 270:
 		game._update_eliminated_exit(rider, 0.1)
 	var route: Dictionary = game.elimination_exit[rider]

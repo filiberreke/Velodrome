@@ -1,6 +1,8 @@
 extends PanelContainer
 const Style := preload("res://menu_theme.gd")
 const Flags := preload("res://national_flags.gd")
+const OUT_BAND := Color(0.62, 0.67, 0.76, 0.30)
+const OUT_TEXT := Color("a9b3c6")
 var rows: VBoxContainer
 var last_key := ""
 var abbreviations := {}
@@ -67,6 +69,7 @@ func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
 			laps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			laps.custom_minimum_size.x = 85; laps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			laps.add_theme_font_size_override("font_size", 16); row.add_child(laps)
+			if rider.has("earned"): laps.text = "+%d" % int(rider.earned)
 		if show_race_points:
 			var race_points := Label.new(); race_points.custom_minimum_size.x = 44
 			race_points.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -88,3 +91,11 @@ func update_standings(data: Array[Dictionary], race_title: String = "") -> void:
 			score.add_theme_font_size_override("font_size", 16)
 			row.add_child(score)
 			if not standalone and show_bonus: row.move_child(score, score.get_index() - 1)
+		if rider.has("earned"): grey_out(row)
+
+## Grijze lijn voor een afgevallen renner: zijn plaats staat vast.
+static func grey_out(row: Control) -> void:
+	row.draw.connect(func() -> void: row.draw_rect(Rect2(Vector2(-6, -1), row.size + Vector2(12, 2)), OUT_BAND))
+	for cell in row.get_children():
+		if cell is Label: cell.add_theme_color_override("font_color", OUT_TEXT)
+		else: cell.modulate = Color(0.75, 0.78, 0.84, 0.6)
