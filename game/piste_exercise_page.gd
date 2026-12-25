@@ -5,7 +5,9 @@ var omnium_origin := ""
 var records_store
 var records_table: PanelContainer
 var results_row: HBoxContainer
-var cobble_ranking: PanelContainer ## Roubaix (and Gent), once the player has ridden there.
+var cobble_ranking: VBoxContainer ## Palmares of the roads outside, once the player has ridden there.
+var tabs: HBoxContainer
+var tab := 0 ## 0 the training, 1 the palmares.
 var tempo_row: HBoxContainer
 var tempo_input: SpinBox
 var limit_row: HBoxContainer
@@ -24,7 +26,6 @@ func _ready() -> void:
 	start_button = _button("PISTE_EXERCISE_PAGE_START_TRAINING",begin)
 	results_row = HBoxContainer.new(); results_row.size_flags_vertical = Control.SIZE_EXPAND_FILL; results_row.add_theme_constant_override("separation",16); add_child(results_row)
 	records_table = preload("res://flying_start_table.gd").new(); records_table.store = records_store; records_table.size_flags_horizontal = Control.SIZE_EXPAND_FILL; results_row.add_child(records_table)
-	cobble_ranking = preload("res://venues/roubaix/tour/tour_ranking.gd").new(); cobble_ranking.size_flags_horizontal = Control.SIZE_EXPAND_FILL; results_row.add_child(cobble_ranking)
 	result_graph = preload("res://training_graph.gd").new()
 	result_graph.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	result_graph.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -32,7 +33,20 @@ func _ready() -> void:
 	upload_button = _button("PISTE_EXERCISE_PAGE_SAVE_TO_STRAVA",func(): upload_requested.emit(selected_activity))
 	stop_button = _button("FTP_RAMP_HUD_STOP_TRAINING",func(): finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY"))))
 	back_button = _button("TRAINING_HISTORY_TRACK_TRAINING",leave)
+	cobble_ranking = preload("res://venues/roubaix/tour/tour_ranking.gd").new(); cobble_ranking.size_flags_vertical = Control.SIZE_EXPAND_FILL; cobble_ranking.hide(); add_child(cobble_ranking)
+	tabs = HBoxContainer.new(); tabs.add_theme_constant_override("separation",14); tabs.hide(); add_child(tabs)
+	for caption in ["TOUR_TAB_TRAINING","TOUR_TAB_PALMARES"]:
+		var button := cobble_ranking.tab_button(caption,24,Vector2(230,56)) as Button
+		button.pressed.connect(show_tab.bind(tabs.get_child_count())); tabs.add_child(button)
 	configure(kind)
+## The training, or the fastest times on the roads outside.
+func show_tab(index: int) -> void:
+	tab = index if tabs.visible else 0
+	if tab == 1: cobble_ranking.refresh()
+	for i in tabs.get_child_count(): cobble_ranking.dress(tabs.get_child(i),i == tab)
+	_refresh()
+func has_palmares() -> bool:
+	return kind == "free_ride" and omnium_origin.is_empty() and cobble_ranking.filled and not session.running()
 func _option(row: HBoxContainer, caption: String, low: float, high: float, step: float, value: float, suffix: String) -> SpinBox:
 	row.add_theme_constant_override("separation",16)
 	var label := Label.new(); label.text = caption; label.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(label)
@@ -50,22 +64,25 @@ func configure(mode: String) -> void:
 	else:
 		detail.text = "TRAINING_A_COMPACT_PELOTON_OF_EIGHT_RIDERS_MAINTAINS_A_CONSTANT_GROUP_PACE_ROTA"
 	if kind == "flying_start": records_table.refresh()
-	if kind == "free_ride" and not session.running(): cobble_ranking.refresh(selected_activity.is_empty())
+	if kind == "free_ride" and not session.running(): cobble_ranking.refresh()
 	_refresh()
+	show_tab(0)
 func _refresh() -> void:
 	if start_button == null: return
 	var running: bool = session.running()
 	var has_result := not selected_activity.is_empty()
-	start_button.visible = not running; stop_button.hide()
+	tabs.visible = has_palmares()
+	if not tabs.visible: tab = 0
+	cobble_ranking.visible = tab == 1
+	start_button.visible = not running and tab == 0; stop_button.hide()
+	result.visible = tab == 0
 	start_button.text = "PISTE_EXERCISE_PAGE_TRY_AGAIN" if has_result else "PISTE_EXERCISE_PAGE_START_TRAINING"
 	detail.visible = not running and not has_result
 	records_table.visible = not running and kind == "flying_start"
-	var place := String(selected_activity.get("venue_id",records_table.venue_id)) if has_result else String(records_table.venue_id)
-	cobble_ranking.visible = not running and kind == "free_ride" and (place == "roubaix" or (place in ["gent", "velodrome"] and cobble_ranking.flanders)) and omnium_origin.is_empty() and cobble_ranking.filled
-	results_row.visible = not running and (has_result or kind == "flying_start" or cobble_ranking.visible)
+	results_row.visible = not running and tab == 0 and (has_result or kind == "flying_start")
 	tempo_row.visible = not running and kind == "take_lap"
 	limit_row.visible = not running and kind == "take_lap"
-	result_graph.visible = has_result; upload_button.visible = has_result
+	result_graph.visible = has_result; upload_button.visible = has_result and tab == 0
 	upload_button.disabled = selected_activity.get("samples",[]).size() < 2
 	if has_result:
 		var duration: float = selected_activity.get("duration_s",0)
@@ -85,6 +102,7 @@ func _refresh() -> void:
 func show_activity(activity: Dictionary, message: String = "TRAINING_ACTIVITY_SAVED") -> void:
 	if kind == "free_ride": cobble_ranking.refresh()
 	super.show_activity(activity,message)
+	show_tab(0)
 	if kind == "flying_start": records_table.set_venue(String(activity.get("venue_id", "velodrome")))
 
 func set_history_origin(from_history: bool) -> void:

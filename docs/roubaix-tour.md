@@ -7,9 +7,23 @@ onder het binnenplein, in het Vélodrome een onder de keldertrap.
 |---|---|---|
 | Roubaix | aan de poort boven rijlijn 6 rijden | stadslus, L'Enfer du Nord, of rechtdoor naar Gent |
 | Gent | **T** 5 seconden, dan vanop de onderste lijn nog eens naar beneden sturen | links Roubaix, **rechts houden** voor de Ardennen en het Vélodrome |
-| Vélodrome | **T** 5 seconden, dan vanop de onderste lijn nog eens naar beneden sturen | links Gent, **rechts houden** voor het rondje Luik, terug naar het Vélodrome |
+| Vélodrome | **T** 5 seconden, dan vanop de onderste lijn nog eens naar beneden sturen | eerste wegwijzer: **links houden** voor Gent via de vallei (vlak); anders de Stockeu op, met boven links Gent en **rechts houden** voor het rondje Luik |
 
 Je kan dus in één training van Roubaix over Gent naar het Vélodrome rijden, en terug.
+
+## Opzij kijken
+Standaard kijk je vooruit. Buiten de piste kijk je zolang je de knop vasthoudt door de ogen van de renner opzij:
+
+| | Links | Rechts |
+|---|---|---|
+| Toetsenbord | **L** | **M** |
+| Zwift Ride | pijltje links | pijltje rechts |
+
+- Staat er iets te zien, dan volgt je hoofd het vanzelf en zie je het wat dichterbij. Een oogje met de juiste knop
+  verschijnt aan die kant van het scherm zolang je er nog niet gekeken hebt.
+- Op de rollen stuur je buiten de piste met de stuurhendels; de pijltjes sturen daar niet. Op de piste verandert er niets.
+- Aanpassen kan bij Instellingen > Toetsenbord. Een bewaarde indeling blijft gelden; is L of M al bezet, dan
+  blijft kijken naar die kant leeg tot je zelf een toets kiest.
 
 ## Roubaix
 - Rijd aan de poort **hoger dan rijlijn 6**: je draait vanzelf de straat op. Lager blijf je op de piste.
@@ -95,6 +109,7 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 | Gent - Villers Pratte | 5,3 km | La Redoute, Col du Rosier |
 | Rondje Luik (Vélodrome - Vélodrome) | 5,1 km | Stockeu, Col du Rosier |
 | Villers Pratte - Gent | 4,1 km | Stockeu, Roche-aux-Faucons |
+| Villers Pratte - Gent (vallei) | 4,3 km | Roche-aux-Faucons |
 
 | Helling | Lengte in het spel | Gemiddeld | Steilste stuk | In het echt |
 |---|---|---|---|---|
@@ -103,6 +118,11 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 | Stockeu | 560 m | 12 % | 18 % | 1 km |
 | Roche-aux-Faucons | 440 m | 9 % | 12 % | 1,3 km |
 
+- **Rond de Stockeu:** in Villers Pratte, 340 m na het vertrek, houd je **links** aan de wegwijzer "Gent via de vallei".
+  Je volgt de oude spoorweg, nergens steiler dan 2 %, en komt voorbij de Stockeu weer op de weg naar Gent. Zonder sturen
+  rijd je de Stockeu op.
+- **De Rosier in twee tijden:** van voet tot top (1100 m) rijd je hem alleen vanuit Gent. Het rondje Luik komt 300 m
+  onder de top op de klim; dat stuk heeft een eigen klassement.
 - **Sneeuw:** de allereerste keer altijd, daarna af en toe. Hoe hoger, hoe witter. In de sneeuw krijg je warme choco.
 - **Tim** zit op zolder langs de Col du Rosier, links van de weg, op zijn Zwift Ride. Op zijn scherm staat de koers zoals
   ze op dat moment echt voorbijrijdt. Hij zwaait als je passeert.
@@ -120,9 +140,13 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 - Geen echte merken: Eddy's trui is oranje en zwart zonder sponsornaam.
 
 ## Op tijd
-Elke kasseistrook en elke helling heeft een top 10 van je eigen snelste tijden, met tussentijden, een
-doorzichtige renner die je beste rit rijdt, en een lijst op de trainingspagina. Trainer en toetsenbord staan
-apart. De sectortijden komen ook in de beschrijving voor Strava.
+Elke kasseistrook, elke helling en elke hele rit heeft een top 10 van je eigen snelste tijden, met tussentijden en een
+doorzichtige renner die je beste rit rijdt. Trainer en toetsenbord staan apart.
+
+Ze staan op het tabje **Palmares** van de vrije training: een kaartje met alle wegen en genummerde hellingen, hoe je uit
+elk stadion raakt, en per streek de tijden met het profiel. Blauw nummer = tijd gezet, wit = nog niet. Het tabje
+verschijnt pas na je eerste tijd; de eerste keer moet je de weg naar buiten zelf vinden.
+De sectortijden komen ook in de beschrijving voor Strava.
 Bewaard in `user://roubaix_tour.json` (met `.bak`).
 
 ## Weerstand
@@ -154,4 +178,6 @@ helling naar de trainer. De kruin en de berm lopen lichter.
 
 - De poort van Roubaix is in alle speltypes 9 m breed in plaats van 6,2 m.
 - Omgevingsgeluid uit: `[sound] tour_ambience=false` in `user://display_settings.cfg`.
+- `tour_ranking.gd`: het tabje Palmares met kaart, profielen en klassementen.
+- Bezienswaardigheden voor het opzij kijken: `sight(plaats, afstand)` in `tour_kit.gd`.
 - Tests: `tests/test_roubaix_tour.gd`, `tests/test_roubaix_gent.gd` en `tests/test_roubaix_ardennes.gd`.

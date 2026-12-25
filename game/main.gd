@@ -785,6 +785,10 @@ var player_look_back_weight := 0.0
 var look_back_held := false # Hold B to look behind; release to restore selected camera.
 var keyboard_look_back := false
 var ride_look_back := false
+var look_side := 0 # -1 left, 1 right: looking aside, out on the road. Hold.
+var keyboard_look_side := 0
+var ride_look_side := 0
+var ride_side_source := ""
 var ride_look_source := "B"
 var ride_buttons: Dictionary = {}
 var keyboard_mapping := preload("res://keyboard_mapping.gd").new()
@@ -1245,6 +1249,9 @@ func _input(event: InputEvent) -> void:
 			if keyboard_held[key.keycode] == "look_back":
 				keyboard_look_back = false
 				_refresh_look_back()
+			elif keyboard_held[key.keycode] in ["look_left", "look_right"]:
+				if keyboard_look_side == (-1 if keyboard_held[key.keycode] == "look_left" else 1): keyboard_look_side = 0
+				_refresh_look_back()
 			keyboard_held.erase(key.keycode)
 			get_viewport().set_input_as_handled()
 		return
@@ -1308,6 +1315,9 @@ func _keyboard_race_action(action: String) -> void:
 		"camera_previous": _cycle_camera(-1)
 		"look_back":
 			keyboard_look_back = training or not finished
+			_refresh_look_back()
+		"look_left", "look_right":
+			keyboard_look_side = -1 if action == "look_left" else 1
 			_refresh_look_back()
 		"rider_info": _cycle_rider_names()
 		"steer_left": _steer_player(-1)
@@ -1399,6 +1409,7 @@ func _cycle_camera(direction: int) -> void:
 
 func _refresh_look_back() -> void:
 	look_back_held = keyboard_look_back or ride_look_back
+	look_side = ride_look_side if ride_look_side != 0 else keyboard_look_side
 	if not bikes.is_empty(): bikes[0].visible = look_back_held or camera_mode != 2
 
 func _clear_look_back() -> void:
@@ -1406,7 +1417,9 @@ func _clear_look_back() -> void:
 	if race_mode == FLYING_LAP_MODE: flying_lap_leadout.clear_input()
 	keyboard_held.clear()
 	keyboard_look_back = false
+	keyboard_look_side = 0
 	ride_look_back = false
+	ride_look_side = 0
 	_refresh_look_back()
 
 func _ride_context() -> String:
@@ -1531,6 +1544,11 @@ func _ride_raw_button(packet: Dictionary, testing: bool) -> void:
 		if not video_binding and piste_training != null and piste_training.active and source in ["LEFT","RIGHT"]:
 			key = source
 			trigger = "press"
+			if not testing and _ride_context() == "piste" and piste_training.has_method("looks_around") and piste_training.looks_around():
+				key = "" # Out on the road the arrows turn your head; the paddles steer.
+				ride_side_source = source
+				ride_look_side = -1 if source == "LEFT" else 1
+				_refresh_look_back()
 		ride_buttons[source] = {"context":_ride_context(), "key":key, "trigger":trigger, "testing":testing}
 		if testing:
 			var preferences := get_node("GameSettings")
@@ -1541,6 +1559,7 @@ func _ride_raw_button(packet: Dictionary, testing: bool) -> void:
 		var edge: Dictionary = ride_buttons.get(source, {})
 		ride_buttons.erase(source)
 		if source == ride_look_source: ride_look_back = false
+		if source == ride_side_source: ride_look_side = 0
 		if not testing and not edge.is_empty() and not edge.testing and edge.context == _ride_context() and edge.trigger == "release" and not edge.key.is_empty():
 			_ride_action(edge.key, source)
 
@@ -1647,11 +1666,13 @@ func _process_bridge_packet(packet: Dictionary) -> void:
 				_madison_release_input(true)
 				ride_buttons.clear()
 				ride_look_back = false
+				ride_look_side = 0
 			elif packet.get("buttons") is Array:
 				if "A" not in packet.buttons: _madison_release_input()
 				for held in ride_buttons.keys():
 					if held not in packet.buttons: ride_buttons.erase(held)
 				if ride_look_source not in packet.buttons: ride_look_back = false
+				if ride_side_source not in packet.buttons: ride_look_side = 0
 		else:
 			_ride_raw_button(packet, testing)
 		_refresh_look_back()
@@ -1750,6 +1771,7 @@ func _expire_bridge_optional_fields(now: float) -> void:
 	if last_controller_signal >= 0.0 and now - last_controller_signal > 2.0:
 		_madison_release_input(true)
 		ride_look_back = false
+		ride_look_side = 0
 		ride_buttons.clear()
 		last_controller_signal = -1.0
 		_refresh_look_back()

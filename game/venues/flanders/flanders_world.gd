@@ -45,6 +45,7 @@ func plan(way: int) -> void:
 		yacht_s = canal.from + 300.0
 		yacht = frame(Flanders.BACK, yacht_s, YACHT_OUT)
 		yacht.origin.y = hills.roads[Flanders.BACK].y(yacht_s) - 1.1
+		sight(yacht.origin + Vector3.UP * 6.5, 135.0)
 		tasks.append_array([_nokere_village, _yacht])
 	for i in 5: tasks.append(_farms.bind(way, i))
 

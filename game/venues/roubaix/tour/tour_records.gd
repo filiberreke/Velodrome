@@ -5,8 +5,9 @@ extends RefCounted
 const PATH := "user://roubaix_tour.json"
 const KEEP := 10
 const SPLIT_M := 10.0
-const SECTORS := ["crupelandt", "arbre", "arenberg", "kwaremont", "paterberg", "koppenberg", "nokere", "tiegem", "redoute", "rosier", "stockeu", "faucons"]
-const REGIONS := {"flanders": ["kwaremont", "paterberg", "koppenberg", "nokere", "tiegem"], "ardennes": ["redoute", "rosier", "stockeu", "faucons"]}
+const SECTORS := ["crupelandt", "arbre", "arenberg", "kwaremont", "paterberg", "koppenberg", "nokere", "tiegem", "redoute", "rosier", "rosier_top", "stockeu", "faucons"]
+const REGIONS := {"roubaix": ["crupelandt", "arbre", "arenberg"], "flanders": ["kwaremont", "paterberg", "koppenberg", "nokere", "tiegem"], "ardennes": ["redoute", "rosier", "rosier_top", "stockeu", "faucons"]}
+const RIDES := ["city", "hell", "gent", "home", "ardennes", "luik", "doyenne", "valley"] ## Whole rides, from the track to the track.
 var path := PATH
 var data := {}
 

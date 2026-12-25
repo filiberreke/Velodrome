@@ -10,8 +10,8 @@ const LIME := Color("cedc28")
 const DARK := Color("18191b")
 const SECTORS := {"crupelandt": ["1", "ESPACE CHARLES CRUPELANDT", 1], "arbre": ["4", "CARREFOUR DE L'ARBRE", 5], "arenberg": ["19", "TROUÉE D'ARENBERG", 5],
 	"kwaremont": ["11%", "OUDE KWAREMONT", 4], "paterberg": ["20%", "PATERBERG", 5], "koppenberg": ["22%", "KOPPENBERG", 5], "nokere": ["7%", "NOKEREBERG", 2], "tiegem": ["9%", "TIEGEMBERG", 2],
-	"redoute": ["19%", "CÔTE DE LA REDOUTE", 5], "rosier": ["9%", "COL DU ROSIER", 4], "stockeu": ["18%", "CÔTE DE STOCKEU", 5], "faucons": ["12%", "ROCHE-AUX-FAUCONS", 4]}
-const LEGS := {"hell": "TOUR_LONG", "city": "TOUR_SHORT", "gent": "TOUR_LEG_GENT_NAME", "home": "TOUR_LEG_HOME_NAME", "ardennes": "TOUR_LEG_ARDENNES_NAME", "luik": "TOUR_LEG_LUIK_NAME", "doyenne": "TOUR_LEG_DOYENNE_NAME"}
+	"redoute": ["19%", "CÔTE DE LA REDOUTE", 5], "rosier": ["9%", "COL DU ROSIER", 4], "rosier_top": ["9%", "COL DU ROSIER · 300 M", 3], "stockeu": ["18%", "CÔTE DE STOCKEU", 5], "faucons": ["12%", "ROCHE-AUX-FAUCONS", 4]}
+const LEGS := {"hell": "TOUR_LONG", "city": "TOUR_SHORT", "gent": "TOUR_LEG_GENT_NAME", "home": "TOUR_LEG_HOME_NAME", "ardennes": "TOUR_LEG_ARDENNES_NAME", "luik": "TOUR_LEG_LUIK_NAME", "doyenne": "TOUR_LEG_DOYENNE_NAME", "valley": "TOUR_LEG_VALLEY_NAME"}
 const GOLD := Color("face16") ## The climbs of Flanders and the Ardennes.
 var tour: Node
 var map: Control
@@ -45,6 +45,7 @@ var shade: ColorRect
 var shade_text: Label
 var secret := 0.0 ## Progress of the button that opens the tunnel in Ghent.
 var dial: Control
+var glances := {} ## Side -> marker: there is something to see over there.
 
 func setup(ride: Node) -> void:
 	tour = ride
@@ -60,6 +61,9 @@ func setup(ride: Node) -> void:
 	banner = _line(Control.PRESET_CENTER_TOP, 264, 50, 11)
 	tip = _line(Control.PRESET_CENTER_BOTTOM, -300, 30, 8)
 	dial = _canvas(Control.PRESET_CENTER, Rect2(-90, 40, 180, 180), _draw_dial)
+	for side in [-1, 1]:
+		glances[side] = _canvas(Control.PRESET_CENTER_LEFT if side < 0 else Control.PRESET_CENTER_RIGHT, Rect2(412 if side < 0 else -582, -120, 170, 92), _draw_glance.bind(side))
+		glances[side].hide()
 	shade = ColorRect.new()
 	shade.color = Color("07090d")
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -139,7 +143,7 @@ func say(value: String, seconds: float) -> void:
 func result(rank: int, seconds: float, leg: String) -> void:
 	trophy_rank = rank
 	trophy_left = 9.0
-	var town: String = {"gent": "_GENT", "doyenne": "_GENT", "ardennes": "_VILLERS", "luik": "_VILLERS"}.get(leg, "")
+	var town: String = {"gent": "_GENT", "doyenne": "_GENT", "valley": "_GENT", "ardennes": "_VILLERS", "luik": "_VILLERS"}.get(leg, "")
 	boar = town == "_VILLERS"
 	trophy_lines = [tr("TOUR_WON" + town) if rank == 1 else tr("TOUR_PLACE" + town) % rank,
 		tr("TOUR_WON_BANNER" if town.is_empty() else "TOUR_WON%s_LINE" % town) if rank == 1 else tr("TOUR_NOT_WON" + town), "%s · %s" % [tr(LEGS[leg]), clock(seconds)]]
@@ -171,6 +175,11 @@ func refresh(dt: float) -> void:
 	trophy.visible = trophy_left > 0.0 and not tour.outside
 	trophy.modulate.a = clampf(trophy_left, 0.0, 1.0)
 	map.visible = tour.outside and not tour.indoors()
+	for side in glances:
+		var on: bool = tour.glance(side)
+		if on and not glances[side].visible: glances[side].queue_redraw()
+		glances[side].visible = on
+		glances[side].modulate.a = 0.80 + 0.20 * sin(Time.get_ticks_msec() * 0.006)
 	tour.scene.hud.map_panel.visible = not tour.outside
 	board.visible = not tour.finale.is_empty()
 	ranking.visible = ranking_left > 0.0 and tour.outside and not ranking_key.is_empty()
@@ -321,6 +330,21 @@ func _on_way(road: int) -> bool:
 		if part[0] == road: return true
 	return false
 
+## An eye that looks to the side, and the button to do the same.
+func _draw_glance(side: int) -> void:
+	var node: Control = glances[side]
+	_card(node, Rect2(Vector2.ZERO, node.size), Color(MenuStyle.NAVY, 0.86))
+	var c := Vector2(108 if side < 0 else 62, 46)
+	var lid := PackedVector2Array()
+	for i in 21: lid.append(c + Vector2(lerpf(-32, 32, i / 20.0), -20.0 * sin(PI * i / 20.0)))
+	for i in 19: lid.append(c + Vector2(lerpf(32, -32, (i + 1) / 20.0), 20.0 * sin(PI * (i + 1) / 20.0)))
+	node.draw_colored_polygon(lid, Color.WHITE)
+	node.draw_circle(c + Vector2(side * 11, 0), 13.0, MenuStyle.SKY)
+	node.draw_circle(c + Vector2(side * 13, 0), 6.5, DARK)
+	var x := 42.0 if side < 0 else 128.0
+	node.draw_colored_polygon(PackedVector2Array([Vector2(x + side * 26, 30), Vector2(x + side * 8, 16), Vector2(x + side * 8, 44)]), GOLD)
+	_text(node, Vector2(x - 30, 76), tour.look_button(side), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 60)
+
 ## Roads that can still be chosen are drawn in grey.
 func _open_choice(road: int) -> bool:
 	for i in range(tour.forks_passed, tour.route.forks.size()):
@@ -337,7 +361,7 @@ func _draw_profile() -> void:
 	var level := func(s: float) -> float:
 		var spot: Dictionary = route.locate(clampf(s, 0.0, length - 0.01), tour.way)
 		return route.roads[spot.road].y(spot.s)
-	var goal: String = ("GENT" if tour.way == 0 else "ROUBAIX") if tour.place == "flanders" else ("GENT" if tour.way == 1 else "VILLERS PRATTE")
+	var goal: String = ("GENT" if tour.way == 0 else "ROUBAIX") if tour.place == "flanders" else ("GENT" if tour.way in [1, 3] else "VILLERS PRATTE")
 	_card(map, Rect2(Vector2.ZERO, map.size - Vector2(0, 8)), Color(MenuStyle.NAVY, 0.86))
 	_text(map, Vector2(18, 34), goal, 24, Color.WHITE)
 	_text(map, Vector2(map.size.x - 218, 34), "%.1f km" % (maxf(0.0, length - tour.progress) / 1000.0), 24, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 200)
@@ -448,22 +472,23 @@ func _draw_trophy() -> void:
 	var size := trophy.size
 	_card(trophy, Rect2(Vector2.ZERO, size - Vector2(0, 8)), Color(MenuStyle.NAVY, 0.93), LIME if trophy_rank == 1 else MenuStyle.SKY)
 	var c := Vector2(size.x * 0.5, 128)
-	if boar:
-		_draw_boar(c)
-		_trophy_text()
-		return
-	var stone := [Color("c9c4b8"), Color("a29c90"), Color("827c72")] if trophy_rank == 1 else [Color("8d99a8"), Color("748190"), Color("5d6977")]
-	trophy.draw_colored_polygon(PackedVector2Array([c + Vector2(-74, -34), c + Vector2(-8, -72), c + Vector2(76, -50), c + Vector2(14, -10)]), stone[0])
-	trophy.draw_colored_polygon(PackedVector2Array([c + Vector2(-74, -34), c + Vector2(14, -10), c + Vector2(8, 62), c + Vector2(-66, 34)]), stone[1])
-	trophy.draw_colored_polygon(PackedVector2Array([c + Vector2(14, -10), c + Vector2(76, -50), c + Vector2(70, 20), c + Vector2(8, 62)]), stone[2])
+	if boar: draw_boar(trophy, c, trophy_rank == 1)
+	else: draw_stone(trophy, c, trophy_rank == 1)
+	_trophy_text()
+
+## The cobblestone of Roubaix and Ghent on its wooden foot; also on the page with the palmares.
+static func draw_stone(on: Control, c: Vector2, won := true) -> void:
+	var stone := [Color("c9c4b8"), Color("a29c90"), Color("827c72")] if won else [Color("8d99a8"), Color("748190"), Color("5d6977")]
+	on.draw_colored_polygon(PackedVector2Array([c + Vector2(-74, -34), c + Vector2(-8, -72), c + Vector2(76, -50), c + Vector2(14, -10)]), stone[0])
+	on.draw_colored_polygon(PackedVector2Array([c + Vector2(-74, -34), c + Vector2(14, -10), c + Vector2(8, 62), c + Vector2(-66, 34)]), stone[1])
+	on.draw_colored_polygon(PackedVector2Array([c + Vector2(14, -10), c + Vector2(76, -50), c + Vector2(70, 20), c + Vector2(8, 62)]), stone[2])
 	var r := RandomNumberGenerator.new()
 	r.seed = 1896
 	for i in 34:
 		var p := c + Vector2(r.randf_range(-56, 2), r.randf_range(-16, 34))
-		trophy.draw_circle(p, r.randf_range(1.0, 2.4), Color(stone[r.randi_range(0, 2)], 0.8))
-	trophy.draw_colored_polygon(PackedVector2Array([c + Vector2(-60, 58), c + Vector2(60, 58), c + Vector2(76, 92), c + Vector2(-76, 92)]), Color("3a2a1e"))
-	trophy.draw_rect(Rect2(c + Vector2(-34, 66), Vector2(68, 18)), Color("d9b75a"))
-	_trophy_text()
+		on.draw_circle(p, r.randf_range(1.0, 2.4), Color(stone[r.randi_range(0, 2)], 0.8))
+	on.draw_colored_polygon(PackedVector2Array([c + Vector2(-60, 58), c + Vector2(60, 58), c + Vector2(76, 92), c + Vector2(-76, 92)]), Color("3a2a1e"))
+	on.draw_rect(Rect2(c + Vector2(-34, 66), Vector2(68, 18)), Color("d9b75a"))
 
 func _trophy_text() -> void:
 	var size := trophy.size
@@ -472,12 +497,12 @@ func _trophy_text() -> void:
 	_text(trophy, Vector2(0, 360), trophy_lines[2], 26, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 ## The prize of Villers Pratte: a golden boar at full gallop, on a slab of slate.
-func _draw_boar(c: Vector2) -> void:
-	var gold := [Color("f6cf4a"), Color("d29a22"), Color("8f6414")] if trophy_rank == 1 else [Color("a9b3bf"), Color("7f8b99"), Color("5d6977")]
+static func draw_boar(on: Control, c: Vector2, won := true) -> void:
+	var gold := [Color("f6cf4a"), Color("d29a22"), Color("8f6414")] if won else [Color("a9b3bf"), Color("7f8b99"), Color("5d6977")]
 	var shape := func(points: Array, color: Color) -> void:
 		var line := PackedVector2Array()
 		for p in points: line.append(c + p)
-		trophy.draw_colored_polygon(line, color)
+		on.draw_colored_polygon(line, color)
 	for leg in [[Vector2(-50, 14), Vector2(-88, 40), Vector2(-84, 48), Vector2(-34, 28)], [Vector2(22, 20), Vector2(66, 44), Vector2(72, 38), Vector2(44, 10)]]: shape.call(leg, gold[2])
 	shape.call([Vector2(-78, -14), Vector2(-60, -38), Vector2(-18, -52), Vector2(26, -56), Vector2(56, -40), Vector2(94, -8), Vector2(100, 4), Vector2(92, 12), Vector2(62, 14), Vector2(34, 26), Vector2(-20, 26), Vector2(-62, 18)], gold[1])
 	shape.call([Vector2(-74, -16), Vector2(-60, -38), Vector2(-18, -52), Vector2(26, -56), Vector2(50, -42), Vector2(18, -22), Vector2(-34, -14)], gold[0])
@@ -488,8 +513,8 @@ func _draw_boar(c: Vector2) -> void:
 	shape.call([Vector2(34, -48), Vector2(24, -72), Vector2(48, -52)], gold[2]) # Ear.
 	for leg in [[Vector2(-58, 8), Vector2(-66, 46), Vector2(-56, 48), Vector2(-36, 22)], [Vector2(30, 18), Vector2(82, 30), Vector2(84, 22), Vector2(48, 6)]]: shape.call(leg, gold[1])
 	shape.call([Vector2(80, 6), Vector2(84, -12), Vector2(90, 4)], Color("fbf6e6")) # Tusk.
-	trophy.draw_circle(c + Vector2(62, -20), 3.6, Color("22180a"))
-	trophy.draw_arc(c + Vector2(-82, -14), 8.0, 0.4, 5.2, 14, gold[2], 4.0, true)
+	on.draw_circle(c + Vector2(62, -20), 3.6, Color("22180a"))
+	on.draw_arc(c + Vector2(-82, -14), 8.0, 0.4, 5.2, 14, gold[2], 4.0, true)
 	shape.call([Vector2(-96, 52), Vector2(96, 52), Vector2(108, 92), Vector2(-108, 92)], Color("3b444d"))
-	trophy.draw_rect(Rect2(c + Vector2(-66, 61), Vector2(132, 22)), gold[0])
-	_text(trophy, c + Vector2(-66, 78), "VILLERS PRATTE", 14, DARK, HORIZONTAL_ALIGNMENT_CENTER, 132)
+	on.draw_rect(Rect2(c + Vector2(-66, 61), Vector2(132, 22)), gold[0])
+	on.draw_string(MenuStyle.display(), c + Vector2(-66, 78), "VILLERS PRATTE", HORIZONTAL_ALIGNMENT_CENTER, 132, 14, DARK)

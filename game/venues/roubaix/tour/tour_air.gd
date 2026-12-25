@@ -200,7 +200,7 @@ func follow(dt: float, ride: Node) -> void:
 		passed = ride.progress - ride.hills.yacht_s
 		landing = ride.hills.yacht
 		spot = ride.hills.HELIPAD
-	elif ride.place == "ardennes" and ride.way != 1:
+	elif ride.place == "ardennes" and ride.way not in [1, 3]:
 		passed = ride.progress - ride.route.progress_of(0, ride.wallonia.chalet_s, ride.way) - 60.0
 		landing = ride.wallonia.chalet
 		spot = ride.wallonia.helipad

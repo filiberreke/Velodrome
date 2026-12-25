@@ -90,6 +90,7 @@ var board_art := "boards"
 var tree_meshes := {}
 var barrier_mesh: ArrayMesh
 var flag_cloth: PlaneMesh
+var sights: Array[Dictionary] = [] ## Worth turning your head for: {at, reach, seen}. See tour_ride.
 var reserved: Array[Vector2] = [] ## Places beside the road that spectators leave open.
 var _grid := {} ## Road points per 8 m cell, for quick clearance checks.
 var _batches := {}
@@ -106,6 +107,8 @@ func prepare(tour_route: Path, kit: Crowd, crowd_density: float, simple_graphics
 		for i in range(0, line.size(), 3): keep_free(line[i])
 
 ## Nothing grows, stands or is built here: roads, and what is planned later on.
+func sight(at: Vector3, reach: float) -> void: sights.append({"at": at, "reach": reach, "seen": false})
+
 func keep_free(p: Vector2) -> void:
 	var cell := Vector2i((p / 8.0).floor())
 	if not _grid.has(cell): _grid[cell] = PackedVector2Array()

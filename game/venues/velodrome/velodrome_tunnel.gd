@@ -11,7 +11,8 @@ const RAMP_FROM := -5.25
 const RAMP_TO := 13.6
 const LAST := 58.0
 const TREADS := 15
-const FENCE := Vector2(15.55, 1.55) ## Where the boarding stands, and half of the gap in it.
+const FENCE_X := 16.81 ## Where the boarding stands beside the straights ...
+const GAP := Vector2(-12.75, -8.05) ## ... and from where to where it opens: you cross it in the middle of the bend.
 
 var treads: Array[Node3D] = []
 var cleared: Array[Dictionary] = [] ## Everything that stood in the way: {node, visible} or {mesh, index, pose}.
@@ -46,7 +47,7 @@ func build(owner_game: Node3D) -> void:
 func _mark(road: Path.Road, marks: Array) -> void:
 	var s := 0.0
 	for mark in marks:
-		road.sections.append({"key": mark[0], "from": s, "to": mark[1], "half": 1.5, "crr": 0.0})
+		road.sections.append({"key": mark[0], "from": s, "to": mark[1], "half": 1.5 if s > 0.0 and mark != marks[-1] or mark[0] == "tunnel" else 1.15, "crr": 0.0})
 		s = mark[1]
 
 ## Two tight corners between the boxes: nobody takes those at full speed.
@@ -229,17 +230,17 @@ func _open_fence(out: Batch) -> void:
 		var node := game.arena.get_node_or_null(title) as MeshInstance3D
 		if node == null: continue
 		var mesh := node.mesh
-		for x in [-FENCE.x, FENCE.x]:
-			var fresh := _with_hole(node, Rect2(x - 1.2, CROSS_Z - FENCE.y, 2.4, FENCE.y * 2.0))
+		for x in [-FENCE_X, FENCE_X]:
+			var fresh := _with_hole(node, Rect2(x - 0.8, GAP.x, 1.6, GAP.y - GAP.x))
 			if node.mesh == mesh: floors.append({"node": node, "mesh": mesh})
 			node.mesh = fresh
-	for x in [-FENCE.x, FENCE.x]:
-		for z in [CROSS_Z - FENCE.y, CROSS_Z + FENCE.y]:
+	for x in [-FENCE_X, FENCE_X]:
+		for z in [GAP.x, GAP.y]:
 			for i in 6: out.bar(Vector3(x, 0.24 * i - 0.05, z), Vector3(x, 0.24 * i + 0.19, z), 0.09, Color("face16") if i % 2 else Color("1d2126"))
 
 ## Floors that lie over the longer opening get a hole in them, whatever they are made of.
 func _cut_floors() -> void:
-	var hole := Rect2(STAIR.position.x, STAIR.end.y, STAIR.size.x, LONGER - STAIR.end.y)
+	var hole := Rect2(STAIR.position.x, STAIR.end.y - 0.1, STAIR.size.x, LONGER - STAIR.end.y + 0.1)
 	for node: MeshInstance3D in game.find_children("*", "MeshInstance3D", true, false):
 		if is_ancestor_of(node) or not node.mesh is ArrayMesh: continue
 		var box: AABB = node.global_transform * node.get_aabb()
@@ -333,7 +334,7 @@ func _thin_out(node: MultiMeshInstance3D, spots: PackedVector2Array) -> void:
 	for i in many.instance_count:
 		var pose := many.get_instance_transform(i)
 		var p := node.global_transform * pose.origin
-		if p.y > 2.4 or not _near(Vector2(p.x, p.z), spots, 1.35): continue
+		if p.y > 2.4 or not _near(Vector2(p.x, p.z), spots, 1.75): continue
 		cleared.append({"mesh": many, "index": i, "pose": pose})
 		many.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), pose.origin - Vector3.UP * 5.0))
 
@@ -341,7 +342,7 @@ func _blocks(node: MeshInstance3D, spots: PackedVector2Array) -> bool:
 	if node.mesh == null: return false
 	var box: AABB = node.global_transform * node.get_aabb()
 	if box.end.y < 0.16 or box.position.y > 2.2 or box.size.x > 9.0 or box.size.z > 9.0: return false
-	var area := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(0.75)
+	var area := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(1.0)
 	for spot in spots:
 		if area.has_point(spot): return true
 	return false

@@ -4,12 +4,12 @@ const PATH := "user://keyboard_mapping.json"
 const BASE_ACTIONS := {
 	"global": {"settings":"INPUT_TOGGLE_SETTINGS", "video_capture":"VIDEO_ACTION"},
 	"menu": {"up":"INPUT_UP", "down":"INPUT_DOWN", "left":"INPUT_LEFT", "right":"INPUT_RIGHT", "accept":"CONTROLLER_SETTINGS_CONFIRM", "back":"COMMON_BACK"},
-	"race": {"shift_up":"INPUT_SHIFT_UP", "shift_down":"INPUT_SHIFT_DOWN", "steer_left":"INPUT_STEER_LEFT", "steer_right":"INPUT_STEER_RIGHT", "camera_next":"INPUT_NEXT_CAMERA", "camera_previous":"INPUT_PREVIOUS_CAMERA", "look_back":"INPUT_LOOK_BACK_HOLD", "rider_info":"INPUT_RIDER_INFO", "pause":"INPUT_PAUSE_OR_STOP", "power_up":"INPUT_SIM_POWER_UP", "power_down":"INPUT_SIM_POWER_DOWN", "boost":"INPUT_SIM_SPRINT", "tempo_up":"INPUT_DERNY_FASTER", "tempo_down":"INPUT_DERNY_SLOWER", "record":"INPUT_SAVE_RECORDING", "restart":"INPUT_RESTART_RETURN", "developer":"INPUT_SHOW_DIAGNOSTICS"}
+	"race": {"shift_up":"INPUT_SHIFT_UP", "shift_down":"INPUT_SHIFT_DOWN", "steer_left":"INPUT_STEER_LEFT", "steer_right":"INPUT_STEER_RIGHT", "camera_next":"INPUT_NEXT_CAMERA", "camera_previous":"INPUT_PREVIOUS_CAMERA", "look_back":"INPUT_LOOK_BACK_HOLD", "look_left":"TOUR_LOOK_LEFT", "look_right":"TOUR_LOOK_RIGHT", "rider_info":"INPUT_RIDER_INFO", "pause":"INPUT_PAUSE_OR_STOP", "power_up":"INPUT_SIM_POWER_UP", "power_down":"INPUT_SIM_POWER_DOWN", "boost":"INPUT_SIM_SPRINT", "tempo_up":"INPUT_DERNY_FASTER", "tempo_down":"INPUT_DERNY_SLOWER", "record":"INPUT_SAVE_RECORDING", "restart":"INPUT_RESTART_RETURN", "developer":"INPUT_SHOW_DIAGNOSTICS"}
 }
 const BASE_KEYS := {
 	"global": {"settings":KEY_F10, "video_capture":KEY_F3},
 	"menu": {"up":KEY_UP,"down":KEY_DOWN,"left":KEY_LEFT,"right":KEY_RIGHT,"accept":KEY_ENTER,"back":KEY_ESCAPE},
-	"race": {"shift_up":KEY_UP,"shift_down":KEY_DOWN,"steer_left":KEY_A,"steer_right":KEY_D,"camera_next":KEY_C,"camera_previous":KEY_Q,"look_back":KEY_B,"rider_info":KEY_V,"pause":KEY_ESCAPE,"power_up":KEY_EQUAL,"power_down":KEY_MINUS,"boost":KEY_SPACE,"tempo_up":KEY_RIGHT,"tempo_down":KEY_LEFT,"record":KEY_P,"restart":KEY_R,"developer":KEY_X}
+	"race": {"shift_up":KEY_UP,"shift_down":KEY_DOWN,"steer_left":KEY_A,"steer_right":KEY_D,"camera_next":KEY_C,"camera_previous":KEY_Q,"look_back":KEY_B,"look_left":KEY_L,"look_right":KEY_M,"rider_info":KEY_V,"pause":KEY_ESCAPE,"power_up":KEY_EQUAL,"power_down":KEY_MINUS,"boost":KEY_SPACE,"tempo_up":KEY_RIGHT,"tempo_down":KEY_LEFT,"record":KEY_P,"restart":KEY_R,"developer":KEY_X}
 }
 const CONTEXTS := ["global","menu","race","simulator","madison_race","madison_simulator"]
 const CONTEXT_LABELS := ["INPUT_GENERAL","Menu","INPUT_TRAINER_CONNECTED","INPUT_NO_TRAINER","INPUT_MADISON_TRAINER","INPUT_MADISON_SIMULATOR"]
@@ -21,7 +21,7 @@ static func actions() -> Dictionary:
 	for action in ["shift_up","shift_down"]: result.simulator.erase(action)
 	for profile in ["race","simulator"]:
 		result["madison_" + profile] = result[profile].duplicate(true)
-		for action in ["tempo_up","tempo_down"]: result["madison_" + profile].erase(action)
+		for action in ["tempo_up","tempo_down","look_left","look_right"]: result["madison_" + profile].erase(action)
 		result["madison_" + profile]["madison_grab"] = "INPUT_MADISON_EXCHANGE"
 	return result
 
@@ -34,7 +34,7 @@ static func defaults() -> Dictionary:
 	result.simulator.power_down = KEY_DOWN
 	for profile in ["race","simulator"]:
 		result["madison_" + profile] = result[profile].duplicate(true)
-		for action in ["tempo_up","tempo_down"]: result["madison_" + profile].erase(action)
+		for action in ["tempo_up","tempo_down","look_left","look_right"]: result["madison_" + profile].erase(action)
 		result["madison_" + profile].steer_left = KEY_LEFT
 		result["madison_" + profile].steer_right = KEY_RIGHT
 		result["madison_" + profile]["madison_grab"] = KEY_A
@@ -113,6 +113,18 @@ func save(path: String = PATH) -> Error:
 	if error == OK: apply_ui()
 	return error
 
+## Mappings saved before you could look aside keep all their keys; a key that is taken stays taken.
+func _add_look_keys(saved: Dictionary) -> void:
+	var global: Dictionary = saved.global if saved.get("global") is Dictionary else {}
+	for context in ["race", "simulator"]:
+		if not saved.get(context) is Dictionary: continue
+		for action in ["look_left", "look_right"]:
+			if saved[context].has(action): continue
+			var key: int = DEFAULT_KEYS[context][action]
+			for other in saved[context].values() + global.values():
+				if typeof(other) in [TYPE_INT, TYPE_FLOAT] and int(other) == key: key = 0
+			saved[context][action] = key
+
 func load_settings(path: String = PATH) -> void:
 	if path == PATH: path = preload("res://player_storage.gd").shared_path(PATH.trim_prefix("user://"))
 	profiles = DEFAULT_KEYS.duplicate(true)
@@ -132,6 +144,7 @@ func load_settings(path: String = PATH) -> void:
 					if typeof(key) in [TYPE_INT, TYPE_FLOAT] and int(key) == KEY_F3:
 						default_key = 0
 			global["video_capture"] = default_key
+		_add_look_keys(data.profiles)
 	if data is Dictionary and data.get("version") == 1 and data.get("enabled") is bool and validate(data.get("profiles")).is_empty():
 		profiles = data.profiles
 		enabled = data.enabled

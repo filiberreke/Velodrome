@@ -57,6 +57,7 @@ var eddy := Convoy.Mover.new()
 var eddy_state := 0 ## 0 waiting, 1 with you, 2 waving goodbye.
 var eddy_arms := 0.0
 var eddy_side := 1.0
+var eddy_drift := 0.0 ## Sideways, in m/s.
 var ghost := Convoy.Mover.new()
 var racer := Convoy.Mover.new()
 var racer_state := 0
@@ -78,6 +79,7 @@ func build(owner_world: Node3D) -> void:
 	_herd("boar", Ardennes.BACK, back.from + 120.0, -1.0)
 	_herd("deer", Ardennes.LOOP, loop.from + 210.0, 1.0)
 	_herd("boar", Ardennes.LOOP, loop.from + 520.0, -1.0)
+	_herd("deer", Ardennes.VALLEY, route.span(Ardennes.VALLEY, "woods").from + 260.0, 1.0)
 	eddy.node = _bike("Eddy", {"skinsuit_png": KITS + "cannibal_suit.png", "helmet_png": KITS + "retro_helmet.png", "visor": "donker", "bike_frame_color": "#d8742a", "bike_accent_color": "#17181b", "bike_disc_color": "#e8e4da"}, 2)
 	ghost.node = _bike("Nineteen eighty", {"jersey_color": "#f5c518", "jersey_secondary": "#17181b", "shorts_color": "#17181b", "helmet_color": "#c8202c", "visor": "donker", "bike_frame_color": "#f2f0e8", "bike_accent_color": "#f5c518", "bike_disc_color": "#2a2c30"}, 1)
 	racer.node = Node3D.new()
@@ -168,9 +170,8 @@ func reset(on_way: int) -> void:
 	eddy.speed = 0.0
 	eddy.away = false
 	eddy_arms = 0.0
-	# He waits beside his own monument, or where the road from the Stockeu comes in.
-	eddy.progress = route.progress_of(Ardennes.BACK, world.monument_s + 14.0, on_way) if on_way != Ardennes.WAY_OUT else route.progress_of(Ardennes.OUT, route.join_s + 16.0, on_way)
-	eddy.lateral = -2.1 if on_way != Ardennes.WAY_OUT else 2.0
+	eddy_drift = 0.0
+	_post_eddy(on_way)
 	eddy.node.show()
 
 func set_snow(value: float) -> void:
@@ -413,10 +414,20 @@ func animate(dt: float, ride: Node) -> void:
 				var hop := absf(sin(clock * 5.2 + i * 1.7)) * (0.16 if i % 3 else 0.30)
 				revellers.set_instance_transform(i, reveller_poses[i] * Transform3D(Basis(Vector3.BACK, 0.10 * sin(clock * 2.6 + i)) * Basis(Vector3.UP, 0.35 * sin(clock * 1.3 + i * 2.0)), Vector3(0, hop, 0)))
 
-## Which way was chosen at the fork: distances count from the same start, nothing else changes.
+## He waits beside his own monument, or where the road from the Stockeu comes in. Go around the
+## Stockeu and he has done it without you: he stands at the foot of the next one.
+func _post_eddy(on_way: int) -> void:
+	match on_way:
+		Ardennes.WAY_OUT: eddy.progress = route.progress_of(Ardennes.OUT, route.join_s + 16.0, on_way)
+		Ardennes.WAY_VALLEY: eddy.progress = route.progress_of(Ardennes.BACK, route.valley_join_s + 24.0, on_way)
+		_: eddy.progress = route.progress_of(Ardennes.BACK, world.monument_s + 14.0, on_way)
+	eddy.lateral = 2.0 if on_way in [Ardennes.WAY_OUT, Ardennes.WAY_VALLEY] else -2.1
+	eddy_side = signf(eddy.lateral)
+
+## Which way was chosen at the fork: distances count from the same start.
 func _change_way(to: int) -> void:
 	way = to
-	for mover in [eddy, ghost, racer]: pass
+	if eddy_state == 0: _post_eddy(to)
 
 func _put(node: Node3D, road: int, s: float, lateral: float, heading: float, up := 0.0) -> void:
 	var p := route.at(road, s, lateral)
@@ -511,13 +522,13 @@ func _run_dog(dt: float, ride: Node, here: Dictionary) -> void:
 		events.append("bark")
 	var along: Vector3
 	if dog_state == 1:
-		dog_s = lerpf(dog_s + ride.speed * dt, here.s + 4.3, 1.0 - exp(-dt * 2.0))
+		if here.road == Ardennes.BACK: dog_s = lerpf(dog_s + ride.speed * dt, here.s + 4.3, 1.0 - exp(-dt * 2.0))
 		if here.road != Ardennes.BACK or here.s > 60.0 + DOG_RUNS_M:
 			dog_state = 2
 			events.append("bark")
 	else: # He turns around and trots home, tail up.
 		dog_s -= 4.6 * dt
-		if dog_s < here.s - 45.0:
+		if dog_s < ride.progress - 45.0: # Until there BACK is counted from the same start.
 			dog_state = 3
 			dog.visible = false
 			return
@@ -546,25 +557,32 @@ func _run_eddy(dt: float, ride: Node) -> void:
 		var left: float = line - ride.progress
 		var gap := 1.5
 		if left < 85.0 and left > -4.0: gap = 13.5 # The Cannibal leaves nothing for the others.
-		if absf(ride.lateral) > 0.5: eddy_side = -signf(ride.lateral)
-		var aim: float = clampf(ride.lateral + eddy_side * 1.35, -2.4, 2.4) if gap < 5.0 else clampf(ride.lateral + eddy_side * 1.5, -2.4, 2.4)
+		# He keeps to his side of you as long as there is road; otherwise he changes over, in front of you.
+		if ride.lateral * eddy_side > 1.25: eddy_side = -eddy_side
+		var beside: float = eddy.lateral - ride.lateral
+		var crossing := beside * eddy_side < 0.6
+		if crossing: gap = maxf(gap, 3.8)
+		var aim: float = clampf(ride.lateral + eddy_side * (1.35 if gap < 5.0 else 1.5), -2.4, 2.4)
+		var rate := 1.3
+		if crossing and absf(eddy.progress - ride.progress) < 2.9: # Not through you: wait for the gap.
+			aim = ride.lateral + (1.15 if beside >= 0.0 else -1.15)
+			if absf(beside) < 1.0: rate = 2.2
 		for rival in ride.convoy.rivals: # Nobody touches a wheel.
 			if rival.away: continue
 			var apart: float = rival.progress - eddy.progress
-			if absf(apart) < 2.3 and absf(rival.lateral - aim) < 0.85: aim = clampf(rival.lateral + (0.95 if aim >= rival.lateral else -0.95), -2.6, 2.6)
-		var beside: float = eddy.lateral - ride.lateral
-		if absf(ride.progress - eddy.progress) < 2.4:
-			if absf(ride.lateral - aim) < 1.0: aim = ride.lateral + (1.1 if beside >= 0.0 else -1.1)
-			if absf(beside) < 0.95: eddy.lateral += (2.2 if beside >= 0.0 else -2.2) * dt # He gives way, for once.
+			if absf(apart) < 2.3 and absf(rival.lateral - aim) < 0.85: aim = clampf(rival.lateral + (0.95 if eddy.lateral >= rival.lateral else -0.95), -2.6, 2.6)
+		aim = clampf(aim, -2.6, 2.6)
 		var before := eddy.progress
 		var error: float = ride.progress + gap - eddy.progress
 		eddy.speed = move_toward(eddy.speed, maxf(0.0, ride.speed + clampf(error * 0.55, -3.0, 6.0)), dt * 5.0)
 		eddy.progress += eddy.speed * dt
-		eddy.lateral = move_toward(eddy.lateral, aim, dt * 1.3)
+		# Smoothly: a rider who hops from side to side seems to flicker.
+		eddy_drift = lerpf(eddy_drift, clampf((aim - eddy.lateral) * 2.4, -rate, rate), 1.0 - exp(-dt * 7.0))
+		eddy.lateral += eddy_drift * dt
 		if before < line and eddy.progress >= line and line < INF:
 			eddy_arms = 2.6
 			events.append("kannibaal")
-		if ride.progress > total - (118.0 if ride.way != Ardennes.WAY_BACK else 95.0):
+		if ride.progress > total - (118.0 if ride.way not in [Ardennes.WAY_BACK, Ardennes.WAY_VALLEY] else 95.0):
 			eddy_state = 2
 			events.append("adieu")
 	else: # Pulls over and waves you in.

@@ -18,6 +18,7 @@ func configure(menu: Control, training: VBoxContainer, controls: Array, artwork:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(self)
 	page.move_child(self, 0)
+	if page.get("tabs") != null: page.move_child(page.tabs, 0)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 1260
 	panel.add_theme_stylebox_override("panel", Style.panel(Style.PAPER, Style.LINE, 24))
@@ -121,7 +122,7 @@ func _refresh() -> void:
 			page.result.remove_theme_stylebox_override("normal")
 			page.result.add_theme_font_size_override("font_size", 22)
 			page.result.add_theme_color_override("font_color", Style.MUTED)
-	visible = not model.running() and not has_result and model.phase != "RESULT"
+	visible = not model.running() and not has_result and model.phase != "RESULT" and page.get("tab") != 1
 	summary.text = String(tr(page.detail.text)).get_slice("\n", 0)
 	page.title.hide()
 	if preview is TextureRect and not exercise_previews.is_empty():

@@ -394,7 +394,7 @@ func _team_buses() -> void:
 		var side := place.translated_local(Vector3(-2.7, 2.05, 0.5))
 		out.block(side, Vector3(2.9, 0.06, 7.0), Color(teams[i][1]))
 		for z in [-3.3, 3.3]: out.bar(side * Vector3(-1.35, 0, z), side * Vector3(-1.35, -2.35, z), 0.05, Color("c5cacc"))
-	for x in [-66.0, 40.5]:
+	for x in [-66.0, 16.0]: # The second one stands beside the bend of the riders, not across it.
 		for z in [32.5, 35.0, 37.5, 40.0]:
 			out.bar(Vector3(x, 0, z - 1.1), Vector3(x, 1.05, z - 1.1), 0.05, Color("aab2b6"))
 			out.bar(Vector3(x, 1.05, z - 1.1), Vector3(x, 1.05, z + 1.1), 0.05, Color("aab2b6"))
@@ -828,8 +828,8 @@ func _signpost() -> void:
 	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.35, 4.85, 0.1)), Vector2(4.5, 1.5), Color("face16"), [["↑  GENT", 0.98, 130, saira, Color("18191b")], ["KWAREMONT · PATERBERG · KOPPENBERG", 0.38, 43, saira, Color("18191b")]])
 	commit("Gantry to Ghent", 220.0)
 	# And an old-fashioned one with arms, on the point between both roads.
-	var a := streets.at(Route.CITY, streets.gent_s + 58.0, 3.6)
-	var b := streets.at(Route.TO_GENT, 58.0, -3.6)
+	var a := streets.at(Route.CITY, streets.gent_s + 102.0, 3.6)
+	var b := streets.at(Route.TO_GENT, 102.0, -3.6)
 	var foot := (a + b) * 0.5
 	out = batch("plain")
 	out.bar(foot, foot + Vector3.UP * 3.9, 0.16, Color("e9e6da"))
@@ -989,6 +989,7 @@ func _lotte_fan() -> void:
 	var place := _facing_road(Route.CITY, fan_s, lateral, 0.55)
 	place.origin.y += 0.34
 	fan = _figure("lotte_fan", load(ART + "lotte_fan.glb"), place, 95.0)
+	sight(place.origin + Vector3.UP * 1.4, 30.0)
 	# On a beer crate in front of the barrier: she wants to be seen.
 	var crate := place.translated_local(Vector3(0, -0.34, 0))
 	batch("plain").block(crate, Vector3(0.62, 0.34, 0.44), Color("e8b21c"))
@@ -1084,6 +1085,7 @@ func _castle() -> void:
 	var aside := Vector3.UP.cross(front)
 	var pose := Transform3D(Basis(aside, Vector3.UP, front), Vector3(CASTLE.x, 0, CASTLE.y))
 	landmark("chateau.glb", pose, 480.0, false)
+	sight(pose.origin + Vector3.UP * 8.0, Vector2(streets.at(Route.HELL, streets.castle_s).x, streets.at(Route.HELL, streets.castle_s).z).distance_to(CASTLE) + 45.0)
 	var gate := streets.at(Route.HELL, streets.castle_s)
 	var far := Vector2(gate.x, gate.z).distance_to(CASTLE)
 	var out := batch("plain")

@@ -53,7 +53,7 @@ func follow(ride: Node, dt: float) -> void:
 		rough = clampf(crr / 0.012, 0.0, 1.0) * clampf(ride.speed / 7.0, 0.0, 1.0)
 		var key: String = ride.route.roads[here.road].section(here.s).key
 		crowd = {"gate": 0.5, "forecourt": 0.5, "verdun": 0.34, "schuman": 0.15, "lannoy": 0.2, "crupelandt": 0.55, "maufait": 0.55, "salengro": 0.36, "entry": 0.55, "fields": 0.10, "arbre": 0.34, "arenberg": 0.36, "tunnel": 0.12, "schuman_north": 0.3, "arrival": 0.3, "border": 0.3, "foot": 0.3, "kwaremont": 0.5, "paterberg": 0.6, "koppenberg": 0.6, "nokere": 0.5, "tiegem": 0.35, "city": 0.35, "plaza": 0.55, "ramp": 0.3,
-			"river": 0.2, "redoute": 0.6, "rosier": 0.32, "stockeu": 0.55, "faucons": 0.5, "town": 0.5, "circuit": 0.24, "woods": 0.07, "fagnes": 0.07, "plateau": 0.3}.get(key, 0.2)
+			"river": 0.2, "redoute": 0.6, "rosier": 0.32, "stockeu": 0.55, "faucons": 0.5, "town": 0.5, "circuit": 0.24, "woods": 0.07, "fagnes": 0.07, "plateau": 0.3, "ravel": 0.1}.get(key, 0.2)
 		rotor = 0.10 if key not in ["tunnel", "ramp"] else 0.0
 		next_horn -= dt
 		if next_horn <= 0.0:

@@ -28,11 +28,23 @@ func ride_until(done: Callable, limit := 1500.0) -> bool:
 		if i % 60 == 0: await process_frame # Let the engine tidy up, or quitting takes minutes.
 	return false
 
+## The player's own times wait next door until the test is done; also when a test was cut short.
+func _set_aside() -> void:
+	var folder := DirAccess.open("user://")
+	for file in [Records.PATH, Records.PATH + ".bak"]:
+		if FileAccess.file_exists(file) and not FileAccess.file_exists(file + ".mine"): folder.rename(file, file + ".mine")
+
+func _bring_back() -> void:
+	var folder := DirAccess.open("user://")
+	for file in [Records.PATH, Records.PATH + ".bak"]:
+		if FileAccess.file_exists(file + ".mine"): folder.rename(file + ".mine", file)
+
 func _forget() -> void:
 	for file in [Records.PATH, Records.PATH + ".bak", Records.PATH + ".tmp"]:
 		if FileAccess.file_exists(file): DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
 func run() -> void:
+	_set_aside()
 	_forget()
 	_test_roads()
 	game = TestGame.new()
@@ -137,10 +149,15 @@ func run() -> void:
 	menu.exercise_page.finish("test")
 	var speeds: Array = preload("res://ride_analysis.gd").laps(scene.activity, scene.samples).map(func(lap): return float(lap.get("game_speed_kmh", 0.0)))
 	check(speeds.size() == scene.session.laps.size() and speeds.min() > 14.0 and speeds.max() < 60.0, "The history shows a believable speed for every lap (%s)" % str(speeds))
-	check(menu.exercise_page.cobble_ranking.visible and menu.exercise_page.cobble_ranking.columns.get_child_count() == 8, "The page lists cobbles and climbs")
+	menu.exercise_page.show_tab(1)
+	var palmares = menu.exercise_page.cobble_ranking
+	check(palmares.visible and palmares.regions.get_child_count() == 4, "The palmares lists cobbles, climbs and rides")
+	palmares.show_region("flanders")
+	check(palmares.cards.size() == 5 and palmares.rows.get_child_count() > 0, "Five climbs in Flanders")
 	check(game.camera.environment == null and game.stadium_sun.visible, "The stadium has its own light back")
 	await _test_secret()
 	_forget()
+	_bring_back()
 	game.free()
 	print("ROUBAIX_GENT failures=", failures)
 	quit(0 if failures == 0 else 1)

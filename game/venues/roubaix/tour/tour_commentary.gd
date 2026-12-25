@@ -104,7 +104,8 @@ const HEARD := {"truck": "TRUCK", "boar": "BOARS", "deer": "DEER", "eddy": "EDDY
 
 func _watch_ardennes() -> void:
 	for item in ride.heard:
-		if HEARD.has(item): say(HEARD[item], {}, item in ["boar", "deer"])
+		if item == "eddy" and ride.way == 3: say("EDDY_VALLEY")
+		elif HEARD.has(item): say(HEARD[item], {}, item in ["boar", "deer"])
 	var spot: Dictionary = ride.route.locate(ride.progress, ride.way)
 	var key: String = ride.route.roads[spot.road].section(spot.s).key
 	var there: Node = ride.wallonia
@@ -117,6 +118,8 @@ func _watch_ardennes() -> void:
 	if near.call(0, there.chalet_s, 70.0): say("CHALET")
 	if near.call(0, there.hills.data.marks.fall, 60.0): say("WATERFALL")
 	if near.call(1, there.monument_s, 30.0): say("MONUMENT")
+	if spot.road == 3 and spot.s > 90.0 and spot.s < 200.0: say("RAVEL")
+	if near.call(3, there.halt_s, 40.0): say("HALT")
 	if spot.road == 0 and key == "town": say("VILLERS")
 	if spot.road == 0 and key == "plaza": say("HOME")
 	if ride.climb > 17.0: say("STEEP")

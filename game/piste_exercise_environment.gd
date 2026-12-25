@@ -81,6 +81,7 @@ func change_venue() -> void:
 	line_marker.hide()
 	_enter_training_venue()
 func touring() -> bool: return tour != null and tour.outside
+func looks_around() -> bool: return touring()
 func leave() -> void:
 	if tour != null: tour.stop()
 	super.leave()

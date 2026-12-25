@@ -103,6 +103,7 @@ var ways := {} ## Way -> [[road, from, to], ...] in riding order.
 var forks: Array[Dictionary] = [] ## {way, s, to, ahead_left, ahead_right, took_left, took_right}
 var sectors: Array[Dictionary] = [] ## Timed stretches: {key, road, from, to}
 var cars := {} ## Where vehicles leave the race: {road, s, to}
+var more_cars: Array[Dictionary] = [] ## The same, on other roads of this place.
 
 ## Height of the ground at p, `lateral` metres from the middle of the road.
 func level(_road: int, _s: float, _lateral: float, _p: Vector2) -> float: return ROAD_Y

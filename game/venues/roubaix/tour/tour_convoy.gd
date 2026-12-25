@@ -32,6 +32,7 @@ class Mover extends RefCounted:
 	var progress := 0.0
 	var speed := 0.0
 	var lateral := 0.0
+	var shown := 0.0 ## Where he is drawn: the same, without the trembling.
 	var aim := 0.0 ## Lateral position it wants.
 	var gap := 0.0 ## Distance ahead of the player it wants.
 	var wait_at := 0.0
@@ -202,7 +203,7 @@ func advance(dt: float, ride: Node) -> void:
 		elif mover == second and mover.progress > mover.wait_at + 0.5: mover.progress = minf(mover.progress, ends.x - 5.0)
 		if mover.progress > turn_off: mover.away = true
 	for mover: Mover in [car, lead, second]:
-		if mover.away and mover.progress > turn_off + _way_off(): mover.node.hide()
+		if mover.away and mover.progress > turn_off + _way_off(ride.way): mover.node.hide()
 	if clock > next_swap:
 		next_swap = clock + 22.0
 		order.push_back(order.pop_front())
@@ -264,9 +265,26 @@ func _keep_clear(rider: Mover, index: int, ride: Node) -> void:
 		rider.aim = other_lateral + side * 0.85
 
 ## Running distance where vehicles leave the race; INF when they stay with it.
-func cars_at(way: int) -> float: return route.progress_of(route.cars.road, route.cars.s, way) if not route.cars.is_empty() else INF
+func cars_at(way: int) -> float:
+	var exit := _exit(way)
+	return route.progress_of(exit.road, exit.s, way) if not exit.is_empty() else INF
 
-func _way_off() -> float: return route.roads[route.cars.to].length - 2.0 if not route.cars.is_empty() else 0.0
+## The side road for vehicles on this way.
+func _exit(way: int) -> Dictionary:
+	if not route.cars.is_empty() and route.progress_of(route.cars.road, route.cars.s, way) < INF: return route.cars
+	for item in route.more_cars:
+		if route.progress_of(item.road, item.s, way) < INF: return item
+	return {}
+
+func _way_off(way: int) -> float:
+	var exit := _exit(way)
+	return route.roads[exit.to].length - 2.0 if not exit.is_empty() else 0.0
+
+## Nobody drives into a tunnel under a track.
+func stay_outside() -> void:
+	for mover: Mover in [car, lead, second]:
+		mover.away = true
+		mover.node.hide()
 
 ## Hold a distance to the player without overshooting or braking hard.
 func _chase(mover: Mover, player: float, reference: float, dt: float, grip: float, limit: float) -> void:
@@ -301,10 +319,10 @@ func present(dt: float, ride: Node) -> void:
 		if not mover.node.visible: continue
 		var at := route.locate(mover.progress, ride.way)
 		if mover.away:
-			if route.cars.is_empty() or mover.progress - turn_off > _way_off():
+			if turn_off == INF or mover.progress - turn_off > _way_off(ride.way):
 				mover.node.hide()
 				continue
-			at = {"road": route.cars.to, "s": mover.progress - turn_off}
+			at = {"road": _exit(ride.way).to, "s": mover.progress - turn_off}
 		_place(mover, at.road, at.s, dt, 0.0 if mover == car else 1.0)
 		mover.dust.emitting = mover.speed > 3.0 and ride.air.amount < 0.3 and route.muddy_verge(at.road) and route.crr(at.road, at.s) > 0.0
 		if mover != car:
@@ -323,7 +341,9 @@ func present(dt: float, ride: Node) -> void:
 
 func _place(mover: Mover, road: int, s: float, dt: float, leans: float) -> void:
 	var half := route.half_width(road, s) - (1.0 if leans == 0.0 else 0.5)
-	var lateral := clampf(mover.lateral, -half, half)
+	# Whoever keeps looking for room would tremble: draw where he is on average.
+	mover.shown = mover.lateral if absf(mover.lateral - mover.shown) > 0.9 else lerpf(mover.shown, mover.lateral, 1.0 - exp(-dt * 7.0))
+	var lateral := clampf(mover.shown, -half, half)
 	var p := route.at(road, s, lateral)
 	var ahead := route.at(road, s + 1.2, lateral)
 	var behind := route.at(road, s - 1.2, lateral)

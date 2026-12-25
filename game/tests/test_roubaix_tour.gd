@@ -19,6 +19,17 @@ func check(ok: bool, message: String) -> void:
 
 func _initialize() -> void: call_deferred("run_test")
 
+## The player's own times wait next door until the test is done; also when a test was cut short.
+func _set_aside() -> void:
+	var folder := DirAccess.open("user://")
+	for file in [Records.PATH, Records.PATH + ".bak"]:
+		if FileAccess.file_exists(file) and not FileAccess.file_exists(file + ".mine"): folder.rename(file, file + ".mine")
+
+func _bring_back() -> void:
+	var folder := DirAccess.open("user://")
+	for file in [Records.PATH, Records.PATH + ".bak"]:
+		if FileAccess.file_exists(file + ".mine"): folder.rename(file + ".mine", file)
+
 func _forget(path := Records.PATH) -> void:
 	for suffix in ["", ".bak", ".tmp"]:
 		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
@@ -47,6 +58,7 @@ func run_test() -> void:
 	for i in 3: await process_frame
 	menu = game.setup_panel
 	menu.training_store.folder = "user://test_roubaix_tour"
+	_set_aside()
 	_forget()
 	check(Tour.available("roubaix", "free_ride", "") and not Tour.available("roubaix", "take_lap", "") and Tour.available("velodrome", "free_ride", "") and not Tour.available("velodrome", "take_lap", "") and not Tour.available("gent", "take_lap", "") and not Tour.available("roubaix", "free_ride", "warm-up"), "Only free training has a way out")
 	menu.venue_id = "velodrome"
@@ -184,13 +196,16 @@ func run_test() -> void:
 	menu.exercise_page.finish("test")
 	check(not tour.wardrobe.worn and kit == game.bikes[0].get_child(0).country_kit + game.bikes[0].get_child(0).skinsuit_png, "Stopping outside gives you your own shirt back")
 	check(not tour.open and arena.visible and arena.get_node("RoadAccess").visible and arena.get_node("TreeCanopies").visible, "Stopping outside closes the gate again")
-	check(menu.exercise_page.cobble_ranking.visible, "The training page shows the ranking of the cobbles")
-	menu.select_venue("gent")
-	menu.show_piste_exercise("free_ride")
-	check(not menu.exercise_page.cobble_ranking.visible, "Other tracks do not mention it")
+	var page = menu.exercise_page
+	page._refresh()
+	check(page.tabs.visible and page.tab == 0 and not page.cobble_ranking.visible, "The training page has a tab for the palmares now")
+	page.show_tab(1)
+	check(page.cobble_ranking.visible and not page.start_button.visible and page.cobble_ranking.rows.get_child_count() > 0, "Which shows the fastest times on the cobbles")
+	menu.show_piste_exercise("flying_start")
+	check(not page.tabs.visible and not page.cobble_ranking.visible and page.start_button.visible, "Other trainings do not mention it")
 	menu.select_venue("roubaix")
 	menu.show_piste_exercise("free_ride")
-	check(menu.exercise_page.cobble_ranking.visible, "Neither page nor venue change loses the ranking")
+	check(page.tabs.visible and page.tab == 0 and page.start_button.visible, "Neither page nor venue change loses the tab")
 	check(not game.stadium_environment.fog_enabled and is_equal_approx(game.camera.near, 0.1), "Air and camera are restored")
 	check(scene.activity.id == id and float(scene.activity.distance_m) > 5000.0, "The ride counts in the training")
 	# The world is rebuilt with another arena.
@@ -205,6 +220,7 @@ func run_test() -> void:
 	check(game.piste_training.tour.open and game.piste_training.tour.world_venue == game.arena, "Back on Roubaix the streets belong to the new arena")
 	menu.exercise_page.finish("test")
 	_forget()
+	_bring_back()
 	game.free()
 	print("ROUBAIX_TOUR failures=", failures)
 	quit(0 if failures == 0 else 1)

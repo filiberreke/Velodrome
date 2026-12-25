@@ -102,7 +102,12 @@ var force_hold := false ## For tests: as if the button is held.
 var climb := 0.0 ## Slope under the wheels, in percent.
 var climbed := 0.0
 var altitude_shift := 0.0 ## Keeps the recorded height running on between places.
+var look_side := 0 ## -1 left, 1 right.
+var look_yaw := 0.0
+var look_told := false
+var look_pitch := 0.0
 var came_from := "" ## Landscape that brought you to this stadium.
+var came_by := 0 ## ... and the way through it.
 var heard: Array[String] = [] ## What happens around you in the Ardennes; for the sound and the commentary.
 var outdoor: Environment ## Sky of the ride through Flanders and the Ardennes.
 var sunlight: DirectionalLight3D
@@ -322,6 +327,8 @@ func _visit(where: String, to_way: int) -> void:
 			world = tunnel
 	convoy.route = route
 	ghost.route = route
+	if is_instance_valid(world):
+		for item in world.sights: item.seen = false
 	for item in [streets, hills, wallonia, tunnel]:
 		if item != null and is_instance_valid(item) and not item.is_queued_for_deletion(): item.visible = item == world
 	var outside_sky := open_land()
@@ -352,6 +359,7 @@ func _go(where: String, to_way: int, over := 0.0) -> void:
 	progress = over
 	convoy.room_ahead = 0.0
 	_visit(where, to_way)
+	if indoors(): convoy.stay_outside()
 	lateral = clampf(lateral, -1.2, 1.2)
 	lane_target = roundi(lateral / LANE_STEP)
 	in_sector = ""
@@ -382,6 +390,7 @@ func _change_venue() -> void:
 		return
 	_moving = true
 	came_from = place
+	came_by = way
 	var view: int = game.camera_mode
 	var height := altitude()
 	_restore_environment()
@@ -552,6 +561,7 @@ func _ride_out(line: float) -> void:
 		while not streets.work(1000.0): pass
 	_gate_line = line
 	outside = true
+	look_told = false
 	way = Tunnel.WAY_OUT if indoors() else Route.WAY_CITY
 	forks_passed = 0
 	wants_in = false
@@ -657,6 +667,7 @@ func step(dt: float, power: float) -> void:
 	scene.player_speed = speed
 	scene.total_distance += progress - before
 	_decide()
+	_teach_looking()
 	_sectors(before, dt, power)
 	_offer_bidons(before)
 	convoy.advance(dt, self)
@@ -675,7 +686,7 @@ func _watch_end() -> void:
 	var left := route.total(way) - progress
 	var next_venue := ""
 	if place == "flanders": next_venue = "gent" if way == Flanders.WAY_OUT else "roubaix"
-	elif place == "ardennes": next_venue = "gent" if way == Ardennes.WAY_BACK else "velodrome"
+	elif place == "ardennes": next_venue = "gent" if way in [Ardennes.WAY_BACK, Ardennes.WAY_VALLEY] else "velodrome"
 	if not next_venue.is_empty() and left < maxf(8.0, speed * 0.9): hud.curtain(tr("TOUR_ARRIVE_" + next_venue.to_upper()), 1.0)
 	if left > 0.0: return
 	if not next_venue.is_empty(): travelling = next_venue # present() builds it.
@@ -699,11 +710,14 @@ func _decide() -> void:
 	if fork.is_empty(): return
 	var ahead: float = fork.s - progress
 	var decide: float = fork.get("decide", DECIDE_BEFORE_FORK)
-	if ahead < 190.0 and ahead > decide: hud.hint(tr(fork.ahead_right) if lateral > 0.3 else tr(fork.ahead_left))
+	var side: float = fork.get("side", 1.0) # Which way the other road leaves; without steering you stay on this one.
+	var turns := lateral * side > 0.3
+	var right := turns == (side > 0.0)
+	if ahead < 190.0 and ahead > decide: hud.hint(tr(fork.ahead_right) if right else tr(fork.ahead_left))
 	if ahead <= decide:
 		forks_passed = route.forks.find(fork) + 1
-		if lateral > 0.3: way = fork.to
-		hud.message(tr(fork.took_right) if lateral > 0.3 else tr(fork.took_left), 4.0)
+		if turns: way = fork.to
+		hud.message(tr(fork.took_right) if right else tr(fork.took_left), 4.0)
 		if place == "roubaix" and way == Route.WAY_GENT: _build_hills(Flanders.WAY_OUT)
 		hud.redraw_map()
 		_focus()
@@ -717,6 +731,7 @@ func sectors() -> Array:
 			for fork in route.forks:
 				if fork.way == way: ways.append(fork.to)
 		for candidate in ways:
+			if item.has("ways") and candidate not in item.ways: continue
 			var from := route.progress_of(item.road, item.from, candidate)
 			if from < INF:
 				list.append([item.key, from, from + item.to - item.from])
@@ -791,7 +806,7 @@ func _offer_bidons(before: float) -> void:
 		bidons += 1
 		fresh = true
 		var choco: bool = air.snowing and air.amount > 0.5
-		hud.message(tr("TOUR_CHOCO" if choco else ("TOUR_CHAMPAGNE" if post.node.name == "Champagne" else "TOUR_BIDON")), 3.5)
+		hud.message(tr("TOUR_CHOCO" if choco else {"Champagne": "TOUR_CHAMPAGNE", "Waffles": "TOUR_WAFFLE"}.get(String(post.node.name), "TOUR_BIDON")), 3.5)
 		commentary.say("CHOCO" if choco else "BIDON")
 
 # --- back in ------------------------------------------------------------------------
@@ -833,7 +848,7 @@ func _ride_in() -> void:
 	scene.player_speed = speed
 	var leg := "hell" if hell else "city"
 	if changed_venue:
-		leg = {"gent": "doyenne" if came_from == "ardennes" else "gent", "velodrome": "ardennes"}.get(place, "home")
+		leg = {"gent": ("valley" if came_by == Ardennes.WAY_VALLEY else "doyenne") if came_from == "ardennes" else "gent", "velodrome": "ardennes"}.get(place, "home")
 		scene.session.relocate(scene.distance, game.LAP, leg)
 		_measure_laps()
 	elif in_gent: leg = "luik"
@@ -908,7 +923,7 @@ func _finish() -> void:
 	finale = {}
 	undress_in = UNDRESS_S
 	if rank == 1:
-		records.win(str(Time.get_date_dict_from_system().year), {"gent": "wins_gent", "doyenne": "wins_gent", "ardennes": "wins_velodrome", "luik": "wins_velodrome"}.get(leg, "wins"))
+		records.win(str(Time.get_date_dict_from_system().year), {"gent": "wins_gent", "doyenne": "wins_gent", "valley": "wins_gent", "ardennes": "wins_velodrome", "luik": "wins_velodrome"}.get(leg, "wins"))
 		_show_name()
 		celebrating = 5.0
 	records.save()
@@ -1015,7 +1030,7 @@ func _present_rider(dt: float) -> void:
 	visual.call("pedal", dt, 0.0 if speed < 0.3 else (85.0 if scene.demo else maxf(0.0, game.cadence)), scene.demo_power if scene.demo else game.setup_panel.ftp_page.measured)
 	game.visual_rolls[0] = bike.rotation.z
 	_follow_camera(dt, here, bike, rough)
-	bike.visible = game.look_back_held or game.camera_mode != 2
+	bike.visible = game.look_back_held or (game.camera_mode != 2 and look_side == 0)
 
 func _spot(offset: float, across: float) -> Vector3:
 	var at := clampf(progress + offset, 0.0, route.total(way) - 0.01)
@@ -1025,9 +1040,83 @@ func _spot(offset: float, across: float) -> Vector3:
 	p += route.direction(here.road, here.s) * (progress + offset - at)
 	return to_global(p)
 
+## What there is to see on this side of the road right now; {} when there is only landscape.
+func _sight(side: int, here: Dictionary) -> Dictionary:
+	if not is_instance_valid(world) or indoors(): return {}
+	var me := route.at(here.road, here.s, lateral)
+	var ahead := route.direction(here.road, here.s)
+	var best := {}
+	var nearest := INF
+	for item in world.sights:
+		var to: Vector3 = (item.at - me) * Vector3(1, 0, 1)
+		if to.length() > minf(item.reach, nearest) or signf(route.right(here.road, here.s).dot(to)) != side: continue
+		if absf(ahead.signed_angle_to(to, Vector3.UP)) > deg_to_rad(118.0): continue
+		nearest = to.length()
+		best = item
+	return best
+
+## Something to see on a side where you have not looked yet: the HUD points at it.
+func glance(side: int) -> bool:
+	if not outside or indoors() or game.look_back_held or look_side != 0 or not travelling.is_empty(): return false
+	var found := _sight(side, route.locate(progress, way))
+	return not found.is_empty() and not found.seen
+
+## The first few rides: which buttons turn your head.
+func _teach_looking() -> void:
+	if look_side != 0 and look_told: records.data["looked"] = 3
+	if int(records.data.get("looked", 0)) >= 3 or indoors() or progress < 45.0 or progress > 45.0 + maxf(speed, 4.0) * 6.0: return
+	var fork := next_fork()
+	if not fork.is_empty() and fork.s - progress < 200.0: return
+	if not look_told: records.data["looked"] = int(records.data.get("looked", 0)) + 1
+	look_told = true
+	hud.hint(tr("TOUR_LOOK") % [look_button(-1), look_button(1)])
+
+## Through your own eyes, to the left or to the right, for as long as the button is held.
+## When there is something to see your head follows it.
+func _look_aside(dt: float, here: Dictionary, bike: Node3D) -> void:
+	var camera: Camera3D = game.camera
+	var eye := bike.position + bike.global_basis.y.normalized() * 1.62 + global_basis * route.direction(here.road, here.s) * 0.28
+	var yaw := deg_to_rad(76.0)
+	var pitch := deg_to_rad(-2.0)
+	var fov := 74.0
+	var found := _sight(look_side, here)
+	if not found.is_empty():
+		found.seen = true
+		var to: Vector3 = to_global(found.at) - eye
+		var flat := Vector3(to.x, 0, to.z)
+		yaw = clampf(absf((global_basis * route.direction(here.road, here.s)).signed_angle_to(flat, Vector3.UP)), deg_to_rad(14.0), deg_to_rad(125.0))
+		pitch = clampf(atan2(to.y, flat.length()), deg_to_rad(-20.0), deg_to_rad(24.0))
+		fov = remap(clampf(flat.length(), 9.0, 95.0), 9.0, 95.0, 66.0, 42.0)
+	var ease := 1.0 - exp(-dt * 8.0)
+	look_yaw = lerpf(look_yaw, yaw, ease)
+	look_pitch = lerpf(look_pitch, pitch, ease)
+	camera.fov = lerpf(camera.fov, fov, 1.0 - exp(-dt * 4.0))
+	camera.global_position = eye
+	var ahead := global_basis * route.direction(here.road, here.s)
+	var flat_ahead := Vector3(ahead.x, 0, ahead.z).normalized()
+	var toward := flat_ahead.rotated(Vector3.UP, -look_side * look_yaw)
+	camera.look_at(eye + toward * cos(look_pitch) + Vector3.UP * sin(look_pitch))
+	game.camera_roll = lerp_angle(game.camera_roll, 0.0, clampf(dt * 8.0, 0.0, 1.0))
+	camera.rotate_object_local(Vector3.BACK, game.camera_roll)
+
+## Which button turns your head; arrows on the handlebar, letters on the keyboard.
+func look_button(side: int) -> String:
+	if not scene.demo: return "←" if side < 0 else "→"
+	return game.keyboard_mapping.caption(game._keyboard_profile(), "look_left" if side < 0 else "look_right")
+
 ## The four views of the track, lower and closer: a street has trees and banners.
 func _follow_camera(dt: float, here: Dictionary, bike: Node3D, rough: float) -> void:
 	var camera: Camera3D = game.camera
+	var side: int = 0 if game.look_back_held else game.look_side
+	if side != 0:
+		if side != look_side: look_yaw = deg_to_rad(24.0) # A cut to your own eyes, and then the turn of your head.
+		look_side = side
+		_look_aside(dt, here, bike)
+		return
+	if look_side != 0: # Eyes back on the road.
+		look_side = 0
+		dt = 0.0
+		camera.fov = 71.0
 	var wanted: Vector3
 	var target: Vector3
 	var fov := 72.0
