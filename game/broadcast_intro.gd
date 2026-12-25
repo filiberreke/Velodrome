@@ -22,6 +22,8 @@ var light_show: Node3D
 var active := false
 var holding_chase := false
 var elapsed := 0.0
+## De studio heeft het onderdeel al ingeleid: de rechter presentator hoeft dat niet te herhalen.
+var introduced := false
 var game: Node3D
 var suite: Node3D
 var overlay: CanvasLayer
@@ -90,7 +92,8 @@ func setup(owner_game: Node3D) -> void:
 	light_show.setup(game)
 	overlay.hide()
 
-func start() -> void:
+## `omnium_discipline`: de presentator leidt eerst dat onderdeel van het omnium in; dat vervangt de welkomstzin.
+func start(omnium_discipline := "") -> void:
 	# Apply the selected profile before the light show saves the current values.
 	game._set_stadium_training_lighting(not game._race_lighting_enabled())
 	# Only an accepted first start consumes the intro, including a manual skip.
@@ -104,12 +107,14 @@ func start() -> void:
 	original_cull_mask = game.camera.cull_mask
 	game.camera.set_cull_mask_value(2, false)
 	elapsed = 0.0
+	introduced = false
 	active = true
 	holding_chase = false
 	game.start_state = "INTRO"
 	game.look_back_held = false
 	game.bikes[0].show()
 	game._set_race_hud_visible(false)
+	if not omnium_discipline.is_empty() and game.omnium_studio.before(game, omnium_discipline, _after_prelude.bind(show_intro)): return
 	if not show_intro:
 		finish()
 		return
@@ -120,7 +125,20 @@ func start() -> void:
 	overlay.show()
 	_update_dialogue()
 
+## Na de studio volgt de gewone vlucht door het stadion, of meteen de start als de intro al getoond is.
+func _after_prelude(show_intro: bool) -> void:
+	if not active: return
+	if not show_intro:
+		finish()
+		return
+	elapsed = WELCOME_END
+	introduced = true
+	light_show.start()
+	overlay.show()
+	_update_dialogue()
+
 func cancel() -> void:
+	game.omnium_studio.abort()
 	if (active or holding_chase) and is_instance_valid(game): game.camera.cull_mask = original_cull_mask
 	active = false
 	holding_chase = false
@@ -132,6 +150,9 @@ func cancel() -> void:
 
 func finish() -> void:
 	if not active: return
+	if game.omnium_studio.running():
+		game.omnium_studio.skip()
+		return
 	active = false
 	holding_chase = true
 	overlay.hide()
@@ -146,7 +167,7 @@ func finish() -> void:
 	if game.result_panel != null: game.result_panel.hide()
 
 func advance(delta: float) -> void:
-	if not active: return
+	if not active or game.omnium_studio.running(): return
 	elapsed = minf(elapsed + delta, duration)
 	if presenter_set != null:
 		if elapsed < WELCOME_END: presenter_set.advance(delta)
@@ -189,11 +210,11 @@ func _update_dialogue() -> void:
 		subtitle.text = welcome_for_mode(game.race_mode)
 		opponent_card.hide()
 		return
-	caption_panel.visible = elapsed < 5.5
+	caption_panel.visible = elapsed < 5.5 and not introduced
 	subtitle.text = WELCOME if elapsed < WELCOME_END else welcome_for_mode(game.race_mode)
 	if is_instance_valid(suite):
 		suite.set_speaking(0, elapsed < WELCOME_END)
-		suite.set_speaking(1, elapsed >= WELCOME_END and elapsed < 5.5)
+		suite.set_speaking(1, elapsed >= WELCOME_END and elapsed < 5.5 and not introduced)
 	opponent_card.visible = opponent_visible(elapsed)
 	if opponent_card.visible:
 		opponent_card.reset_size()

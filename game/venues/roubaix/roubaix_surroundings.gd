@@ -5,6 +5,7 @@ const PAVEMENT_Y := 0.008
 const STREET_DISTANCE := -17.5
 const STREET_OFFSET := 24.2
 const STREET_LENGTH := 205.0
+const GATE_HALF := 4.5 # Same as ROAD_HALF_WIDTH of the arena.
 
 var rng := RandomNumberGenerator.new()
 var crowd: RefCounted
@@ -101,12 +102,12 @@ func _vehicle(parent: Node3D, p: Vector3, paint: String, van: bool) -> void:
 func _build_arrival_plaza(s: float) -> void:
 	var plaza := _ground_frame(s, venue.track_outer_offset_m)
 	plaza.name = "RoadAccessEventVillage"
-	for segment in [Vector2(s - 34.5, s - 3.34), Vector2(s + 3.34, s + 36.0)]:
+	for segment in [Vector2(s - 34.5, s - GATE_HALF - 0.24), Vector2(s + GATE_HALF + 0.24, s + 36.0)]:
 		ring("ArrivalConcourse", 13.5, 18.7, mat("8c887e"), segment.x, segment.y - segment.x, PAVEMENT_Y - 0.025, true)
 	for side in [-1.0, 1.0]:
-		_ground("PlazaPaving", plaza, side * 15.8, 16.6, 25.2, 24.2, mat("89867c"))
+		_ground("PlazaPaving", plaza, side * 16.5, 16.6, 23.8, 24.2, mat("89867c"))
 		_ground("ServiceCourt", plaza, side * 15.6, 38.7, 24.0, 18.2, mat("727572"))
-		_plaza_barrier(plaza, side * 3.64)
+		_plaza_barrier(plaza, side * (GATE_HALF + 0.54))
 		for i in 3:
 			_vehicle(plaza, Vector3(side * (20.6 + (i % 2) * 4.7), 0, 35.5 + i * 4.7), "e2e0d5", true)
 		for i in 3:
@@ -116,7 +117,7 @@ func _build_arrival_plaza(s: float) -> void:
 		# Only the first people behind the gate can be seen from the track.
 		for row in 2:
 			for i in 11:
-				var x: float = side * (4.05 + row * 0.65 + rng.randf_range(-0.25, 0.25))
+				var x: float = side * (GATE_HALF + 0.95 + row * 0.65 + rng.randf_range(-0.25, 0.25))
 				var z := 6.4 + i * 0.73 + rng.randf_range(-0.30, 0.30)
 				var p := plaza.to_global(Vector3(x, 0, z))
 				var concentration := 2.65 - maxf(0.0, row - 2.0) * (0.27 + 0.15 * sin(i * 0.54 + side))

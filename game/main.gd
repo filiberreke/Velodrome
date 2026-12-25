@@ -8,6 +8,7 @@ var omnium_race = preload("res://omnium/omnium_scratch_controller.gd").new()
 var omnium_highlights = preload("res://euromax/euromax_highlights.gd").new()
 var omnium_highlight_attempt := ""
 var highlight_player = preload("res://omnium/omnium_highlight_player.gd").new()
+var omnium_studio = preload("res://omnium/omnium_studio.gd").new()
 var highlight_riders: Array = []
 const MenuSkin := preload("res://menu_theme.gd")
 signal infield_riders_changed
@@ -1414,6 +1415,7 @@ func _ride_context() -> String:
 	if bridge_devices != null and bridge_devices.panel_root.visible: return "devices"
 	if race_paused or (exit_menu != null and (exit_menu.quitting_application or exit_menu.returning_to_menu)): return "pause"
 	if piste_training != null and piste_training.active: return "piste"
+	if omnium_studio.running(): return "studio"
 	if setup_panel != null and setup_panel.visible: return "setup"
 	if broadcast_intro != null and broadcast_intro.active: return "intro"
 	if finished: return "results" if finish_overlay != null and finish_overlay.visible else "finish"
@@ -1462,6 +1464,8 @@ func _ride_action(key: String, source: String = "B") -> void:
 				# consume arrows or A before that screen can navigate/confirm.
 				setup_panel.bridge_action(key)
 			elif not ride_navigation.edit_control(key): setup_panel.bridge_action(key)
+		"studio":
+			if key in ["A", "B"]: omnium_studio.skip()
 		"intro":
 			if key == "A": broadcast_intro.finish()
 			elif key == "B": _reset()
@@ -1781,6 +1785,7 @@ func _restart_same_race() -> void:
 	start_state = "WAIT_STOP"
 
 func _reset(omnium_archive: Dictionary = {}) -> void:
+	omnium_studio.abort()
 	if highlight_player.active: highlight_player.cleanup(self)
 	if sprint_controller.enabled():
 		var closing := sprint_controller
@@ -4303,12 +4308,15 @@ func _result_rider_cell(rider: int, tint: Color, bg: Color, width: float) -> voi
 	row.add_child(name_label)
 
 func _continue_omnium() -> void:
-	if not omnium_race.enabled(): return
+	if not omnium_race.enabled() or omnium_studio.running(): return
 	if not omnium_race.committed and not omnium_race.manager.state.active.is_empty(): return
 	var completed := {}
 	if omnium_race.committed and omnium_race.discipline() == "points":
 		for tournament in omnium_race.manager.state.archive:
 			if tournament.id == omnium_race.context.id: completed = tournament.duplicate(true)
+	if omnium_race.committed:
+		var raced: Dictionary = completed if not completed.is_empty() else omnium_race.manager.state.active.duplicate(true)
+		if omnium_studio.after(self, raced, omnium_race.discipline(), _reset.bind(completed)): return
 	_reset(completed)
 
 func _leave_result_page() -> void:
@@ -5359,6 +5367,7 @@ func _upload_training(activity: Dictionary) -> void:
 		else: strava_desired_description += String(TranslationServer.translate("STRAVA_PELOTON_0F_KM_H_1F_M_GAINED")) % [activity.get("peloton_kmh",30),activity.get("gained_m",0)]
 	if activity.get("kind","") == "ftp_test":
 		strava_desired_description = String(TranslationServer.translate("STRAVA_FTP_TEST_S_ESTIMATED_FTP_0F_W_VIRTUAL_SPEED_AND_DISTANCE_POWER_HEART_R")) % [activity.get("reason",""),float(activity.get("ftp_w",0.0))]
+	strava_desired_description += preload("res://training_activity_metadata.gd").roubaix(activity)
 	if activity.get("demo",false): strava_desired_description = String(TranslationServer.translate("STRAVA_SIMULATED_PC_TEST_RIDE")) + strava_desired_description
 	strava_save_screenshot = false
 	strava_screenshot_path = ""

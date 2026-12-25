@@ -20,6 +20,7 @@ var successful := false
 var last_fraction := 1.0
 var laps: Array[Dictionary] = []
 var lap_started_s := 0.0
+var detour := false ## This lap went through the streets of Roubaix.
 func running() -> bool: return phase == "RIDE"
 static func title(mode: String) -> String:
 	return {"flying_start":String(TranslationServer.translate("RACE_MENU_FLYING_START")),"take_lap":String(TranslationServer.translate("RACE_MENU_GAIN_A_LAP")),"free_ride":String(TranslationServer.translate("RACE_MENU_FREE_TRAINING"))}.get(mode,String(TranslationServer.translate("MENU_TRACK_TRAINING")))
@@ -30,7 +31,7 @@ func start(mode: String, at: float, pack_kmh: float, seconds: float) -> void:
 	kind = mode; origin = at; target_kmh = pack_kmh; time_limit = seconds
 	phase = "RIDE"; reason = ""; elapsed = 0; peak_w = 0; energy_j = 0
 	entry_kmh = 0; gained_m = 0; successful = false; last_fraction = 1
-	laps.clear(); lap_started_s = 0
+	laps.clear(); lap_started_s = 0; detour = false
 func stop(message: String) -> void:
 	if not running(): return
 	phase = "RESULT"; reason = message
@@ -48,6 +49,8 @@ func observe(dt: float, before: float, after: float, speed_before: float, speed_
 			for number in range(maxi(1,floori((before-origin)/LAP)+1),floori((after-origin)/LAP)+1):
 				var crossing := previous_elapsed+dt*(origin+number*LAP-before)/(after-before)
 				laps.append({"lap":number,"seconds":crossing-lap_started_s,"elapsed_s":crossing})
+				if detour: laps[-1]["tour"] = true
+				detour = false
 				lap_started_s = crossing
 		return
 	var previous := progress(before,pack_before)

@@ -16,7 +16,7 @@ const RIM := 9.15
 const ROOF_START := -57.0
 const ROOF_END := 22.0
 const MEDIA_HALF_WIDTH := 7.8
-const ROAD_HALF_WIDTH := 3.1
+const ROAD_HALF_WIDTH := 4.5 # Wide enough to ride through at an angle, see tour/.
 const ROAD_CLEARANCE := ROAD_HALF_WIDTH + 0.8
 const STAND_FRONT := RIM + 1.05
 const ROW_DEPTH := 0.91
@@ -195,7 +195,7 @@ func _build_road_access() -> void:
 			var foot1 := access.transform * Vector3(x, street_height - 0.02, z1)
 			vertices.append_array(PackedVector3Array([top0, top1, foot0, top1, foot1, foot0]))
 	surface("RoadAccessRamp", vertices, mat("60615e")).reparent(access)
-	box("RoadApproachAsphalt", Vector3(0, street_height - 0.022, 23.5), Vector3(6.2, 0.04, 9.0), mat("60615e"), access)
+	box("RoadApproachAsphalt", Vector3(0, street_height - 0.022, 23.5), Vector3(ROAD_HALF_WIDTH * 2.0, 0.04, 9.0), mat("60615e"), access)
 	box("OutsideServiceRoad", Vector3(0, street_height - 0.021, 29.6), Vector3(48.0, 0.04, 5.6), mat("535854"), access)
 	for side in [-1.0, 1.0]:
 		var x: float = side * ROAD_HALF_WIDTH
@@ -211,11 +211,11 @@ func _build_road_access() -> void:
 	gate.position.z = 0.16
 	access.add_child(gate)
 	for h in [0.17, 1.08]:
-		box("GateRail", Vector3(0, h, 0), Vector3(6.2, 0.05, 0.055), mat("345b76"), gate)
+		box("GateRail", Vector3(0, h, 0), Vector3(ROAD_HALF_WIDTH * 2.0, 0.05, 0.055), mat("345b76"), gate)
 	for x in [-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH]:
 		box("GatePost", Vector3(x, 0.59, 0), Vector3(0.13, 1.18, 0.13), mat("345b76"), access)
-	for i in 23:
-		box("GatePicket", Vector3(lerpf(-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH, i / 22.0), 0.61, 0), Vector3(0.043, 0.96, 0.05), mat("345b76"), gate)
+	for i in 33:
+		box("GatePicket", Vector3(lerpf(-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH, i / 32.0), 0.61, 0), Vector3(0.043, 0.96, 0.05), mat("345b76"), gate)
 	for slot in [["TrackConnection", Vector3.ZERO], ["RoadApproach", Vector3(0, street_height, 26.0)]]:
 		var marker := Marker3D.new()
 		marker.name = slot[0]

@@ -11,6 +11,9 @@ var pack_markers: Node3D
 var pack_bikes: Array[Node3D] = []
 var line_marker: Label3D
 var last_power_sample_id := -1
+const RoubaixTour := preload("res://venues/roubaix/tour/tour_ride.gd")
+## Easter egg on Roubaix: out through the gate, see venues/roubaix/tour.
+var tour: Node3D
 func _setup_session() -> void:
 	name = "PisteExerciseEnvironment"
 	page = game.setup_panel.exercise_page; session = page.session; page.scene = self
@@ -58,8 +61,22 @@ func enter() -> void:
 		game.setup_panel.ftp_page.reset_session(game._now_s(),game.trainer_control)
 		game.trainer_control.arm()
 	_enter_training_venue()
+	_open_tour()
 	page.selected_activity = {}
 	_capture_sample(); _persist(false); hud.show(); _present(0)
+func _open_tour() -> void:
+	if tour != null and tour.world_venue != game.arena: # Built for a stadium that is gone.
+		tour.stop(); tour.queue_free(); tour = null
+	if not RoubaixTour.available(game.venue.id,page.kind,page.omnium_origin):
+		if tour != null: tour.stop()
+		return
+	if tour == null:
+		tour = RoubaixTour.new(); add_child(tour)
+	tour.start(self)
+func touring() -> bool: return tour != null and tour.outside
+func leave() -> void:
+	if tour != null: tour.stop()
+	super.leave()
 func receive_power_sample(now: float) -> void:
 	var source = game.setup_panel.ftp_page
 	if demo or not active or not session.running() or not source.fresh(now): return
@@ -80,7 +97,8 @@ func _build_pacers() -> void:
 		var tag := Label3D.new(); tag.text = Pacers.rider_name(i); tag.position.y = 2.6; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.font_size = 42; tag.pixel_size = .005; tag.outline_size = 10; tag.modulate = Pacers.COLOURS[i].lightened(.2); tag.no_depth_test = true; tag.layers = 2; bike.add_child(tag)
 		pacer_bikes.append(bike)
 func steer(direction: int) -> void:
-	if session.running(): player_lane_target = clampi(player_lane_target+direction,0,game.LANES.size()-1)
+	if touring(): tour.steer(direction)
+	elif session.running(): player_lane_target = clampi(player_lane_target+direction,0,game.LANES.size()-1)
 func request_tempo(direction: int) -> void: steer(direction)
 func _update_pack_state() -> void:
 	pack_state = Formation.sample(pack_distance,session.elapsed) if session.kind == "take_lap" else {"distances":pacers.distances,"lanes":pacers.lanes} if session.kind == "free_ride" else {}
@@ -93,8 +111,11 @@ func _draft_at(player: float) -> float:
 		var gap: float = fposmod(float(pack_state.distances[i])-player,session.LAP)*game._path_metric(player,player_lane_offset)
 		if gap > 1.5 and gap < 14:
 			best = maxf(best,.5*minf(1,(14-gap)/10)*pow(1-lateral,2))
-	return best
+	return maxf(best,tour.shelter()) if tour != null and not tour.finale.is_empty() else best
 func _step(dt: float, power: float) -> void:
+	if touring():
+		_tour_step(dt,power)
+		return
 	var before := distance; var old_speed := player_speed; var old_lane := player_lane_offset; var pack_before := pack_distance
 	var previous: Vector3 = game._at(before,old_lane)
 	player_lane_offset = move_toward(player_lane_offset,float(game.LANES[player_lane_target]),game.LANE_CHANGE_MPS*dt)
@@ -120,12 +141,25 @@ func _step(dt: float, power: float) -> void:
 	reduction = _draft_at(distance)
 	total_elapsed = session.elapsed
 	total_distance += maxf(0,distance-before)*game._path_metric(distance,player_lane_offset)
+	if tour != null: tour.watch_track(before,dt)
+## Out on the road the clock, power and distance run on; the lap waits at the gate.
+func _tour_step(dt: float, power: float) -> void:
+	var speed_before := player_speed
+	pacers.advance(game,dt)
+	tour.step(dt,power)
+	session.observe(dt,distance,distance,speed_before,player_speed,power,0,0)
+	_update_pack_state()
+	total_elapsed = session.elapsed
 func _place(bike: Node3D, at: float, lane: float, dt: float, power: float, cadence: float) -> void:
 	var point: Vector3 = game._at(at,lane); var forward: Vector3 = game._direction(at,lane)
 	bike.position = point+Vector3.UP*.1
 	bike.rotation = Vector3(0,atan2(forward.x,forward.z),-game._bank_angle(game._track_s(at)))
-	bike.get_child(0).call("set_victory",false); bike.get_child(0).call("pedal",dt,cadence,power)
+	bike.get_child(0).call("set_victory",tour != null and tour.celebrating > 0 and bike == game.bikes[0]); bike.get_child(0).call("pedal",dt,cadence,power)
 func _present(dt: float) -> void:
+	if touring():
+		tour.present(dt)
+		hud.update_training(self)
+		return
 	_place(game.bikes[0],distance,player_lane_offset,dt,demo_power if demo else game.setup_panel.ftp_page.measured,85 if demo else maxf(0,game.cadence))
 	if session.kind == "take_lap":
 		for i in range(pack_bikes.size()): _place(pack_bikes[i],float(pack_state.distances[i]),float(pack_state.lanes[i]),dt,180,85)
@@ -138,11 +172,12 @@ func _present(dt: float) -> void:
 	game.visual_rolls[0] = game.bikes[0].rotation.z
 	game._follow_rider_camera(distance,player_lane_offset,dt,false,game.bikes[0].position)
 	game.bikes[0].visible = game.look_back_held or game.camera_mode != 2
+	if tour != null: tour.present(dt)
 	hud.update_training(self)
 func _capture_sample() -> void:
 	if not demo and not game.setup_panel.ftp_page.fresh(game._now_s()): return
 	if not samples.is_empty() and total_elapsed <= float(samples[-1].time_s): return
-	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1 if demo else game.cadence,"draft_pct":reduction*100,"lane_m":player_lane_offset,"height_m":game._at(distance,player_lane_offset).y,"gained_m":session.gained_m,"assisted":false,"power_virtual":game.trainer_virtual,"power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
+	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1 if demo else game.cadence,"draft_pct":reduction*100,"lane_m":player_lane_offset,"height_m":0.0 if touring() else game._at(distance,player_lane_offset).y,"gained_m":session.gained_m,"assisted":false,"power_virtual":game.trainer_virtual,"power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
 	last_sample = total_elapsed; hud.graph.set_samples(samples)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return

@@ -36,7 +36,7 @@ Elke AI-renner neemt zijn W'-reserve en vermoeidheid mee naar het volgende onder
 - **Hybride**: de laatste vier starters van een tijdrit, de reeksen van de keirin, en de duels om plaats 1 en 3 komen vanzelf op tv. **Realistisch** toont alles, **Snel** niets. Elke uitzending is over te slaan en elke overgeslagen AI-wedstrijd is met *Kijk live* toch te volgen.
 - Wie in de afvalling uitgeschakeld is of in de keirin al binnen is, gaat naar de rollen en volgt de rest live.
 - Elke eigen wedstrijd en elke afvalling, keirin en sprint wordt opgenomen (`user://sprint_omnium/replays`). Eigen herhalingen volgen vanzelf na het onderdeel; de andere staan met een mini-tv in het tornooioverzicht. Bij het afsluiten blijven enkel de winnende keirinreeks en de sprintfinale bewaard. Die zijn te bekijken vanuit de uitslag.
-- De zinnen van de presentator staan als `SPRINT_OMNIUM_TV_*` in `translations.csv`, de keuze ervan in `sprint_omnium_lines.gd`.
+- De zinnen van de presentator staan als `SPRINT_OMNIUM_TV_*` in `translations.csv`, de keuze ervan in `sprint_omnium_lines.gd`. Ze bevatten bewust geen rennersnamen, tijden, plaatsen of reeksnummers, zodat elke zin één keer ingesproken kan worden. `test_sprint_omnium_rules.gd` controleert dat. Namen en cijfers staan in de grafische laag en de nieuwsbalk.
 
 De Strava-activiteit loopt per sessie, zoals in het sprinttornooi. Het tornooi zelf wordt lokaal bewaard en nog niet gesynchroniseerd tussen toestellen; het zit wel in de lokale profielback-up.
 

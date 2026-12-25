@@ -1740,7 +1740,9 @@ func select_venue(id: String) -> void:
 	if is_instance_valid(time_trial_distance):
 		for i in time_trial_distance.item_count: time_trial_distance.set_item_text(i, distance_caption(time_trial_distance.get_item_id(i)))
 	if is_instance_valid(pursuit_flow): pursuit_flow.venue_changed()
-	if is_instance_valid(exercise_page): exercise_page.records_table.set_venue(venue_id)
+	if is_instance_valid(exercise_page):
+		exercise_page.records_table.set_venue(venue_id)
+		exercise_page._refresh()
 	if selected in [FLYING_LAP_INDEX, FLYING_200_INDEX]: _refresh_flying_lap_record()
 	_save_difficulty("venue_id", venue_id)
 

@@ -35,6 +35,9 @@ var overlay_was_visible := true
 var focus_name := ""
 var title_text := ""
 var stop_action := Callable()
+## De kijker stopte zelf, in plaats van alles uit te kijken.
+var interrupted := false
+var back_key := "OMNIUM_HL_BACK"
 
 ## Of er opnames bestaan voor dit onderdeel (voor het tv-icoon).
 ## Start een uitzending met fragmenten die al in het geheugen zitten; `on_stop` toont daarna de juiste pagina.
@@ -43,19 +46,23 @@ func start_clips(game: Node3D, loaded: Array, caption: String, on_stop: Callable
 	clips = loaded
 	title_text = caption
 	stop_action = on_stop
+	back_key = "COMMON_BACK"
 	return _start(game, loaded[0], {})
 
 static func available(race_key: String) -> bool:
 	return not Highlights.index_of(race_key).is_empty()
 
-func start(game: Node3D, race_key: String, archive: Dictionary = {}) -> bool:
+## `on_stop` vervangt de pagina die erna verschijnt; `newest` > 0 toont enkel de laatste zoveel fragmenten.
+func start(game: Node3D, race_key: String, archive: Dictionary = {}, on_stop := Callable(), newest := 0) -> bool:
 	if active: return false
 	clips = Highlights.index_of(race_key).duplicate()
+	if newest > 0: clips = clips.slice(-newest)
 	if clips.is_empty(): return false
 	var first := Highlights.read(String(clips[0].id))
 	if first.is_empty(): return false
 	title_text = "Omnium · " + String(TranslationServer.translate(DISCIPLINE_KEYS.get(String(first.header.discipline), "")))
-	stop_action = Callable()
+	stop_action = on_stop
+	back_key = "OMNIUM_HL_BACK"
 	return _start(game, first, archive)
 
 func _start(game: Node3D, first: Dictionary, archive: Dictionary) -> bool:
@@ -73,6 +80,7 @@ func _start(game: Node3D, first: Dictionary, archive: Dictionary) -> bool:
 	game.start_state = "RACING"
 	return_archive = archive
 	active = true
+	interrupted = false
 	clip_number = -1
 	previous_camera = game.get_viewport().get_camera_3d()
 	if game.race_overlay != null and "visible" in game.race_overlay:
@@ -123,8 +131,8 @@ func _build_ui(game: Node3D) -> void:
 	next.pressed.connect(func(): _skip(game))
 	buttons.add_child(next)
 	var back := Button.new()
-	back.text = String(TranslationServer.translate("OMNIUM_HL_BACK" if not stop_action.is_valid() else "COMMON_BACK"))
-	back.pressed.connect(func(): stop(game))
+	back.text = String(TranslationServer.translate(back_key))
+	back.pressed.connect(func(): interrupted = true; stop(game))
 	buttons.add_child(back)
 
 func _load_next(game: Node3D) -> bool:

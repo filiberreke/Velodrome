@@ -12,5 +12,17 @@ static func build(activity: Dictionary) -> Dictionary:
 		else: description += String(TranslationServer.translate("STRAVA_PELOTON_0F_KM_H_1F_M_GAINED")) % [activity.get("peloton_kmh",30),activity.get("gained_m",0)]
 	if activity.get("kind","") == "ftp_test":
 		description = String(TranslationServer.translate("STRAVA_FTP_TEST_S_ESTIMATED_FTP_0F_W_VIRTUAL_SPEED_AND_DISTANCE_POWER_HEART_R")) % [activity.get("reason",""),float(activity.get("ftp_w",0.0))]
+	description += roubaix(activity)
 	if activity.get("demo",false): description = String(TranslationServer.translate("STRAVA_SIMULATED_PC_TEST_RIDE")) + description
 	return {"title":title, "description":description}
+
+## Sector times of the ride through Roubaix, if there was one.
+static func roubaix(activity: Dictionary) -> String:
+	var sectors: Array = activity.get("tour_sectors", [])
+	if sectors.is_empty(): return ""
+	const Records := preload("res://venues/roubaix/tour/tour_records.gd")
+	const Ranking := preload("res://venues/roubaix/tour/tour_ranking.gd")
+	var text := "\n\n" + String(TranslationServer.translate("TOUR_STRAVA"))
+	for sector in sectors:
+		text += "\n%s %s · %s · %.0f W" % [Ranking.NAMES.get(sector.get("key", ""), ""), "★".repeat(Ranking.STARS.get(sector.get("key", ""), 1)), Records.clock(float(sector.get("seconds", 0))), float(sector.get("watts", 0))]
+	return text

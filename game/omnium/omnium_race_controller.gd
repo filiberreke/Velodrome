@@ -51,7 +51,7 @@ func start(game: Node, owner_manager) -> bool:
 	game.trainer_control.arm()
 	game.zero_stable = 0.0
 	game._set_menu_visible(false)
-	game.broadcast_intro.start()
+	game.broadcast_intro.start(discipline())
 	if is_instance_valid(game.race_overlay):
 		hud = load("res://omnium/omnium_hud.gd").new()
 		game.race_overlay.add_child(hud)
