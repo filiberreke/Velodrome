@@ -32,6 +32,12 @@ func start(mode: String, at: float, pack_kmh: float, seconds: float) -> void:
 	phase = "RIDE"; reason = ""; elapsed = 0; peak_w = 0; energy_j = 0
 	entry_kmh = 0; gained_m = 0; successful = false; last_fraction = 1
 	laps.clear(); lap_started_s = 0; detour = false
+## Rode on to another track: the road there counts as a lap, then laps count from here.
+func relocate(at: float, lap_m: float, leg: String) -> void:
+	LAP = lap_m
+	laps.append({"lap":laps.size()+1,"seconds":elapsed-lap_started_s,"elapsed_s":elapsed,"tour":true,"leg":leg})
+	lap_started_s = elapsed; detour = false
+	origin = at-laps.size()*LAP
 func stop(message: String) -> void:
 	if not running(): return
 	phase = "RESULT"; reason = message

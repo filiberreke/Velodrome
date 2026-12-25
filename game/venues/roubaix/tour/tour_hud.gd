@@ -3,11 +3,16 @@ extends Control
 ## the final lap and a half, and the cobblestone for the winner.
 const MenuStyle := preload("res://menu_theme.gd")
 const Route := preload("res://venues/roubaix/tour/tour_route.gd")
+const Path := preload("res://venues/roubaix/tour/tour_path.gd")
 const Records := preload("res://venues/roubaix/tour/tour_records.gd")
 const EuroMax := preload("res://euromax/euromax_style.gd")
 const LIME := Color("cedc28")
 const DARK := Color("18191b")
-const SECTORS := {"crupelandt": ["1", "ESPACE CHARLES CRUPELANDT", 1], "arbre": ["4", "CARREFOUR DE L'ARBRE", 5], "arenberg": ["19", "TROUÉE D'ARENBERG", 5]}
+const SECTORS := {"crupelandt": ["1", "ESPACE CHARLES CRUPELANDT", 1], "arbre": ["4", "CARREFOUR DE L'ARBRE", 5], "arenberg": ["19", "TROUÉE D'ARENBERG", 5],
+	"kwaremont": ["11%", "OUDE KWAREMONT", 4], "paterberg": ["20%", "PATERBERG", 5], "koppenberg": ["22%", "KOPPENBERG", 5], "nokere": ["7%", "NOKEREBERG", 2], "tiegem": ["9%", "TIEGEMBERG", 2],
+	"redoute": ["19%", "CÔTE DE LA REDOUTE", 5], "rosier": ["9%", "COL DU ROSIER", 4], "stockeu": ["18%", "CÔTE DE STOCKEU", 5], "faucons": ["12%", "ROCHE-AUX-FAUCONS", 4]}
+const LEGS := {"hell": "TOUR_LONG", "city": "TOUR_SHORT", "gent": "TOUR_LEG_GENT_NAME", "home": "TOUR_LEG_HOME_NAME", "ardennes": "TOUR_LEG_ARDENNES_NAME", "luik": "TOUR_LEG_LUIK_NAME", "doyenne": "TOUR_LEG_DOYENNE_NAME"}
+const GOLD := Color("face16") ## The climbs of Flanders and the Ardennes.
 var tour: Node
 var map: Control
 var map_line := {}
@@ -31,8 +36,15 @@ var voice_text := ""
 var voice_left := 0.0
 var trophy_left := 0.0
 var trophy_rank := 0
+var boar := false ## The prize of Villers Pratte.
 var trophy_lines: Array[String] = []
 var waiting := 0.0
+var curtain_level := 0.0 ## 1 = black: a stadium can be swapped without anyone noticing.
+var curtain_aim := 0.0
+var shade: ColorRect
+var shade_text: Label
+var secret := 0.0 ## Progress of the button that opens the tunnel in Ghent.
+var dial: Control
 
 func setup(ride: Node) -> void:
 	tour = ride
@@ -47,7 +59,19 @@ func setup(ride: Node) -> void:
 	trophy = _canvas(Control.PRESET_CENTER, Rect2(-330, -250, 660, 400), _draw_trophy)
 	banner = _line(Control.PRESET_CENTER_TOP, 264, 50, 11)
 	tip = _line(Control.PRESET_CENTER_BOTTOM, -300, 30, 8)
-	for part in [plate, board, ranking, trophy, voice, banner, tip, map]: part.hide()
+	dial = _canvas(Control.PRESET_CENTER, Rect2(-90, 40, 180, 180), _draw_dial)
+	shade = ColorRect.new()
+	shade.color = Color("07090d")
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade_text = _line(Control.PRESET_CENTER, -60, 64, 0)
+	for part in [plate, board, ranking, trophy, voice, banner, tip, map, dial, shade, shade_text]: part.hide()
+
+func curtain(value: String, aim: float, at_once := false) -> void:
+	if not value.is_empty(): shade_text.text = value
+	curtain_aim = aim
+	if at_once: curtain_level = aim
 
 func _canvas(preset: int, box: Rect2, painter: Callable) -> Control:
 	var node := Control.new()
@@ -112,12 +136,13 @@ func say(value: String, seconds: float) -> void:
 	voice.show()
 	voice.queue_redraw()
 
-func result(rank: int, seconds: float, hell: bool) -> void:
+func result(rank: int, seconds: float, leg: String) -> void:
 	trophy_rank = rank
 	trophy_left = 9.0
-	trophy_lines = [tr("TOUR_WON") if rank == 1 else tr("TOUR_PLACE") % rank,
-		tr("TOUR_WON_BANNER") if rank == 1 else tr("TOUR_NOT_WON"),
-		"%s · %s" % [tr("TOUR_LONG") if hell else tr("TOUR_SHORT"), clock(seconds)]]
+	var town: String = {"gent": "_GENT", "doyenne": "_GENT", "ardennes": "_VILLERS", "luik": "_VILLERS"}.get(leg, "")
+	boar = town == "_VILLERS"
+	trophy_lines = [tr("TOUR_WON" + town) if rank == 1 else tr("TOUR_PLACE" + town) % rank,
+		tr("TOUR_WON_BANNER" if town.is_empty() else "TOUR_WON%s_LINE" % town) if rank == 1 else tr("TOUR_NOT_WON" + town), "%s · %s" % [tr(LEGS[leg]), clock(seconds)]]
 	trophy.show()
 	trophy.queue_redraw()
 
@@ -130,6 +155,12 @@ func refresh(dt: float) -> void:
 	trophy_left -= dt
 	ranking_left -= dt
 	voice_left -= dt
+	curtain_level = move_toward(curtain_level, curtain_aim, dt * 2.6)
+	for part in [shade, shade_text]:
+		part.visible = curtain_level > 0.0
+		part.modulate.a = curtain_level
+	dial.visible = secret > 0.0
+	if dial.visible: dial.queue_redraw()
 	voice.visible = voice_left > 0.0
 	voice.modulate.a = clampf(voice_left * 3.0, 0.0, 1.0)
 	# Above the graph, once that is back on screen.
@@ -139,7 +170,7 @@ func refresh(dt: float) -> void:
 	banner.modulate.a = clampf(banner_left * 2.5, 0.0, 1.0)
 	trophy.visible = trophy_left > 0.0 and not tour.outside
 	trophy.modulate.a = clampf(trophy_left, 0.0, 1.0)
-	map.visible = tour.outside
+	map.visible = tour.outside and not tour.indoors()
 	tour.scene.hud.map_panel.visible = not tour.outside
 	board.visible = not tour.finale.is_empty()
 	ranking.visible = ranking_left > 0.0 and tour.outside and not ranking_key.is_empty()
@@ -155,15 +186,18 @@ func refresh(dt: float) -> void:
 
 func _gate_hint() -> void:
 	var ahead: float = tour.metres_to_gate()
-	if ahead > 130.0 or tour.scene.player_speed < 0.5: return
-	var high: bool = tour.scene.player_lane_offset > tour.EXIT_ABOVE
-	if not tour.finale.is_empty() and high: hint(tr("TOUR_GATE_FINALE"))
-	else: hint(tr("TOUR_GATE_HIGH") % roundi(ahead) if high else tr("TOUR_GATE_LOW") % roundi(ahead))
+	if tour.indoors():
+		if tour.tunnel.open and tour.wants_in and ahead < 170.0: hint(tr("TOUR_TUNNEL_YES") % roundi(ahead))
+		elif tour.tunnel.open and ahead < 80.0 and tour.finale.is_empty(): hint(tr("TOUR_TUNNEL_NO") % roundi(ahead))
+		return
+	# A secret stays a secret: only who already rides high hears of it, in the last seconds.
+	if tour.scene.player_lane_offset <= tour.EXIT_ABOVE or ahead > maxf(6.0, tour.scene.player_speed) * 3.5: return
+	hint(tr("TOUR_GATE_HIGH") if tour.finale.is_empty() else tr("TOUR_GATE_FINALE"))
 
 func _next_sector() -> void:
 	plate_key = ""
 	for item in tour.sectors():
-		if not tour.decided and item[0] != "crupelandt": continue
+		if not tour.decided and item[0] in ["arbre", "arenberg"]: continue
 		var ahead: float = item[1] - tour.progress
 		if ahead > 0.0 and ahead < 260.0:
 			plate_key = item[0]
@@ -199,9 +233,10 @@ func _draw_plate() -> void:
 	if plate_key.is_empty(): return
 	var info: Array = SECTORS[plate_key]
 	var size := plate.size
-	_card(plate, Rect2(Vector2.ZERO, size - Vector2(0, 6)), LIME, DARK)
+	var paint: Color = LIME if tour.place == "roubaix" else GOLD
+	_card(plate, Rect2(Vector2.ZERO, size - Vector2(0, 6)), paint, DARK)
 	plate.draw_rect(Rect2(14, 12, 84, 74), DARK)
-	_text(plate, Vector2(14, 66), info[0], 50, LIME, HORIZONTAL_ALIGNMENT_CENTER, 84)
+	_text(plate, Vector2(14, 66 if info[0].length() < 3 else 60), info[0], 50 if info[0].length() < 3 else 33, paint, HORIZONTAL_ALIGNMENT_CENTER, 84)
 	_text(plate, Vector2(112, 40), info[1], 28, DARK)
 	for i in int(info[2]): _star(plate, Vector2(124 + i * 26, 64), 11, DARK)
 	var right := size.x - 18
@@ -229,16 +264,19 @@ func _map_point(p: Vector2) -> Vector2:
 	return turned
 
 func _draw_map() -> void:
+	if tour.place != "roubaix":
+		if tour.open_land(): _draw_profile()
+		return
 	var route: Route = tour.route
 	if map_line.is_empty():
 		var bounds := Rect2(_map_point(route.roads[0].at(0.0)), Vector2.ZERO)
 		var lines := {}
-		for road in [Route.CITY, Route.HELL]:
+		for road in [Route.CITY, Route.HELL, Route.TO_GENT, Route.FROM_GENT]:
 			var line := PackedVector2Array()
 			var s := 0.0
 			while s <= route.roads[road].length:
 				var q := _map_point(route.roads[road].at(s))
-				if road == Route.CITY or tour.hell or not tour.decided: bounds = bounds.expand(q)
+				if road == Route.CITY or tour.hell or (road == Route.HELL and _open_choice(Route.HELL)): bounds = bounds.expand(q)
 				line.append(q)
 				s += 8.0
 			lines[road] = line
@@ -248,16 +286,16 @@ func _draw_map() -> void:
 	var scale_by := minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
 	var place := func(q: Vector2) -> Vector2: return area.get_center() + (q - bounds.get_center()) * scale_by
 	_card(map, Rect2(Vector2.ZERO, map.size - Vector2(0, 8)), Color(MenuStyle.NAVY, 0.86))
-	var total: float = route.total(tour.hell)
+	var total: float = route.total(tour.way)
 	_text(map, Vector2(18, 34), "ROUBAIX", 24, Color.WHITE)
 	_text(map, Vector2(map.size.x - 218, 34), "%.1f km" % (maxf(0.0, total - tour.progress) / 1000.0), 24, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 200)
-	for road in [Route.HELL, Route.CITY]:
-		if road == Route.HELL and tour.decided and not tour.hell: continue
+	for road in [Route.HELL, Route.TO_GENT, Route.FROM_GENT, Route.CITY]:
+		if road != Route.CITY and not _on_way(road) and not _open_choice(road): continue
 		var line := PackedVector2Array()
 		for q in map_line.lines[road]: line.append(place.call(q))
-		map.draw_polyline(line, Color("9db4cc") if road == Route.HELL and not tour.hell else Color.WHITE, 5.0, true)
+		map.draw_polyline(line, Color("9db4cc") if not _on_way(road) else Color.WHITE, 5.0, true)
 	for span in [[Route.CITY, route.strip], [Route.HELL, route.arbre], [Route.HELL, route.arenberg]]:
-		if span[0] == Route.HELL and tour.decided and not tour.hell: continue
+		if span[0] == Route.HELL and not tour.hell and not _open_choice(Route.HELL): continue
 		var line := PackedVector2Array()
 		var s: float = span[1].x
 		while s <= span[1].y:
@@ -275,10 +313,85 @@ func _draw_map() -> void:
 		if rider.away: continue
 		_map_dot(place, rider.progress, Color("ef8a2f"), 5.0)
 	_map_dot(place, tour.progress, Color("ffdc46"), 8.0)
+	if tour.way == Route.WAY_GENT: _text(map, Vector2(18, 60), "→ GENT", 22, GOLD)
 	if tour.bidons > 0: _text(map, Vector2(map.size.x - 168, map.size.y - 24), "%d× bidon" % tour.bidons, 20, MenuStyle.SKY, HORIZONTAL_ALIGNMENT_RIGHT, 150)
 
+func _on_way(road: int) -> bool:
+	for part in tour.route.ways[tour.way]:
+		if part[0] == road: return true
+	return false
+
+## Roads that can still be chosen are drawn in grey.
+func _open_choice(road: int) -> bool:
+	for i in range(tour.forks_passed, tour.route.forks.size()):
+		var fork: Dictionary = tour.route.forks[i]
+		if fork.way != tour.way: continue
+		for part in tour.route.ways[fork.to]:
+			if part[0] == road: return true
+	return false
+
+## Heights of the road instead of a map: what matters here is what goes up.
+func _draw_profile() -> void:
+	var route: Path = tour.route
+	var length: float = route.total(tour.way)
+	var level := func(s: float) -> float:
+		var spot: Dictionary = route.locate(clampf(s, 0.0, length - 0.01), tour.way)
+		return route.roads[spot.road].y(spot.s)
+	var goal: String = ("GENT" if tour.way == 0 else "ROUBAIX") if tour.place == "flanders" else ("GENT" if tour.way == 1 else "VILLERS PRATTE")
+	_card(map, Rect2(Vector2.ZERO, map.size - Vector2(0, 8)), Color(MenuStyle.NAVY, 0.86))
+	_text(map, Vector2(18, 34), goal, 24, Color.WHITE)
+	_text(map, Vector2(map.size.x - 218, 34), "%.1f km" % (maxf(0.0, length - tour.progress) / 1000.0), 24, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 200)
+	var area := Rect2(18, 128, map.size.x - 36, map.size.y - 176)
+	if map_line.is_empty():
+		var low := INF
+		var high := -INF
+		for i in 200:
+			var value: float = level.call(length * i / 199.0)
+			low = minf(low, value)
+			high = maxf(high, value)
+		map_line = {"low": low - 4.0, "high": maxf(high, low + 45.0)}
+	var place := func(s: float) -> Vector2:
+		return Vector2(area.position.x + area.size.x * clampf(s / length, 0.0, 1.0), area.end.y - area.size.y * (level.call(s) - map_line.low) / (map_line.high - map_line.low))
+	var steps := 110
+	for i in steps:
+		var s0 := length * i / steps
+		var s1 := length * (i + 1) / steps
+		var a: Vector2 = place.call(s0)
+		var b: Vector2 = place.call(s1)
+		var steep: float = (level.call(s1) - level.call(s0)) / (s1 - s0) * 100.0
+		var color := Color("5f7fb0")
+		if steep > 2.0: color = GOLD.lerp(Color("d6202c"), smoothstep(5.0, 17.0, steep))
+		if s1 < tour.progress: color = color.darkened(0.45)
+		map.draw_colored_polygon(PackedVector2Array([a, b, Vector2(b.x, area.end.y + 6), Vector2(a.x, area.end.y + 6)]), color)
+		map.draw_line(a, b, Color.WHITE, 2.5, true)
+	for rider in tour.convoy.rivals:
+		if rider.away or rider.progress > length: continue
+		map.draw_circle(place.call(rider.progress), 5.0, Color("ef8a2f"))
+	var here: Vector2 = place.call(tour.progress)
+	map.draw_line(here, Vector2(here.x, area.end.y + 6), Color("ffdc46"), 2.0)
+	map.draw_circle(here, 9.5, MenuStyle.NAVY)
+	map.draw_circle(here, 7.0, Color("ffdc46"))
+	# Slope under the wheels, in figures and as a ramp.
+	var climb: float = tour.climb
+	var color := Color.WHITE if climb < 3.0 else GOLD.lerp(Color("ff5a4a"), smoothstep(8.0, 18.0, climb))
+	_text(map, Vector2(18, 88), "%+.1f %%" % climb if absf(climb) > 0.25 else "0 %", 44, color)
+	_text(map, Vector2(map.size.x - 178, 84), "↑ %d m" % roundi(tour.climbed), 24, MenuStyle.SKY, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+	var next: Array = []
+	for item in tour.sectors():
+		if item[2] > tour.progress:
+			next = item
+			break
+	if not next.is_empty(): _text(map, Vector2(18, map.size.y - 22), "%s  %s" % [SECTORS[next[0]][1], "%d m" % roundi(next[1] - tour.progress) if next[1] > tour.progress else "▲"], 18, GOLD, HORIZONTAL_ALIGNMENT_LEFT, map.size.x - 30.0)
+	if tour.bidons > 0: _text(map, Vector2(map.size.x - 168, map.size.y - 22), "%d× bidon" % tour.bidons, 20, MenuStyle.SKY, HORIZONTAL_ALIGNMENT_RIGHT, 150)
+
+func _draw_dial() -> void:
+	var c := dial.size * 0.5
+	dial.draw_circle(c, 66.0, Color(MenuStyle.NAVY, 0.82))
+	dial.draw_arc(c, 54.0, -PI * 0.5, -PI * 0.5 + TAU * secret, 48, GOLD, 13.0, true)
+	_text(dial, c + Vector2(-60, 17), "%d" % ceili(2.0 * (1.0 - secret)) if secret < 1.0 else "!", 50, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 120)
+
 func _map_dot(place: Callable, at: float, color: Color, radius: float) -> void:
-	var here: Dictionary = tour.route.locate(clampf(at, 0.0, tour.route.total(tour.hell)), tour.hell)
+	var here: Dictionary = tour.route.locate(clampf(at, 0.0, tour.route.total(tour.way)), tour.way)
 	var p: Vector2 = place.call(_map_point(tour.route.roads[here.road].at(here.s)))
 	map.draw_circle(p, radius + 2.5, MenuStyle.NAVY)
 	map.draw_circle(p, radius, color)
@@ -335,6 +448,10 @@ func _draw_trophy() -> void:
 	var size := trophy.size
 	_card(trophy, Rect2(Vector2.ZERO, size - Vector2(0, 8)), Color(MenuStyle.NAVY, 0.93), LIME if trophy_rank == 1 else MenuStyle.SKY)
 	var c := Vector2(size.x * 0.5, 128)
+	if boar:
+		_draw_boar(c)
+		_trophy_text()
+		return
 	var stone := [Color("c9c4b8"), Color("a29c90"), Color("827c72")] if trophy_rank == 1 else [Color("8d99a8"), Color("748190"), Color("5d6977")]
 	trophy.draw_colored_polygon(PackedVector2Array([c + Vector2(-74, -34), c + Vector2(-8, -72), c + Vector2(76, -50), c + Vector2(14, -10)]), stone[0])
 	trophy.draw_colored_polygon(PackedVector2Array([c + Vector2(-74, -34), c + Vector2(14, -10), c + Vector2(8, 62), c + Vector2(-66, 34)]), stone[1])
@@ -346,6 +463,33 @@ func _draw_trophy() -> void:
 		trophy.draw_circle(p, r.randf_range(1.0, 2.4), Color(stone[r.randi_range(0, 2)], 0.8))
 	trophy.draw_colored_polygon(PackedVector2Array([c + Vector2(-60, 58), c + Vector2(60, 58), c + Vector2(76, 92), c + Vector2(-76, 92)]), Color("3a2a1e"))
 	trophy.draw_rect(Rect2(c + Vector2(-34, 66), Vector2(68, 18)), Color("d9b75a"))
+	_trophy_text()
+
+func _trophy_text() -> void:
+	var size := trophy.size
 	_text(trophy, Vector2(0, 278), trophy_lines[0], 44, LIME if trophy_rank == 1 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	_text(trophy, Vector2(20, 318), trophy_lines[1], 23, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x - 40)
 	_text(trophy, Vector2(0, 360), trophy_lines[2], 26, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+## The prize of Villers Pratte: a golden boar at full gallop, on a slab of slate.
+func _draw_boar(c: Vector2) -> void:
+	var gold := [Color("f6cf4a"), Color("d29a22"), Color("8f6414")] if trophy_rank == 1 else [Color("a9b3bf"), Color("7f8b99"), Color("5d6977")]
+	var shape := func(points: Array, color: Color) -> void:
+		var line := PackedVector2Array()
+		for p in points: line.append(c + p)
+		trophy.draw_colored_polygon(line, color)
+	for leg in [[Vector2(-50, 14), Vector2(-88, 40), Vector2(-84, 48), Vector2(-34, 28)], [Vector2(22, 20), Vector2(66, 44), Vector2(72, 38), Vector2(44, 10)]]: shape.call(leg, gold[2])
+	shape.call([Vector2(-78, -14), Vector2(-60, -38), Vector2(-18, -52), Vector2(26, -56), Vector2(56, -40), Vector2(94, -8), Vector2(100, 4), Vector2(92, 12), Vector2(62, 14), Vector2(34, 26), Vector2(-20, 26), Vector2(-62, 18)], gold[1])
+	shape.call([Vector2(-74, -16), Vector2(-60, -38), Vector2(-18, -52), Vector2(26, -56), Vector2(50, -42), Vector2(18, -22), Vector2(-34, -14)], gold[0])
+	for i in 13: # Bristles.
+		var x := -58.0 + i * 7.4
+		var y := -38.0 - 18.0 * sin(clampf((x + 60.0) / 96.0, 0.0, 1.0) * PI * 0.62)
+		shape.call([Vector2(x, y + 5), Vector2(x - 7, y - 11), Vector2(x + 9, y + 4)], gold[2])
+	shape.call([Vector2(34, -48), Vector2(24, -72), Vector2(48, -52)], gold[2]) # Ear.
+	for leg in [[Vector2(-58, 8), Vector2(-66, 46), Vector2(-56, 48), Vector2(-36, 22)], [Vector2(30, 18), Vector2(82, 30), Vector2(84, 22), Vector2(48, 6)]]: shape.call(leg, gold[1])
+	shape.call([Vector2(80, 6), Vector2(84, -12), Vector2(90, 4)], Color("fbf6e6")) # Tusk.
+	trophy.draw_circle(c + Vector2(62, -20), 3.6, Color("22180a"))
+	trophy.draw_arc(c + Vector2(-82, -14), 8.0, 0.4, 5.2, 14, gold[2], 4.0, true)
+	shape.call([Vector2(-96, 52), Vector2(96, 52), Vector2(108, 92), Vector2(-108, 92)], Color("3b444d"))
+	trophy.draw_rect(Rect2(c + Vector2(-66, 61), Vector2(132, 22)), gold[0])
+	_text(trophy, c + Vector2(-66, 78), "VILLERS PRATTE", 14, DARK, HORIZONTAL_ALIGNMENT_CENTER, 132)

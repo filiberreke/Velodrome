@@ -1,9 +1,9 @@
 extends Node3D
 ## Your own fastest ride over a sector, as a see-through rider on the cobbles.
 const Rider := preload("res://rider_visual.gd")
-const Route := preload("res://venues/roubaix/tour/tour_route.gd")
+const Path := preload("res://venues/roubaix/tour/tour_path.gd")
 const Records := preload("res://venues/roubaix/tour/tour_records.gd")
-var route: Route
+var route: Path
 var visual: Node3D
 var label: Label3D
 var paint: StandardMaterial3D
@@ -14,8 +14,7 @@ var clock := 0.0
 var from := 0.0
 var length := 0.0
 
-func build(tour_route: Route) -> void:
-	route = tour_route
+func build() -> void:
 	name = "OwnGhost"
 	visual = Rider.new()
 	visual.set_meta("rider_index", 0)
@@ -83,12 +82,11 @@ func follow(dt: float, ride: Node) -> void:
 	paint.albedo_color.a = 0.34 * fade
 	label.modulate.a = fade
 	label.outline_modulate.a = fade
-	if progress >= route.total(ride.hell) - 2.0:
+	if progress >= route.total(ride.way) - 2.0:
 		hide()
 		return
-	var here := route.locate(progress, ride.hell)
+	var here := route.locate(progress, ride.way)
 	var lateral := -0.95 if ride.lateral > -0.2 else 0.95
 	position = route.at(here.road, here.s, lateral) + Vector3.UP * 0.02
-	var d := route.direction(here.road, here.s)
-	rotation = Vector3(0, atan2(d.x, d.z), 0)
+	basis = Basis.looking_at(position - route.at(here.road, here.s + 1.0, lateral) - Vector3.UP * 0.02)
 	visual.pedal(dt, 92.0, 260.0)

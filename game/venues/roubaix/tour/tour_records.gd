@@ -1,11 +1,12 @@
 extends RefCounted
-## Ten fastest times per cobbled sector and per loop, with splits of the very best for
+## Ten fastest times per cobbled sector, per climb and per loop, with splits of the very best for
 ## the live gap. Lives in user://, which follows the player profile. Rides without a
 ## trainer keep a ranking of their own ("pc"), so a keyboard never beats real legs.
 const PATH := "user://roubaix_tour.json"
 const KEEP := 10
 const SPLIT_M := 10.0
-const SECTORS := ["crupelandt", "arbre", "arenberg"]
+const SECTORS := ["crupelandt", "arbre", "arenberg", "kwaremont", "paterberg", "koppenberg", "nokere", "tiegem", "redoute", "rosier", "stockeu", "faucons"]
+const REGIONS := {"flanders": ["kwaremont", "paterberg", "koppenberg", "nokere", "tiegem"], "ardennes": ["redoute", "rosier", "stockeu", "faucons"]}
 var path := PATH
 var data := {}
 
@@ -75,14 +76,14 @@ func has_times() -> bool:
 			if not times(mode, key).is_empty(): return true
 	return false
 
-func win(year: String) -> void:
-	var wins := _branch(["wins"])
+func win(year: String, list := "wins") -> void:
+	var wins := _branch([list])
 	wins[year] = int(wins.get(year, 0)) + 1
 
 ## "2026" or "2026 (3×) · 2027"; empty without a victory.
-func victories() -> String:
+func victories(list := "wins") -> String:
 	var years := PackedStringArray()
-	var wins: Dictionary = data.get("wins", {})
+	var wins: Dictionary = data.get(list, {})
 	var keys := wins.keys()
 	keys.sort()
 	for year in keys: years.append(str(year) if int(wins[year]) < 2 else "%s (%d×)" % [year, int(wins[year])])

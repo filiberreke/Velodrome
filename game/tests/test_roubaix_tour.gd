@@ -48,11 +48,11 @@ func run_test() -> void:
 	menu = game.setup_panel
 	menu.training_store.folder = "user://test_roubaix_tour"
 	_forget()
-	check(Tour.available("roubaix", "free_ride", "") and not Tour.available("roubaix", "take_lap", "") and not Tour.available("gent", "free_ride", "") and not Tour.available("roubaix", "free_ride", "warm-up"), "Only free training on Roubaix opens the gate")
+	check(Tour.available("roubaix", "free_ride", "") and not Tour.available("roubaix", "take_lap", "") and Tour.available("velodrome", "free_ride", "") and not Tour.available("velodrome", "take_lap", "") and not Tour.available("gent", "take_lap", "") and not Tour.available("roubaix", "free_ride", "warm-up"), "Only free training has a way out")
 	menu.venue_id = "velodrome"
 	menu.show_piste_exercise("free_ride")
 	menu.exercise_page.begin()
-	check(game.piste_training.tour == null, "Vélodrome has no road out")
+	check(not game.piste_training.touring() and not game.piste_training.tour.tunnel.open and not game.piste_training.tour.convoy.visible, "The Vélodrome keeps its secret")
 	menu.exercise_page.finish("test")
 	menu.venue_id = "roubaix"
 	menu.show_piste_exercise("free_ride")
@@ -67,6 +67,19 @@ func run_test() -> void:
 	to_gate(5)
 	ride(8.0)
 	check(not tour.outside and scene.distance > tour.gate_distance, "On riding line 6 you stay on the track")
+	# The road outside stays a secret until the last seconds, and only for those who ride high.
+	to_gate(5, 12.0)
+	tour.hud.tip_left = 0.0
+	ride(0.4)
+	check(tour.hud.tip_left <= 0.0 and not tour.convoy.visible, "Low on the track nothing tells about the open gate")
+	to_gate(6, 90.0)
+	ride(0.4)
+	check(tour.hud.tip_left <= 0.0, "Riding high, but still far away: nothing either")
+	var kit: String = game.bikes[0].get_child(0).country_kit + game.bikes[0].get_child(0).skinsuit_png
+	check(not tour.dressed and not tour.wardrobe.worn, "On the track you wear your own shirt")
+	to_gate(6)
+	ride(0.1)
+	check(tour.hud.tip_left > 0.0, "Three seconds before the gate it is given away")
 	to_gate(6)
 	var before: Vector3
 	var after: Vector3
@@ -79,21 +92,32 @@ func run_test() -> void:
 	check(before.distance_to(after) < 0.8, "The bike does not jump at the turn-off (%.2f m)" % before.distance_to(after))
 	check(tour.world.done == tour.world.tasks.size(), "All streets are built before you ride out")
 	check(tour.convoy.car.node.visible and tour.convoy.lead.node.visible and tour.convoy.rivals.size() == 3, "Race car, camera motorbike and three riders wait outside")
-	var steepest := 0.0
+	ride(0.7)
+	check(game.bikes[0].get_child(0).skinsuit_png.ends_with("retro_suit.png") and game.bikes[0].get_child(0).helmet_png.ends_with("retro_helmet.png"), "Off the track you wear the retro shirt")
+	for i in 3: check(tour.convoy.rivals[i].node.get_child(0).skinsuit_png.ends_with(["yellow", "blue", "rainbow"][i] + "_suit.png"), "Rival %d wears his own colours" % i)
+	var seen := {"steepest": 0.0, "jump": 0.0, "hits": 0, "draft": 0.0, "swerve": 1.0, "empty": 0} # Lambdas copy plain numbers.
 	var laps: int = scene.session.laps.size()
 	var held: float = scene.distance
 	check(ride_until(func():
-		steepest = maxf(steepest, absf(scene.road_grade))
+		seen.steepest = maxf(seen.steepest, absf(scene.road_grade))
+		seen.hits += _vehicle_contacts(tour)
 		return tour.progress > tour.route.strip.x - 20.0), "The city loop reaches Espace Crupelandt")
 	check(tour.decided and not tour.hell, "Riding in the middle keeps you in the city")
-	check(steepest < 5.0, "No wall on the trainer when leaving the stadium (%.1f %%)" % steepest)
+	check(seen.steepest > 0.5 and seen.steepest < 5.0, "No wall on the trainer when leaving the stadium (%.1f %%)" % seen.steepest)
 	check(is_equal_approx(scene.distance, held) and scene.session.laps.size() == laps, "The track lap waits at the gate")
 	var asphalt: float = scene.road_grade
 	var speed: float = tour.speed
 	ride(8.0)
 	check(tour.in_sector == "crupelandt" and scene.road_grade > asphalt + 0.25 and scene.road_grade < 1.2, "The cobbles add a little resistance (%.2f %%)" % scene.road_grade)
 	check(tour.speed < speed, "Cobbles cost speed at the same power")
-	ride_until(func(): return not tour.outside or tour.route.total(false) - tour.progress < 30.0)
+	# Right behind the camera motorbike you are out of the wind.
+	var lead = tour.convoy.lead
+	check(tour.convoy.shelter(lead.progress - 4.0, lead.lateral) > 0.3 and tour.convoy.shelter(lead.progress - 60.0, lead.lateral + 3.0) < 0.05, "The motorbikes give a draft")
+	ride_until(func():
+		seen.hits += _vehicle_contacts(tour)
+		return not tour.outside or tour.route.total(false) - tour.progress < 30.0)
+	check(seen.hits == 0, "Cars and motorbikes never ride into the group (%d)" % seen.hits)
+	check(tour.stadium_full, "The stands filled up while you were away")
 	for mover in [tour.convoy.car, tour.convoy.lead, tour.convoy.second]:
 		check(mover.away, "Vehicles have left the race before the track")
 	check(ride_until(func(): return not tour.outside, 30.0), "Back on the track")
@@ -111,6 +135,9 @@ func run_test() -> void:
 	scene.demo_power = 1000.0
 	check(ride_until(func(): return tour.finale.is_empty(), 60.0), "The finish ends the race")
 	check(tour.hud.trophy_rank == 1 and tour.world.own_banner.visible, "A winning sprint puts your name on a banner")
+	check(tour.wardrobe.worn, "The retro shirt stays on for the winner's salute")
+	ride(Tour.UNDRESS_S + 1.0)
+	check(not tour.wardrobe.worn and kit == game.bikes[0].get_child(0).country_kit + game.bikes[0].get_child(0).skinsuit_png, "After the race you wear your own shirt again")
 	check(scene.session.laps.size() >= 1 and scene.session.laps[laps].get("tour", false) and not scene.session.laps[-1].get("tour", false), "Only the lap through the city is marked")
 	# Out again, and into the hell of the north.
 	scene.demo_power = 260.0
@@ -119,16 +146,33 @@ func run_test() -> void:
 	ride_until(func(): return tour.progress > tour.route.fork_s - 120.0)
 	for i in 6: scene.steer(1)
 	check(ride_until(func(): return tour.decided, 60.0) and tour.hell, "Keeping right at the fork leads to L'Enfer du Nord")
-	var last: Vector3 = tour.global_transform * tour.route.at(0, tour.progress, tour.lateral)
-	var jump := 0.0
+	# The level crossing: everybody stops, nobody is on the rails when the train is, waiting is free.
+	var barrier = tour.streets.rail_crossing
+	barrier.chance = 1.0
+	seen.merge({"waited": 0.0, "under": 0, "through": 0, "trains": 0, "clock": 0.0})
+	var trains: int = int(tour.records.data.get("trains", 0))
+	seen["last"] = tour.global_transform * tour.route.at(0, tour.progress, tour.lateral)
 	scene.steer(-1); scene.steer(-1)
 	check(ride_until(func():
 		var here: Dictionary = tour.route.locate(tour.progress, tour.hell)
 		var now: Vector3 = tour.global_transform * tour.route.at(here.road, here.s, tour.lateral)
-		jump = maxf(jump, now.distance_to(last))
-		last = now
+		if tour.outside: seen.jump = maxf(seen.jump, now.distance_to(seen.last))
+		if barrier.waiting(tour.progress, tour.speed):
+			seen.waited += 1.0 / 30.0
+			if seen.clock == 0.0: seen.clock = tour.tour_clock
+			elif tour.tour_clock > seen.clock + 0.1: seen.under += 1000
+		var on_rails: bool = barrier.rolling and barrier.train_at < 14.0 and barrier.train_at + barrier.length() > -14.0
+		if on_rails: seen.trains += 1
+		for mover in tour.convoy.everyone():
+			if mover.node.visible and not mover.away and on_rails and absf(mover.progress - barrier.middle) < 3.0: seen.under += 1
+		if on_rails and absf(tour.progress - barrier.middle) < 3.0: seen.under += 1
+		if barrier.shut > 0.6 and absf(tour.progress - barrier.middle) < barrier.ARM_AT + 0.8: seen.through += 1
+		seen.last = now
 		return not tour.outside), "The long loop comes back to the track as well")
-	check(jump < 1.2, "The fork and the merge are seamless (%.2f m)" % jump)
+	check(seen.trains > 60 and seen.waited > 4.0 and seen.waited < 30.0, "The race waits for the train (%.1f s)" % seen.waited)
+	check(seen.under == 0 and seen.through == 0, "Nobody on the rails, nobody through the barrier, and the clock stands still (%d, %d)" % [seen.under, seen.through])
+	check(int(tour.records.data.get("trains", 0)) == trains + 1 and barrier.state == barrier.OPEN and barrier.shut == 0.0, "Afterwards the road is open again")
+	check(seen.jump > 0.2 and seen.jump < 1.2, "The fork and the merge are seamless (%.2f m)" % seen.jump)
 	check(tour.records.best("pc", "arbre") > 0.0 and tour.records.best("pc", "arenberg") > 0.0, "Both extra sectors are timed")
 	times = tour.records.times("pc", "crupelandt")
 	check(times.size() == 2 and float(times[0].seconds) < float(times[1].seconds) and float(times[0].watts) == 260.0, "The faster second ride leads the ranking")
@@ -138,6 +182,7 @@ func run_test() -> void:
 	var id: String = scene.activity.id
 	var arena: Node3D = game.arena
 	menu.exercise_page.finish("test")
+	check(not tour.wardrobe.worn and kit == game.bikes[0].get_child(0).country_kit + game.bikes[0].get_child(0).skinsuit_png, "Stopping outside gives you your own shirt back")
 	check(not tour.open and arena.visible and arena.get_node("RoadAccess").visible and arena.get_node("TreeCanopies").visible, "Stopping outside closes the gate again")
 	check(menu.exercise_page.cobble_ranking.visible, "The training page shows the ranking of the cobbles")
 	menu.select_venue("gent")
@@ -163,6 +208,18 @@ func run_test() -> void:
 	game.free()
 	print("ROUBAIX_TOUR failures=", failures)
 	quit(0 if failures == 0 else 1)
+
+## Car or motorbike right on top of a rider?
+func _vehicle_contacts(tour) -> int:
+	var hits := 0
+	var riders := [Vector2(tour.progress, tour.lateral)]
+	for rival in tour.convoy.rivals:
+		if not rival.away: riders.append(Vector2(rival.progress, rival.lateral))
+	for mover in [tour.convoy.car, tour.convoy.lead, tour.convoy.second]:
+		if mover.away or not mover.node.visible: continue
+		for rider in riders:
+			if absf(mover.progress - rider.x) < 2.1 and absf(mover.lateral - rider.y) < 0.75: hits += 1
+	return hits
 
 func _test_ranking() -> void:
 	var path := "user://test_roubaix_ranking.json"
@@ -192,6 +249,11 @@ func _test_route() -> void:
 		var tightest := 0.0
 		for s in range(4, int(route.roads[road].length) - 4): tightest = maxf(tightest, absf(route.curvature(road, s)))
 		check(tightest < 1.0 / 11.0, "Road %d has no bend tighter than 11 m" % road)
+	# Through the gate: whatever line you ride, you keep clear of the end of the railing.
+	for lateral in [-1.6, 0.0, 1.6]:
+		for s in range(0, 40):
+			var limits: Vector2 = route.gate_limits(s)
+			check(limits.x < limits.y, "There is a way through the gate at %d m" % s)
 	for hell in [false, true]:
 		var previous := route.locate(0.0, hell)
 		var p := route.at(previous.road, previous.s)
@@ -202,5 +264,6 @@ func _test_route() -> void:
 			var q := route.at(here.road, here.s)
 			check(p.distance_to(q) < 0.75, "Continuous road at %.0f m" % progress)
 			p = q
+	check(route.crossing_s > route.arenberg.y + 60.0 and route.crossing_s < route.roads[Route.HELL].length - 60.0, "The level crossing lies between the forest and the city")
 	check(route.crr(Route.HELL, route.arenberg.x + 5.0) > route.crr(Route.HELL, route.arbre.x + 5.0) and route.crr(Route.HELL, route.arbre.x + 5.0) > route.crr(Route.CITY, route.strip.x + 5.0), "Five stars hurt more than one")
 	check(route.line_factor(Route.CITY, route.strip.x + 5.0, 0.0) < route.line_factor(Route.CITY, route.strip.x + 5.0, 1.5), "The crown rides easier")

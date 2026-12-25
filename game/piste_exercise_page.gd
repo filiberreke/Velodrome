@@ -5,7 +5,7 @@ var omnium_origin := ""
 var records_store
 var records_table: PanelContainer
 var results_row: HBoxContainer
-var cobble_ranking: PanelContainer ## Roubaix only, once the player has ridden there.
+var cobble_ranking: PanelContainer ## Roubaix (and Gent), once the player has ridden there.
 var tempo_row: HBoxContainer
 var tempo_input: SpinBox
 var limit_row: HBoxContainer
@@ -61,7 +61,7 @@ func _refresh() -> void:
 	detail.visible = not running and not has_result
 	records_table.visible = not running and kind == "flying_start"
 	var place := String(selected_activity.get("venue_id",records_table.venue_id)) if has_result else String(records_table.venue_id)
-	cobble_ranking.visible = not running and kind == "free_ride" and place == "roubaix" and omnium_origin.is_empty() and cobble_ranking.filled
+	cobble_ranking.visible = not running and kind == "free_ride" and (place == "roubaix" or (place in ["gent", "velodrome"] and cobble_ranking.flanders)) and omnium_origin.is_empty() and cobble_ranking.filled
 	results_row.visible = not running and (has_result or kind == "flying_start" or cobble_ranking.visible)
 	tempo_row.visible = not running and kind == "take_lap"
 	limit_row.visible = not running and kind == "take_lap"

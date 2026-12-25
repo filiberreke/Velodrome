@@ -1,106 +1,40 @@
-extends RefCounted
+extends "res://venues/roubaix/tour/tour_path.gd"
 ## Roads outside the Roubaix track, traced from the street map: Avenue de Verdun,
 ## Rue Robert Schuman, Rue de Lannoy, Espace Charles Crupelandt, Avenue Roger
 ## Salengro and back in. Local axes of the road gate, in metres: x = riding
 ## direction of the track at the gate, z = away from the track, y = up.
-const STEP := 0.5
 const CITY := 0 ## The loop back to the gate.
 const HELL := 1 ## The fork: Carrefour de l'Arbre and Trouée d'Arenberg.
 const CARS := 2 ## Where vehicles leave the race, just before the track.
-const ROAD_Y := 0.015
+const TO_GENT := 3 ## Straight on where the city turns left: the underpass to Flanders ...
+const FROM_GENT := 4 ## ... and the way back out of it.
+const WAY_CITY := 0
+const WAY_HELL := 1
+const WAY_GENT := 2
+const WAY_HOME := 3
+const UNDER := 38.0 ## Metres of tunnel before the story moves on.
+const PORTAL_Z := -772.0 ## South side of the railway embankment.
 const RAMP_END := 19.0
 const EXIT_X := -16.0 ## Riders leave the track here ...
 const EXIT_LANE := 5.98
+const GATE_RIGHT := 0.55
+const GATE_LEFT := -0.45
 const JOIN_X := 26.0 ## ... and are back on it here.
 const JOIN_LANE := 3.58
 ## Extra rolling resistance on cobbles, on top of the 0.004 of the road (Crr).
 const PAVE := {"crupelandt": 0.006, "arbre": 0.012, "arenberg": 0.017}
 
-class Road extends RefCounted:
-	var points := PackedVector2Array()
-	var directions := PackedVector2Array()
-	var length := 0.0
-	var corners := PackedFloat32Array() ## Station closest to each given corner.
-	var sections: Array[Dictionary] = []
-
-	func _init(shape: Array) -> void:
-		var raw := PackedVector2Array([shape[0][0]])
-		for i in range(1, shape.size() - 1):
-			var corner: Vector2 = shape[i][0]
-			var a: Vector2 = (shape[i - 1][0] - corner).normalized()
-			var b: Vector2 = (shape[i + 1][0] - corner).normalized()
-			var half: float = a.angle_to(b) * 0.5
-			var reach: float = shape[i][1] / maxf(absf(tan(half)), 0.001)
-			var from: Vector2 = corner + a * reach
-			var to: Vector2 = corner + b * reach
-			var middle: Vector2 = corner + (a + b).normalized() * (shape[i][1] / maxf(absf(sin(half)), 0.001))
-			var start: float = (from - middle).angle()
-			var sweep: float = angle_difference(start, (to - middle).angle())
-			var count := maxi(1, ceili(absf(sweep) * shape[i][1] / STEP))
-			for k in count + 1:
-				raw.append(middle + Vector2.from_angle(start + sweep * k / count) * shape[i][1])
-		raw.append(shape[-1][0])
-		# Ease in and out of the arcs, as a rider does, then space evenly again.
-		points = _even(raw)
-		for turn in 2: points = _soften(points, 7)
-		points = _even(points)
-		length = (points.size() - 1) * STEP
-		for i in points.size():
-			directions.append((points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized())
-		for corner in shape:
-			var best := 0
-			for i in points.size():
-				if points[i].distance_squared_to(corner[0]) < points[best].distance_squared_to(corner[0]): best = i
-			corners.append(best * STEP)
-
-	static func _even(line: PackedVector2Array) -> PackedVector2Array:
-		var result := PackedVector2Array([line[0]])
-		var left := STEP
-		for i in line.size() - 1:
-			var from := line[i]
-			var span := from.distance_to(line[i + 1])
-			while span >= left and span > 0.0:
-				from = from.move_toward(line[i + 1], left)
-				span -= left
-				left = STEP
-				result.append(from)
-			left -= span
-		return result
-
-	static func _soften(line: PackedVector2Array, reach: int) -> PackedVector2Array:
-		var result := line.duplicate()
-		for i in line.size():
-			var r := mini(reach, mini(i, line.size() - 1 - i))
-			var total := Vector2.ZERO
-			for k in range(-r, r + 1): total += line[i + k]
-			result[i] = total / (2 * r + 1)
-		return result
-
-	func at(s: float) -> Vector2:
-		var f := clampf(s / STEP, 0.0, points.size() - 1.001)
-		return points[int(f)].lerp(points[int(f) + 1], f - int(f))
-
-	func along(s: float) -> Vector2:
-		var f := clampf(s / STEP, 0.0, directions.size() - 1.001)
-		return directions[int(f)].lerp(directions[int(f) + 1], f - int(f)).normalized()
-
-	## Positive: the road turns right.
-	func curvature(s: float) -> float:
-		return along(s - 1.5).angle_to(along(s + 1.5)) / 3.0
-
-	func section(s: float) -> Dictionary:
-		for entry in sections:
-			if s < entry.to: return entry
-		return sections[-1]
-
-var roads: Array[Road] = []
 var rim_y := 1.9
 var bank := deg_to_rad(12.0)
 var fork_s := 0.0 ## On the city loop.
 var merge_s := 0.0
+var gent_s := 0.0 ## Fork to Ghent.
+var home_s := 0.0 ## Where the road from Ghent joins the city.
 var cars_s := 0.0 ## Vehicles go straight on from here.
 var strip := Vector2.ZERO ## Espace Crupelandt, start and end.
 var maufait_s := 0.0 ## The side street that crosses the strip.
+var crossing_s := 0.0 ## Level crossing, on the way back from Arenberg.
+var castle_s := 0.0 ## The drive of Château d'Ambiance starts here.
 var arbre := Vector2.ZERO
 var arenberg := Vector2.ZERO
 
@@ -117,7 +51,7 @@ func _init(rim_height: float, bank_angle: float) -> void:
 	turn = Vector2(turn.x - (turn.y - 20.0) * SALENGRO.x / SALENGRO.y, 20.0)
 	var join_z := lane_z(JOIN_LANE)
 	var hairpin := (20.0 - join_z) * 0.5
-	roads.append(Road.new([[Vector2(EXIT_X, lane_z(EXIT_LANE)), 0], [Vector2(-5.5, lane_z(EXIT_LANE)), 11], [Vector2(33.5, 36), 28],
+	roads.append(Road.new([[Vector2(EXIT_X, lane_z(EXIT_LANE)), 0], [Vector2(-4.4, lane_z(EXIT_LANE)), 11], [Vector2(33.5, 36), 28],
 		[Vector2(400, 36), 15], [Vector2(397, -128), 60], [Vector2(390, -212), 60], [Vector2(356, -262), 45], [Vector2(343, -441), 120],
 		[Vector2(337, -600), 100], [Vector2(312, -668), 50], [Vector2(262, -752), 22], [Vector2(124, -769), 60], [Vector2(45, -735), 30],
 		[salengro(-690), 40], [salengro(-352), 60], [salengro(-305) + right, 60], [turn, 14],
@@ -144,6 +78,24 @@ func _init(rim_height: float, bank_angle: float) -> void:
 	var hell := roads[HELL]
 	arbre = Vector2(hell.corners[2] + 25.0, hell.corners[5] - 12.0)
 	arenberg = Vector2(hell.corners[5] + 24.0, hell.corners[6] - 22.0)
+	crossing_s = _nearest(hell, Vector2(400, -967))
+	castle_s = _nearest(hell, Vector2(604, -470))
+	# Under the railway to Ghent, and back out of the next arch.
+	gent_s = _nearest(city, Vector2(340.0, -532))
+	var straight := city.at(gent_s)
+	var under := straight + city.along(gent_s) * (straight.y - PORTAL_Z + UNDER)
+	roads.append(Road.new([[straight, 0], [straight.lerp(under, 0.5), 400], [under, 0]]))
+	home_s = _nearest(city, Vector2(222, -757))
+	var into := city.at(home_s)
+	var back := city.along(home_s)
+	roads.append(Road.new([[Vector2(300, PORTAL_Z - UNDER), 0], [Vector2(300, into.y - back.y * (300.0 - into.x) / -back.x), 24], [into, 0]]))
+	var length := city.length
+	ways = {WAY_CITY: [[CITY, 0.0, length]], WAY_HELL: [[CITY, 0.0, fork_s], [HELL, 0.0, hell.length], [CITY, merge_s, length]],
+		WAY_GENT: [[CITY, 0.0, gent_s], [TO_GENT, 0.0, roads[TO_GENT].length]], WAY_HOME: [[FROM_GENT, 0.0, roads[FROM_GENT].length], [CITY, home_s, length]]}
+	forks = [{"way": WAY_CITY, "s": fork_s, "to": WAY_HELL, "ahead_left": "TOUR_FORK_LEFT", "ahead_right": "TOUR_FORK_RIGHT", "took_left": "TOUR_CHOSE_CITY", "took_right": "TOUR_CHOSE_HELL"},
+		{"way": WAY_CITY, "s": gent_s, "to": WAY_GENT, "ahead_left": "TOUR_GENT_LEFT", "ahead_right": "TOUR_GENT_RIGHT", "took_left": "TOUR_CHOSE_ROUBAIX", "took_right": "TOUR_CHOSE_GENT"}]
+	sectors = [{"key": "arbre", "road": HELL, "from": arbre.x, "to": arbre.y}, {"key": "arenberg", "road": HELL, "from": arenberg.x, "to": arenberg.y}, {"key": "crupelandt", "road": CITY, "from": strip.x, "to": strip.y}]
+	cars = {"road": CITY, "s": cars_s, "to": CARS}
 	_describe()
 
 func _nearest(road: Road, p: Vector2) -> float:
@@ -176,6 +128,12 @@ func _describe() -> void:
 	add.call(HELL, arenberg.y, "arenberg", 2.4, PAVE.arenberg)
 	add.call(HELL, roads[HELL].length, "fields", 3.2)
 	add.call(CARS, roads[CARS].length, "salengro", 3.4)
+	var portal := roads[TO_GENT].at(0.0).y - PORTAL_Z
+	add.call(TO_GENT, 26.0, "schuman_north", 3.6)
+	add.call(TO_GENT, portal, "schuman_north", 3.4)
+	add.call(TO_GENT, roads[TO_GENT].length, "tunnel", 3.4)
+	add.call(FROM_GENT, UNDER, "tunnel", 3.4)
+	add.call(FROM_GENT, roads[FROM_GENT].length, "arrival", 3.6)
 
 ## Track offset (metres on the banked concrete) to local z; the rim is z = 0.
 func lane_z(lane: float) -> float: return -(9.03 - lane) * cos(bank)
@@ -186,56 +144,13 @@ func ground_y(p: Vector2) -> float:
 	if p.y <= 0.0: return rim_y + p.y * tan(bank)
 	return lerpf(rim_y, ROAD_Y, smoothstep(0.0, RAMP_END, p.y))
 
-func at(road: int, s: float, lateral := 0.0) -> Vector3:
-	var p := roads[road].at(s)
-	var d := roads[road].along(s)
-	p += Vector2(-d.y, d.x) * lateral
-	return Vector3(p.x, ground_y(p) if road == CITY else ROAD_Y, p.y)
+func level(road: int, _s: float, _lateral: float, p: Vector2) -> float: return ground_y(p) if road == CITY else ROAD_Y
 
-func direction(road: int, s: float) -> Vector3:
-	var d := roads[road].along(s)
-	return Vector3(d.x, 0, d.y)
+## Room between the ends of the railing and the open leaves of the gate, as lateral limits.
+## Whoever comes from the highest lines is led inwards in time.
+func gate_limits(progress: float) -> Vector2:
+	var high := lerpf(1.7, GATE_RIGHT, smoothstep(0.0, 10.0, progress)) if progress < 14.0 else lerpf(GATE_RIGHT, 2.0, smoothstep(14.0, 28.0, progress))
+	var low := lerpf(-1.7, GATE_LEFT, smoothstep(3.0, 19.0, progress)) if progress < 25.0 else lerpf(GATE_LEFT, -2.0, smoothstep(25.0, 40.0, progress))
+	return Vector2(low, high)
 
-func curvature(road: int, s: float) -> float: return roads[road].curvature(s)
-
-func right(road: int, s: float) -> Vector3:
-	var d := roads[road].along(s)
-	return Vector3(-d.y, 0, d.x)
-
-func half_width(road: int, s: float) -> float:
-	var list := roads[road].sections
-	for i in list.size():
-		if s < list[i].to or i == list.size() - 1:
-			var width: float = list[i].half
-			if i > 0: width = lerpf(list[i - 1].half, width, smoothstep(0.0, 14.0, s - list[i].from))
-			return width
-	return 3.0
-
-func crr(road: int, s: float) -> float: return roads[road].section(s).crr
-
-## The crown and the beaten verge run easier than the cobbles in between.
-func line_factor(road: int, s: float, lateral: float) -> float:
-	if crr(road, s) <= 0.0: return 0.0
-	var crown := lerpf(0.75, 1.1, smoothstep(0.25, 1.1, absf(lateral)))
-	if road != HELL: return crown
-	return lerpf(crown, 0.55, smoothstep(-0.55, -0.15, absf(lateral) - half_width(road, s)))
-
-## --- one running distance for everything in the race ---
-func total(hell: bool) -> float:
-	return roads[CITY].length + (roads[HELL].length - (merge_s - fork_s) if hell else 0.0)
-
-func locate(progress: float, hell: bool) -> Dictionary:
-	if not hell or progress < fork_s: return {"road": CITY, "s": progress}
-	if progress < fork_s + roads[HELL].length: return {"road": HELL, "s": progress - fork_s}
-	return {"road": CITY, "s": progress - roads[HELL].length + merge_s - fork_s}
-
-## Metres from p to the nearest road, for placing houses and trees.
-func clearance(p: Vector2, skip := -1, stop := 0.0) -> float:
-	var best := INF
-	for index in [CITY, HELL, CARS]:
-		if index == skip: continue
-		var line := roads[index].points
-		for i in range(0, line.size(), 6):
-			best = minf(best, line[i].distance_squared_to(p))
-		if best < stop * stop: break
-	return sqrt(best)
+func muddy_verge(road: int) -> bool: return road == HELL

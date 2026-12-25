@@ -94,7 +94,7 @@ func _update_lap_table(scene) -> void:
 	for child in lap_rows.get_children(): lap_rows.remove_child(child); child.queue_free()
 	for lap in session.laps:
 		var row := HBoxContainer.new(); lap_rows.add_child(row)
-		var number := text(tr("TOUR_LAP") % int(lap.lap) if lap.get("tour",false) else str(int(lap.lap)),18); number.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(number); row.add_child(text(lap_time(float(lap.seconds)),18))
+		var number := text(tr("TOUR_LEG_"+String(lap.leg).to_upper()) % int(lap.lap) if lap.has("leg") else tr("TOUR_LAP") % int(lap.lap) if lap.get("tour",false) else str(int(lap.lap)),18); number.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(number); row.add_child(text(lap_time(float(lap.seconds)),18))
 	if not session.laps.is_empty(): _scroll_laps_latest.call_deferred()
 
 func _scroll_laps_latest() -> void:

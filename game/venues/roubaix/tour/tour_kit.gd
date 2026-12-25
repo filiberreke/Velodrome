@@ -1,9 +1,12 @@
 extends Node3D
 ## Construction helpers for the streets of Roubaix. Everything of one stretch and
 ## one material goes into a single mesh, so a street costs a handful of draw calls.
-const Route := preload("res://venues/roubaix/tour/tour_route.gd")
+const Path := preload("res://venues/roubaix/tour/tour_path.gd")
 const Crowd := preload("res://crowd_kit.gd")
 const ART := "res://assets/roubaix_tour/"
+const HILLS := "res://assets/flanders/"
+const BLACK_AFTER := 0.6 ## Tunnels turn pitch black where one place ends ...
+const BLACK_BEFORE := 11.0 ## ... and just behind the camera where the next one starts.
 const VIEW_M := 340.0
 const CROWD_LODS := [[0, 0.0, 12.0], [1, 12.0, 40.0], [Crowd.FAR_LOD, 40.0, 210.0]]
 const SIMPLE_LODS := [[1, 0.0, 24.0], [Crowd.FAR_LOD, 24.0, 140.0]]
@@ -73,20 +76,26 @@ class Batch extends RefCounted:
 		if material != null: result.surface_set_material(result.get_surface_count() - 1, material)
 		return result
 
-var route: Route
+var route: Path
+var tasks: Array[Callable] = []
+var done := 0
+var helpers: Array[Dictionary] = [] ## People handing out bidons: {road, s, side, node, bottle}
 var crowd: Crowd
 var density := 0.6
 var simple := false
 var rng := RandomNumberGenerator.new()
 var materials := {}
+var figures := {}
+var board_art := "boards"
 var tree_meshes := {}
 var barrier_mesh: ArrayMesh
 var flag_cloth: PlaneMesh
+var reserved: Array[Vector2] = [] ## Places beside the road that spectators leave open.
 var _grid := {} ## Road points per 8 m cell, for quick clearance checks.
 var _batches := {}
 var _public := {} ## Spectators of this stretch, placed together on commit.
 
-func prepare(tour_route: Route, kit: Crowd, crowd_density: float, simple_graphics: bool) -> void:
+func prepare(tour_route: Path, kit: Crowd, crowd_density: float, simple_graphics: bool) -> void:
 	route = tour_route
 	crowd = kit
 	density = crowd_density
@@ -94,10 +103,13 @@ func prepare(tour_route: Route, kit: Crowd, crowd_density: float, simple_graphic
 	rng.seed = 18960419
 	for index in route.roads.size():
 		var line := route.roads[index].points
-		for i in range(0, line.size(), 3):
-			var cell := Vector2i((line[i] / 8.0).floor())
-			if not _grid.has(cell): _grid[cell] = PackedVector2Array()
-			_grid[cell].append(line[i])
+		for i in range(0, line.size(), 3): keep_free(line[i])
+
+## Nothing grows, stands or is built here: roads, and what is planned later on.
+func keep_free(p: Vector2) -> void:
+	var cell := Vector2i((p / 8.0).floor())
+	if not _grid.has(cell): _grid[cell] = PackedVector2Array()
+	_grid[cell].append(p)
 
 ## True when p stays at least `margin` metres (up to 24) from the middle of every road.
 func is_free(p: Vector2, margin: float) -> bool:
@@ -132,14 +144,27 @@ func paint(key: String) -> Material:
 			plain.roughness = 0.9
 			plain.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if key == "hedge": plain.albedo_texture = load(ART + "leaves.png")
-			elif key != "plain": plain.albedo_texture = load(ART + key + ".png")
-			if key in ["winners", "arches", "boards"]:
+			elif key not in ["plain", "lamps", "water", "void", "glass"]: plain.albedo_texture = load((HILLS if key.begins_with("hill_") or key.begins_with("gent_") else ART) + key + ".png")
+			if key in ["winners", "arches", "boards", "hill_arches", "hill_boards", "yacht_banner"]:
 				# Printed cloth lets some light through; it stays readable in the shade.
 				plain.emission_enabled = true
 				plain.emission_texture = plain.albedo_texture
 				plain.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 				plain.emission = Color.WHITE
 				plain.emission_energy_multiplier = 0.32
+			if key == "gent_fronts": # Stepped gables, cut out of the sky.
+				plain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				plain.alpha_scissor_threshold = 0.5
+			if key in ["lamps", "void"]:
+				plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				plain.disable_fog = true
+			if key == "glass":
+				plain.roughness = 0.06
+				plain.metallic_specular = 0.75
+			if key == "water":
+				plain.albedo_color = Color("30464c")
+				plain.roughness = 0.07
+				plain.metallic_specular = 0.8
 			result = plain
 	materials[key] = result
 	return result
@@ -169,6 +194,16 @@ func frame(road: int, s: float, lateral: float, y := 0.0) -> Transform3D:
 	var p := route.at(road, s, lateral)
 	return Transform3D(Basis(Vector3.UP.cross(d), Vector3.UP, d), Vector3(p.x, p.y + y, p.z))
 
+## Works for at most `budget_ms`; true once everything stands.
+func work(budget_ms: float) -> bool:
+	var until := Time.get_ticks_usec() + int(budget_ms * 1000.0)
+	while done < tasks.size() and Time.get_ticks_usec() < until:
+		tasks[done].call()
+		done += 1
+	return done >= tasks.size()
+
+func p2(p: Vector3) -> Vector2: return Vector2(p.x, p.z)
+
 # --- surfaces ---------------------------------------------------------------
 
 ## Road surface between two stations; half < 0 takes the width of the route itself.
@@ -180,7 +215,7 @@ func ribbon(road: int, from: float, to: float, y := 0.0, half := -1.0, offset :=
 		var w := route.half_width(road, s) if half < 0.0 else half
 		var pave := cobbles
 		if pave < 0.0: pave = 1.0 if route.crr(road, minf(s + 0.01, to - 0.01)) > 0.0 else 0.0
-		var dirt := 0.15 if road == Route.CITY else 0.9
+		var dirt := 0.9 if route.muddy_verge(road) else 0.15
 		var points := []
 		for k in 5:
 			var across: float = [-1.0, -0.5, 0.0, 0.5, 1.0][k] * w
@@ -225,7 +260,7 @@ func verge(road: int, from: float, to: float, inner: float, outer: float, height
 		if keep_free > 0.0:
 			var middle := (a + b + c + d) * 0.25
 			if not is_free(Vector2(middle.x, middle.z), keep_free): continue
-		var up := Vector3.UP * (height - Route.ROAD_Y)
+		var up := Vector3.UP * (height - Path.ROAD_Y)
 		out.quad(a + up, b + up, c + up, d + up, Vector3.UP, color.lerp(Color.BLACK, rng.randf() * 0.05))
 		if height > 0.03:
 			out.quad(a + up, b + up, b, a, a - d, color.darkened(0.12))
@@ -234,6 +269,124 @@ func pavement(road: int, from: float, to: float, side: float, width := 2.0, keep
 	var edge := route.half_width(road, (from + to) * 0.5)
 	verge(road, from, to, side * edge, side * (edge + 0.16), 0.115, Color("a19d92"), keep_free)
 	verge(road, from, to, side * (edge + 0.16), side * (edge + width), 0.11, Color("77736b"), keep_free)
+
+# --- under the ground -----------------------------------------------------------
+
+## Tunnel around a road: walls, ceiling, lamps every eight metres (on the same grid of
+## stations everywhere, so one tunnel runs on into the next) and a lid against the sun.
+## `black` = where the story jumps to the next place: the lamps die out towards it, and
+## from there on everything is pitch dark.
+func tube(road: int, from: float, to: float, half := 3.9, height := 4.1, lid := true, black := INF) -> void:
+	if black < INF:
+		var onward := 1.0 if black > route.roads[road].length * 0.5 else -1.0
+		_black_hole(road, black, to if onward > 0.0 else from, half, height)
+		if onward > 0.0: to = black
+		else: from = black
+	var out := batch("plain")
+	var light := batch("lamps")
+	var s := from
+	while s < to - 0.01:
+		var e := minf(s + 4.0, to)
+		var a := frame(road, s, 0.0, -Path.ROAD_Y)
+		var b := frame(road, e, 0.0, -Path.ROAD_Y)
+		var glow := clampf((absf((s + e) * 0.5 - black) - 1.0) / 17.0, 0.0, 1.0) if black < INF else 1.0
+		var shade := Color.WHITE.darkened(0.02 + 0.04 * float(int(s / 4.0) % 2)).darkened(1.0 - glow)
+		for side in [-1.0, 1.0]:
+			var inward: Vector3 = a.basis.x * -side
+			var p: Vector3 = a.origin + a.basis.x * side * half
+			var q: Vector3 = b.origin + b.basis.x * side * half
+			var up := Vector3.UP
+			out.quad(p, q, q + up * 1.15, p + up * 1.15, inward, Color("7d7f7c") * shade)
+			out.quad(p + up * 1.15, q + up * 1.15, q + up * 1.45, p + up * 1.45, inward, Color("cedc28") * shade)
+			out.quad(p + up * 1.45, q + up * 1.45, q + up * (height - 0.5), p + up * (height - 0.5), inward, Color("b9b6aa") * shade)
+			out.quad(p + up * (height - 0.5), q + up * (height - 0.5), q + inward * 0.6 + up * height, p + inward * 0.6 + up * height, inward + Vector3.DOWN, Color("a8a59a") * shade)
+			var kerb := maxf(0.3, half - route.half_width(road, s) + 0.08)
+			out.quad(p + up * 0.03, q + up * 0.03, q + inward * kerb + up * 0.02, p + inward * kerb + up * 0.02, Vector3.UP, Color("6a6a66").darkened(1.0 - glow))
+		var x := a.basis.x * (half - 0.6)
+		var w := b.basis.x * (half - 0.6)
+		out.quad(a.origin - x + Vector3.UP * height, a.origin + x + Vector3.UP * height, b.origin + w + Vector3.UP * height, b.origin - w + Vector3.UP * height, Vector3.DOWN, Color("93918a") * shade)
+		if int(roundf(s / 4.0)) % 2 == 0 and glow > 0.35:
+			for side in [-1.0, 1.0]:
+				var spot := frame(road, s, side * (half - 1.1), height - 0.09)
+				light.block(Transform3D(spot.basis, spot.origin), Vector3(0.28, 0.07, 1.9), Color("fff3cf").darkened(1.0 - glow))
+		s = e
+	if not lid: return
+	var middle := frame(road, (from + to) * 0.5, 0.0, height + 0.3)
+	var cover := MeshInstance3D.new()
+	cover.name = "TunnelShade"
+	var box := BoxMesh.new()
+	box.size = Vector3(half * 2.0 + 30.0, 0.4, to - from - 2.0)
+	cover.mesh = box
+	cover.transform = middle
+	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(cover)
+
+## Fills the tunnel from wall to wall, and leaves nothing to see for a camera inside it.
+func _black_hole(road: int, s: float, end: float, half: float, height: float) -> void:
+	var out := batch("void")
+	var back := -signf(end - s) * route.direction(road, s)
+	var a := frame(road, s, 0.0, -0.4)
+	var b := frame(road, end, 0.0, -0.4)
+	var x := a.basis.x * (half + 0.3)
+	var up := Vector3.UP * (height + 0.8)
+	out.quad(a.origin - x, a.origin + x, a.origin + x + up, a.origin - x + up, back, Color.BLACK)
+	out.quad(b.origin - x, b.origin + x, b.origin + x + up, b.origin - x + up, back, Color.BLACK)
+	for side in [-1.0, 1.0]: out.quad(a.origin + x * side, b.origin + x * side, b.origin + x * side + up, a.origin + x * side + up, -x * side, Color.BLACK)
+	var floor_up := Vector3.UP * (0.43 + Path.ROAD_Y)
+	out.quad(a.origin - x + floor_up, a.origin + x + floor_up, b.origin + x + floor_up, b.origin - x + floor_up, Vector3.UP, Color.BLACK)
+	out.quad(a.origin - x + up, a.origin + x + up, b.origin + x + up, b.origin - x + up, Vector3.DOWN, Color.BLACK)
+
+## Railway on a dike with a brick wall. `pose` stands at its foot, +z towards the riders;
+## `mouths` are the places along x where roads go under it.
+func railway(pose: Transform3D, mouths: Array, left: float, right: float, train: Color, deep := 48.0) -> void:
+	const TALL := 7.4
+	const HALF := 3.9
+	const TOP := 4.1
+	var wall := batch("facades")
+	var out := batch("plain")
+	var brick := cell(GABLE, Rect2(0.04, 0.04, 0.9, 0.9))
+	var z := pose.basis.z
+	var piece := func(x0: float, x1: float, y0: float, y1: float) -> void:
+		var count := maxi(1, roundi((x1 - x0) / 7.0))
+		for i in count:
+			var a := pose * Vector3(lerpf(x0, x1, float(i) / count), y0, 0)
+			var b := pose * Vector3(lerpf(x0, x1, float(i + 1) / count), y0, 0)
+			wall.quad(a, b, b + Vector3.UP * (y1 - y0), a + Vector3.UP * (y1 - y0), z, Color(0.86, 0.82, 0.80), brick)
+	var x := left
+	var sorted := mouths.duplicate()
+	sorted.sort()
+	for mouth in sorted:
+		piece.call(x, mouth - HALF, -1.0, TALL)
+		piece.call(mouth - HALF, mouth + HALF, TOP, TALL)
+		for side in [-1.0, 1.0]:
+			out.block(pose * Transform3D(Basis.IDENTITY, Vector3(mouth + side * (HALF + 0.3), 0, 0.05)), Vector3(0.6, TOP + 0.45, 0.5), Color("c9c3b2"))
+			out.quad(pose * Vector3(mouth + side * HALF, TOP - 0.5, 0.02), pose * Vector3(mouth + side * (HALF - 0.6), TOP, 0.02), pose * Vector3(mouth + side * HALF, TOP, 0.02), pose * Vector3(mouth + side * HALF, TOP, 0.02), z, Color("c9c3b2"))
+		out.block(pose * Transform3D(Basis.IDENTITY, Vector3(mouth, TOP, 0.05)), Vector3(HALF * 2.0 + 1.2, 0.55, 0.5), Color("c9c3b2"))
+		x = mouth + HALF
+	piece.call(x, right, -1.0, TALL)
+	for side in [left, right]: # Ends that slope down into the grass.
+		var e := 14.0 * signf(side)
+		out.triangle(pose * Vector3(side, TALL, 0), pose * Vector3(side, -1, 0), pose * Vector3(side + e, -1, 0), z, Color("6f8a45"))
+		out.quad(pose * Vector3(side, TALL, 0), pose * Vector3(side, TALL, -deep), pose * Vector3(side + e, -1, -deep), pose * Vector3(side + e, -1, 0), pose.basis.x * e + Vector3.UP * 8.0, Color("5b7a38"))
+	out.block(pose * Transform3D(Basis.IDENTITY, Vector3((left + right) * 0.5, TALL, 0.0)), Vector3(right - left, 0.25, 0.7), Color("b7b2a4"))
+	out.quad(pose * Vector3(left, TALL, 0), pose * Vector3(right, TALL, 0), pose * Vector3(right, TALL, -deep), pose * Vector3(left, TALL, -deep), Vector3.UP, Color("6d6a58"))
+	out.quad(pose * Vector3(left, TALL, -deep), pose * Vector3(right, TALL, -deep), pose * Vector3(right, -1, -deep - 12.0), pose * Vector3(left, -1, -deep - 12.0), -z + Vector3.UP, Color("5b7a38"))
+	for i in int((right - left) / 3.0) + 1:
+		var foot := pose * Vector3(left + i * 3.0, TALL + 0.25, 0.0)
+		if foot.distance_to(pose * Vector3(right, TALL, 0)) > 0.0: out.bar(foot, foot + Vector3.UP * 1.0, 0.06, Color("50606a"))
+	for y in [0.75, 1.25]: out.bar(pose * Vector3(left, TALL + y, 0), pose * Vector3(right, TALL + y, 0), 0.05, Color("50606a"))
+	for i in int((right - left) / 32.0) + 1: # Overhead line.
+		var mast := pose * Vector3(left + 8.0 + i * 32.0, TALL, -7.5)
+		if left + 8.0 + i * 32.0 > right: break
+		out.bar(mast, mast + Vector3.UP * 7.0, 0.22, Color("70787a"))
+		out.bar(mast + Vector3.UP * 6.4, mast + Vector3.UP * 6.4 + z * 4.6, 0.1, Color("70787a"))
+	out.bar(pose * Vector3(left, TALL + 5.6, -3.6), pose * Vector3(right, TALL + 5.6, -3.6), 0.03, Color("2f3436"))
+	for i in 5:
+		var car := pose * Transform3D(Basis.IDENTITY, Vector3(lerpf(left, right, 0.5) - 52.0 + i * 24.6, TALL + 0.55, -3.6))
+		out.block(car, Vector3(24.0, 1.30, 2.8), Color("d7dade"))
+		out.block(Transform3D(car.basis, car.origin + Vector3.UP * 1.30), Vector3(23.9, 0.90, 2.76), Color("29333c"))
+		out.block(Transform3D(car.basis, car.origin + Vector3.UP * 2.20), Vector3(24.0, 0.80, 2.8), train)
+		for door in [-7.0, 7.0]: out.block(car * Transform3D(Basis.IDENTITY, Vector3(door, 0.05, 1.41)), Vector3(1.5, 2.2, 0.04), Color("e8b21c"))
 
 # --- buildings --------------------------------------------------------------
 
@@ -288,7 +441,7 @@ func terrace_row(road: int, from: float, to: float, side: float, offset: float, 
 		var width := minf(rng.randf_range(5.2, 7.0), to - s)
 		var d := route.direction(road, s + width * 0.5)
 		var p := route.at(road, s + width * 0.5, side * offset)
-		p.y = 0.0
+		p.y -= Path.ROAD_Y
 		var z: Vector3 = route.right(road, s + width * 0.5) * -side
 		s += width + (gap if rng.randf() < 0.5 else 0.0)
 		var ok := true
@@ -341,7 +494,7 @@ static func board_uv(index: int) -> Rect2:
 ## Barriers beside the road, some with a board. Skips units that would block another road.
 func barriers(road: int, from: float, to: float, side: float, gap := 0.35, boards := 0.7) -> void:
 	var poses: Array[Transform3D] = []
-	var signs := batch("boards")
+	var signs := batch(board_art)
 	var s := from + 1.2
 	var index := rng.randi_range(0, 7)
 	while s < to - 1.0:
@@ -389,7 +542,7 @@ func hedge(road: int, from: float, to: float, lateral: float, width := 0.75, hei
 	var count := maxi(1, roundi((to - from) / 1.4))
 	for i in count:
 		var s := lerpf(from, to, (i + 0.5) / count)
-		var pose := frame(road, s, lateral, -Route.ROAD_Y)
+		var pose := frame(road, s, lateral, -Path.ROAD_Y)
 		var turn := Basis(pose.basis.z, Vector3.UP, -pose.basis.x) # long side along the road
 		out.block(Transform3D(turn, pose.origin), Vector3((to - from) / count + 0.03, height + rng.randf_range(-0.03, 0.03), width), Color.WHITE.darkened(rng.randf_range(0.02, 0.2)), Rect2(0.10, 0.60, 0.30, 0.26))
 
@@ -400,7 +553,7 @@ static func winner_uv(index: int) -> Rect2:
 
 ## Two posts with a cloth between them, turned towards approaching riders.
 func banner(road: int, s: float, lateral: float, key: String, uv: Rect2, size := Vector2(6.0, 0.75), height := 2.5, angle := 42.0) -> void:
-	var pose := frame(road, s, lateral, -Route.ROAD_Y)
+	var pose := frame(road, s, lateral, -Path.ROAD_Y)
 	var z := (-pose.basis.z).rotated(Vector3.UP, deg_to_rad(angle) * -signf(lateral))
 	var x := Vector3.UP.cross(z)
 	hang(pose.origin - x * size.x * 0.5, pose.origin + x * size.x * 0.5, z, key, uv, size.y, height)
@@ -431,7 +584,7 @@ func overhead(road: int, s: float, key: String, uv: Rect2, width := 7.4, reach :
 	var out := batch("plain")
 	for side in [-1.0, 1.0]:
 		var foot: Vector3 = pose.origin + x * reach * side
-		foot.y = 0.0
+		foot.y -= Path.ROAD_Y
 		out.bar(foot, foot + Vector3.UP * 6.5, 0.12, Color("4d5a58"))
 		for y in [height, height + tall]:
 			out.bar(foot + Vector3.UP * (y + 0.2), pose.origin + x * width * 0.5 * side + Vector3.UP * y, 0.02, Color("d8d6cc"))
@@ -439,16 +592,16 @@ func overhead(road: int, s: float, key: String, uv: Rect2, width := 7.4, reach :
 static func arch_uv(row: int) -> Rect2: return Rect2(0.0008, row * 0.125 + 0.0008, 0.9984, 0.1234)
 
 ## Inflatable-style arch over the road; row and leg index arches.png.
-func arch(road: int, s: float, row: int, leg: int, span := 0.0, pennant := false) -> void:
+func arch(road: int, s: float, row: int, leg: int, span := 0.0, pennant := false, art := "arches") -> void:
 	var pose := frame(road, s, 0.0)
-	var out := batch("arches")
+	var out := batch(art)
 	var half := (span if span > 0.0 else route.half_width(road, s)) + 0.75
 	var x := pose.basis.x
 	var z := pose.basis.z
 	var leg_uv := Rect2(leg * 0.25 + 0.004, 0.878, 0.115, 0.12)
 	for side in [-1.0, 1.0]:
 		var foot: Vector3 = pose.origin + x * side * half
-		foot.y = route.ground_y(Vector2(foot.x, foot.z)) if road == Route.CITY else 0.0
+		foot.y = route.at(road, s, side * half).y
 		for level in 3:
 			out.block(Transform3D(pose.basis, foot + Vector3.UP * level * 1.62), Vector3(0.95, 1.62, 0.6), Color.WHITE, leg_uv)
 	var tall := (half * 2.0 + 0.95) / 8.0
@@ -573,7 +726,8 @@ func people(road: int, from: float, to: float, side: float, lead: float, rows: i
 			var lateral := side * (edge + lead + row * 0.62 + rng.randf_range(-0.12, 0.18))
 			var p := route.at(road, s, lateral)
 			if not is_free(Vector2(p.x, p.z), minf(edge + lead - 0.35, 4.2)): continue
-			p.y = (route.ground_y(Vector2(p.x, p.z)) if road == Route.CITY else Route.ROAD_Y) + y
+			if reserved.any(func(spot: Vector2) -> bool: return spot.distance_squared_to(p2(p)) < 2.6): continue
+			p.y += y
 			var facing := (route.right(road, s) * -side - route.direction(road, s) * rng.randf_range(0.0, 0.9)).normalized()
 			_person(group, p, facing, rail and row == 0)
 
@@ -588,3 +742,76 @@ func _person(group: Dictionary, p: Vector3, facing: Vector3, rail := false) -> v
 func _emit(group: Dictionary) -> void:
 	if group.is_empty(): return
 	crowd.emit_cells(self, group, "TourPublic", SIMPLE_LODS if simple else CROWD_LODS, 16.0)
+
+# --- signs and figures -----------------------------------------------------------
+
+## Board with lines of text: [text, height, size, font, colour].
+func _panel(pose: Transform3D, size: Vector2, back: Color, lines: Array) -> void:
+	var out := batch("plain")
+	out.block(Transform3D(pose.basis, pose.origin), Vector3(size.x, size.y, 0.08), back)
+	for line in lines:
+		var label := Label3D.new()
+		label.text = line[0]
+		label.font = load(line[3] if line.size() > 3 else "res://assets/fonts/Saira-BlackItalic.ttf")
+		label.font_size = line[2]
+		label.pixel_size = 0.005
+		label.outline_size = 0
+		label.modulate = line[4] if line.size() > 4 else Color.WHITE
+		label.double_sided = false
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		label.transform = Transform3D(pose.basis, pose * Vector3(0, line[1], 0.05))
+		label.visibility_range_end = 150.0
+		add_child(label)
+
+## Models of build_landmarks.py: colour per vertex and glass.
+func dress_model(model: Node3D, view: float, shadows := false) -> void:
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = paint("glass" if String(part.name).begins_with("Glass") else "plain")
+		part.visibility_range_end = view
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func landmark(file: String, place: Transform3D, view: float, shadows := false) -> Node3D:
+	var model := (load(ART + file) as PackedScene).instantiate() as Node3D
+	model.name = file.get_basename().capitalize()
+	model.transform = place
+	dress_model(model, view, shadows)
+	add_child(model)
+	return model
+
+func _figure(key: String, scene: PackedScene, place: Transform3D, view: float) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = key
+	holder.transform = place
+	var model := scene.instantiate() as Node3D
+	holder.add_child(model)
+	for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		part.visibility_range_end = view
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(holder)
+	figures[key] = holder
+	return holder
+
+func _facing_road(road: int, s: float, lateral: float, turn := 0.45) -> Transform3D:
+	var pose := frame(road, s, lateral, 0.0)
+	var z := (route.right(road, s) * -signf(lateral)).lerp(-pose.basis.z, turn).normalized()
+	return Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), pose.origin)
+
+## Somebody with a bidon in his hand, standing on the edge of the road.
+func _helper(key: String, scene: PackedScene, road: int, s: float, side: float) -> void:
+	var node := _figure(key, scene, _facing_road(road, s, side * (route.half_width(road, s) - 0.15), 0.5), 70.0)
+	var bottle := _bottle()
+	bottle.position = Vector3(0.42, 1.28, 0.34)
+	node.add_child(bottle)
+	helpers.append({"road": road, "s": s, "side": side, "node": node, "bottle": bottle, "given": false})
+
+func _bottle() -> Node3D:
+	var out := Batch.new()
+	out.block(Transform3D.IDENTITY, Vector3(0.072, 0.17, 0.072), Color("f4f4ee"))
+	out.block(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)), Vector3(0.075, 0.07, 0.075), Color("0062c5"))
+	out.block(Transform3D(Basis.IDENTITY, Vector3(0, 0.17, 0)), Vector3(0.05, 0.05, 0.05), Color("d62031"))
+	var node := MeshInstance3D.new()
+	node.name = "Bidon"
+	node.mesh = out.mesh()
+	node.material_override = paint("plain")
+	node.visibility_range_end = 60.0
+	return node

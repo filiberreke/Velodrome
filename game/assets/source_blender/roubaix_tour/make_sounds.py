@@ -115,4 +115,49 @@ def rain(seconds=5.0):
     save("rain.wav", x, .6)
 
 
-cobbles(); crowd(); horn(); helicopter(); rain()
+def twinkle():
+    """Small bells going up: the change of shirts."""
+    x = np.zeros(int(1.5 * RATE))
+    for i, f in enumerate((1047, 1319, 1568, 2093, 2637, 3136)):
+        t = np.arange(int(.95 * RATE)) / RATE
+        bell = sum(a * np.sin(2 * np.pi * f * m * t) * np.exp(-t * d) for a, m, d in ((1, 1, 5), (.35, 2.76, 11), (.15, 5.4, 20)))
+        start = int(i * .062 * RATE)
+        x[start:start + t.size] += bell * np.minimum(1, t / .002) * (.75 + .05 * i)
+    save("twinkle.wav", x, .5)
+
+
+def crossing():
+    """The bell of a level crossing: ding, ding, ding."""
+    x = np.zeros(int(2.0 * RATE))
+    t = np.arange(int(.62 * RATE)) / RATE
+    ding = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * d) for a, f, d in ((1, 1180, 9), (.6, 1770, 12), (.4, 2950, 18), (.25, 4130, 26)))
+    for i in range(4): add(x, i * .5, ding * np.minimum(1, t / .001))
+    save("crossing.wav", x, .5)
+
+
+def train(lead=6.0, length=194.0, mps=34.0):
+    """Horn, rush of air and the beat of the axles; the nose passes after `lead` seconds."""
+    n = int((lead + length / mps + 4.5) * RATE)
+    t = np.arange(n) / RATE
+    front, tail = (lead - t) * mps, (lead - t) * mps + length
+    gap = np.where(front > 0, front, np.where(tail < 0, -tail, 0.0))
+    near = 1 / (1 + (gap / 26) ** 2)
+    air = band(n, 90, 1400)
+    low = band(n, 35, 120)
+    x = (air / air.std() * .5 + low / low.std() * .55) * near
+    beat = np.zeros(n)
+    k = np.arange(int(.09 * RATE)) / RATE
+    thud = (np.sin(2 * np.pi * 95 * k) + rng.normal(0, .5, k.size)) * np.exp(-k * 45)
+    for i in range(10):
+        for axle in (0.0, 2.6):
+            at = lead + (i * 18.8 + 5 + axle) / mps
+            if at + .1 < n / RATE: add(beat, at, thud)
+    x += beat * 1.1
+    for at, d, f in ((1.6, .55, 370), (2.2, .95, 311)):
+        k = np.arange(int(d * RATE)) / RATE
+        tone = sum(np.sin(2 * np.pi * f * m * k) / m ** .7 for m in (1, 2, 3, 4, 5))
+        add(x, at, tone * np.minimum(1, np.minimum(k / .03, (d - k) / .12)) * .34)
+    save("train.wav", x * np.minimum(1, np.minimum(t / .4, (n / RATE - t) / 1.0)), .8)
+
+
+cobbles(); crowd(); horn(); helicopter(); rain(); twinkle(); crossing(); train()

@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
+uniform float snow : hint_range(0.0, 1.0) = 0.0; // Slush: white along the edges, dark where the wheels went.
 uniform sampler2D cobbles : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cobbles_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -40,6 +41,14 @@ void fragment() {
 	ALBEDO = mix(road, stone, COLOR.r) * (1.0 - 0.42 * wet) * (1.0 - 0.35 * puddle);
 	ROUGHNESS = mix(mix(0.93, 0.78 - 0.16 * crown, COLOR.r), mix(0.34, 0.06, puddle), wet);
 	SPECULAR = mix(0.35, 0.62, wet);
+	if (snow > 0.0) {
+		float grit = texture(asphalt, UV * 0.23).r;
+		float track = min(abs(side - half_width * 0.44), abs(side - 0.12) + 0.12);
+		float lying = smoothstep(0.30, 0.62, 0.62 * smoothstep(0.10, 0.70, track) + 0.55 * edge + 0.42 * (patches - 0.5) + 0.5 * (grit - 0.42));
+		vec3 slush = mix(vec3(0.50, 0.54, 0.60), vec3(0.74, 0.79, 0.85), 0.5 * edge + 0.5 * grit);
+		ALBEDO = mix(ALBEDO, slush, lying * snow * 0.92);
+		ROUGHNESS = mix(ROUGHNESS, 0.92, lying * snow);
+	}
 	NORMAL_MAP = texture(cobbles_normal, at.yx).rgb;
 	NORMAL_MAP_DEPTH = 1.1 * COLOR.r * (1.0 - 0.9 * puddle);
 }

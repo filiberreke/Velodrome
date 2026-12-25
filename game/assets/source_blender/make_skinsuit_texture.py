@@ -50,6 +50,9 @@ def build():
         x, y, w, h = x0*SIZE, (1-y1)*SIZE, (x1-x0)*SIZE, (y1-y0)*SIZE
         svg += [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#a9d9f4" stroke="black"/>',
                 f'<text x="{x+6}" y="{y+24}" font-size="18">{name}</text>']
+        # Around the torso the cloth runs the other way: lettering has to be drawn mirrored there.
+        note = ('draw lettering MIRRORED', 'front: middle of the first 2/3') if name == 'torso' else ('lettering as is',)
+        svg += [f'<text x="{x+6}" y="{y+44+i*18}" font-size="13">{line}</text>' for i, line in enumerate(note)]
     svg.append('</svg>')
     (HERE / 'skinsuit_uv_template.svg').write_text('\n'.join(svg))
     print(out)

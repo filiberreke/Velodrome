@@ -2,17 +2,30 @@ extends Node3D
 ## Everything that rides along: the red race car, two motorbikes with cameramen
 ## (René of the stayer training drives) and three riders to race against.
 ## One running distance (`progress`) counts for all; see tour_route.locate().
-const Route := preload("res://venues/roubaix/tour/tour_route.gd")
+const Path := preload("res://venues/roubaix/tour/tour_path.gd")
+const Session := preload("res://derny_session.gd")
 const Motor := preload("res://stayer_visual.gd")
 const Rider := preload("res://rider_visual.gd")
 const CAR := preload("res://assets/roubaix_tour/race_car.glb")
-const PASSENGER := preload("res://assets/roubaix_tour/tv_passenger.glb")
+## Cameramen always sit facing the road: one films ahead, the other backwards under his arm.
+const FILMS_AHEAD := preload("res://assets/roubaix_tour/tv_passenger.glb")
+const FILMS_BACK := preload("res://assets/roubaix_tour/tv_passenger_back.glb")
 const DIRECTOR := preload("res://assets/crowd/flag_official.glb")
 const DUST := preload("res://assets/roubaix_tour/dust.png")
-const CAR_WAITS := 92.0
-const MOTOR_WAITS := 76.0
-const RIDERS_WAIT := 118.0
-const RIVALS := [{"kit": "belgium", "name": "BEL", "sprint": 1.55}, {"kit": "netherlands", "name": "NED", "sprint": 1.38}, {"kit": "italy", "name": "ITA", "sprint": 1.24}]
+# From the gate onwards, in the order in which they will ride.
+const FOLLOWER_WAITS := 60.0
+const RIDERS_WAIT := 76.0
+const MOTOR_WAITS := 93.0
+const CAR_WAITS := 111.0
+## Air behind a motorbike with two men on it, and behind a car; see derny_session.gd.
+const BEHIND_MOTOR := {"max_draft": 0.55, "full_gap": 4.5, "end_gap": 18.0, "min_gap": 1.6}
+const BEHIND_CAR := {"max_draft": 0.60, "full_gap": 7.0, "end_gap": 26.0, "min_gap": 3.0}
+const Wardrobe := preload("res://venues/roubaix/tour/tour_wardrobe.gd")
+const RIVALS := [
+	{"name": "BEL", "sprint": 1.55, "kit": "yellow", "bike": ["#17181b", "#ffdc14", "#17181b"]},
+	{"name": "NED", "sprint": 1.38, "kit": "blue", "bike": ["#f2f4f7", "#1f5fc4", "#1b2a55"]},
+	{"name": "SLO", "sprint": 1.24, "kit": "rainbow", "bike": ["#fbfbf9", "#fbfbf9", "#fbfbf9"]},
+]
 
 class Mover extends RefCounted:
 	var node: Node3D
@@ -26,7 +39,8 @@ class Mover extends RefCounted:
 	var lean := 0.0
 	var dust: CPUParticles3D
 
-var route: Route
+var route: Path ## Set by tour_ride for every place.
+var room_ahead := 0.0 ## For whoever crosses the road between the camera and the riders.
 var car := Mover.new()
 var lead := Mover.new()
 var second := Mover.new()
@@ -36,8 +50,7 @@ var pace := 8.0 ## Smoothed speed of the player.
 var order := [0, 1, 2]
 var next_swap := 20.0
 
-func build(tour_route: Route) -> void:
-	route = tour_route
+func build() -> void:
 	car.node = Node3D.new()
 	car.node.name = "RaceCar"
 	car.node.add_child(CAR.instantiate())
@@ -62,7 +75,7 @@ func build(tour_route: Route) -> void:
 		for part in ["ST_Roller", "ST_RollerRack"]: # This is a camera motorbike today.
 			var found := bike.find_child(part, true, false) as Node3D
 			if found != null: found.hide()
-		mover.node.add_child(PASSENGER.instantiate())
+		mover.node.add_child((FILMS_BACK if mover == lead else FILMS_AHEAD).instantiate())
 	for mover: Mover in [car, lead, second]:
 		mover.dust = _dust(2.0 if mover == car else 1.1)
 		mover.node.add_child(mover.dust)
@@ -77,9 +90,8 @@ func build(tour_route: Route) -> void:
 		add_child(mover.node)
 		var visual := Rider.new()
 		visual.set_meta("rider_index", 1 + i % 3)
-		visual.set_meta("country_kit", RIVALS[i].kit)
+		visual.set_meta("jersey_config", Wardrobe.rival(RIVALS[i].kit, RIVALS[i].bike[0], RIVALS[i].bike[1], RIVALS[i].bike[2]))
 		mover.node.add_child(visual)
-		visual.set_country_kit(RIVALS[i].kit)
 		rivals.append(mover)
 	reset()
 
@@ -123,22 +135,22 @@ func _dust(width: float) -> CPUParticles3D:
 	return cloud
 
 ## Everybody back to their starting place outside the gate.
-func reset(keep_riders := false) -> void:
+func reset(keep_riders := false, further := 0.0) -> void:
 	clock = 0.0
 	next_swap = 20.0
-	for item in [[car, CAR_WAITS, 36.0], [lead, MOTOR_WAITS, 15.0], [second, 58.0, -20.0]]:
+	for item in [[car, CAR_WAITS, 27.0], [lead, MOTOR_WAITS, 9.5], [second, FOLLOWER_WAITS, -11.0]]:
 		var mover: Mover = item[0]
-		mover.wait_at = item[1]
-		mover.progress = item[1]
+		mover.wait_at = item[1] + further
+		mover.progress = mover.wait_at
 		mover.gap = item[2]
 		mover.speed = 0.0
 		mover.away = false
-		mover.lateral = 1.6 if mover == second else -1.4
+		mover.lateral = 3.2 if mover == second else -0.9
 		mover.aim = mover.lateral
 		mover.node.show()
 	if keep_riders: return
 	for i in rivals.size():
-		rivals[i].wait_at = RIDERS_WAIT + i * 3.2
+		rivals[i].wait_at = RIDERS_WAIT + further + i * 3.2
 		rivals[i].progress = rivals[i].wait_at
 		rivals[i].speed = 5.0
 		rivals[i].lateral = [0.5, -0.5, 1.1][i]
@@ -146,27 +158,51 @@ func reset(keep_riders := false) -> void:
 		rivals[i].away = false
 		rivals[i].node.show()
 
+func everyone() -> Array[Mover]:
+	var all: Array[Mover] = [car, lead, second]
+	all.append_array(rivals)
+	return all
+
+## Out of sight for as long as you are on your own, in the tunnel of Ghent.
+func wait_away() -> void:
+	for mover in everyone():
+		mover.away = true
+		mover.node.hide()
+
 ## ride = the player's side of the story: progress, speed, lateral, hell, decided, power.
 func advance(dt: float, ride: Node) -> void:
 	clock += dt
 	pace = lerpf(pace, ride.speed, 1.0 - exp(-dt / 2.5))
-	var length := route.total(ride.hell)
-	var shift := length - route.total(false)
-	var here := route.locate(ride.progress, ride.hell)
+	var here := route.locate(ride.progress, ride.way)
+	var fork: Dictionary = ride.next_fork()
+	var turn_off := cars_at(ride.way)
 	var on_cobbles := route.crr(here.road, here.s) > 0.0
-	var side := -1.0 if ride.lateral > 0.0 else 1.0
-	lead.aim = side * 0.9
+	var ends := bunch(ride.progress)
+	# Vehicles never ride through the riders: the car and one camera stay in front of the
+	# first, the other camera follows the last. On the cobbles the front one comes closer.
+	lead.gap = ends.y - ride.progress + (6.5 if on_cobbles else 9.5) + room_ahead
+	second.gap = ends.x - ride.progress - 11.0
+	car.gap = ends.y - ride.progress + 27.0 + room_ahead
+	var barrier: Node3D = ride.red_light()
+	if barrier != null and barrier.holds(): # In front of the train, not under it.
+		lead.gap += 45.0
+		car.gap += 45.0
+	lead.aim = 0.9 if int(clock / 24.0) % 2 == 0 else -0.9
+	second.aim = 0.8
 	car.aim = -0.2
-	# The second motorbike comes alongside on the cobbles for the close-up.
-	second.gap = 5.2 if on_cobbles else -20.0
-	second.aim = side * 1.75
 	for mover: Mover in [car, lead, second]:
 		if mover.away and not mover.node.visible: continue
 		var limit := INF
-		if not ride.decided: limit = route.fork_s - (6.0 if mover == car else 24.0) # Wait and see where you go.
+		if not fork.is_empty(): limit = fork.s - (6.0 if mover == car else 24.0) # Wait and see where you go.
+		if mover == second and mover.progress <= mover.wait_at + 0.5: mover.aim = 3.2 # Parked beside the road.
 		_chase(mover, ride.progress, pace, dt, 4.5, limit)
-		if mover.progress > route.cars_s + shift: mover.away = true
-		if mover.progress > route.cars_s + shift + route.roads[Route.CARS].length - 2.0: mover.node.hide()
+		if mover.away: continue
+		if mover == lead: mover.progress = maxf(mover.progress, ends.y + 4.0)
+		elif mover == car and not lead.away: mover.progress = maxf(mover.progress, lead.progress + 6.0)
+		elif mover == second and mover.progress > mover.wait_at + 0.5: mover.progress = minf(mover.progress, ends.x - 5.0)
+		if mover.progress > turn_off: mover.away = true
+	for mover: Mover in [car, lead, second]:
+		if mover.away and mover.progress > turn_off + _way_off(): mover.node.hide()
 	if clock > next_swap:
 		next_swap = clock + 22.0
 		order.push_back(order.pop_front())
@@ -175,11 +211,62 @@ func advance(dt: float, ride: Node) -> void:
 		if rider.away: continue
 		var place: int = order.find(i)
 		# The one behind keeps clear of the camera: just in front of it, or well behind the close view.
-		rider.gap = [7.6, 4.4, -3.4 if ride.game.camera_mode != 0 else -7.5][place]
+		rider.gap = [7.6 if room_ahead == 0.0 else 5.2, 4.4 if room_ahead == 0.0 else 3.0, -3.4 if ride.game.camera_mode != 0 else -7.5][place]
 		rider.aim = [0.15, -0.45, 1.15][place] + (0.9 if place == 1 and absf(ride.lateral) < 0.5 else 0.0)
 		# Whoever leads tries to ride away on the cobbles.
 		if on_cobbles and place == 0: rider.gap = 13.0
+		_keep_clear(rider, i, ride)
+		var stop: float = barrier.safe_speed(rider.progress, [0.0, 0.7, 2.6][place]) if barrier != null else INF
+		if stop < INF: rider.aim = [-1.1, 0.9, 0.2][place] if absf(ride.lateral) > 0.6 else [-1.3, 1.3, 0.8][place]
 		_chase(rider, ride.progress, maxf(pace, 5.5), dt, 1.8, INF)
+		if rider.speed > stop:
+			rider.progress -= (rider.speed - stop) * dt
+			rider.speed = stop
+		_no_contact(rider, i, ride, dt)
+
+## Last and first rider of the race, you included.
+func bunch(player: float) -> Vector2:
+	var ends := Vector2(player, player)
+	for rider in rivals:
+		if rider.away: continue
+		ends = Vector2(minf(ends.x, rider.progress), maxf(ends.y, rider.progress))
+	return ends
+
+## Elbows out: whoever still gets too close moves over quickly, or waits behind.
+func _no_contact(rider: Mover, index: int, ride: Node, dt: float) -> void:
+	var here := route.locate(rider.progress, ride.way)
+	var room := maxf(0.6, route.half_width(here.road, here.s) - 0.5)
+	for k in index + 1:
+		var other_progress: float = ride.progress if k == index else rivals[k].progress
+		var other_lateral: float = ride.lateral if k == index else rivals[k].lateral
+		if k < index and rivals[k].away: continue
+		var ahead := other_progress - rider.progress
+		var aside := rider.lateral - other_lateral
+		if absf(ahead) > 2.6 or absf(aside) > 0.75: continue
+		var side := 1.0 if aside >= 0.0 else -1.0
+		if absf(other_lateral + side * 0.8) > room and absf(aside) < 0.4: side = -side
+		rider.lateral = clampf(move_toward(rider.lateral, other_lateral + side * 0.8, dt * 2.2), -room, room)
+		if ahead > 0.0 and ahead < 1.9 and absf(rider.lateral - other_lateral) < 0.5:
+			rider.progress -= minf(1.9 - ahead, dt * 1.5)
+			rider.speed = minf(rider.speed, pace)
+
+## Riders pass beside each other, and beside you.
+func _keep_clear(rider: Mover, index: int, ride: Node) -> void:
+	var here := route.locate(rider.progress, ride.way)
+	var room := maxf(0.6, route.half_width(here.road, here.s) - 0.5)
+	for k in index + 1: # The player, and the riders before this one in the list.
+		var other_progress: float = ride.progress if k == index else rivals[k].progress
+		var other_lateral: float = ride.lateral if k == index else rivals[k].lateral
+		if k < index and rivals[k].away: continue
+		if absf(other_progress - rider.progress) > 4.5 or absf(rider.aim - other_lateral) >= 0.85: continue
+		var side := 1.0 if rider.lateral >= other_lateral else -1.0
+		if absf(other_lateral + side * 0.85) > room: side = -side
+		rider.aim = other_lateral + side * 0.85
+
+## Running distance where vehicles leave the race; INF when they stay with it.
+func cars_at(way: int) -> float: return route.progress_of(route.cars.road, route.cars.s, way) if not route.cars.is_empty() else INF
+
+func _way_off() -> float: return route.roads[route.cars.to].length - 2.0 if not route.cars.is_empty() else 0.0
 
 ## Hold a distance to the player without overshooting or braking hard.
 func _chase(mover: Mover, player: float, reference: float, dt: float, grip: float, limit: float) -> void:
@@ -192,9 +279,15 @@ func _chase(mover: Mover, player: float, reference: float, dt: float, grip: floa
 	mover.progress += mover.speed * dt
 	mover.lateral = move_toward(mover.lateral, mover.aim, dt * 0.8)
 
-## Slipstream behind the other riders, by the same rule as the pacers on the track.
-func shelter(progress: float, lateral: float) -> float:
+## Slipstream: behind the other riders by the same rule as the pacers on the track,
+## behind the motorbikes and the car as behind a derny.
+func shelter(progress: float, lateral: float, vehicles := true) -> float:
 	var best := 0.0
+	if vehicles:
+		for mover: Mover in [lead, second, car]:
+			if mover.away or not mover.node.visible or mover.speed < 1.0: continue
+			var wide := 0.6 if mover == car else 1.0
+			best = maxf(best, Session.draft_reduction(mover.progress - progress, (lateral - mover.lateral) * wide, BEHIND_CAR if mover == car else BEHIND_MOTOR))
 	for rider in rivals:
 		if rider.away: continue
 		var aside := absf(lateral - rider.lateral)
@@ -203,24 +296,27 @@ func shelter(progress: float, lateral: float) -> float:
 	return best
 
 func present(dt: float, ride: Node) -> void:
-	var shift := route.total(ride.hell) - route.total(false)
+	var turn_off := cars_at(ride.way)
 	for mover: Mover in [car, lead, second]:
 		if not mover.node.visible: continue
-		var at := route.locate(mover.progress, ride.hell)
+		var at := route.locate(mover.progress, ride.way)
 		if mover.away:
-			at = {"road": Route.CARS, "s": mover.progress - route.cars_s - shift}
-			if at.s > route.roads[Route.CARS].length - 2.0:
+			if route.cars.is_empty() or mover.progress - turn_off > _way_off():
 				mover.node.hide()
 				continue
+			at = {"road": route.cars.to, "s": mover.progress - turn_off}
 		_place(mover, at.road, at.s, dt, 0.0 if mover == car else 1.0)
-		mover.dust.emitting = mover.speed > 3.0 and ride.air.amount < 0.3 and at.road == Route.HELL and route.crr(at.road, at.s) > 0.0
+		mover.dust.emitting = mover.speed > 3.0 and ride.air.amount < 0.3 and route.muddy_verge(at.road) and route.crr(at.road, at.s) > 0.0
 		if mover != car:
 			var bike := mover.node.get_child(0)
 			bike.animator.speed_scale = 1.0 if mover.speed > 0.5 else 0.0
 	if not ride.outside and ride.rides > 0: return # On the track; tour_ride places them there.
 	for rider in rivals:
-		if rider.away or rider.progress >= route.total(ride.hell): continue
-		var at := route.locate(rider.progress, ride.hell)
+		if rider.away: continue
+		if ride.beyond_road(rider.progress): # Already on the track, just ahead of you.
+			ride.place_on_track(rider, dt)
+			continue
+		var at := route.locate(rider.progress, ride.way)
 		_place(rider, at.road, at.s, dt, 1.0)
 		var cadence := clampf(rider.speed * 8.6, 0.0, 104.0)
 		rider.node.get_child(0).pedal(dt, cadence, 330.0 if rider.gap > 10.0 else 210.0)
@@ -232,7 +328,6 @@ func _place(mover: Mover, road: int, s: float, dt: float, leans: float) -> void:
 	var ahead := route.at(road, s + 1.2, lateral)
 	var behind := route.at(road, s - 1.2, lateral)
 	var forward := (ahead - behind).normalized()
-	if forward.length_squared() < 0.5: forward = route.direction(road, s)
 	var rough := 1.0 if route.crr(road, s) > 0.0 else 0.0
 	p.y += (0.012 * sin(s * 7.3) + 0.008 * sin(s * 12.9 + mover.gap)) * rough
 	var target := atan(mover.speed * mover.speed * route.curvature(road, s) / 9.81) if road >= 0 else 0.0

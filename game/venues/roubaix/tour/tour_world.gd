@@ -1,22 +1,29 @@
 extends "res://venues/roubaix/tour/tour_kit.gd"
 ## The streets themselves. Work is split into small tasks, so the neighbourhood can
 ## grow while the rider is still on the track instead of stalling the start.
+const Route := preload("res://venues/roubaix/tour/tour_route.gd")
 const CHUNK := 48.0
 ## Winners on banners, in order of time: ride out in 1896, come back in 2026.
 const WINNER_COUNT := 30
+const LOTTE := 25 ## Lotte Kopecky among the winners.
+const RAILS := [345.0, 300.0] ## The line of the level crossing: from the forest, to a wood.
+const CASTLE := Vector2(718, -505) ## Straight ahead for whoever turns into the Carrefour de l'Arbre.
+const Crossing := preload("res://venues/roubaix/tour/tour_crossing.gd")
 const STARS := {30: ""}
 const GREAT := [4, 7, 8, 9, 10, 16, 18, 19] ## Three wins or more: across the street.
 
-var tasks: Array[Callable] = []
-var done := 0
 var own_banner: Node3D
-var figures := {}
-var helpers: Array[Dictionary] = [] ## People handing out bidons: {road, s, side, node, bottle}
+var streets: Route ## The same roads, with the names of Roubaix.
+var rail_crossing: Crossing
+var fan: Node3D ## Jumps for Lotte.
+var fan_s := 0.0
 
 func plan() -> void:
+	streets = route as Route
+	_reserve()
 	tasks = [_ground, _forecourt, _gate_public]
-	for road in [Route.CITY, Route.HELL, Route.CARS]:
-		for section in route.roads[road].sections:
+	for road in [Route.CITY, Route.HELL, Route.CARS, Route.TO_GENT, Route.FROM_GENT]:
+		for section in streets.roads[road].sections:
 			var s: float = section.from
 			while s < section.to - 0.01:
 				var e := minf(s + CHUNK, section.to)
@@ -29,17 +36,7 @@ func plan() -> void:
 		z += 38.0
 	tasks.append_array([_crossings, _team_buses, _landmarks, _gardens, _countryside_near, _countryside_far, _forest.bind(0.0, 0.34), _forest.bind(0.34, 0.67), _forest.bind(0.67, 1.0), _mine, _arches])
 	for i in WINNER_COUNT: tasks.append(_winner.bind(i))
-	tasks.append_array([_signs, _flares, _figures, _own_banner])
-
-## Works for at most `budget_ms`; true once everything stands.
-func work(budget_ms: float) -> bool:
-	var until := Time.get_ticks_usec() + int(budget_ms * 1000.0)
-	while done < tasks.size() and Time.get_ticks_usec() < until:
-		tasks[done].call()
-		done += 1
-	return done >= tasks.size()
-
-func p2(p: Vector3) -> Vector2: return Vector2(p.x, p.z)
+	tasks.append_array([_underpass, _signpost, _signs, _flares, _figures, _own_banner, _lotte_fan, _level_crossing, _castle])
 
 # --- ground -----------------------------------------------------------------
 
@@ -73,8 +70,8 @@ func _forecourt() -> void:
 				x1 = minf(x1, 5.3)
 				if x1 <= x0: continue
 			var z0 := float(iz)
-			var y0 := route.ground_y(Vector2(0, z0 + 0.001)) - 0.02
-			var y1 := route.ground_y(Vector2(0, z0 + 1.0)) - 0.02
+			var y0 := streets.ground_y(Vector2(0, z0 + 0.001)) - 0.02
+			var y1 := streets.ground_y(Vector2(0, z0 + 1.0)) - 0.02
 			var corners := []
 			for c in [Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y1, z0 + 1.0), Vector3(x0, y1, z0 + 1.0)]: corners.append([c, Vector2(c.z, c.x), tint])
 			_patch(tar, corners[0], corners[1], corners[2], corners[3])
@@ -83,7 +80,7 @@ func _forecourt() -> void:
 					out.quad(Vector3(edge[1], y0, z0), Vector3(edge[1], y1, z0 + 1.0), Vector3(edge[1], -0.1, z0 + 1.0), Vector3(edge[1], -0.1, z0), edge[2], Color("8d897f"))
 	# Low walls where the slope meets the back of the stands.
 	for x in [[-18.0, -5.3], [5.3, 32.0]]:
-		var y := route.ground_y(Vector2(0, 5.0))
+		var y := streets.ground_y(Vector2(0, 5.0))
 		out.quad(Vector3(x[0], y, 5.0), Vector3(x[1], y, 5.0), Vector3(x[1], -0.1, 5.0), Vector3(x[0], -0.1, 5.0), Vector3.FORWARD, Color("8d897f"))
 	# The gate stands wide open today: both leaves turned back against the stands.
 	var steel := Color("345b76")
@@ -97,7 +94,7 @@ func _forecourt() -> void:
 		out.block(Transform3D(Basis.IDENTITY, Vector3(side * 4.5, rim_top() - 0.05, 0.05)), Vector3(0.16, 1.3, 0.16), steel)
 	commit("Forecourt")
 
-func rim_top() -> float: return route.rim_y
+func rim_top() -> float: return streets.rim_y
 
 func _gate_public() -> void:
 	var group := {}
@@ -106,11 +103,11 @@ func _gate_public() -> void:
 		var p := Vector2(rng.randf_range(-17.0, 31.0), rng.randf_range(5.8, 18.6))
 		if not is_free(p, 3.4): continue
 		var face := Vector3(4.0 - p.x, 0, 8.0 - p.y).normalized()
-		_person(group, Vector3(p.x, route.ground_y(p), p.y), face.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6)))
+		_person(group, Vector3(p.x, streets.ground_y(p), p.y), face.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6)))
 	_emit(group)
 	barriers(Route.CITY, 19.0, 62.0, -1.0, 0.45)
 	barriers(Route.CITY, 19.0, 62.0, 1.0, 0.45)
-	var last := route.roads[Route.CITY].length
+	var last := streets.roads[Route.CITY].length
 	barriers(Route.CITY, last - 74.0, last - 30.0, -1.0, 0.45)
 	barriers(Route.CITY, last - 74.0, last - 30.0, 1.0, 0.45)
 	commit("Gate")
@@ -120,7 +117,7 @@ func _gate_public() -> void:
 func _stretch(road: int, a: float, b: float, key: String) -> void:
 	match key:
 		"gate":
-			if a > 100.0: ribbon(road, a, route.roads[road].length - 55.0, 0.012)
+			if a > 100.0: ribbon(road, a, streets.roads[road].length - 55.0, 0.012)
 		"forecourt": ribbon(road, 45.0, b)
 		"verdun": _verdun(road, a, b)
 		"schuman": _schuman(road, a, b)
@@ -132,11 +129,13 @@ func _stretch(road: int, a: float, b: float, key: String) -> void:
 		"fields": _lane(road, a, b)
 		"arbre": _arbre(road, a, b)
 		"arenberg": ribbon(road, a, b)
+		"tunnel": ribbon(road, a, b)
+		"schuman_north", "arrival": _railway_street(road, a, b)
 	commit("%s %d" % [key, int(a)])
 
 func _verdun(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0, true)
-	var x := route.at(road, (a + b) * 0.5).x
+	var x := streets.at(road, (a + b) * 0.5).x
 	var at_crossing := x > 142.0 and x < 190.0
 	if not at_crossing:
 		pavement(road, a, b, -1.0, 2.1, 3.0)
@@ -147,7 +146,7 @@ func _verdun(road: int, a: float, b: float) -> void:
 		people(road, a, b, 1.0, 0.95, 3, 0.95, true)
 		people(road, a, b, -1.0, 0.95, 2, 0.85, true)
 		var green: Array[Vector3] = []
-		for i in 4: green.append(Vector3(0, 0, 0) + route.at(road, lerpf(a, b, (i + 0.5) / 4.0), 9.5 + (i % 2) * 5.0))
+		for i in 4: green.append(Vector3(0, 0, 0) + streets.at(road, lerpf(a, b, (i + 0.5) / 4.0), 9.5 + (i % 2) * 5.0))
 		trees("plane", green)
 	else:
 		people(road, a, b, 1.0, 0.7, 1, 0.42)
@@ -162,7 +161,7 @@ func _verdun(road: int, a: float, b: float) -> void:
 func _schuman(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b)
 	# The right side is open where the fork leaves for the countryside.
-	var fork := b > route.fork_s - 6.0 and a < route.fork_s + 62.0
+	var fork := b > streets.fork_s - 6.0 and a < streets.fork_s + 62.0
 	pavement(road, a, b, -1.0, 1.9, 3.6)
 	pavement(road, a, b, 1.0, 1.9, 3.6)
 	terrace_row(road, a, b, -1.0, 5.7, 2, 0.07)
@@ -191,7 +190,7 @@ func _schuman(road: int, a: float, b: float) -> void:
 
 func _lannoy(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0, true)
-	var open := b > route.strip.x - 62.0 # crossing with Avenue Salengro
+	var open := b > streets.strip.x - 62.0 # crossing with Avenue Salengro
 	if open:
 		people(road, a, b, 1.0, 1.0, 2, 0.9)
 		return
@@ -212,7 +211,7 @@ func _strip_public(a: float, b: float) -> void:
 
 func _salengro_side(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0, true)
-	if road == Route.CARS or a < route.strip.y + 46.0: return
+	if road == Route.CARS or a < streets.strip.y + 46.0: return
 	barriers(road, a, b, 1.0, 0.45)
 	barriers(road, a, b, -1.0, 0.45)
 	people(road, a, b, 1.0, 0.95, 2, 0.9, true)
@@ -251,9 +250,9 @@ func _avenue_asphalt(z0: float, z1: float, middle: float, half: float, line := f
 func _avenue(z0: float, z1: float) -> void:
 	var middle := (z0 + z1) * 0.5
 	for side in [-1.0, 1.0]: _avenue_asphalt(z0, z1, side * Route.CARRIAGEWAY, 3.35, true)
-	var strip_from := route.at(Route.CITY, route.strip.x).z
-	var strip_to := route.at(Route.CITY, route.strip.y).z
-	var maufait := route.at(Route.CITY, route.maufait_s).z
+	var strip_from := streets.at(Route.CITY, streets.strip.x).z
+	var strip_to := streets.at(Route.CITY, streets.strip.y).z
+	var maufait := streets.at(Route.CITY, streets.maufait_s).z
 	var step := 0
 	var z := z0
 	var planes: Array[Vector3] = []
@@ -353,7 +352,7 @@ func _crossings() -> void:
 	crossing(Vector2(30, -712), 34.0)
 	crossing(Route.salengro(36.0), 29.0)
 	# Rue de Maufait across the avenue, closed with barriers on both sides.
-	var z := route.at(Route.CITY, route.maufait_s + 4.5).z
+	var z := streets.at(Route.CITY, streets.maufait_s + 4.5).z
 	for side in [-1.0, 1.0]:
 		var corners := []
 		for c in [[z - 4.0, 14.0], [z + 4.0, 14.0], [z + 4.0, 46.0], [z - 4.0, 46.0]]:
@@ -539,7 +538,7 @@ func _lane(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0)
 	var town := a < 92.0
 	for side in [-1.0, 1.0]:
-		var edge := route.half_width(road, (a + b) * 0.5)
+		var edge := streets.half_width(road, (a + b) * 0.5)
 		verge(road, a, b, side * (edge - 0.05), side * (edge + 1.5), 0.0, Color("6c6f45"), 2.0)
 		verge(road, a, b, side * (edge + 1.5), side * (edge + 6.5), -0.03, Color("4d5a30"), 4.5)
 		people(road, a, b, side, 0.7, 1, 0.5 if town else 0.16)
@@ -549,7 +548,7 @@ func _lane(road: int, a: float, b: float) -> void:
 	elif rng.randf() < 0.7:
 		var rows: Array[Vector3] = []
 		for i in 5:
-			var p := route.at(road, lerpf(a, b, (i + 0.5) / 5.0), edge_side(i) * rng.randf_range(6.5, 8.0))
+			var p := streets.at(road, lerpf(a, b, (i + 0.5) / 5.0), edge_side(i) * rng.randf_range(6.5, 8.0))
 			if is_free(p2(p), 5.5): rows.append(Vector3(p.x, 0, p.z))
 		trees("bush" if rng.randf() < 0.5 else "plane", rows)
 
@@ -567,23 +566,23 @@ func _arbre(road: int, a: float, b: float) -> void:
 ## Trouée d'Arenberg: dead straight, dark, with the old mine railway across it.
 func _forest(from: float, to: float) -> void:
 	var road := Route.HELL
-	var a := lerpf(route.arenberg.x - 10.0, route.arenberg.y + 14.0, from)
-	var b := lerpf(route.arenberg.x - 10.0, route.arenberg.y + 14.0, to)
+	var a := lerpf(streets.arenberg.x - 10.0, streets.arenberg.y + 14.0, from)
+	var b := lerpf(streets.arenberg.x - 10.0, streets.arenberg.y + 14.0, to)
 	var places: Array[Vector3] = []
 	for side in [-1.0, 1.0]:
 		verge(road, a, b, side * 2.35, side * 4.3, 0.005, Color("6b5f45"))
 		verge(road, a, b, side * 4.3, side * 34.0, 0.0, Color("3c4226"), 4.2)
 		var s := a
 		while s < b:
-			places.append(_flat(route.at(road, s + rng.randf_range(-1.0, 1.0), side * rng.randf_range(6.4, 8.2))))
-			for k in 2: places.append(_flat(route.at(road, s + rng.randf_range(-2.0, 2.0), side * rng.randf_range(9.0, 23.0))))
+			places.append(_flat(streets.at(road, s + rng.randf_range(-1.0, 1.0), side * rng.randf_range(6.4, 8.2))))
+			for k in 2: places.append(_flat(streets.at(road, s + rng.randf_range(-2.0, 2.0), side * rng.randf_range(9.0, 23.0))))
 			s += 4.4
 		var wall := batch("hedge")
 		var count := ceili((b - a) / 6.0)
 		for i in count:
-			var p := _flat(route.at(road, lerpf(a, b, (i + 0.5) / count), side * 25.0))
+			var p := _flat(streets.at(road, lerpf(a, b, (i + 0.5) / count), side * 25.0))
 			if not is_free(p2(p), 12.0): continue
-			var d := route.direction(road, lerpf(a, b, (i + 0.5) / count))
+			var d := streets.direction(road, lerpf(a, b, (i + 0.5) / count))
 			wall.block(Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP)), p), Vector3(6.6, rng.randf_range(6.5, 10.5), 2.5), Color(0.42, 0.46, 0.40).darkened(rng.randf() * 0.25), Rect2(0.60, 0.60, 0.30, 0.30))
 		barriers(road, a, b, side, 1.95, 0.35)
 		people(road, a, b, side, 2.5, 2, 0.85, true)
@@ -598,7 +597,7 @@ func _flat(p: Vector3) -> Vector3: return Vector3(p.x, 0, p.z)
 func _mine() -> void:
 	var out := batch("plain")
 	# Steel footbridge of the mine railway, halfway through the forest.
-	var pose := frame(Route.HELL, lerpf(route.arenberg.x, route.arenberg.y, 0.46), 0.0, -Route.ROAD_Y)
+	var pose := frame(Route.HELL, lerpf(streets.arenberg.x, streets.arenberg.y, 0.46), 0.0, -Route.ROAD_Y)
 	var rust := Color("5d4437")
 	for end in [-1.0, 1.0]:
 		for leg in [-0.7, 0.7]:
@@ -643,7 +642,7 @@ func _mine() -> void:
 			out.quad(p, q, tb, ta, (p + q) * 0.5 - heap[0] + Vector3.UP * 40.0, Color("4d5040").lerp(Color("3d3b38"), rng.randf()))
 			out.triangle(ta, tb, heap[0] + Vector3.UP * heap[2], Vector3.UP, Color("45443d"))
 	# Windmill in the fields before the crossroads.
-	var mill := Vector3(668, 0, -448)
+	var mill := Vector3(706, 0, -385)
 	for i in 10:
 		var a := TAU * i / 10.0
 		var b := TAU * (i + 1) / 10.0
@@ -661,7 +660,7 @@ func _mine() -> void:
 	_cafe()
 
 func _railway_bridge() -> void:
-	var s := route.roads[Route.HELL].corners[1] + 66.0
+	var s := streets.roads[Route.HELL].corners[1] + 66.0
 	var pose := frame(Route.HELL, s, 0.0, -Route.ROAD_Y)
 	var brick := batch("facades")
 	for side in [-1.0, 1.0]:
@@ -684,9 +683,9 @@ func _railway_bridge() -> void:
 	commit("Railway bridge", 420.0)
 
 func _cafe() -> void:
-	var s := route.roads[Route.HELL].corners[4]
-	var corner := route.at(Route.HELL, s)
-	var out_way := -(route.direction(Route.HELL, s + 14.0) - route.direction(Route.HELL, s - 14.0)).normalized()
+	var s := streets.roads[Route.HELL].corners[4]
+	var corner := streets.at(Route.HELL, s)
+	var out_way := -(streets.direction(Route.HELL, s + 14.0) - streets.direction(Route.HELL, s - 14.0)).normalized()
 	var place := Transform3D(Basis(Vector3.UP.cross(-out_way), Vector3.UP, -out_way), _flat(corner + out_way * 15.0))
 	house(place, 9.5, 2, 3, 10.0)
 	house(Transform3D(place.basis, place * Vector3(9.0, 0, -1.2)), 8.0, 2, 8, 9.0)
@@ -723,34 +722,40 @@ func _cafe() -> void:
 # --- arches, banners and signs ------------------------------------------------
 
 func _arches() -> void:
-	for item in [[Route.CITY, route.strip.x + 2.0, 0, 0, 3.7, true], [Route.CITY, route.strip.y - 1.0, 1, 0, 3.7, false],
-			[Route.CITY, flamme_s(), 4, 1, 3.9, true], [Route.CITY, route.roads[Route.CITY].corners[17] - 42.0, 5, 2, 3.6, false],
-			[Route.HELL, route.arbre.x + 1.0, 2, 0, 3.0, true], [Route.HELL, route.arenberg.x + 1.0, 3, 0, 3.0, true]]:
+	for item in [[Route.CITY, streets.strip.x + 2.0, 0, 0, 3.7, true], [Route.CITY, streets.strip.y - 1.0, 1, 0, 3.7, false],
+			[Route.CITY, flamme_s(), 4, 1, 3.9, true], [Route.CITY, streets.roads[Route.CITY].corners[17] - 42.0, 5, 2, 3.6, false],
+			[Route.HELL, streets.arbre.x + 1.0, 2, 0, 3.0, true], [Route.HELL, streets.arenberg.x + 1.0, 3, 0, 3.0, true]]:
 		arch(item[0], item[1], item[2], item[3], item[4], item[5])
 		commit("Arch %d" % item[2])
 
 ## One kilometre from the finish: 250 m of road and one and a half laps of the track.
-func flamme_s() -> float: return route.roads[Route.CITY].length - 250.0
+func flamme_s() -> float: return streets.roads[Route.CITY].length - 250.0
 
 func winner_s(index: int) -> float:
-	return lerpf(92.0, route.roads[Route.CITY].length - 190.0, float(index) / (WINNER_COUNT - 1))
+	return lerpf(92.0, streets.roads[Route.CITY].length - 190.0, float(index) / (WINNER_COUNT - 1))
+
+## Station and side of a banner: not in a bend, an arch or a sign.
+func winner_place(index: int) -> Vector2:
+	var s := winner_s(index)
+	for blocked in [[178.0, 216.0], [streets.fork_s - 70.0, streets.fork_s - 20.0], [streets.strip.x - 40.0, streets.strip.x + 12.0], [streets.maufait_s - 8.0, streets.maufait_s + 16.0], [streets.strip.y - 12.0, streets.strip.y + 60.0], [flamme_s() - 14.0, flamme_s() + 10.0]]:
+		if s > blocked[0] and s < blocked[1]: s = blocked[1]
+	return Vector2(s, -1.0 if index % 2 else 1.0)
 
 func _winner(index: int) -> void:
-	var s := winner_s(index)
-	for blocked in [[178.0, 216.0], [route.fork_s - 70.0, route.fork_s - 20.0], [route.strip.x - 40.0, route.strip.x + 12.0], [route.maufait_s - 8.0, route.maufait_s + 16.0], [route.strip.y - 12.0, route.strip.y + 60.0], [flamme_s() - 14.0, flamme_s() + 10.0]]:
-		if s > blocked[0] and s < blocked[1]: s = blocked[1]
-	var key: String = route.roads[Route.CITY].section(s).key
-	var side := -1.0 if index % 2 else 1.0
+	var place := winner_place(index)
+	var s := place.x
+	var side := place.y
+	var key: String = streets.roads[Route.CITY].section(s).key
 	if index in GREAT and key in ["schuman", "lannoy", "verdun"]:
 		overhead(Route.CITY, s, "winners", winner_uv(index))
 	elif key == "crupelandt": banner(Route.CITY, s, side * 7.4, "winners", winner_uv(index), Vector2(6.0, 0.75), 2.55, 48.0)
 	elif key == "schuman": banner(Route.CITY, s, side * 4.4, "winners", winner_uv(index), Vector2(4.0, 0.5), 2.9, 66.0)
-	else: banner(Route.CITY, s, side * (route.half_width(Route.CITY, s) + 3.4), "winners", winner_uv(index), Vector2(6.0, 0.75), 2.45, 48.0)
+	else: banner(Route.CITY, s, side * (streets.half_width(Route.CITY, s) + 3.4), "winners", winner_uv(index), Vector2(6.0, 0.75), 2.45, 48.0)
 	commit("Winner %d" % index, 160.0)
 
 ## The last banner before the track carries the rider's own name, once it is earned.
 func _own_banner() -> void:
-	var s := route.roads[Route.CITY].corners[16] + 62.0
+	var s := streets.roads[Route.CITY].corners[16] + 62.0
 	overhead(Route.CITY, s, "winners", winner_uv(30), 7.4, 4.4)
 	own_banner = Node3D.new()
 	own_banner.name = "OwnBanner"
@@ -785,51 +790,85 @@ func show_own_banner(rider: String, years: String) -> void:
 	(own_banner.get_node("Years") as Label3D).text = years
 	own_banner.visible = not rider.is_empty()
 
-func _panel(pose: Transform3D, size: Vector2, back: Color, lines: Array) -> void:
+## Between the last houses of the city and the railway.
+func _railway_street(road: int, a: float, b: float) -> void:
+	var joins := a < 26.0 if road == Route.TO_GENT else b > streets.roads[road].length - 40.0
+	ribbon(road, a, b, -0.012 if joins else 0.0)
+	for side in [-1.0, 1.0]:
+		if not joins: pavement(road, a, b, side, 1.9, 5.0)
+		people(road, a, b, side, 0.5, 1, 0.7)
+		terrace_row(road, a, b, side, 6.0, 2, 0.1)
+	verge(road, a, b, 3.4, 9.0, 0.0, Color("4d5a30"), 4.0)
+	verge(road, a, b, -3.4, -9.0, 0.0, Color("4d5a30"), 4.0)
+
+## Two arches under the railway: out to Ghent on the right, back from Ghent on the left.
+func _underpass() -> void:
+	var to_x := streets.roads[Route.TO_GENT].at(streets.roads[Route.TO_GENT].length - Route.UNDER).x
+	var from_x := streets.roads[Route.FROM_GENT].at(Route.UNDER).x
+	railway(Transform3D(Basis.IDENTITY, Vector3(0, 0, Route.PORTAL_Z)), [from_x, to_x], from_x - 17.0, to_x + 62.0, Color("2467a8"), 40.0)
+	commit("Underpass", 420.0)
+	var known := get_child_count()
+	var long := streets.roads[Route.TO_GENT].length
+	tube(Route.TO_GENT, long - Route.UNDER, long + 44.0, 3.9, 4.1, true, long + BLACK_AFTER)
+	ribbon(Route.TO_GENT, long, long + BLACK_AFTER)
+	tube(Route.FROM_GENT, -44.0, Route.UNDER, 3.9, 4.1, true, -BLACK_BEFORE)
+	ribbon(Route.FROM_GENT, -BLACK_BEFORE, 0.0)
+	commit("Tubes", 300.0)
+	# Out of sight for whoever rides past behind the dike.
+	for i in range(known, get_child_count()): get_child(i).set_meta("tube", true)
+
+## The signpost where the city turns left: Roubaix, or straight on to Ghent.
+func _signpost() -> void:
+	var pose := frame(Route.CITY, streets.gent_s - 34.0, 0.0).rotated_local(Vector3.UP, PI)
 	var out := batch("plain")
-	out.block(Transform3D(pose.basis, pose.origin), Vector3(size.x, size.y, 0.08), back)
-	for line in lines:
-		var label := Label3D.new()
-		label.text = line[0]
-		label.font = load(line[3] if line.size() > 3 else "res://assets/fonts/Saira-BlackItalic.ttf")
-		label.font_size = line[2]
-		label.pixel_size = 0.005
-		label.outline_size = 0
-		label.modulate = line[4] if line.size() > 4 else Color.WHITE
-		label.double_sided = false
-		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		label.transform = Transform3D(pose.basis, pose * Vector3(0, line[1], 0.05))
-		label.visibility_range_end = 150.0
-		add_child(label)
+	for side in [-1.0, 1.0]: out.bar(pose * Vector3(side * 4.9, 0, 0), pose * Vector3(side * 4.9, 6.6, 0), 0.18, Color("6b7376"))
+	out.bar(pose * Vector3(-4.9, 6.6, 0), pose * Vector3(4.9, 6.6, 0), 0.18, Color("6b7376"))
+	var saira := "res://assets/fonts/Saira-BlackItalic.ttf"
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(-2.35, 4.85, 0.1)), Vector2(4.5, 1.5), Color("123a7c"), [["↖  ROUBAIX", 0.98, 120], ["CENTRE  ·  VÉLODROME", 0.38, 62]])
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.35, 4.85, 0.1)), Vector2(4.5, 1.5), Color("face16"), [["↑  GENT", 0.98, 130, saira, Color("18191b")], ["KWAREMONT · PATERBERG · KOPPENBERG", 0.38, 43, saira, Color("18191b")]])
+	commit("Gantry to Ghent", 220.0)
+	# And an old-fashioned one with arms, on the point between both roads.
+	var a := streets.at(Route.CITY, streets.gent_s + 58.0, 3.6)
+	var b := streets.at(Route.TO_GENT, 58.0, -3.6)
+	var foot := (a + b) * 0.5
+	out = batch("plain")
+	out.bar(foot, foot + Vector3.UP * 3.9, 0.16, Color("e9e6da"))
+	for arm in [[-1.0, 3.2, "ROUBAIX", Color("123a7c"), Color.WHITE], [1.0, 2.55, "GENT  52", Color("face16"), Color("18191b")]]:
+		var board := pose * Transform3D(Basis(Vector3.UP, arm[0] * 0.35), Vector3.ZERO)
+		board.origin = foot + Vector3.UP * arm[1] + board.basis.x * arm[0] * 0.95
+		_panel(board, Vector2(1.7, 0.5), arm[3], [[arm[2], 0.25, 62, saira, arm[4]]])
+		for facing in [board.basis.z, -board.basis.z]:
+			out.triangle(board * Vector3(arm[0] * 0.85, 0, 0.03), board * Vector3(arm[0] * 0.85, 0.5, 0.03), board * Vector3(arm[0] * 1.15, 0.25, 0.03), facing, arm[3])
+	commit("Signpost", 160.0)
 
 func _signs() -> void:
 	# Gantry before the fork: stay left for Roubaix, keep right for the hell of the north.
-	var pose := frame(Route.CITY, route.fork_s - 34.0, 0.0).rotated_local(Vector3.UP, PI)
+	var pose := frame(Route.CITY, streets.fork_s - 34.0, 0.0).rotated_local(Vector3.UP, PI)
 	var out := batch("plain")
 	for side in [-1.0, 1.0]: out.bar(pose * Vector3(side * 4.9, 0, 0), pose * Vector3(side * 4.9, 6.5, 0), 0.18, Color("6b7376"))
 	out.bar(pose * Vector3(-4.9, 6.5, 0), pose * Vector3(4.9, 6.5, 0), 0.18, Color("6b7376"))
 	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(-2.35, 4.75, 0.1)), Vector2(4.5, 1.5), Color("123a7c"), [["↑  ROUBAIX", 0.98, 120], ["VÉLODROME  ★", 0.38, 72]])
 	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.35, 4.75, 0.1)), Vector2(4.5, 1.5), Color("1a1b1d"), [["L'ENFER DU NORD  ➚", 0.98, 86, "res://assets/fonts/Saira-BlackItalic.ttf", Color("d2dc28")], ["★★★★★", 0.38, 84, "res://assets/fonts/Saira-BlackItalic.ttf", Color("d2dc28")]])
 	# Vehicles leave the race here.
-	var bend := frame(Route.CITY, route.cars_s + 14.0, -6.2).rotated_local(Vector3.UP, PI)
+	var bend := frame(Route.CITY, streets.cars_s + 14.0, -6.2).rotated_local(Vector3.UP, PI)
 	_panel(bend * Transform3D(Basis.IDENTITY, Vector3(0, 1.5, 0)), Vector2(2.6, 1.3), Color("e8b21c"), [["DÉVIATION  ↑", 0.86, 72, "res://assets/fonts/Saira-BlackItalic.ttf", Color("18191b")], ["VOITURES · MOTOS", 0.36, 44, "res://assets/fonts/Saira-BlackItalic.ttf", Color("18191b")]])
 	for x in [-1.0, 1.0]: out.bar(bend * Vector3(x, 0, 0), bend * Vector3(x, 1.5, 0), 0.07, Color("6b7376"))
 	commit("Signs", 200.0)
 	for i in 40:
 		var hell := i >= 26
 		var road := Route.HELL if hell else Route.CITY
-		var s := rng.randf_range(route.arbre.x, route.arenberg.y) if hell else rng.randf_range(70.0, route.roads[Route.CITY].length - 60.0)
-		if i < 12: s = lerpf(route.strip.x + 8.0, route.strip.y - 8.0, i / 11.0)
-		var lateral := (7.0 if i < 12 else route.half_width(road, s) + rng.randf_range(2.7, 3.4)) * (1.0 if i % 2 else -1.0)
-		var p := route.at(road, s, lateral)
+		var s := rng.randf_range(streets.arbre.x, streets.arenberg.y) if hell else rng.randf_range(70.0, streets.roads[Route.CITY].length - 60.0)
+		if i < 12: s = lerpf(streets.strip.x + 8.0, streets.strip.y - 8.0, i / 11.0)
+		var lateral := (7.0 if i < 12 else streets.half_width(road, s) + rng.randf_range(2.7, 3.4)) * (1.0 if i % 2 else -1.0)
+		var p := streets.at(road, s, lateral)
 		if is_free(p2(p), 3.2):
 			flag(p, FLAGS[rng.randi_range(0, FLAGS.size() - 1)], rng.randf_range(2.9, 4.2), rng.randf_range(1.2, 1.8))
 			commit("Flag pole", 130.0)
 	# Hand-made signs held above the crowd.
 	for i in 26:
 		var road := Route.HELL if i >= 17 else Route.CITY
-		var s := lerpf(80.0, route.roads[road].length - 120.0, (i % 17) / 16.0) + rng.randf_range(-8.0, 8.0)
-		var lead := 6.4 if s > route.strip.x and s < route.strip.y and road == Route.CITY else route.half_width(road, s) + 1.3
+		var s := lerpf(80.0, streets.roads[road].length - 120.0, (i % 17) / 16.0) + rng.randf_range(-8.0, 8.0)
+		var lead := 6.4 if s > streets.strip.x and s < streets.strip.y and road == Route.CITY else streets.half_width(road, s) + 1.3
 		var hold := frame(road, s, lead * (1.0 if i % 2 else -1.0), -Route.ROAD_Y)
 		if not is_free(p2(hold.origin), 2.6): continue
 		var z := (-hold.basis.z).rotated(Vector3.UP, 0.7 * (1.0 if i % 2 else -1.0) * -1.0)
@@ -841,16 +880,16 @@ func _signs() -> void:
 		var holder := {}
 		Crowd.add_to_group(holder, "stand_m_cheer", Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), hold.origin - z * 0.12), crowd.random_look(rng))
 		crowd.emit_group(self, holder, "Sign holder", [[1, 0.0, 90.0]])
-	flag(Vector3(-9, route.ground_y(Vector2(0, 9)), 9), "france", 6.0, 2.4)
-	flag(Vector3(20, route.ground_y(Vector2(0, 11)), 11), "belgium", 6.0, 2.4)
+	flag(Vector3(-9, streets.ground_y(Vector2(0, 9)), 9), "france", 6.0, 2.4)
+	flag(Vector3(20, streets.ground_y(Vector2(0, 11)), 11), "belgium", 6.0, 2.4)
 	commit("Gate flags")
 
 ## Supporters with coloured smoke, where the race is hardest.
 func _flares() -> void:
-	var corner := route.roads[Route.HELL].corners[4]
-	for item in [[Route.HELL, corner - 16.0, -5.6, "d62031"], [Route.HELL, corner + 20.0, 6.0, "ffb52e"], [Route.HELL, route.arenberg.x + 96.0, 5.4, "d62031"],
-			[Route.HELL, route.arenberg.x + 205.0, -5.4, "ffb52e"], [Route.HELL, route.arenberg.x + 300.0, 5.4, "d62031"], [Route.CITY, route.strip.x + 214.0, -7.0, "cedc28"]]:
-		var place := route.at(item[0], item[1], item[2])
+	var corner := streets.roads[Route.HELL].corners[4]
+	for item in [[Route.HELL, corner - 16.0, -5.6, "d62031"], [Route.HELL, corner + 20.0, 6.0, "ffb52e"], [Route.HELL, streets.arenberg.x + 96.0, 5.4, "d62031"],
+			[Route.HELL, streets.arenberg.x + 205.0, -5.4, "ffb52e"], [Route.HELL, streets.arenberg.x + 300.0, 5.4, "d62031"], [Route.CITY, streets.strip.x + 214.0, -7.0, "cedc28"]]:
+		var place := streets.at(item[0], item[1], item[2])
 		var cloud := CPUParticles3D.new()
 		cloud.name = "Flare"
 		cloud.amount = 34
@@ -890,44 +929,21 @@ func _flares() -> void:
 
 # --- familiar faces ------------------------------------------------------------
 
-func _figure(key: String, scene: PackedScene, place: Transform3D, view: float) -> Node3D:
-	var holder := Node3D.new()
-	holder.name = key
-	holder.transform = place
-	var model := scene.instantiate() as Node3D
-	holder.add_child(model)
-	for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-		part.visibility_range_end = view
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(holder)
-	figures[key] = holder
-	return holder
-
-func _facing_road(road: int, s: float, lateral: float, turn := 0.45) -> Transform3D:
-	var pose := frame(road, s, lateral, 0.0)
-	var z := (route.right(road, s) * -signf(lateral)).lerp(-pose.basis.z, turn).normalized()
-	return Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), pose.origin)
-
 func _figures() -> void:
 	# The barman of Sjampanje and his waiter hand out bidons.
 	for post in [["Tooguitbater", preload("res://assets/bars/hosts/sjampanje_tooguitbater.glb"), Route.CITY, 640.0, 1.0],
-			["Plateauuitbater", preload("res://assets/bars/hosts/sjampanje_plateauuitbater.glb"), Route.HELL, route.roads[Route.HELL].corners[4] + 22.0, 1.0],
-			["Tooguitbater 2", preload("res://assets/bars/hosts/sjampanje_tooguitbater.glb"), Route.CITY, route.strip.x - 96.0, -1.0]]:
+			["Plateauuitbater", preload("res://assets/bars/hosts/sjampanje_plateauuitbater.glb"), Route.HELL, streets.roads[Route.HELL].corners[4] + 22.0, 1.0],
+			["Tooguitbater 2", preload("res://assets/bars/hosts/sjampanje_tooguitbater.glb"), Route.CITY, streets.strip.x - 96.0, -1.0]]:
 		var road: int = post[2]
-		var lateral: float = post[4] * (route.half_width(road, post[3]) - 0.15)
-		var node := _figure(post[0], post[1], _facing_road(road, post[3], lateral, 0.5), 70.0)
-		var bottle := _bottle()
-		bottle.position = Vector3(0.42, 1.28, 0.34)
-		node.add_child(bottle)
-		helpers.append({"road": road, "s": float(post[3]), "side": float(post[4]), "node": node, "bottle": bottle, "given": false})
+		_helper(post[0], post[1], road, post[3], post[4])
 	# The coach crouches where the cobbles start, board in hand.
 	var coach := preload("res://coach_visual.gd").new()
 	coach.name = "TourCoach"
 	add_child(coach)
-	coach.transform = _facing_road(Route.CITY, route.strip.x + 20.0, 4.3, 0.55)
+	coach.transform = _facing_road(Route.CITY, streets.strip.x + 20.0, 4.3, 0.55)
 	figures["coach"] = coach
 	# EuroMax Cycling reports live from the last sector, on a stage above the crowd.
-	var desk := _facing_road(Route.CITY, route.strip.x + 118.0, -7.4, 0.35)
+	var desk := _facing_road(Route.CITY, streets.strip.x + 118.0, -7.4, 0.35)
 	desk.origin.y = 0.0
 	var floor_y := 1.25
 	var out := batch("plain")
@@ -944,14 +960,188 @@ func _figures() -> void:
 		var name_text := "left" if side < 0.0 else "right"
 		_figure("euromax_" + name_text, load("res://assets/broadcast/commentators/euromax_%s_mii.glb" % name_text), desk * Transform3D(Basis.IDENTITY, Vector3(side * 0.72, floor_y + 0.02, 0.0)), 55.0)
 
-func _bottle() -> Node3D:
-	var out := Batch.new()
-	out.block(Transform3D.IDENTITY, Vector3(0.072, 0.17, 0.072), Color("f4f4ee"))
-	out.block(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)), Vector3(0.075, 0.07, 0.075), Color("0062c5"))
-	out.block(Transform3D(Basis.IDENTITY, Vector3(0, 0.17, 0)), Vector3(0.05, 0.05, 0.05), Color("d62031"))
-	var node := MeshInstance3D.new()
-	node.name = "Bidon"
-	node.mesh = out.mesh()
-	node.material_override = paint("plain")
-	node.visibility_range_end = 60.0
-	return node
+# --- landmarks -----------------------------------------------------------------------
+
+## Direction of the rails, from the forest of Arenberg towards the right of the road.
+func _rails() -> Vector3: return streets.right(Route.HELL, streets.crossing_s)
+
+func _castle_front() -> Vector3: return (streets.at(Route.HELL, streets.castle_s) - Vector3(CASTLE.x, Route.ROAD_Y, CASTLE.y)).normalized()
+
+## Before anything is planted: room for the railway, the castle and one very loud supporter.
+func _reserve() -> void:
+	var middle := p2(streets.at(Route.HELL, streets.crossing_s))
+	var along := p2(_rails())
+	for i in range(-int(RAILS[0] / 3.0), int(RAILS[1] / 3.0) + 1): keep_free(middle + along * i * 3.0)
+	var front := p2(_castle_front())
+	var aside := Vector2(-front.y, front.x)
+	var far := CASTLE.distance_to(p2(streets.at(Route.HELL, streets.castle_s)))
+	for i in int(far / 3.0): keep_free(CASTLE + front * i * 3.0)
+	for x in range(-39, 40, 6):
+		for z in range(-15, 40, 6): keep_free(CASTLE + aside * x + front * z)
+	var place := winner_place(LOTTE)
+	fan_s = place.x - 1.5
+	for lateral in [0.5, 1.3]: reserved.append(p2(streets.at(Route.CITY, fan_s, place.y * (streets.half_width(Route.CITY, fan_s) + lateral))))
+
+## The reporter of the mixed zone has a day off, and she knows where she wants to stand.
+func _lotte_fan() -> void:
+	var side := winner_place(LOTTE).y
+	var lateral := side * (streets.half_width(Route.CITY, fan_s) + 0.5)
+	var place := _facing_road(Route.CITY, fan_s, lateral, 0.55)
+	place.origin.y += 0.34
+	fan = _figure("lotte_fan", load(ART + "lotte_fan.glb"), place, 95.0)
+	# On a beer crate in front of the barrier: she wants to be seen.
+	var crate := place.translated_local(Vector3(0, -0.34, 0))
+	batch("plain").block(crate, Vector3(0.62, 0.34, 0.44), Color("e8b21c"))
+	for x in [-0.2, 0.0, 0.2]: batch("plain").block(crate * Transform3D(Basis.IDENTITY, Vector3(x, 0.08, 0)), Vector3(0.12, 0.16, 0.46), Color("8a5a16"))
+	var pose := _facing_road(Route.CITY, fan_s - 1.5, side * (streets.half_width(Route.CITY, fan_s) + 0.28), 0.6)
+	_panel(pose * Transform3D(Basis(Vector3.RIGHT, -0.22), Vector3(0, 0.02, 0)), Vector2(1.5, 0.62), Color("f8f6ee"), [["ALLEZ", 0.45, 46, "res://assets/fonts/Saira-BlackItalic.ttf", Color("17181b")], ["LOTTE!", 0.20, 78, "res://assets/fonts/Saira-BlackItalic.ttf", Color("d62031")]])
+	commit("Allez Lotte", 95.0)
+
+## Single track from the forest to a wood on the horizon, level with the road where they meet.
+func _level_crossing() -> void:
+	var s := streets.crossing_s
+	var middle := streets.at(Route.HELL, s)
+	var along := _rails()
+	var ahead := streets.direction(Route.HELL, s)
+	var up := Vector3.UP
+	var half := streets.half_width(Route.HELL, s)
+	var out := batch("plain")
+	var at := -float(RAILS[0])
+	while at < RAILS[1]: # Bed of ballast; under the road it disappears.
+		var next := minf(at + 15.0, RAILS[1])
+		if at < -half and next > -half: next = -half
+		elif at >= -half - 0.01 and at < half: next = half
+		var on_road := at >= -half - 0.01 and next <= half + 0.01
+		var a := middle + along * at
+		var b := middle + along * next
+		var top := up * (0.012 if on_road else -0.05)
+		var stone := Color("3a3b3b") if on_road else Color("77726a").lerp(Color("6a655e"), rng.randf())
+		out.quad(a - ahead * 1.45 + top, b - ahead * 1.45 + top, b + ahead * 1.45 + top, a + ahead * 1.45 + top, up, stone)
+		if not on_road:
+			for side in [-1.0, 1.0]:
+				var foot: Vector3 = ahead * side * 2.3 - up * 0.10
+				out.quad(a + ahead * side * 1.45 + top, b + ahead * side * 1.45 + top, b + foot, a + foot, up + ahead * side, stone.darkened(0.08))
+		for side in [-0.72, 0.72]: # Rails.
+			var o: Vector3 = ahead * side + up * (0.018 if on_road else 0.03)
+			out.quad(a + o - ahead * 0.036, b + o - ahead * 0.036, b + o + ahead * 0.036, a + o + ahead * 0.036, up, Color("b4b8b8"))
+			if not on_road:
+				for edge in [-0.036, 0.036]: out.quad(a + o + ahead * edge, b + o + ahead * edge, b + o + ahead * edge - up * 0.09, a + o + ahead * edge - up * 0.09, ahead * edge, Color("6b5445"))
+		at = next
+	commit("Railway", 420.0)
+	# Sleepers and a wire above, where you can see them.
+	for arm in [-1.0, 1.0]:
+		for i in 70:
+			var p: Vector3 = middle + along * arm * (half + 0.6 + i * 0.62)
+			out = batch("plain")
+			out.block(Transform3D(Basis(along, up, along.cross(up)), p - up * 0.062), Vector3(0.24, 0.05, 2.3), Color("8d867b").darkened(rng.randf() * 0.12))
+	commit("Sleepers", 120.0)
+	out = batch("plain")
+	var masts: Array[Vector3] = []
+	at = -float(RAILS[0]) + 12.0
+	while at < RAILS[1]:
+		if absf(at) > 9.0:
+			var foot := middle + along * at + ahead * 3.1 - up * 0.1
+			out.bar(foot, foot + up * 7.2, 0.20, Color("6d7674"))
+			out.bar(foot + up * 6.6, foot + up * 6.9 - ahead * 3.1, 0.09, Color("6d7674"))
+			out.bar(foot + up * 5.6, foot + up * 5.75 - ahead * 3.1, 0.06, Color("6d7674"))
+		masts.append(middle + along * at)
+		at += 41.0
+	for i in masts.size() - 1:
+		out.bar(masts[i] + up * 5.72, masts[i + 1] + up * 5.72, 0.035, Color("2e3335"))
+		out.bar(masts[i] + up * 6.8, (masts[i] + masts[i + 1]) * 0.5 + up * 6.1, 0.03, Color("2e3335"))
+		out.bar((masts[i] + masts[i + 1]) * 0.5 + up * 6.1, masts[i + 1] + up * 6.8, 0.03, Color("2e3335"))
+	commit("Catenary", 420.0)
+	# White stop lines, and the sign that comes well before them.
+	for side in [-1.0, 1.0]:
+		var line: float = s + side * (Crossing.ARM_AT + 0.9)
+		var a := streets.at(Route.HELL, line, -half + 0.15) + up * 0.012
+		var b := streets.at(Route.HELL, line, half - 0.15) + up * 0.012
+		batch("plain").quad(a, b, b + ahead * 0.32, a + ahead * 0.32, up, Color("e8e6dc"))
+	var sign := frame(Route.HELL, s - 120.0, half + 2.1).rotated_local(up, PI)
+	_panel(sign * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector2(1.9, 0.95), Color("f3f4f0"), [["PASSAGE À NIVEAU", 0.62, 40, "res://assets/fonts/Saira-BlackItalic.ttf", Color("c4202a")], ["120 m", 0.26, 54, "res://assets/fonts/Saira-BlackItalic.ttf", Color("18191b")]])
+	batch("plain").bar(sign * Vector3(0, 0, 0), sign * Vector3(0, 1.7, 0), 0.08, Color("8d9596"))
+	commit("Crossing lines", 200.0)
+	# The wood where the line disappears.
+	var wood: Array[Vector3] = []
+	var hedge_row := batch("hedge")
+	for i in 46:
+		var p := _flat(middle + along * (float(RAILS[1]) + rng.randf_range(-26.0, 30.0)) + ahead * (rng.randf_range(5.0, 46.0) * (1.0 if i % 2 else -1.0)))
+		wood.append(p)
+	for i in 14:
+		var p := _flat(middle + along * (float(RAILS[1]) + 24.0) + ahead * ((i - 6.5) * 7.0))
+		hedge_row.block(Transform3D(Basis(ahead, up, ahead.cross(up)), p), Vector3(7.2, rng.randf_range(6.5, 9.5), 3.0), Color(0.42, 0.46, 0.40).darkened(rng.randf() * 0.2), Rect2(0.60, 0.60, 0.30, 0.30))
+	commit("Wood")
+	trees("forest", wood, 420.0)
+	rail_crossing = Crossing.new()
+	add_child(rail_crossing)
+	var pose := frame(Route.HELL, s, 0.0, -Route.ROAD_Y)
+	rail_crossing.build(self, pose, half, RAILS[0], RAILS[1])
+	rail_crossing.middle = streets.progress_of(Route.HELL, s, Route.WAY_HELL)
+
+## The residence of the organiser of the Tour d'Ambiance, across the fields.
+func _castle() -> void:
+	var front := _castle_front()
+	var aside := Vector3.UP.cross(front)
+	var pose := Transform3D(Basis(aside, Vector3.UP, front), Vector3(CASTLE.x, 0, CASTLE.y))
+	landmark("chateau.glb", pose, 480.0, false)
+	var gate := streets.at(Route.HELL, streets.castle_s)
+	var far := Vector2(gate.x, gate.z).distance_to(CASTLE)
+	var out := batch("plain")
+	# Lawn, and a drive between two rows of trees.
+	var lawn := Color("5c8138")
+	out.quad(pose * Vector3(-45, -0.03, -20), pose * Vector3(45, -0.03, -20), pose * Vector3(45, -0.03, 46), pose * Vector3(-45, -0.03, 46), Vector3.UP, lawn)
+	out.quad(pose * Vector3(-11, -0.028, 46), pose * Vector3(11, -0.028, 46), pose * Vector3(11, -0.028, far - 6.0), pose * Vector3(-11, -0.028, far - 6.0), Vector3.UP, lawn)
+	out.quad(pose * Vector3(-2.2, 0.004, 26), pose * Vector3(2.2, 0.004, 26), pose * Vector3(2.2, 0.004, far - 3.0), pose * Vector3(-2.2, 0.004, far - 3.0), Vector3.UP, Color("c4b48c"))
+	var rows: Array[Vector3] = []
+	var z := 40.0
+	while z < far - 16.0:
+		for side in [-1.0, 1.0]: rows.append(pose * Vector3(side * 4.8, 0, z))
+		z += 7.0
+	# Gate: two stone posts with golden balls and the name in an iron arch.
+	var post := far - 9.5
+	for side in [-1.0, 1.0]:
+		out.block(pose * Transform3D(Basis.IDENTITY, Vector3(side * 3.7, 0, post)), Vector3(1.1, 3.9, 1.1), Color("e9dfc5"))
+		out.block(pose * Transform3D(Basis.IDENTITY, Vector3(side * 3.7, 3.9, post)), Vector3(1.4, 0.25, 1.4), Color("f6f0de"))
+		out.block(pose * Transform3D(Basis(Vector3.UP, 0.78), Vector3(side * 3.7, 4.15, post)), Vector3(0.55, 0.6, 0.55), Color("e0b040"))
+		for i in 6: out.bar(pose * Vector3(side * (0.35 + i * 0.52), 0.1, post), pose * Vector3(side * (0.35 + i * 0.52), 2.3 + 0.16 * i, post), 0.05, Color("1b2b44"))
+		for y in [0.4, 2.1]: out.bar(pose * Vector3(side * 0.35, y, post), pose * Vector3(side * 3.1, y, post), 0.06, Color("1b2b44"))
+		out.block(pose * Transform3D(Basis.IDENTITY, Vector3(side * 7.6, 0, post)), Vector3(6.8, 1.3, 0.5), Color("d9cda9"))
+	for i in 12:
+		var a := PI * i / 12.0
+		var b := PI * (i + 1) / 12.0
+		for r in [3.7, 3.25]: out.bar(pose * Vector3(cos(a) * r, 4.1 + sin(a) * r * 0.42, post), pose * Vector3(cos(b) * r, 4.1 + sin(b) * r * 0.42, post), 0.07, Color("1b2b44"))
+	_name_plate(pose * Transform3D(Basis.IDENTITY, Vector3(0, 4.05, post + 0.1)), Vector2(5.9, 0.95), [["CHÂTEAU D'AMBIANCE", 0.47, 92]])
+	# The board beside the road: whoever looks up in time sees the towers behind it.
+	var s := streets.castle_s - 62.0
+	var board := frame(Route.HELL, s, streets.half_width(Route.HELL, s) + 3.5, -Route.ROAD_Y).rotated_local(Vector3.UP, PI - 0.30)
+	for side in [-1.0, 1.0]:
+		out.block(board * Transform3D(Basis.IDENTITY, Vector3(side * 2.9, 0, -0.1)), Vector3(0.24, 5.0, 0.24), Color("1b2b44"))
+		out.block(board * Transform3D(Basis(Vector3.UP, 0.78), Vector3(side * 2.9, 5.0, -0.1)), Vector3(0.3, 0.34, 0.3), Color("e0b040"))
+	_name_plate(board * Transform3D(Basis.IDENTITY, Vector3(0, 2.35, 0)), Vector2(5.5, 2.4), [["CHÂTEAU", 1.86, 128], ["D'AMBIANCE", 1.13, 128], ["RESIDENTIE VAN DE GO   ↗", 0.42, 56]])
+	commit("Castle grounds", 420.0)
+	trees("bush", rows, 420.0)
+	flag(pose * Vector3(-8.5, 0, 24.5), "france", 7.5, 2.4)
+	flag(pose * Vector3(8.5, 0, 24.5), "belgium", 7.5, 2.4)
+	commit("Castle flags", 300.0)
+
+## Navy board with a golden frame.
+func _name_plate(pose: Transform3D, size: Vector2, lines: Array) -> void:
+	var gold := Color("e0b040")
+	batch("plain").block(pose * Transform3D(Basis.IDENTITY, Vector3(0, -0.09, -0.03)), Vector3(size.x + 0.18, size.y + 0.18, 0.08), gold)
+	var text := []
+	for line in lines: text.append([line[0], line[1], line[2], "res://assets/fonts/Saira-BlackItalic.ttf", gold.lightened(0.25)])
+	_panel(pose, size, Color("13234b"), text)
+
+## What moves beside the road.
+func animate(_dt: float, ride: Node) -> void:
+	if fan != null:
+		var away := absf(ride.progress - fan_s) if ride.outside and ride.route == streets else INF
+		var on: bool = away < 130.0 and streets.locate(ride.progress, ride.way).road == Route.CITY
+		fan.visible = on
+		if on:
+			var t: float = ride.tour_clock
+			var joy := 1.0 if away < 70.0 else 0.35
+			fan.get_child(0).position.y = absf(sin(t * 5.2)) * 0.26 * joy
+			fan.get_child(0).rotation.y = sin(t * 2.6) * 0.16 * joy
+			for part: MeshInstance3D in fan.find_children("*", "MeshInstance3D", true, false):
+				if part.get_blend_shape_count() > 0: part.set_blend_shape_value(0, 0.5 + 0.5 * sin(t * 7.4))

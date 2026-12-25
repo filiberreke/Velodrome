@@ -73,6 +73,13 @@ func _open_tour() -> void:
 	if tour == null:
 		tour = RoubaixTour.new(); add_child(tour)
 	tour.start(self)
+## The tour arrived at another stadium: arrange it like the one the session started in.
+func change_venue() -> void:
+	active = false
+	var rng := RandomNumberGenerator.new(); rng.randomize(); pacers.reset(rng,0.0,game.LAP)
+	prepared_venue_id = ""; _prepare_venue()
+	line_marker.hide()
+	_enter_training_venue()
 func touring() -> bool: return tour != null and tour.outside
 func leave() -> void:
 	if tour != null: tour.stop()
@@ -98,6 +105,7 @@ func _build_pacers() -> void:
 		pacer_bikes.append(bike)
 func steer(direction: int) -> void:
 	if touring(): tour.steer(direction)
+	elif session.running() and tour != null and tour.open and tour.steer_on_track(direction): pass
 	elif session.running(): player_lane_target = clampi(player_lane_target+direction,0,game.LANES.size()-1)
 func request_tempo(direction: int) -> void: steer(direction)
 func _update_pack_state() -> void:
@@ -158,6 +166,8 @@ func _place(bike: Node3D, at: float, lane: float, dt: float, power: float, caden
 func _present(dt: float) -> void:
 	if touring():
 		tour.present(dt)
+		if touring() and tour.indoors(): # The others ride on around the open tunnel.
+			for i in range(4): _place(pacer_bikes[i],pacers.distances[i],pacers.lanes[i],dt,180+i*70,85)
 		hud.update_training(self)
 		return
 	_place(game.bikes[0],distance,player_lane_offset,dt,demo_power if demo else game.setup_panel.ftp_page.measured,85 if demo else maxf(0,game.cadence))
@@ -177,7 +187,7 @@ func _present(dt: float) -> void:
 func _capture_sample() -> void:
 	if not demo and not game.setup_panel.ftp_page.fresh(game._now_s()): return
 	if not samples.is_empty() and total_elapsed <= float(samples[-1].time_s): return
-	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1 if demo else game.cadence,"draft_pct":reduction*100,"lane_m":player_lane_offset,"height_m":0.0 if touring() else game._at(distance,player_lane_offset).y,"gained_m":session.gained_m,"assisted":false,"power_virtual":game.trainer_virtual,"power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
+	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1 if demo else game.cadence,"draft_pct":reduction*100,"lane_m":player_lane_offset,"height_m":tour.altitude() if tour != null and tour.open else game._at(distance,player_lane_offset).y,"gained_m":session.gained_m,"assisted":false,"power_virtual":game.trainer_virtual,"power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
 	last_sample = total_elapsed; hud.graph.set_samples(samples)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return

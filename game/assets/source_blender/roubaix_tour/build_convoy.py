@@ -250,8 +250,9 @@ def car():
 
 
 # ------------------------------------------------------------------ TV passenger
-def passenger():
-    """Sits back to back with the rider of stayer_pilot.glb and films backwards (-z)."""
+def passenger(films_back):
+    """Cameraman behind the rider of stayer_pilot.glb. He always faces the road (+z), as the
+    rules want: he films ahead from the shoulder, or backwards with the camera under his arm."""
     reset()
     navy = mat("TV jacket", (.095, .16, .41), .7)
     gold = mat("TV vest", (.965, .76, .12), .65)
@@ -263,54 +264,74 @@ def passenger():
     alu = mat("TV alu", (.62, .64, .66), .35, .6)
     red = mat("TV tally", (.95, .04, .04), .4, 0, 2.0)
     white = mat("TV white", (.96, .96, .94), .6)
-    y, z = .985, -.80
+    y, z = .985, -.86
     # seat, side cases and rack in place of the stayer's roller
     box((0, y - .115, z + .02), (.34, .08, .52), dark, .035)
     for s in (-1, 1):
-        box((s * .29, .70, z - .06), (.17, .36, .46), navy, .035)
-        text("EUROMAX", (s * .379, .74, z - .06), .085, gold, (s, 0, 0), font=INTER, width=.40)
-        text("CYCLING", (s * .379, .64, z - .06), .055, white, (s, 0, 0), font=INTER, width=.40)
-        limb((s * .20, .86, z - .20), (s * .30, .90, z + .22), .012, .012, alu, 8)
-        # legs forward along the cases, boots on the rear pegs
-        limb((s * .10, y, z), (s * .235, y - .03, z - .34), .088, .070, dark)
-        limb((s * .235, y - .03, z - .34), (s * .245, .60, z - .37), .066, .050, dark)
-        ball((s * .245, .545, z - .42), (.055, .052, .13), kit)
-    limb((0, y + .02, z), (0, y + .20, z - .015), .155, .165, navy, 18)
-    limb((0, y + .20, z - .015), (0, y + .44, z - .035), .168, .135, gold, 18)
-    limb((0, y + .50, z - .035), (0, y + .58, z - .045), .060, .055, skin)
-    text("TV", (0, y + .30, z + .160), .22, navy, (0, 0, 1), font=INTER)
-    text("TV", (0, y + .27, z - .222), .17, navy, (0, 0, -1), font=INTER)
-    head = (0, y + .70, z - .055)
-    ball(head, (.112, .135, .120), skin)
-    ball((0, head[1] + .028, head[2] + .012), (.150, .158, .165), shell, 26, 18)
-    box((0, head[1] + .018, head[2] - .122), (.212, .085, .075), visor, .03)
-    ball((0, head[1] - .042, head[2] - .118), (.018, .016, .022), skin, 10, 8)
-    limb((.11, head[1] - .04, head[2] - .06), (.03, head[1] - .085, head[2] - .125), .007, .007, kit, 6)
-    # camera on the right shoulder (his right is -x: he looks back)
-    cx, cy, cz = -.215, y + .625, z - .10
+        box((s * .29, .70, z - .04), (.17, .36, .46), navy, .035)
+        text("EUROMAX", (s * .379, .74, z - .04), .085, gold, (s, 0, 0), font=INTER, width=.40)
+        text("CYCLING", (s * .379, .64, z - .04), .055, white, (s, 0, 0), font=INTER, width=.40)
+        limb((s * .20, .86, z - .22), (s * .30, .90, z + .20), .012, .012, alu, 8)
+        # knees on both sides of the driver, boots on the rear pegs in front of the cases
+        limb((s * .10, y, z), (s * .245, y - .02, z + .40), .088, .070, dark)
+        limb((s * .245, y - .02, z + .40), (s * .255, .58, z + .30), .066, .050, dark)
+        ball((s * .258, .535, z + .35), (.055, .052, .13), kit)
+        limb((s * .16, .49, z + .33), (s * .32, .49, z + .33), .014, .014, alu, 8)
+    limb((0, y + .02, z), (0, y + .20, z + .015), .155, .165, navy, 18)
+    limb((0, y + .20, z + .015), (0, y + .44, z + .035), .168, .135, gold, 18)
+    limb((0, y + .50, z + .030), (0, y + .58, z + .020), .060, .055, skin)
+    text("TV", (0, y + .325, z - .150), .18, navy, (0, 0, -1), font=INTER)
+    text("TV", (0, y + .27, z + .222), .17, navy, (0, 0, 1), font=INTER)
+    known = set(bpy.data.objects)
+    head = Vector((0, y + .70, z + .02))
+    ball(tuple(head), (.112, .135, .120), skin)
+    ball((0, head.y + .028, head.z - .012), (.150, .158, .165), shell, 26, 18)
+    box((0, head.y + .018, head.z + .122), (.212, .085, .075), visor, .03)
+    ball((0, head.y - .042, head.z + .118), (.018, .016, .022), skin, 10, 8)
+    limb((-.11, head.y - .04, head.z + .06), (-.03, head.y - .085, head.z + .125), .007, .007, kit, 6)
+    if films_back:  # a glance at the little screen under his arm; the shoulders stay straight
+        at = Vector(b(head))
+        turn = Matrix.Translation(at) @ Matrix.Rotation(math.radians(-38), 4, "Z") @ Matrix.Rotation(math.radians(8), 4, "X") @ Matrix.Translation(-at)
+        for item in set(bpy.data.objects) - known: item.matrix_world = turn @ item.matrix_world
+    # The camera, on his right side (-x). f = the way it looks.
+    f = -1.0 if films_back else 1.0
+    cx, cy, cz = (-.300, y + .185, z - .02) if films_back else (-.255, y + .640, z + .13)
     box((cx, cy, cz), (.115, .150, .40), kit, .02)
-    box((cx, cy + .012, cz + .235), (.10, .13, .11), kit, .02)
-    tube((cx, cy + .005, cz - .285), .052, .20, kit, "z", 22, .006)
-    tube((cx, cy + .005, cz - .392), .062, .045, kit, "z", 22, .004)
-    tube((cx, cy + .005, cz - .413), .046, .008, visor, "z", 22, 0)
-    box((cx + .02, cy + .105, cz - .06), (.05, .045, .22), kit, .012)
-    limb((cx + .055, cy + .035, cz - .10), (cx + .13, cy + .035, cz - .06), .026, .030, kit, 10)
-    ball((cx + .04, cy + .092, cz - .205), (.012, .012, .012), red, 10, 8)
-    text("EUROMAX", (cx - .0595, cy, cz + .02), .075, gold, (-1, 0, 0), font=INTER, width=.33)
-    text("EUROMAX", (cx + .0595, cy, cz + .02), .075, gold, (1, 0, 0), font=INTER, width=.33)
-    limb((cx, cy + .08, cz + .10), (cx, cy + .36, cz + .16), .006, .003, kit, 6)
-    # arms: right hand on the lens, left hand on the grip rail
-    limb((-.165, y + .41, z - .03), (-.30, y + .28, z - .20), .058, .048, navy)
-    limb((-.30, y + .28, z - .20), (cx - .01, cy - .085, cz - .235), .046, .037, navy)
-    ball((cx - .005, cy - .060, cz - .265), (.040, .034, .050), kit, 14, 10)
-    limb((.165, y + .41, z - .03), (.31, y + .20, z - .12), .058, .048, navy)
-    limb((.31, y + .20, z - .12), (.25, y - .03, z + .05), .046, .037, navy)
-    ball((.245, y - .06, z + .07), (.036, .040, .044), kit, 14, 10)
-    export("tv_passenger.glb", "TvPassenger")
+    box((cx, cy + .012, cz - f * .235), (.10, .13, .11), kit, .02)
+    tube((cx, cy + .005, cz + f * .285), .052, .20, kit, "z", 22, .006)
+    tube((cx, cy + .005, cz + f * .392), .062, .045, kit, "z", 22, .004)
+    tube((cx, cy + .005, cz + f * .413), .046, .008, visor, "z", 22, 0)
+    ball((cx - .045, cy + .088, cz + f * .185), (.012, .012, .012), red, 10, 8)
+    text("EUROMAX", (cx - .0595, cy, cz - f * .02), .075, gold, (-1, 0, 0), font=INTER, width=.33)
+    if films_back:
+        box((cx - .01, cy + .105, cz + .15), (.09, .065, .012), kit, .004, Matrix.Rotation(.5, 3, "X"))  # screen
+        limb((cx - .03, cy - .06, cz - .10), (cx - .03, cy + .26, cz - .20), .006, .003, kit, 6)
+        # right arm over the camera, hand on the grip in front
+        limb((-.165, y + .41, z + .03), (-.385, y + .325, z - .05), .058, .050, navy)
+        limb((-.385, y + .325, z - .05), (cx - .075, cy + .02, cz + .235), .047, .037, navy)
+        ball((cx - .045, cy - .005, cz + .262), (.044, .042, .046), kit, 14, 10)
+        # left hand carries the weight below
+        limb((.165, y + .41, z + .03), (.255, y + .16, z + .13), .058, .048, navy)
+        limb((.255, y + .16, z + .13), (.05, y + .125, z + .27), .046, .037, navy)
+        ball((.01, y + .125, z + .28), (.044, .036, .040), kit, 14, 10)
+    else:
+        box((cx - .02, cy + .105, cz + .06), (.05, .045, .22), kit, .012)
+        limb((cx + .055, cy + .035, cz + .02), (cx + .12, cy + .035, cz + .04), .026, .030, kit, 10)
+        text("EUROMAX", (cx + .0595, cy, cz - .02), .075, gold, (1, 0, 0), font=INTER, width=.33)
+        limb((cx, cy + .08, cz - .10), (cx, cy + .36, cz - .16), .006, .003, kit, 6)
+        # right hand on the lens, left hand on the driver's shoulder
+        limb((-.165, y + .41, z + .03), (-.36, y + .27, z + .18), .058, .048, navy)
+        limb((-.36, y + .27, z + .18), (cx - .01, cy - .085, cz + .235), .046, .037, navy)
+        ball((cx - .005, cy - .060, cz + .265), (.040, .034, .050), kit, 14, 10)
+        limb((.165, y + .41, z + .03), (.29, y + .25, z + .16), .058, .048, navy)
+        limb((.29, y + .25, z + .16), (.20, y + .33, z + .42), .046, .037, navy)
+        ball((.185, y + .345, z + .45), (.040, .034, .050), kit, 14, 10)
+    export("tv_passenger_back.glb" if films_back else "tv_passenger.glb", "TvPassenger")
 
 
 car()
-passenger()
+passenger(False)
+passenger(True)
 
 
 # ------------------------------------------------------------------ TV helicopter

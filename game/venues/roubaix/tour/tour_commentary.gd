@@ -14,6 +14,9 @@ func _init(tour: Node) -> void: ride = tour
 func start() -> void:
 	said.clear()
 	queue.clear()
+	if ride.indoors():
+		say("TUNNEL" if ride.place == "gent" else "CELLAR")
+		return
 	say("RAIN" if ride.air.wet else ("AGAIN" if ride.rides > 0 else "OUT"))
 
 func say(key: String, values := {}, urgent := false) -> void:
@@ -29,11 +32,11 @@ func say(key: String, values := {}, urgent := false) -> void:
 	queue.append([text, clampf(2.4 + text.length() * 0.045, 3.5, 7.0)])
 
 func sector(key: String, seconds: float, place: int) -> void:
-	if place == 1 and ride.records.times(ride.ranking(), key).size() > 1: say("RECORD_" + key.to_upper(), {"time": Records.clock(seconds)}, true)
+	if place == 1 and ride.records.times(ride.ranking(), key).size() > 1: say("RECORD_" + key.to_upper() if key in ["crupelandt", "arbre", "arenberg"] else "RECORD_CLIMB", {"time": Records.clock(seconds)}, true)
 	elif key == "arenberg": say("SURVIVED")
 
 func finish(rank: int, winner: String) -> void:
-	if rank == 1: say("WON", {}, true)
+	if rank == 1: say("WON" + {"gent": "_GENT", "velodrome": "_VILLERS"}.get(ride.place, ""), {}, true)
 	else: say("LOST", {"winner": _country(winner), "rank": rank}, true)
 
 ## "JIJ" is what the game calls a player without a name; no commentator says that.
@@ -55,9 +58,15 @@ func follow(dt: float) -> void:
 
 func _watch_road() -> void:
 	var route = ride.route
-	for item in PLACES:
+	for item in PLACES if ride.place == "roubaix" and ride.way != ride.Route.WAY_HOME else []:
 		if ride.progress > item[1] and ride.progress < item[1] + 60.0: say(item[0])
-	if ride.decided and ride.hell and ride.progress < route.fork_s + 60.0: say("HELL")
+	if ride.hell and ride.progress < route.fork_s + 60.0: say("HELL")
+	if ride.place == "roubaix" and ride.way != ride.Route.WAY_HOME:
+		var spot: Dictionary = route.locate(ride.progress, ride.way)
+		if spot.road == ride.Route.CITY and absf(spot.s - ride.streets.fan_s + 22.0) < 14.0: say("LOTTE")
+		if spot.road == ride.Route.HELL and absf(spot.s - route.castle_s + 95.0) < 25.0: say("CHATEAU")
+	_watch_flanders()
+	if ride.place == "ardennes": _watch_ardennes()
 	for item in ride.sectors():
 		if not ride.decided: continue
 		var ahead: float = item[1] - ride.progress
@@ -65,13 +74,53 @@ func _watch_road() -> void:
 	if not ride.in_sector.is_empty():
 		var gap: float = ride.sector_gap()
 		if is_finite(gap) and ride.progress - ride.sector_from > ride.sector_length(ride.in_sector) * 0.55:
-			if gap < -0.4: say("AHEAD_" + ride.in_sector.to_upper())
+			if gap < -0.4: say("AHEAD_" + ride.in_sector.to_upper() if ride.in_sector in ["crupelandt", "arbre", "arenberg"] else "AHEAD_CLIMB")
 			elif gap > 1.5: say("BEHIND")
 		for i in ride.convoy.rivals.size():
 			if ride.convoy.rivals[i].progress - ride.progress > 10.5: say("ATTACK", {"rival": _country(ride.convoy.RIVALS[i].name)})
-	var left: float = route.total(ride.hell) - ride.progress
+	if ride.place != "roubaix" or ride.way == ride.Route.WAY_GENT: return
+	var left: float = route.total(ride.way) - ride.progress
 	if left < 240.0 and left > 180.0: say("FLAMME")
 	if left < 60.0: say("VELODROME")
+
+func _watch_flanders() -> void:
+	if ride.place == "roubaix" and ride.way == ride.Route.WAY_GENT: say("TO_GENT")
+	if ride.place != "flanders": return
+	var key: String = ride.route.roads[ride.way].section(ride.progress).key
+	var left: float = ride.route.total(ride.way) - ride.progress
+	if ride.way == 0:
+		if ride.progress > 70.0 and ride.progress < 200.0: say("FLANDERS")
+		if ride.progress > 2600.0 and ride.progress < 2900.0: say("DOWNHILL")
+	else:
+		if ride.progress > 80.0 and ride.progress < 200.0: say("LEAVE_GENT")
+		if key == "canal": say("CANAL")
+		if absf(ride.progress - ride.hills.yacht_s + 130.0) < 30.0: say("YACHT")
+	if ride.climb > 17.0: say("STEEP")
+	if key == "city" and ride.way == 0: say("TOWERS")
+	if left < 170.0 and ride.way == 0: say("KUIPKE")
+	if left < 230.0 and ride.way == 1: say("BORDER")
+
+const HEARD := {"truck": "TRUCK", "boar": "BOARS", "deer": "DEER", "eddy": "EDDY", "kannibaal": "KANNIBAAL", "adieu": "ADIEU", "1980": "GHOST", "racer": "RACER"}
+
+func _watch_ardennes() -> void:
+	for item in ride.heard:
+		if HEARD.has(item): say(HEARD[item], {}, item in ["boar", "deer"])
+	var spot: Dictionary = ride.route.locate(ride.progress, ride.way)
+	var key: String = ride.route.roads[spot.road].section(spot.s).key
+	var there: Node = ride.wallonia
+	var near := func(road: int, s: float, before: float) -> bool: return spot.road == road and absf(s - before - spot.s) < 14.0
+	if ride.way == 0 and ride.progress > 62.0 and ride.progress < 200.0: say("SNOW" if ride.air.snowing else "ARDENNES")
+	if ride.way == 1 and ride.progress > 80.0 and ride.progress < 200.0: say("LEAVE_VILLERS")
+	if near.call(0, ride.route.span(0, "foot").from + 30.0, 32.0): say("GIRAFFES")
+	if near.call(0, there.bar_s, 34.0): say("CHAMPAGNE")
+	if near.call(0, there.hills.data.marks.attic, 44.0): say("ATTIC", {}, true)
+	if near.call(0, there.chalet_s, 70.0): say("CHALET")
+	if near.call(0, there.hills.data.marks.fall, 60.0): say("WATERFALL")
+	if near.call(1, there.monument_s, 30.0): say("MONUMENT")
+	if spot.road == 0 and key == "town": say("VILLERS")
+	if spot.road == 0 and key == "plaza": say("HOME")
+	if ride.climb > 17.0: say("STEEP")
+	if spot.road == 1 and key == "border": say("UNDER_GENT")
 
 func _watch_finale() -> void:
 	if ride.finale.rung: say("BELL")

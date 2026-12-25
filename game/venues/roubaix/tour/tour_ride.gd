@@ -1,11 +1,23 @@
 extends Node3D
-## Easter egg of free training on Roubaix. The gate stands open: whoever passes it in
+## Easter egg of free training. On Roubaix the gate stands open: whoever passes it in
 ## the upper half of the track (above riding line 6) rides out into the city, over the
 ## last cobbles of Paris-Roubaix, and back in for a finish of one and a half laps.
+## Straight on at the signpost leads over the hills of Flanders to the track of Ghent,
+## where a hidden tunnel leads out again: hold T (or the look-back button) for 5 seconds.
+## Underground you choose: back to Roubaix, or to the Ardennes and the Vélodrome of Villers
+## Pratte. That one has a secret of its own: the stairs to the cellar, same button.
 ## Owned by piste_exercise_environment.gd; that scene keeps time, power and saving.
+const Path := preload("res://venues/roubaix/tour/tour_path.gd")
 const Route := preload("res://venues/roubaix/tour/tour_route.gd")
+const Flanders := preload("res://venues/flanders/flanders_route.gd")
+const FlandersWorld := preload("res://venues/flanders/flanders_world.gd")
+const Ardennes := preload("res://venues/ardennes/ardennes_route.gd")
+const ArdennesWorld := preload("res://venues/ardennes/ardennes_world.gd")
+const Tunnel := preload("res://venues/gent/gent_tunnel.gd")
+const Cellar := preload("res://venues/velodrome/velodrome_tunnel.gd")
 const World := preload("res://venues/roubaix/tour/tour_world.gd")
 const Convoy := preload("res://venues/roubaix/tour/tour_convoy.gd")
+const Wardrobe := preload("res://venues/roubaix/tour/tour_wardrobe.gd")
 const TourHud := preload("res://venues/roubaix/tour/tour_hud.gd")
 const TourSound := preload("res://venues/roubaix/tour/tour_sound.gd")
 const Ghost := preload("res://venues/roubaix/tour/tour_ghost.gd")
@@ -19,12 +31,23 @@ const STEER_MPS := 1.5
 const DECIDE_BEFORE_FORK := 34.0 ## The signs hang here.
 const BIDON_REACH := 1.5
 const Records := preload("res://venues/roubaix/tour/tour_records.gd")
-const FOG := {"track": 0.0004, "city": 0.0013, "fields": 0.0017, "arenberg": 0.0060}
+const FOG := {"track": 0.0004, "city": 0.0013, "fields": 0.0017, "arenberg": 0.0060, "tunnel": 0.0013, "hills": 0.0011, "spruce": 0.0024, "fens": 0.0017}
+const UNDRESS_S := 9.5 ## The result has been read: back to everyday clothes.
+const SHOW_AFTER_S := 3.0 ## Only then something shows that this button does anything.
+const HOLD_S := 5.0 ## How long the secret button has to be held in Ghent.
 
 var scene: Node ## piste_exercise_environment
 var game: Node3D
-var route: Route
-var world: World
+var route: Path ## Of the place you are in: streets, hills or tunnel.
+var world: Node3D
+var place := "roubaix" ## "roubaix", "flanders", "gent", "ardennes" or "velodrome"
+var way := 0 ## Which way through that place; see the WAY_ constants of its route.
+var forks_passed := 0
+var city: Route
+var streets: World
+var hills: FlandersWorld
+var wallonia: ArdennesWorld
+var tunnel: Tunnel
 var convoy: Convoy
 var hud: TourHud
 var sound: TourSound
@@ -37,8 +60,12 @@ var progress := 0.0
 var speed := 0.0
 var lateral := 0.0
 var lane_target := 0
-var hell := false
-var decided := false
+var hell: bool:
+	get: return place == "roubaix" and way == Route.WAY_HELL
+	set(value): way = Route.WAY_HELL if value else Route.WAY_CITY
+var decided: bool: ## No choice left ahead.
+	get: return next_fork().is_empty()
+	set(value): forks_passed = 99 if value else 0
 var bidons := 0
 var fresh := false ## A bidon halves the bite of the next sector.
 var in_sector := ""
@@ -59,19 +86,45 @@ var rumble := 0.0
 var rumble_left := 0.0
 var stadium_full := false
 var celebrating := 0.0 ## Seconds left with both arms in the air.
+var dressed := false ## In the woollen shirt of the road, until the race is over.
+var undress_in := INF
+var wardrobe: Wardrobe
 var _gate_line := 0.0 ## Unwrapped track distance of the exit used last.
 var _saved_environment := {}
 var replanted := false
+var join_distance := 0.0 ## Unwrapped track distance where the road meets the track.
+var join_lane := Route.JOIN_LANE
+var travelling := "" ## Venue to build as soon as the curtain has fallen.
+var changed_venue := false
+var wants_in := false ## Steered below the lowest line, towards the tunnel in Ghent.
+var held := 0.0
+var force_hold := false ## For tests: as if the button is held.
+var climb := 0.0 ## Slope under the wheels, in percent.
+var climbed := 0.0
+var altitude_shift := 0.0 ## Keeps the recorded height running on between places.
+var came_from := "" ## Landscape that brought you to this stadium.
+var heard: Array[String] = [] ## What happens around you in the Ardennes; for the sound and the commentary.
+var outdoor: Environment ## Sky of the ride through Flanders and the Ardennes.
+var sunlight: DirectionalLight3D
+var lamp: OmniLight3D
 
 static func available(venue_id: String, kind: String, omnium: String) -> bool:
-	return venue_id == "roubaix" and kind == "free_ride" and omnium.is_empty()
+	return venue_id in ["roubaix", "gent", "velodrome"] and kind == "free_ride" and omnium.is_empty()
+
+## On a track with a tunnel, or in that tunnel.
+func indoors() -> bool: return place in ["gent", "velodrome"]
+
+## Roads with a landscape of their own, and that landscape.
+func open_land() -> bool: return place in ["flanders", "ardennes"]
+
+func landscape() -> FlandersWorld: return wallonia if place == "ardennes" else hills
 
 ## Called when the training starts, after the empty stadium has been arranged.
 func start(owner_scene: Node) -> void:
 	scene = owner_scene
 	game = scene.game
 	name = "RoubaixTour"
-	if world == null: _create()
+	if hud == null: _create()
 	open = true
 	outside = false
 	stadium_full = false
@@ -80,14 +133,37 @@ func start(owner_scene: Node) -> void:
 	fresh = false
 	rides = 0
 	in_sector = ""
+	travelling = ""
+	changed_venue = false
+	altitude_shift = 0.0
+	climbed = 0.0
+	_laps_seen = 0
+	_lap_from = 0.0
+	hud.curtain("", 0.0, true)
 	show()
-	_clear_forecourt()
 	records.refresh()
-	_show_name()
+	dressed = false
+	undress_in = INF
+	wardrobe.prepare(game.bikes[0].get_child(0))
+	_settle()
 	convoy.reset()
-	_focus()
 	_set_air()
 	hud.show()
+
+## Everything that belongs to the stadium you are in now.
+func _settle() -> void:
+	wants_in = false
+	held = 0.0
+	forks_passed = 0
+	if game.venue.id != "roubaix":
+		if tunnel == null or world_venue != game.arena: _build_tunnel()
+		_visit(game.venue.id, Tunnel.WAY_OUT)
+	else:
+		if streets == null or world_venue != game.arena: _build_streets()
+		_visit("roubaix", Route.WAY_CITY)
+		_clear_forecourt()
+		_show_name()
+	_focus()
 
 func stop() -> void:
 	if not open: return
@@ -100,44 +176,249 @@ func stop() -> void:
 	air.clear()
 	ghost.finish()
 	ghost.hide()
+	dressed = false
+	wardrobe.undress()
+	hud.curtain("", 0.0, true)
+	if tunnel != null and tunnel.open: tunnel.close(scene)
 	if is_instance_valid(game.arena): game.arena.show()
-	var environment: Environment = game.stadium_environment
-	environment.fog_enabled = false
-	for key in _saved_environment: environment.set(key, _saved_environment[key])
+	_restore_environment()
+	game.camera.environment = null
+	game.stadium_sun.show()
 	game.camera.near = 0.1
 	game.arena.crowd.set_excitement(0.15)
 
+func _restore_environment() -> void:
+	if _saved_environment.is_empty(): return
+	var environment: Environment = game.stadium_environment
+	environment.fog_enabled = false
+	for key in _saved_environment: environment.set(key, _saved_environment[key])
+	_saved_environment = {}
+
 func _create() -> void:
-	world_venue = game.arena
-	gate_distance = game.arena.road_distance
-	var entry: Vector3 = game._at(gate_distance, game.TRACK_OUTER_EDGE)
-	var outward: Vector3 = game.arena.track.outward(gate_distance)
-	transform = Transform3D(Basis(Vector3.UP.cross(outward), Vector3.UP, outward), Vector3(entry.x, 0.0, entry.z))
-	route = Route.new(entry.y, deg_to_rad(game.STRAIGHT_BANK_DEG))
-	world = World.new()
-	world.name = "RoubaixStreets"
-	world.prepare(route, preload("res://crowd_kit.gd").new(), game.arena.density, game.arena.simple)
-	world.plan()
-	world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(world)
-	# Straight away what can be seen through the gate; the rest while riding.
-	world.work(12.0)
 	convoy = Convoy.new()
 	convoy.name = "RaceConvoy"
 	add_child(convoy)
-	convoy.build(route)
+	convoy.build()
+	wardrobe = Wardrobe.new()
+	add_child(wardrobe)
+	wardrobe.build()
 	hud = TourHud.new()
 	scene.hud.add_child(hud)
 	hud.setup(self)
 	ghost = Ghost.new()
 	add_child(ghost)
-	ghost.build(route)
+	ghost.build()
 	air = Air.new()
 	add_child(air)
-	air.build(game, world)
+	air.build(game)
 	commentary = Commentary.new(self)
 	sound = TourSound.new()
 	add_child(sound)
+	lamp = OmniLight3D.new()
+	lamp.name = "TunnelLight"
+	lamp.light_color = Color("ffe2b0")
+	lamp.omni_range = 15.0
+	lamp.light_specular = 0.2
+	lamp.hide()
+	add_child(lamp)
+
+## The streets around the stadium that stands here now.
+func _build_streets() -> void:
+	if streets != null: streets.queue_free()
+	world_venue = game.arena
+	replanted = false
+	gate_distance = game.arena.road_distance
+	var entry: Vector3 = game._at(gate_distance, game.TRACK_OUTER_EDGE)
+	var outward: Vector3 = game.arena.track.outward(gate_distance)
+	transform = Transform3D(Basis(Vector3.UP.cross(outward), Vector3.UP, outward), Vector3(entry.x, 0.0, entry.z))
+	city = Route.new(entry.y, deg_to_rad(game.STRAIGHT_BANK_DEG))
+	streets = World.new()
+	streets.name = "RoubaixStreets"
+	streets.prepare(city, preload("res://crowd_kit.gd").new(), _crowding(), _simple())
+	streets.plan()
+	streets.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(streets)
+	# Straight away what can be seen through the gate; the rest while riding.
+	streets.work(12.0)
+
+func _build_tunnel() -> void:
+	if tunnel != null: tunnel.queue_free()
+	world_venue = game.arena
+	transform = Transform3D.IDENTITY
+	tunnel = Cellar.new() if game.venue.id == "velodrome" else Tunnel.new()
+	tunnel.name = "VelodromeTunnel" if game.venue.id == "velodrome" else "GentTunnel"
+	add_child(tunnel)
+	tunnel.build(game)
+
+## The hills between the two tracks. `to_way` = the road that is needed first.
+func _build_hills(to_way: int) -> void:
+	if hills == null:
+		hills = FlandersWorld.new()
+		hills.name = "FlandersHills"
+		hills.prepare(Flanders.new(), preload("res://crowd_kit.gd").new(), _crowding(), _simple())
+		hills.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		hills.hide()
+		add_child(hills)
+		_open_sky()
+	hills.plan(to_way)
+
+func _build_ardennes(to_way: int) -> void:
+	if wallonia == null:
+		wallonia = ArdennesWorld.new()
+		wallonia.name = "ArdennesHills"
+		wallonia.prepare(Ardennes.new(), preload("res://crowd_kit.gd").new(), _crowding(), _simple())
+		wallonia.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		wallonia.hide()
+		add_child(wallonia)
+		_open_sky()
+	wallonia.plan(to_way)
+
+## Not every arena uses the same names for these two settings.
+func _crowding() -> float:
+	return float(game.arena.crowd_density if "crowd_density" in game.arena else game.arena.density)
+
+func _simple() -> bool:
+	return bool(game.arena.simple_infield if "simple_infield" in game.arena else game.arena.simple)
+
+## One sky and one sun for both landscapes.
+func _open_sky() -> void:
+	if outdoor == null:
+		outdoor = Environment.new()
+		outdoor.background_mode = Environment.BG_SKY
+		outdoor.sky = Sky.new()
+		outdoor.sky.sky_material = ProceduralSkyMaterial.new()
+		outdoor.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		outdoor.ambient_light_color = Color("f5eddf")
+		outdoor.ambient_light_energy = 0.32
+		outdoor.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		sunlight = DirectionalLight3D.new()
+		sunlight.name = "FlandersSun"
+		sunlight.rotation_degrees = Vector3(-42, -118, 0)
+		sunlight.light_color = Color("fff1da")
+		sunlight.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY # Behind clouds it would be a dark spot in the sky.
+		sunlight.shadow_enabled = true
+		sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sunlight.directional_shadow_max_distance = 45.0
+		sunlight.hide()
+		add_child(sunlight)
+
+## Moves the story to a place: its roads, its scenery and its sky.
+func _visit(where: String, to_way: int) -> void:
+	place = where
+	way = to_way
+	forks_passed = 0
+	match where:
+		"roubaix":
+			route = city
+			world = streets
+		"flanders":
+			route = hills.route
+			world = hills
+		"ardennes":
+			route = wallonia.route
+			world = wallonia
+		"gent", "velodrome":
+			route = tunnel.route
+			world = tunnel
+	convoy.route = route
+	ghost.route = route
+	for item in [streets, hills, wallonia, tunnel]:
+		if item != null and is_instance_valid(item) and not item.is_queued_for_deletion(): item.visible = item == world
+	var outside_sky := open_land()
+	if sunlight != null: sunlight.visible = outside_sky
+	game.camera.environment = outdoor if outside_sky else null
+	game.stadium_sun.visible = not outside_sky
+	match where:
+		"roubaix": air.settle(game.stadium_environment, game.stadium_sun, streets.paint("road"))
+		"flanders", "ardennes": air.settle(outdoor, sunlight, world.paint("road"))
+		_: air.settle(null, null, null)
+	hud.redraw_map()
+
+## From the end of one road straight on to the next, inside a tunnel.
+func _go(where: String, to_way: int, over := 0.0) -> void:
+	var height := altitude()
+	if where == "flanders":
+		_build_hills(to_way)
+		while not hills.work(1000.0): pass
+	elif where == "ardennes":
+		_build_ardennes(to_way)
+		while not wallonia.work(1000.0): pass
+		air.enter_ardennes(int(records.data.get("ardennes", 0)) == 0)
+		records.data["ardennes"] = int(records.data.get("ardennes", 0)) + 1
+	elif place == "ardennes": air.leave_ardennes()
+	for mover in convoy.everyone():
+		mover.progress += over - progress
+		mover.wait_at = -INF
+	progress = over
+	convoy.room_ahead = 0.0
+	_visit(where, to_way)
+	lateral = clampf(lateral, -1.2, 1.2)
+	lane_target = roundi(lateral / LANE_STEP)
+	in_sector = ""
+	ghost.finish()
+	altitude_shift += height - altitude()
+	_focus()
+	if where == "ardennes":
+		wallonia.set_snow(air.amount if air.snowing else 0.0)
+		wallonia.life.reset(to_way)
+		wallonia.plan_rest()
+	_set_air()
+	_snap = true
+
+var _moving := false ## Busy swapping stadiums.
+var _snap := false ## Put the camera in place at once, instead of gliding there.
+
+func altitude() -> float:
+	if not outside: return game._at(scene.distance, scene.player_lane_offset).y + altitude_shift
+	var here := route.locate(progress, way)
+	return route.at(here.road, here.s, lateral).y + altitude_shift
+
+## The other stadium is built while the screen is black, deep in the tunnel.
+func _change_venue() -> void:
+	var id := travelling
+	travelling = ""
+	if game.venue.id == id: # Round and round: this stadium still stands.
+		_return_to_tunnel()
+		return
+	_moving = true
+	came_from = place
+	var view: int = game.camera_mode
+	var height := altitude()
+	_restore_environment()
+	if not game._use_venue(id):
+		_moving = false
+		return
+	scene.change_venue()
+	game.camera_mode = view
+	game.setup_panel.select_venue(id)
+	_settle()
+	outside = true
+	forks_passed = 0
+	changed_venue = true
+	_gate_line = 0.0
+	if id != "roubaix":
+		tunnel.open_now(scene)
+		_go(id, Tunnel.WAY_IN)
+	else:
+		_gate_line = gate_distance + Route.EXIT_X
+		while not streets.work(1000.0): pass
+		_go("roubaix", Route.WAY_HOME)
+	altitude_shift += height - altitude()
+	_moving = false
+	for bike in scene.pacer_bikes: bike.visible = id != "roubaix"
+	_fill_stadium(true)
+	stadium_full = true
+	game.camera.near = 0.22
+	hud.curtain("", 0.0)
+
+## The loop of Liège ends in the cellar where it began.
+func _return_to_tunnel() -> void:
+	_go(game.venue.id, Tunnel.WAY_IN)
+	for bike in scene.pacer_bikes: bike.show()
+	_fill_stadium(true)
+	stadium_full = true
+	game.camera.near = 0.22
+	hud.curtain("", 0.0)
 
 # --- the rest of the stadium ----------------------------------------------------
 
@@ -156,7 +437,7 @@ func _clear_forecourt() -> void:
 			var p: Vector3 = global_transform.affine_inverse() * part.global_position
 			places.append(Vector3(p.x, -0.05, p.z))
 			scene._hide(part)
-	if not replanted: world.replant(places)
+	if not replanted: streets.replant(places)
 	replanted = true
 
 ## Word got around: when you come back the stands are full.
@@ -164,42 +445,53 @@ func _fill_stadium(on: bool) -> void:
 	for item in scene.saved:
 		if not is_instance_valid(item.node): continue
 		var node: Node3D = item.node
-		if node.is_in_group("stadium_people") or String(node.name) in ["RoubaixInfield", "BroadcastDeck", "EuroMaxCyclingCommentaryBox"]:
+		if node.is_in_group("stadium_people") or String(node.name) in ["RoubaixInfield", "BroadcastDeck", "EuroMaxCyclingCommentaryBox", "LevendigMiddenterrein"]:
 			if node.get_parent().name == "RoubaixNeighbourhood": continue
-			node.visible = on and item.visible
+			if game.venue.id == "gent" and game.arena.infield.is_ancestor_of(node): continue # There is a road now.
+			node.visible = on and (item.visible or node.is_in_group("stadium_people") and node is GeometryInstance3D) # The menu had sent everyone home.
 	game.arena.crowd.set_excitement(0.85 if on else 0.15)
+	if place == "velodrome" and tunnel.open: tunnel.clear_way()
 
 ## On the track only what shows above the stands is drawn, out on the road all of it.
 func _focus() -> void:
-	for node in world.get_children():
-		if not node is Node3D: continue
-		if not node.has_meta("near"):
-			var middle: Vector3 = node.position
-			if node is MeshInstance3D and node.position == Vector3.ZERO: middle = node.get_aabb().get_center()
-			node.set_meta("near", middle.length() < 135.0 or (node is GeometryInstance3D and node.visibility_range_end == 0.0))
-		if node == world.own_banner: continue
-		node.visible = outside or bool(node.get_meta("near"))
+	if place != "roubaix": return
+	for node in streets.get_children(): _focus_one(node)
+
+func _focus_one(node: Node) -> void:
+	if not node is Node3D or node == streets.own_banner: return
+	if not node.has_meta("near"):
+		var middle: Vector3 = node.position
+		if node is MeshInstance3D and node.position == Vector3.ZERO: middle = node.get_aabb().get_center()
+		node.set_meta("near", middle.length() < 135.0 or (node is GeometryInstance3D and node.visibility_range_end == 0.0))
+	node.visible = outside or bool(node.get_meta("near"))
+	if node.has_meta("tube"): node.visible = outside and not hell
 
 func _set_air(dt := INF) -> void:
-	var environment: Environment = game.stadium_environment
-	if _saved_environment.is_empty():
+	if indoors(): return
+	var environment: Environment = outdoor if open_land() else game.stadium_environment
+	if place == "roubaix" and _saved_environment.is_empty():
 		for key in ["ambient_light_energy", "fog_enabled", "fog_density", "fog_light_color", "fog_sky_affect"]: _saved_environment[key] = environment.get(key)
 	environment.fog_enabled = true
 	environment.fog_sky_affect = 0.0
 	var key := "track"
 	if outside:
-		var here := route.locate(progress, hell)
+		var here := route.locate(progress, way)
 		key = "city"
-		if here.road == Route.HELL: key = "arenberg" if here.s > route.arenberg.x - 30.0 and here.s < route.arenberg.y - 20.0 else "fields"
-	var blend := 1.0 if dt == INF else 1.0 - exp(-dt * 0.8)
-	environment.fog_density = lerpf(environment.fog_density, FOG[key] + 0.0016 * (air.amount if air != null else 0.0), blend)
-	environment.fog_light_color = environment.fog_light_color.lerp((Color("8f9b92") if key == "arenberg" else Color("cfdde0")).lerp(Color("9aa5a9"), air.amount if air != null else 0.0), blend)
-	environment.ambient_light_energy = lerpf(environment.ambient_light_energy, 0.24 if key == "arenberg" else 0.32, blend)
+		if place == "flanders": key = "hills"
+		elif place == "ardennes": key = {"woods": "spruce", "rosier": "spruce", "fagnes": "fens"}.get(route.roads[here.road].section(here.s).key, "hills")
+		elif here.road == Route.HELL: key = "arenberg" if here.s > city.arenberg.x - 30.0 and here.s < city.arenberg.y - 20.0 else "fields"
+		if route.roads[here.road].section(here.s).key == "tunnel": key = "tunnel"
+	var blend := 1.0 if dt == INF else 1.0 - exp(-dt * (2.5 if key == "tunnel" else 0.8))
+	environment.fog_density = lerpf(environment.fog_density, FOG[key] + (0.0042 if air.snowing else 0.0016) * air.amount, blend)
+	environment.fog_light_color = environment.fog_light_color.lerp(({"arenberg": Color("8f9b92"), "spruce": Color("9fb0b4")}.get(key, Color("cfdde0"))).lerp((Color("8497ad") if key == "spruce" else Color("b9c6d3")) if air.snowing else Color("9aa5a9"), air.amount), blend)
+	environment.ambient_light_energy = lerpf(environment.ambient_light_energy, {"arenberg": 0.24, "tunnel": 0.13, "spruce": 0.25 - 0.05 * air.amount}.get(key, 0.32), blend)
 
 # --- on the track ----------------------------------------------------------------
 
+func _exit_line() -> float: return tunnel.exit_distance if indoors() else gate_distance + Route.EXIT_X
+
 func _next_line(distance: float) -> float:
-	var line: float = gate_distance + Route.EXIT_X
+	var line: float = _exit_line()
 	return line + ceilf((distance - line) / game.LAP - 0.000001) * game.LAP
 
 func metres_to_gate() -> float: return _next_line(scene.distance) - scene.distance
@@ -207,29 +499,72 @@ func metres_to_gate() -> float: return _next_line(scene.distance) - scene.distan
 ## After every step on the track. True when the rider has just turned off.
 func watch_track(before: float, dt: float) -> bool:
 	if not open: return false
+	_measure_laps()
 	var line := _next_line(before)
-	if before < line and scene.distance >= line and scene.player_lane_offset > EXIT_ABOVE:
+	var leaves: bool = tunnel.open and wants_in and tunnel.opened_for > 2.5 if indoors() else scene.player_lane_offset > EXIT_ABOVE
+	if before < line and scene.distance >= line and leaves:
 		_ride_out(line)
 		return true
 	if not finale.is_empty(): _advance_finale(before, dt)
 	celebrating = maxf(0.0, celebrating - dt)
 	return false
 
+## A lap over the road is longer than a lap of the track, and Ghent is a short track:
+## the training history needs the real length for the speed of each lap.
+func _measure_laps() -> void:
+	var laps: Array = scene.session.laps
+	if laps.size() == _laps_seen: return
+	for i in range(_laps_seen, laps.size()): laps[i]["length_m"] = scene.total_distance - _lap_from if laps[i].get("tour", false) else float(scene.session.LAP)
+	_laps_seen = laps.size()
+	_lap_from = scene.total_distance
+
+var _laps_seen := 0
+var _lap_from := 0.0
+
+## In Ghent: once more down from the lowest line is towards the tunnel.
+func steer_on_track(direction: int) -> bool:
+	if not indoors() or not tunnel.open: return false
+	if direction < 0 and scene.player_lane_target == 0:
+		wants_in = true
+		return true
+	if direction > 0 and wants_in:
+		wants_in = false
+		return true
+	return false
+
+func _watch_button(dt: float) -> void:
+	if not indoors() or outside or tunnel.open: return
+	var pressed: bool = force_hold or game.look_back_held or (DisplayServer.window_is_focused() and Input.is_physical_key_pressed(KEY_T))
+	held = held + dt if pressed else 0.0
+	hud.secret = clampf((held - SHOW_AFTER_S) / (HOLD_S - SHOW_AFTER_S), 0.0, 1.0) # Not a word before that.
+	if held < HOLD_S: return
+	hud.secret = 0.0
+	tunnel.start_opening(scene)
+	if place == "gent":
+		_build_hills(Flanders.WAY_BACK)
+		_build_ardennes(Ardennes.WAY_OUT)
+	else: _build_ardennes(Ardennes.WAY_BACK)
+	hud.message(tr("TOUR_TUNNEL_OPENS" if place == "gent" else "TOUR_CELLAR_OPENS"), 5.0)
+	sound.rumble()
+
 func _ride_out(line: float) -> void:
-	while not world.work(1000.0): pass
+	if place == "roubaix":
+		while not streets.work(1000.0): pass
 	_gate_line = line
 	outside = true
-	hell = false
-	decided = false
+	way = Tunnel.WAY_OUT if indoors() else Route.WAY_CITY
+	forks_passed = 0
+	wants_in = false
 	progress = scene.distance - line
 	speed = scene.player_speed
-	lateral = clampf(scene.player_lane_offset - Route.EXIT_LANE, -1.6, 1.6)
+	lateral = clampf(scene.player_lane_offset - (route.exit_lane if indoors() else Route.EXIT_LANE), -1.6, 1.6)
 	lane_target = roundi(lateral / LANE_STEP)
 	lean = 0.0
 	tour_clock = 0.0
 	tour_energy = 0.0
 	in_sector = ""
-	if finale.is_empty(): convoy.reset()
+	if indoors(): convoy.wait_away()
+	elif finale.is_empty(): convoy.reset()
 	else:
 		# Riders who are still with you come along for another round.
 		convoy.reset(true)
@@ -241,83 +576,151 @@ func _ride_out(line: float) -> void:
 			rival.node.show()
 	finale = {}
 	celebrating = 0.0
-	for post in world.helpers:
-		post.given = false
-		post.bottle.show()
-	world.figures["coach"]._write("", "")
+	if not dressed: sound.twinkle()
+	dressed = true
+	undress_in = INF
+	hud.tip_left = 0.0
+	for item in [streets, hills, wallonia]:
+		if item == null or not is_instance_valid(item): continue
+		for post in item.helpers:
+			post.given = false
+			post.bottle.show()
 	scene.session.detour = true
 	game.camera.near = 0.22
-	_fill_stadium(false)
+	air.choose(int(records.data.get("rides", 0)) == 0)
+	if indoors():
+		hud.message(tr("TOUR_OUT_GENT" if place == "gent" else "TOUR_OUT_VELODROME"), 4.0)
+		commentary.start()
+		return
+	streets.figures["coach"]._write("", "")
+	streets.rail_crossing.reset()
 	_focus()
 	for bike in scene.pacer_bikes: bike.hide()
-	air.choose(int(records.data.get("rides", 0)) == 0)
 	hud.message(tr("TOUR_OUT_WET") if air.wet else tr("TOUR_OUT"), 4.0)
 	commentary.start()
-	sound.horn()
+	sound.next_horn = 1.8 # First the twinkle of the new shirt.
 
 func steer(direction: int) -> void:
 	lane_target = clampi(lane_target + direction, -6, 6)
 
-func shelter() -> float: return convoy.shelter(progress if outside else progress_on_track(), lateral if outside else scene.player_lane_offset - Route.JOIN_LANE)
+func shelter() -> float:
+	var best: float = convoy.shelter(progress if outside else progress_on_track(), lateral if outside else scene.player_lane_offset - join_lane, outside)
+	return maxf(best, wallonia.life.shelter(progress, lateral)) if place == "ardennes" and outside else best
 
-## One step on the road; same forces as on the track, plus the cobbles.
+## The level crossing, for whoever comes from the hell of the north.
+func red_light() -> Node3D: return streets.rail_crossing if place == "roubaix" and way == Route.WAY_HELL and is_instance_valid(streets) else null
+
+func next_fork() -> Dictionary:
+	if route == null: return {}
+	for i in range(forks_passed, route.forks.size()):
+		if route.forks[i].way == way: return route.forks[i]
+	return {}
+
+## One step on the road; same forces as on the track, plus slopes and cobbles.
 func step(dt: float, power: float) -> void:
+	if not travelling.is_empty() and hud.curtain_level >= 1.0: return # Between two stadiums.
 	var before := progress
-	var here := route.locate(progress, hell)
-	var previous := route.at(here.road, here.s, lateral)
+	var here := route.locate(progress, way)
 	var room := maxf(0.4, route.half_width(here.road, here.s) - 0.45)
-	# Come together before the narrow gate, on the line back onto the track.
-	var left := route.total(hell) - progress
+	# Come together before a narrow gate, on the line back onto the track.
+	var left := route.total(way) - progress
 	var low := -room
 	var high := room
-	if left < 60.0:
-		low = maxf(low, -1.2)
+	if left < 60.0 or indoors():
+		low = maxf(low, -1.2 if not indoors() else -0.5)
 		high = minf(high, 0.6)
 	lateral = move_toward(lateral, clampf(lane_target * LANE_STEP, low, high), STEER_MPS * dt)
+	if place == "roubaix" and way != Route.WAY_HOME and progress < 40.0: # Through the gate, not through its railing.
+		var gate := city.gate_limits(progress)
+		lateral = clampf(lateral, gate.x, gate.y)
 	var shield := shelter()
 	scene.reduction = shield
-	speed = Session.next_speed(speed, power, shield, dt)
-	var ahead := route.at(here.road, here.s + maxf(speed * dt, 0.15), lateral)
-	speed = game._banked_speed(speed, ahead.y - previous.y, 0.0, 0.0, dt, power)
+	var slope := (route.at(here.road, here.s + 0.6, lateral).y - route.at(here.road, here.s - 0.4, lateral).y) / 1.0
+	climb = lerpf(climb, slope * 100.0, 1.0 - exp(-dt * 3.0))
 	var bite := route.crr(here.road, here.s) * route.line_factor(here.road, here.s, lateral) * (0.5 if fresh else 1.0) * (1.0 + 0.2 * air.amount)
-	if speed > 1.0: speed = maxf(1.0, speed - game.GRAVITY * bite * dt)
+	speed = _next_speed(power, shield, slope, bite, dt)
+	speed = minf(speed, maxf(route.roads[here.road].limit(here.s), speed - 4.5 * dt)) # Brakes before a sharp bend.
+	var barrier := red_light()
+	if barrier != null: speed = minf(speed, barrier.safe_speed(progress))
 	progress += speed * dt
-	tour_clock += dt
-	tour_energy += maxf(0.0, power) * dt
-	var there := route.locate(progress, hell)
-	var current := route.at(there.road, there.s, lateral)
-	var slope: float = scene.grade_filter.step(game.TrainerControl.route_grade(previous, current), dt)
+	if barrier == null or not barrier.waiting(progress, speed): # Waiting for a train is nobody's fault.
+		tour_clock += dt
+		tour_energy += maxf(0.0, power) * dt
+	climbed += maxf(0.0, slope) * speed * dt
+	var felt: float = scene.grade_filter.step(clampf(slope * 100.0, -20.0, 20.0), dt)
 	# On the trainer: a little steeper, with a slow tremble of the setts underneath.
 	rumble_left -= dt
 	if rumble_left <= 0.0:
 		rumble_left = randf_range(0.35, 0.6)
 		rumble = randf_range(-0.30, 0.30)
-	scene.road_grade = slope + 100.0 * bite * (1.0 + rumble)
+	scene.road_grade = felt + 100.0 * bite * (1.0 + rumble)
 	scene.player_speed = speed
 	scene.total_distance += progress - before
 	_decide()
 	_sectors(before, dt, power)
 	_offer_bidons(before)
 	convoy.advance(dt, self)
-	if progress >= route.total(hell): _ride_in(dt)
+	if barrier != null: barrier.advance(dt, self)
+	_watch_end()
+
+## The track lets the push fade below 9 km/h; on a wall of 20 % every watt has to count.
+func _next_speed(power: float, shield: float, slope: float, bite: float, dt: float) -> float:
+	var next := Session.next_speed(speed, power, shield, dt)
+	if speed < 2.5: next += maxf(0.0, power) * 0.975 * (1.0 / maxf(speed, 0.7) - 1.0 / 2.5) / 80.0 * dt
+	next -= game.GRAVITY * (sin(atan(slope)) + (bite if speed > 1.0 else 0.0)) * dt
+	return maxf(next, 0.8 if power >= 60.0 else 0.0)
+
+## What waits at the end of this road.
+func _watch_end() -> void:
+	var left := route.total(way) - progress
+	var next_venue := ""
+	if place == "flanders": next_venue = "gent" if way == Flanders.WAY_OUT else "roubaix"
+	elif place == "ardennes": next_venue = "gent" if way == Ardennes.WAY_BACK else "velodrome"
+	if not next_venue.is_empty() and left < maxf(8.0, speed * 0.9): hud.curtain(tr("TOUR_ARRIVE_" + next_venue.to_upper()), 1.0)
+	if left > 0.0: return
+	if not next_venue.is_empty(): travelling = next_venue # present() builds it.
+	elif place == "roubaix" and way == Route.WAY_GENT:
+		_go("flanders", Flanders.WAY_OUT, -left)
+		hud.message(tr("TOUR_IN_FLANDERS"), 4.0)
+	elif place == "gent" and way == Tunnel.WAY_OUT:
+		_go("flanders", Flanders.WAY_BACK, -left)
+		convoy.reset(false, 12.0)
+	elif place == "gent" and way == Tunnel.WAY_SOUTH:
+		_go("ardennes", Ardennes.WAY_OUT, -left)
+		convoy.reset(false, 12.0)
+		hud.message(tr("TOUR_IN_ARDENNES"), 4.0)
+	elif place == "velodrome" and way == Tunnel.WAY_OUT:
+		_go("ardennes", Ardennes.WAY_BACK, -left)
+		convoy.reset(false, 12.0)
+	else: _ride_in()
 
 func _decide() -> void:
-	if decided: return
-	var to_fork := route.fork_s - progress
-	if to_fork < 190.0 and to_fork > DECIDE_BEFORE_FORK: hud.hint(tr("TOUR_FORK_RIGHT") if lateral > 0.3 else tr("TOUR_FORK_LEFT"))
-	if to_fork <= DECIDE_BEFORE_FORK:
-		decided = true
-		hell = lateral > 0.3
-		hud.message(tr("TOUR_CHOSE_HELL") if hell else tr("TOUR_CHOSE_CITY"), 4.0)
+	var fork := next_fork()
+	if fork.is_empty(): return
+	var ahead: float = fork.s - progress
+	var decide: float = fork.get("decide", DECIDE_BEFORE_FORK)
+	if ahead < 190.0 and ahead > decide: hud.hint(tr(fork.ahead_right) if lateral > 0.3 else tr(fork.ahead_left))
+	if ahead <= decide:
+		forks_passed = route.forks.find(fork) + 1
+		if lateral > 0.3: way = fork.to
+		hud.message(tr(fork.took_right) if lateral > 0.3 else tr(fork.took_left), 4.0)
+		if place == "roubaix" and way == Route.WAY_GENT: _build_hills(Flanders.WAY_OUT)
 		hud.redraw_map()
+		_focus()
 
 ## Where each timed sector lies on the way that was chosen: [key, start, end].
 func sectors() -> Array:
-	var shift := route.total(hell) - route.total(false)
-	var list := [["crupelandt", route.strip.x + shift, route.strip.y + shift]]
-	if hell or not decided:
-		list.push_front(["arenberg", route.fork_s + route.arenberg.x, route.fork_s + route.arenberg.y])
-		list.push_front(["arbre", route.fork_s + route.arbre.x, route.fork_s + route.arbre.y])
+	var list := []
+	for item in route.sectors:
+		var ways := [way]
+		if not decided:
+			for fork in route.forks:
+				if fork.way == way: ways.append(fork.to)
+		for candidate in ways:
+			var from := route.progress_of(item.road, item.from, candidate)
+			if from < INF:
+				list.append([item.key, from, from + item.to - item.from])
+				break
 	return list
 
 ## The keyboard and the virtual trainer have a ranking of their own.
@@ -335,7 +738,7 @@ func _sectors(before: float, dt: float, power: float) -> void:
 			var at := sector_from + sector_splits.size() * Records.SPLIT_M
 			sector_splits.append(snappedf(maxf(0.0, sector_clock - dt * share * clampf((minf(progress, sector_from + length) - at) / moved, 0.0, 1.0)), 0.001))
 		if progress >= sector_from + length: _sector_done(length)
-		elif in_sector == "crupelandt" and progress - sector_from > 60.0: world.crowd.set_excitement(1.0)
+		elif in_sector != "arbre" and in_sector != "arenberg" and progress - sector_from > 60.0: world.crowd.set_excitement(1.0)
 		return
 	for item in sectors():
 		if before < item[1] and progress >= item[1]:
@@ -349,8 +752,9 @@ func _sectors(before: float, dt: float, power: float) -> void:
 			ghost.begin(records.data.get("splits", {}).get(ranking(), {}).get(in_sector, []), records.best(ranking(), in_sector), sector_from, sector_length(in_sector))
 
 func sector_length(key: String) -> float:
-	var span: Vector2 = {"crupelandt": route.strip, "arbre": route.arbre, "arenberg": route.arenberg}[key]
-	return span.y - span.x
+	for item in route.sectors:
+		if item.key == key: return item.to - item.from
+	return 1.0
 
 ## Seconds behind (+) or ahead (-) of your own fastest ride at this very spot.
 func sector_gap() -> float:
@@ -376,7 +780,8 @@ func _sector_done(length: float) -> void:
 	world.crowd.set_excitement(0.5)
 
 func _offer_bidons(before: float) -> void:
-	var here := route.locate(progress, hell)
+	if indoors(): return
+	var here := route.locate(progress, way)
 	for post in world.helpers:
 		if post.given or post.road != here.road or absf(here.s - post.s) > 1.4: continue
 		var hand: float = post.side * (route.half_width(post.road, post.s) - 0.15)
@@ -385,41 +790,71 @@ func _offer_bidons(before: float) -> void:
 		post.bottle.hide()
 		bidons += 1
 		fresh = true
-		hud.message(tr("TOUR_BIDON"), 3.5)
-		commentary.say("BIDON")
+		var choco: bool = air.snowing and air.amount > 0.5
+		hud.message(tr("TOUR_CHOCO" if choco else ("TOUR_CHAMPAGNE" if post.node.name == "Champagne" else "TOUR_BIDON")), 3.5)
+		commentary.say("CHOCO" if choco else "BIDON")
 
 # --- back in ------------------------------------------------------------------------
 
 func progress_on_track() -> float: return scene.distance
 
-func _ride_in(_dt: float) -> void:
-	var over := progress - route.total(hell)
+func _join_line() -> float:
+	if indoors(): return tunnel.join_distance if changed_venue else _gate_line + fposmod(tunnel.join_distance - tunnel.exit_distance, game.LAP)
+	return _gate_line + Route.JOIN_X - Route.EXIT_X
+
+## Past the end of the road, where the track begins.
+func beyond_road(at: float) -> bool: return at >= route.total(way) and ((place == "roubaix" and way != Route.WAY_GENT) or (indoors() and way == Tunnel.WAY_IN))
+
+## A rival who is already on the track while you are still on the way in.
+func place_on_track(rival: Convoy.Mover, dt: float) -> void:
+	_rival_on_track(rival, _join_line() + rival.progress - route.total(way), Route.JOIN_LANE if place == "roubaix" else tunnel.route.join_lane)
+	rival.node.get_child(0).pedal(dt, clampf(rival.speed * 8.2, 0.0, 122.0), 200.0)
+
+func _rival_on_track(rival: Convoy.Mover, distance: float, from_lane: float) -> void:
+	var lane := clampf(from_lane + rival.lateral, 1.18, _top_lane())
+	var p: Vector3 = game._at(distance, lane)
+	var d: Vector3 = game._direction(distance, lane)
+	rival.node.global_position = p + Vector3.UP * 0.1
+	rival.node.global_rotation = Vector3(0, atan2(d.x, d.z), -game._bank_angle(game._track_s(distance)))
+
+func _ride_in() -> void:
+	var over := progress - route.total(way)
 	outside = false
 	rides += 1
-	scene.distance = _gate_line + Route.JOIN_X - Route.EXIT_X + over
-	scene.player_lane_offset = clampf(Route.JOIN_LANE + lateral, game.LANES[0], RIDING_LINE_6)
+	var in_gent := indoors()
+	join_distance = _join_line()
+	join_lane = route.join_lane if in_gent else Route.JOIN_LANE
+	scene.distance = join_distance + over
+	scene.player_lane_offset = clampf(join_lane + lateral, game.LANES[0], RIDING_LINE_6)
 	var nearest := 0
 	for i in game.LANES.size():
 		if absf(game.LANES[i] - scene.player_lane_offset) < absf(game.LANES[nearest] - scene.player_lane_offset): nearest = i
 	scene.player_lane_target = nearest
 	scene.player_speed = speed
+	var leg := "hell" if hell else "city"
+	if changed_venue:
+		leg = {"gent": "doyenne" if came_from == "ardennes" else "gent", "velodrome": "ardennes"}.get(place, "home")
+		scene.session.relocate(scene.distance, game.LAP, leg)
+		_measure_laps()
+	elif in_gent: leg = "luik"
 	records.data["rides"] = int(records.data.get("rides", 0)) + 1
-	records.add(ranking(), "hell" if hell else "city", {"seconds": snappedf(tour_clock, 0.001), "watts": roundf(tour_energy / maxf(0.001, tour_clock)), "unix": int(Time.get_unix_time_from_system())})
+	records.add(ranking(), leg, {"seconds": snappedf(tour_clock, 0.001), "watts": roundf(tour_energy / maxf(0.001, tour_clock)), "unix": int(Time.get_unix_time_from_system())})
 	records.save()
-	# The finish is the white line: 267 m from the gate, then one full lap.
+	# Roubaix: 267 m to the white line, then one full lap. Ghent is short: three laps.
 	var first: float = ceilf(scene.distance / game.LAP) * game.LAP
-	finale = {"bell": first, "finish": first + game.LAP, "rung": false, "time": tour_clock, "sprint": false, "power": tour_energy / maxf(1.0, tour_clock)}
+	var laps: int = {"gent": 3, "velodrome": 2}.get(place, 1)
+	finale = {"bell": first + (laps - 1) * game.LAP, "finish": first + laps * game.LAP, "rung": false, "time": tour_clock, "sprint": false, "power": tour_energy / maxf(1.0, tour_clock), "leg": leg}
 	for i in convoy.rivals.size():
 		var rival := convoy.rivals[i]
-		rival.progress = scene.distance + (rival.progress - route.total(hell) - over)
+		rival.progress = scene.distance + (rival.progress - route.total(way) - over)
 		rival.away = false
 	for bike in scene.pacer_bikes: bike.show()
 	game.camera.near = 0.1
 	_fill_stadium(true)
 	stadium_full = true
 	_focus()
-	_set_air()
-	hud.message(tr("TOUR_BACK"), 4.5)
+	changed_venue = false
+	hud.message(tr({"gent": "TOUR_BACK_GENT", "velodrome": "TOUR_BACK_VELODROME"}.get(place, "TOUR_BACK")), 4.5)
 
 func _advance_finale(_before: float, dt: float) -> void:
 	var here: float = scene.distance
@@ -429,7 +864,7 @@ func _advance_finale(_before: float, dt: float) -> void:
 	if length < 230.0: finale.sprint = true
 	for i in convoy.rivals.size():
 		var rival := convoy.rivals[i]
-		var metric: float = game._path_metric(rival.progress, clampf(Route.JOIN_LANE + rival.lateral, 1.18, 6.5))
+		var metric: float = game._path_metric(rival.progress, clampf(join_lane + rival.lateral, 1.18, _top_lane()))
 		if rival.progress > finale.finish: # Rolls out after the line.
 			rival.speed = move_toward(rival.speed, 7.0, 1.2 * dt)
 			rival.progress += rival.speed * dt / metric
@@ -453,6 +888,8 @@ func _advance_finale(_before: float, dt: float) -> void:
 		hud.message(tr("TOUR_LAST_LAP"), 3.0)
 	if here >= finale.finish: _finish()
 
+func _top_lane() -> float: return minf(6.5, float(game.LANES[-1]))
+
 func standings() -> Array:
 	var rows := [{"name": String(game.player_display_name), "progress": float(scene.distance), "player": true}]
 	for i in convoy.rivals.size(): rows.append({"name": Convoy.RIVALS[i].name, "progress": convoy.rivals[i].progress, "player": false})
@@ -467,75 +904,122 @@ func _finish() -> void:
 		if row.player: break
 		rank += 1
 	var seconds: float = finale.time
+	var leg: String = finale.leg
 	finale = {}
+	undress_in = UNDRESS_S
 	if rank == 1:
-		records.win(str(Time.get_date_dict_from_system().year))
+		records.win(str(Time.get_date_dict_from_system().year), {"gent": "wins_gent", "doyenne": "wins_gent", "ardennes": "wins_velodrome", "luik": "wins_velodrome"}.get(leg, "wins"))
 		_show_name()
 		celebrating = 5.0
 	records.save()
-	hud.result(rank, seconds, hell)
+	hud.result(rank, seconds, leg)
 	commentary.finish(rank, winner)
 	sound.cheer()
 
 ## Winners get a banner on the way in, next to the great names.
 func _show_name() -> void:
 	var years := records.victories()
-	if world.own_banner != null and not years.is_empty(): world.show_own_banner(String(game.player_display_name), years)
+	if streets != null and is_instance_valid(streets) and streets.own_banner != null and not years.is_empty(): streets.show_own_banner(String(game.player_display_name), years)
 
 # --- picture ------------------------------------------------------------------------
 
 func present(dt: float) -> void:
-	if not open: return
-	var finished: bool = world.done >= world.tasks.size()
-	if not finished and world.work(3.0):
-		_show_name()
-		_focus()
-	elif not finished: _focus_new()
+	if not open or _moving: return
+	if not travelling.is_empty() and hud.curtain_level >= 1.0:
+		_change_venue()
+		dt = 0.0
+	_build_on()
+	_watch_button(dt)
+	if tunnel != null and is_instance_valid(tunnel) and indoors(): tunnel.animate(dt, scene)
 	_set_air(dt)
 	# The stadium itself is out of sight in the city.
-	game.arena.visible = not outside or progress < 190.0 or route.total(hell) - progress < 430.0
+	match place:
+		"gent", "velodrome": game.arena.visible = true
+		"flanders", "ardennes": game.arena.visible = false
+		_: game.arena.visible = not outside or (progress < 190.0 and way != Route.WAY_HOME) or (way != Route.WAY_GENT and route.total(way) - progress < 430.0)
+	# Word gets around while you are out of sight: you come back to full stands.
+	if outside and not stadium_full and not game.arena.visible:
+		_fill_stadium(true)
+		stadium_full = true
+	# Nothing gives the road away to those who stay on the track.
+	if indoors() and not outside and not tunnel.open: # An ordinary training, as far as anyone knows.
+		convoy.hide()
+		hud.refresh(dt)
+		return
+	convoy.visible = outside or rides > 0 or (scene.player_lane_offset > EXIT_ABOVE and metres_to_gate() < 90.0)
 	convoy.present(dt, self)
+	undress_in -= dt
+	if undress_in <= 0.0 and dressed:
+		dressed = false
+		sound.twinkle()
 	ghost.follow(dt, self)
 	air.follow(dt, self)
+	heard.clear()
+	if place == "ardennes":
+		heard.append_array(wallonia.life.events)
+		wallonia.life.events.clear()
 	commentary.follow(dt)
-	if outside: _present_rider(dt)
+	if outside:
+		_present_rider(0.0 if _snap else dt)
+		_snap = false
 	else: _present_track(dt)
+	wardrobe.follow(game.bikes[0], dressed, dt)
+	if not indoors(): world.animate(dt, self)
+	if place == "ardennes": wallonia.set_snow(snappedf(air.amount, 0.1) if air.snowing else 0.0)
+	_light_tunnel()
 	hud.refresh(dt)
 	sound.follow(self, dt)
 
-func _focus_new() -> void:
-	for i in range(maxi(0, world.get_child_count() - 60), world.get_child_count()):
-		var node := world.get_child(i)
-		if node is Node3D and not node.has_meta("near"):
-			var middle: Vector3 = node.position
-			if node is MeshInstance3D and node.position == Vector3.ZERO: middle = node.get_aabb().get_center()
-			node.set_meta("near", middle.length() < 135.0 or (node is GeometryInstance3D and node.visibility_range_end == 0.0))
-			node.visible = outside or bool(node.get_meta("near"))
+## Scenery grows a few milliseconds per frame, what you need first comes first.
+func _build_on() -> void:
+	if place == "roubaix" and streets.done < streets.tasks.size():
+		var known := streets.get_child_count()
+		if streets.work(3.0): _show_name()
+		for i in range(known, streets.get_child_count()): _focus_one(streets.get_child(i))
+	else: # The one that is needed first comes first; deep in a tunnel nobody minds a slower frame.
+		var budget := 9.0 if indoors() and outside else 3.0
+		for item in [wallonia, hills] if place == "velodrome" or way == Tunnel.WAY_SOUTH and place == "gent" else [hills, wallonia]:
+			if item != null and item.done < item.tasks.size():
+				item.work(budget)
+				break
+
+## Lamps slide by overhead.
+func _light_tunnel() -> void:
+	lamp.visible = false
+	if not outside: return
+	var here := route.locate(progress, way)
+	if route.roads[here.road].section(here.s).key != "tunnel": return
+	lamp.visible = true
+	lamp.position = route.at(here.road, here.s, 0.6) + Vector3.UP * 2.6
+	lamp.light_energy = 0.75 + 0.55 * cos(here.s / 8.0 * TAU)
 
 func _present_rider(dt: float) -> void:
-	var here := route.locate(progress, hell)
+	var here := route.locate(progress, way)
 	var p := route.at(here.road, here.s, lateral)
 	var forward := (route.at(here.road, here.s + 0.9, lateral) - route.at(here.road, here.s - 0.9, lateral)).normalized()
 	var rough := route.crr(here.road, here.s) / 0.006 * clampf(speed / 9.0, 0.0, 1.0)
 	var shake := (0.006 * sin(progress * 8.1) + 0.004 * sin(progress * 14.7)) * minf(rough, 2.4)
 	lean = lerpf(lean, clampf(atan(speed * speed * route.curvature(here.road, here.s) / 9.81), -0.62, 0.62), 1.0 - exp(-6.0 * dt))
-	if progress < 14.0: lean = lerpf(-route.bank, lean, smoothstep(2.0, 14.0, progress))
-	var left := route.total(hell) - progress
-	if left < 18.0: lean = lerpf(-route.bank, lean, smoothstep(0.0, 18.0, left))
+	var left := route.total(way) - progress
+	var banked := place == "roubaix" or (indoors() and way != Tunnel.WAY_IN)
+	var bank := deg_to_rad(game.STRAIGHT_BANK_DEG)
+	if progress < 14.0 and banked and way != Route.WAY_HOME: lean = lerpf(-bank, lean, smoothstep(2.0, 14.0, progress))
+	banked = (place == "roubaix" and way != Route.WAY_GENT) or (indoors() and way == Tunnel.WAY_IN)
+	if left < 18.0 and banked: lean = lerpf(-bank, lean, smoothstep(0.0, 18.0, left))
 	var bike: Node3D = game.bikes[0]
 	var heading := global_basis * forward
-	bike.position = to_global(p + Vector3.UP * (0.02 + shake + 0.08 * (1.0 - smoothstep(6.0, 24.0, minf(progress, left)))))
+	bike.position = to_global(p + Vector3.UP * (0.02 + shake + 0.08 * (1.0 - smoothstep(6.0, 24.0, minf(progress, left)) if not open_land() else 0.0)))
 	bike.rotation = Vector3(-asin(clampf(forward.y, -0.4, 0.4)), atan2(heading.x, heading.z), lean + 0.006 * rough * sin(progress * 5.3))
 	var visual := bike.get_child(0)
 	visual.call("set_victory", false)
-	visual.call("pedal", dt, 85.0 if scene.demo else maxf(0.0, game.cadence), scene.demo_power if scene.demo else game.setup_panel.ftp_page.measured)
+	visual.call("pedal", dt, 0.0 if speed < 0.3 else (85.0 if scene.demo else maxf(0.0, game.cadence)), scene.demo_power if scene.demo else game.setup_panel.ftp_page.measured)
 	game.visual_rolls[0] = bike.rotation.z
 	_follow_camera(dt, here, bike, rough)
 	bike.visible = game.look_back_held or game.camera_mode != 2
 
 func _spot(offset: float, across: float) -> Vector3:
-	var at := clampf(progress + offset, 0.0, route.total(hell) - 0.01)
-	var here := route.locate(at, hell)
+	var at := clampf(progress + offset, 0.0, route.total(way) - 0.01)
+	var here := route.locate(at, way)
 	var p := route.at(here.road, here.s, across)
 	# Before the first and after the last metre: straight on.
 	p += route.direction(here.road, here.s) * (progress + offset - at)
@@ -549,8 +1033,10 @@ func _follow_camera(dt: float, here: Dictionary, bike: Node3D, rough: float) -> 
 	var fov := 72.0
 	var along := global_basis * route.direction(here.road, here.s)
 	var jitter := Vector3.UP * 0.004 * rough * sin(progress * 11.0)
+	# The passage under the track in Ghent is low.
+	var low := smoothstep(8.0, 20.0, progress if way != Tunnel.WAY_IN else route.total(way) - progress) if indoors() else 0.0
 	if game.look_back_held:
-		wanted = _spot(3.2, lateral) + Vector3.UP * 2.3
+		wanted = _spot(3.2, lateral) + Vector3.UP * lerpf(2.3, 1.85, low)
 		target = _spot(-13.0, lateral * 0.6) + Vector3.UP * 1.1
 		fov = 77.0
 	elif game.camera_mode == 2:
@@ -559,16 +1045,20 @@ func _follow_camera(dt: float, here: Dictionary, bike: Node3D, rough: float) -> 
 		target = wanted + (global_basis * route.direction(here.road, here.s + 6.0)) * 18.0 - up * 0.13
 		fov = 78.0
 	elif game.camera_mode == 3:
-		wanted = _spot(-0.4, lateral - 4.6) + Vector3.UP * 1.9
+		# On a narrow lane the crowd stands where this camera would be: closer and higher.
+		var room := route.half_width(here.road, here.s) + 0.25
+		var narrow := smoothstep(3.3, 2.5, room)
+		wanted = _spot(lerpf(-0.4, -3.0, maxf(low, narrow * 0.7)), maxf(lateral - lerpf(4.6, 1.0, low), -maxf(room, 2.4) if narrow > 0.0 else -INF)) + Vector3.UP * (lerpf(1.9, 1.6, low) + 0.75 * narrow)
 		target = bike.position + Vector3.UP * 1.05 + along * 0.5
 		fov = 66.0
 	else:
 		var close: bool = game.camera_mode == 0
-		wanted = _spot(-4.4 if close else -7.6, lateral * 0.75) + Vector3.UP * (2.2 if close else 3.1) + jitter
+		wanted = _spot(-4.4 if close else lerpf(-7.6, -5.2, low), lateral * 0.75) + Vector3.UP * lerpf(2.2 if close else 3.1, 1.85, low) + jitter
 		target = _spot(6.5 if close else 8.5, lateral * 0.85) + Vector3.UP * 1.15
 		fov = 69.0 if close else 71.0
 	var rate := 11.0 if game.look_back_held else (22.0 if game.camera_mode == 2 else 6.5)
 	camera.global_position = camera.global_position.lerp(wanted, clampf(dt * rate, 0.0, 1.0)) if dt > 0.0 else wanted
+	if indoors(): camera.global_position.y = minf(camera.global_position.y, tunnel.ceiling(camera.global_position))
 	camera.fov = lerpf(camera.fov, fov, clampf(dt * 3.0, 0.0, 1.0))
 	camera.look_at(target)
 	var share := 0.08 if game.look_back_held else (0.75 if game.camera_mode == 2 else (0.0 if game.camera_mode == 3 else 0.2))
@@ -589,17 +1079,13 @@ func _present_track(dt: float) -> void:
 			rival.speed = move_toward(rival.speed, 8.0, 1.0 * dt)
 			rival.progress += rival.speed * dt / metric
 			rival.lateral = move_toward(rival.lateral, -1.8 + i * 0.9, 0.6 * dt)
-			if rival.progress > _next_line(_gate_line + 1.0) + game.LAP: # One lap later they turn off as well.
+			if place == "roubaix" and rival.progress > _next_line(_gate_line + 1.0) + game.LAP: # One lap later they turn off as well.
 				rival.away = true
 				rival.node.hide()
-		var back := rival.progress - (_gate_line + Route.JOIN_X - Route.EXIT_X)
+		var back := rival.progress - join_distance
 		if back < 0.0: # Coming through the gate behind you.
-			var length := route.total(hell)
-			convoy._place(rival, Route.CITY, clampf(route.roads[Route.CITY].length + back, 0.0, length), dt, 1.0)
+			var spot := route.locate(maxf(0.0, route.total(way) + back), way)
+			convoy._place(rival, spot.road, spot.s, dt, 1.0)
 		else:
-			var lane := clampf(Route.JOIN_LANE + rival.lateral, 1.18, 6.58)
-			var p: Vector3 = game._at(rival.progress, lane)
-			var d: Vector3 = game._direction(rival.progress, lane)
-			rival.node.global_position = p + Vector3.UP * 0.1
-			rival.node.global_rotation = Vector3(0, atan2(d.x, d.z), -game._bank_angle(game._track_s(rival.progress)))
+			_rival_on_track(rival, rival.progress, join_lane)
 		rival.node.get_child(0).pedal(dt, clampf(rival.speed * 8.2, 0.0, 122.0), 620.0 if finale.get("sprint", false) else 200.0)
