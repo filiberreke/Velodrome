@@ -86,7 +86,7 @@ var simple := false
 var rng := RandomNumberGenerator.new()
 var materials := {}
 var figures := {}
-var board_art := "boards"
+var sponsors: Array = SPONSORS.slice(0, 13) ## Who pays for the barriers here.
 var tree_meshes := {}
 var barrier_mesh: ArrayMesh
 var flag_cloth: PlaneMesh
@@ -147,8 +147,8 @@ func paint(key: String) -> Material:
 			plain.roughness = 0.9
 			plain.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if key == "hedge": plain.albedo_texture = load(ART + "leaves.png")
-			elif key not in ["plain", "lamps", "water", "void", "glass"]: plain.albedo_texture = load((HILLS if key.begins_with("hill_") or key.begins_with("gent_") else ART) + key + ".png")
-			if key in ["winners", "arches", "boards", "hill_arches", "hill_boards", "yacht_banner"]:
+			elif key not in ["plain", "lamps", "water", "void", "glass"]: plain.albedo_texture = load((HILLS if key.begins_with("hill_") or key.begins_with("gent_") else ART) + key + (".jpg" if key == "sponsors" else ".png"))
+			if key in ["winners", "arches", "boards", "hill_arches", "hill_boards", "yacht_banner", "sponsors"]:
 				# Printed cloth lets some light through; it stays readable in the shade.
 				plain.emission_enabled = true
 				plain.emission_texture = plain.albedo_texture
@@ -490,16 +490,28 @@ func _barrier() -> ArrayMesh:
 	barrier_mesh = out.mesh(null, paint("plain"))
 	return barrier_mesh
 
-## boards.png: 0-7 sponsors, 8-15 hand-made signs.
+## sponsors.jpg: the artwork of the boards in the stadiums (make_sponsors.py), 3 : 1.
+const SPONSORS := ["velodrome", "velodrome_light", "velodrome_red", "wielerpraat", "peloton", "euromax", "tour", "sjampanje",
+	"sjampanje_light", "stef", "stef_light", "frites", "coffee", "ville", "region"]
+static func sponsor_uv(who: String) -> Rect2:
+	var index := SPONSORS.find(who)
+	return Rect2((index % 2) * 0.5 + 0.0012, (index / 2) * 0.125 + 0.0009, 0.4976, 0.1232)
+
+## A board of any width, standing on `low` (the middle of its lower edge), facing z.
+func sponsor(low: Vector3, z: Vector3, width: float, who: String) -> void:
+	var x := Vector3.UP.cross(z).normalized() * width * 0.5
+	var up := Vector3.UP * width / 3.0
+	batch("sponsors").quad(low - x, low + x, low + x + up, low - x + up, z, Color.WHITE, sponsor_uv(who))
+
+## boards.png: 8-15 hand-made signs. The first eight were lettered boards; sponsors.jpg replaces them.
 static func board_uv(index: int) -> Rect2:
 	return Rect2((index % 2) * 0.5 + 0.001, (index / 2) * 0.125 + 0.001, 0.498, 0.123)
 
 ## Barriers beside the road, some with a board. Skips units that would block another road.
 func barriers(road: int, from: float, to: float, side: float, gap := 0.35, boards := 0.7) -> void:
 	var poses: Array[Transform3D] = []
-	var signs := batch(board_art)
 	var s := from + 1.2
-	var index := rng.randi_range(0, 7)
+	var index := rng.randi_range(0, sponsors.size() - 1)
 	while s < to - 1.0:
 		var lateral := side * (route.half_width(road, s) + gap)
 		var p := route.at(road, s, lateral)
@@ -508,10 +520,8 @@ func barriers(road: int, from: float, to: float, side: float, gap := 0.35, board
 			var pose := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), p)
 			poses.append(pose)
 			if rng.randf() < boards:
-				var x := pose.basis.x * 1.16
-				var front := p + z * 0.045
-				signs.quad(front - x + Vector3.UP * 0.30, front + x + Vector3.UP * 0.30, front + x + Vector3.UP * 0.96, front - x + Vector3.UP * 0.96, z, Color.WHITE, board_uv(index))
-				if rng.randf() < 0.3: index = rng.randi_range(0, 7)
+				sponsor(p + z * 0.045 + Vector3.UP * 0.25, z, 2.36, sponsors[index])
+				if rng.randf() < 0.3: index = rng.randi_range(0, sponsors.size() - 1)
 		s += 2.4
 	scatter(_barrier(), poses, "Barriers", 120.0)
 

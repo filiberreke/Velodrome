@@ -12,6 +12,27 @@ var game: Node3D
 var menu
 var scene
 
+## The first motorbike drops back beside you now and then. Watched during every ride.
+var visits := {"times": 0, "beside": 0.0, "near": INF, "filmed": false, "was": ""}
+func _watch_motorbike(dt: float) -> void:
+	var convoy = game.piste_training.tour.convoy
+	if convoy.visit == "beside" and visits.was != "beside": visits.times += 1
+	visits.was = convoy.visit
+	if convoy.visit.is_empty() or convoy.lead.away: return
+	var tour = game.piste_training.tour
+	var ahead: float = convoy.lead.progress - tour.progress
+	if absf(ahead) > 2.4: return
+	visits.beside += dt
+	visits.near = minf(visits.near, absf(convoy.lead.shown - tour.lateral))
+	for rival in convoy.rivals:
+		if absf(rival.progress - convoy.lead.progress) < 2.0: visits.near = minf(visits.near, absf(rival.shown - convoy.lead.shown))
+	var lens: Vector3 = convoy.operator.camera.global_basis.z
+	var to_me: Vector3 = game.bikes[0].global_position + Vector3.UP - convoy.operator.camera.global_position
+	if convoy.operator.raised >= 1.0 and lens.angle_to(to_me) < 0.35: visits.filmed = true
+
+func _own_name_shown() -> bool:
+	return game.bikes[0].get_children().any(func(part: Node) -> bool: return part is Label3D and part.visible)
+
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
@@ -41,6 +62,7 @@ func ride_until(done: Callable, limit := 900.0) -> bool:
 	for i in roundi(limit * 30.0):
 		if done.call(): return true
 		scene.advance(1.0 / 30.0)
+		_watch_motorbike(1.0 / 30.0)
 	return false
 
 func to_gate(lane: int, metres := 30.0) -> void:
@@ -101,6 +123,7 @@ func run_test() -> void:
 		after = game.bikes[0].position
 		if tour.outside: break
 	check(tour.outside, "Above line 6 you turn off")
+	check(not _own_name_shown(), "No name above your own head")
 	check(before.distance_to(after) < 0.8, "The bike does not jump at the turn-off (%.2f m)" % before.distance_to(after))
 	check(tour.world.done == tour.world.tasks.size(), "All streets are built before you ride out")
 	check(tour.convoy.car.node.visible and tour.convoy.lead.node.visible and tour.convoy.rivals.size() == 3, "Race car, camera motorbike and three riders wait outside")
@@ -222,6 +245,8 @@ func run_test() -> void:
 	_forget()
 	_bring_back()
 	game.free()
+	check(visits.times >= 2 and visits.beside > 8.0 and visits.filmed, "The camera motorbike comes alongside to film you (%d times, %.0f s)" % [visits.times, visits.beside])
+	check(visits.near > 1.0, "And keeps his distance (%.2f m)" % visits.near)
 	print("ROUBAIX_TOUR failures=", failures)
 	quit(0 if failures == 0 else 1)
 

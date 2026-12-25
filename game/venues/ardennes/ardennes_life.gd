@@ -651,4 +651,18 @@ func _run_racer(dt: float, ride: Node) -> void:
 	racer.node.position = route.at(spot.road, spot.s, clampf(racer.lateral, -half, half))
 	for wheel in wheels: wheel.rotation.x = fposmod(wheel.rotation.x + racer.speed / 0.335 * dt, TAU)
 
+## The camera motorbike wants to ride on the left of the riders: is somebody else there, or coming?
+func taken_left(ride: Node, ahead: float) -> bool:
+	if eddy_state == 1 and eddy.lateral < ride.lateral + 0.4 and absf(eddy.progress - ride.progress) < 16.0:
+		if ride.lateral < 0.9: eddy_side = 1.0 # He knows how it goes, and changes over.
+		return true
+	for herd in herds:
+		var at := route.progress_of(herd.road, herd.s, ride.way)
+		if herd.state == 1 or (herd.state == 0 and at < INF and at > ride.progress - 10.0 and at < ride.progress + ahead + 60.0): return true
+	if racer_state == 1: return true
+	if racer_state == 0 and ride.way != Ardennes.WAY_BACK:
+		var from := route.progress_of(Ardennes.OUT, route.span(Ardennes.OUT, "circuit").from + 190.0, ride.way)
+		if from < INF and ride.progress > from - ahead - 60.0 and ride.progress < from + 60.0: return true
+	return false
+
 func distance_to_racer(ride: Node) -> float: return racer.progress - ride.progress if racer_state == 1 else INF

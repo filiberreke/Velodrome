@@ -84,7 +84,12 @@ func touring() -> bool: return tour != null and tour.outside
 func looks_around() -> bool: return touring()
 func leave() -> void:
 	if tour != null: tour.stop()
+	_show_own_name(true)
 	super.leave()
+## As in a race: you know who you are, so no name above your own head.
+func _show_own_name(on: bool) -> void:
+	for child in game.bikes[0].get_children():
+		if child is Label3D: child.visible = on
 func receive_power_sample(now: float) -> void:
 	var source = game.setup_panel.ftp_page
 	if demo or not active or not session.running() or not source.fresh(now): return
@@ -165,6 +170,7 @@ func _place(bike: Node3D, at: float, lane: float, dt: float, power: float, caden
 	bike.rotation = Vector3(0,atan2(forward.x,forward.z),-game._bank_angle(game._track_s(at)))
 	bike.get_child(0).call("set_victory",tour != null and tour.celebrating > 0 and bike == game.bikes[0]); bike.get_child(0).call("pedal",dt,cadence,power)
 func _present(dt: float) -> void:
+	_show_own_name(false)
 	if touring():
 		tour.present(dt)
 		if touring() and tour.indoors(): # The others ride on around the open tunnel.

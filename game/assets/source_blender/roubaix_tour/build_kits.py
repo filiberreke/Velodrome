@@ -329,7 +329,7 @@ def facets(ctx, seed, count, colors):
 
 def blue():
     sheet = Sheet()
-    top, low, navy, white = '#2f7de0', '#143a94', '#0e1c44', '#f6f8fb'
+    top, low, navy, white, red = '#2f7de0', '#143a94', '#0e1c44', '#f6f8fb', '#d61e2d'
 
     def fade(ctx, y0, y1):
         shade = cairo.LinearGradient(0, y0, 0, y1)
@@ -347,8 +347,9 @@ def blue():
         band(ctx, -.03, WAIST, navy)
 
     def names(ctx):
-        lettering(ctx, SAIRA, 'EUROMAX', 0, .735, .115, white, .36)
-        lettering(ctx, BLOCK, 'CYCLING LIVE', 0, .605, .046, white, .28)
+        band(ctx, .628, .852, red, -.205, .205)  # The block of the logo.
+        lettering(ctx, SAIRA, 'EUROMAX', 0, .740, .132, white, .36)
+        lettering(ctx, BLOCK, 'CYCLING LIVE', 0, .582, .046, white, .28)
 
     def arm(ctx):
         fade(ctx, .50, 1.0)

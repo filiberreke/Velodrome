@@ -65,6 +65,7 @@ func _watch_road() -> void:
 		var spot: Dictionary = route.locate(ride.progress, ride.way)
 		if spot.road == ride.Route.CITY and absf(spot.s - ride.streets.fan_s + 22.0) < 14.0: say("LOTTE")
 		if spot.road == ride.Route.HELL and absf(spot.s - route.castle_s + 95.0) < 25.0: say("CHATEAU")
+	if ride.convoy.visit == "beside": say("BESIDE")
 	_watch_flanders()
 	if ride.place == "ardennes": _watch_ardennes()
 	for item in ride.sectors():

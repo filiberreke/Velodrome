@@ -21,7 +21,6 @@ func plan(way: int) -> void:
 	if planned.has(way): return
 	if planned.is_empty():
 		hills = route as Flanders
-		board_art = "hill_boards"
 		var list := hills.data.trees
 		for i in range(0, list.size(), 5):
 			var key := Vector2i(int(list[i + 3]), int(list[i + 4] / CHUNK))

@@ -139,6 +139,14 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 - De winnaar in het Vélodrome krijgt het Gouden Everzwijn.
 - Geen echte merken: Eddy's trui is oranje en zwart zonder sponsornaam.
 
+## De motard en de spandoeken
+- De voorste motor zakt ongeveer elke minuut langs links uit tot naast jou, filmt je een tiental seconden van opzij en
+  rijdt dan weer vooruit. Dat gebeurt alleen op een brede asfaltweg zonder splitsing, overweg of overstekende dieren
+  vlakbij, en niet in het zijcamerastandpunt. Ga je zelf links rijden, dan maakt hij plaats.
+- De cameraman blijft recht zitten; alleen hoofd, armen en camera bewegen.
+- De reclameborden langs de weg zijn dezelfde spandoeken als in de velodromes, plus Chasse Patate, Kopwerk en EuroMax
+  Cycling. De borden van de stad en de regio staan alleen in Roubaix.
+
 ## Op tijd
 Elke kasseistrook, elke helling en elke hele rit heeft een top 10 van je eigen snelste tijden, met tussentijden en een
 doorzichtige renner die je beste rit rijdt. Trainer en toetsenbord staan apart.
@@ -179,5 +187,8 @@ helling naar de trainer. De kruin en de berm lopen lichter.
 - De poort van Roubaix is in alle speltypes 9 m breed in plaats van 6,2 m.
 - Omgevingsgeluid uit: `[sound] tour_ambience=false` in `user://display_settings.cfg`.
 - `tour_ranking.gd`: het tabje Palmares met kaart, profielen en klassementen.
+- `tour_operator.gd`: de cameraman op de voorste motor; `VISIT_*` in `tour_convoy.gd` bepaalt wanneer hij uitzakt.
+- Spandoeken: `make_sponsors.py` in `source_blender/roubaix_tour` pakt ze samen in `sponsors.jpg`. Een nieuw spandoek komt
+  in `ORDER` van dat script en in `SPONSORS` van `tour_kit.gd`, in dezelfde volgorde.
 - Bezienswaardigheden voor het opzij kijken: `sight(plaats, afstand)` in `tour_kit.gd`.
 - Tests: `tests/test_roubaix_tour.gd`, `tests/test_roubaix_gent.gd` en `tests/test_roubaix_ardennes.gd`.

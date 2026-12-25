@@ -620,6 +620,11 @@ func shelter() -> float:
 ## The level crossing, for whoever comes from the hell of the north.
 func red_light() -> Node3D: return streets.rail_crossing if place == "roubaix" and way == Route.WAY_HELL and is_instance_valid(streets) else null
 
+## For the camera motorbike: no room on the left of the riders, or no use in riding there.
+func taken_left(ahead: float) -> bool:
+	if game.camera_mode == 3: return true # He would ride through the picture.
+	return place == "ardennes" and wallonia.life.taken_left(self, ahead)
+
 func next_fork() -> Dictionary:
 	if route == null: return {}
 	for i in range(forks_passed, route.forks.size()):

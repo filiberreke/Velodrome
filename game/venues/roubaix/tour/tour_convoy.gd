@@ -7,9 +7,14 @@ const Session := preload("res://derny_session.gd")
 const Motor := preload("res://stayer_visual.gd")
 const Rider := preload("res://rider_visual.gd")
 const CAR := preload("res://assets/roubaix_tour/race_car.glb")
-## Cameramen always sit facing the road: one films ahead, the other backwards under his arm.
+## Cameramen always sit facing the road: one films ahead, the other backwards under his arm,
+## or you from the side when his motorbike drops back.
 const FILMS_AHEAD := preload("res://assets/roubaix_tour/tv_passenger.glb")
-const FILMS_BACK := preload("res://assets/roubaix_tour/tv_passenger_back.glb")
+const Operator := preload("res://venues/roubaix/tour/tour_operator.gd")
+const VISIT_S := 11.0 ## How long the first motorbike rides beside you ...
+const VISIT_EVERY := 34.0 ## ... and how long he stays away afterwards.
+const VISIT_ROOM := 2.85 ## Half a road needs to be this wide.
+const ELBOWS := 1.55 ## Between him and a rider.
 const DIRECTOR := preload("res://assets/crowd/flag_official.glb")
 const DUST := preload("res://assets/roubaix_tour/dust.png")
 # From the gate onwards, in the order in which they will ride.
@@ -50,6 +55,11 @@ var clock := 0.0
 var pace := 8.0 ## Smoothed speed of the player.
 var order := [0, 1, 2]
 var next_swap := 20.0
+var operator: Operator
+var visit := "" ## "", "aside" (moving over), "beside", "leave".
+var visit_left := 0.0
+var next_visit := 16.0
+var visits := 0
 
 func build() -> void:
 	car.node = Node3D.new()
@@ -76,7 +86,10 @@ func build() -> void:
 		for part in ["ST_Roller", "ST_RollerRack"]: # This is a camera motorbike today.
 			var found := bike.find_child(part, true, false) as Node3D
 			if found != null: found.hide()
-		mover.node.add_child((FILMS_BACK if mover == lead else FILMS_AHEAD).instantiate())
+		if mover == lead:
+			operator = Operator.new()
+			mover.node.add_child(operator)
+		else: mover.node.add_child(FILMS_AHEAD.instantiate())
 	for mover: Mover in [car, lead, second]:
 		mover.dust = _dust(2.0 if mover == car else 1.1)
 		mover.node.add_child(mover.dust)
@@ -139,6 +152,8 @@ func _dust(width: float) -> CPUParticles3D:
 func reset(keep_riders := false, further := 0.0) -> void:
 	clock = 0.0
 	next_swap = 20.0
+	visit = ""
+	next_visit = 16.0
 	for item in [[car, CAR_WAITS, 27.0], [lead, MOTOR_WAITS, 9.5], [second, FOLLOWER_WAITS, -11.0]]:
 		var mover: Mover = item[0]
 		mover.wait_at = item[1] + further
@@ -191,6 +206,7 @@ func advance(dt: float, ride: Node) -> void:
 	lead.aim = 0.9 if int(clock / 24.0) % 2 == 0 else -0.9
 	second.aim = 0.8
 	car.aim = -0.2
+	_visit(dt, ride, ends, turn_off, fork)
 	for mover: Mover in [car, lead, second]:
 		if mover.away and not mover.node.visible: continue
 		var limit := INF
@@ -198,7 +214,7 @@ func advance(dt: float, ride: Node) -> void:
 		if mover == second and mover.progress <= mover.wait_at + 0.5: mover.aim = 3.2 # Parked beside the road.
 		_chase(mover, ride.progress, pace, dt, 4.5, limit)
 		if mover.away: continue
-		if mover == lead: mover.progress = maxf(mover.progress, ends.y + 4.0)
+		if mover == lead and visit.is_empty(): mover.progress = maxf(mover.progress, ends.y + 4.0)
 		elif mover == car and not lead.away: mover.progress = maxf(mover.progress, lead.progress + 6.0)
 		elif mover == second and mover.progress > mover.wait_at + 0.5: mover.progress = minf(mover.progress, ends.x - 5.0)
 		if mover.progress > turn_off: mover.away = true
@@ -224,6 +240,51 @@ func advance(dt: float, ride: Node) -> void:
 			rider.progress -= (rider.speed - stop) * dt
 			rider.speed = stop
 		_no_contact(rider, i, ride, dt)
+		if not visit.is_empty() and absf(rider.progress - lead.progress) < 5.5: # Room for the motorbike.
+			rider.aim = maxf(rider.aim, lead.lateral + ELBOWS)
+			rider.lateral = maxf(rider.lateral, minf(lead.lateral + 1.25, rider.lateral + dt * 1.6))
+
+## Now and then the first motorbike moves over to the left, lets the riders come alongside,
+## films you from the side for a while and rides on ahead again.
+func _visit(dt: float, ride: Node, ends: Vector2, turn_off: float, fork: Dictionary) -> void:
+	if lead.away:
+		visit = ""
+		return
+	if visit.is_empty() and clock < next_visit - 6.0: return
+	var free := _room_beside(ride, turn_off, fork)
+	if visit.is_empty():
+		if clock < next_visit or not free or pace < 2.5 or lead.progress > ends.y + 24.0: return
+		visit = "aside"
+		visit_left = VISIT_S
+		visits += 1
+	var here := route.locate(lead.progress, ride.way)
+	var edge := -(route.half_width(here.road, here.s) - 0.55)
+	lead.aim = clampf(ride.lateral - 2.2, edge, maxf(edge, -1.3))
+	# Gone too, as soon as you need his place.
+	if visit != "leave" and (not free or visit_left <= 0.0 or ride.lateral < edge + ELBOWS - 0.25): visit = "leave"
+	if visit == "aside" and lead.lateral < lead.aim + 0.35: visit = "beside"
+	if visit == "beside":
+		lead.gap = 1.2 + 0.8 * sin(visit_left * 0.75) # A little before you, a little beside you.
+		if absf(lead.progress - ride.progress - lead.gap) < 1.6: visit_left -= dt
+	elif visit == "leave" and lead.progress > ends.y + 5.0:
+		visit = ""
+		next_visit = clock + VISIT_EVERY
+
+## A wide stretch without setts, forks, trains or crossing animals, and nobody on the left.
+func _room_beside(ride: Node, turn_off: float, fork: Dictionary) -> bool:
+	if ride.indoors() or room_ahead > 0.0: return false
+	var on := 0.0 if not visit.is_empty() else 1.0 # Starting asks for more road than finishing.
+	var clear := maxf(35.0, pace * 5.0) + on * maxf(70.0, pace * 12.0)
+	if turn_off - ride.progress < clear + 30.0 or route.total(ride.way) - ride.progress < clear + 60.0: return false
+	if not fork.is_empty() and fork.s - ride.progress < clear + 40.0: return false
+	var barrier: Node3D = ride.red_light()
+	if barrier != null and (barrier.holds() or on > 0.0): return false
+	var s := -4.0
+	while s < clear:
+		var spot := route.locate(ride.progress + s, ride.way)
+		if route.half_width(spot.road, spot.s) < VISIT_ROOM or route.crr(spot.road, spot.s) > 0.0: return false
+		s += 6.0
+	return not ride.taken_left(clear)
 
 ## Last and first rider of the race, you included.
 func bunch(player: float) -> Vector2:
@@ -328,6 +389,7 @@ func present(dt: float, ride: Node) -> void:
 		if mover != car:
 			var bike := mover.node.get_child(0)
 			bike.animator.speed_scale = 1.0 if mover.speed > 0.5 else 0.0
+		if mover == lead: operator.follow(dt, visit == "beside" or (visit == "leave" and mover.progress < ride.progress + 7.0), ride.game.bikes[0].global_position + Vector3.UP * 1.05)
 	if not ride.outside and ride.rides > 0: return # On the track; tour_ride places them there.
 	for rider in rivals:
 		if rider.away: continue

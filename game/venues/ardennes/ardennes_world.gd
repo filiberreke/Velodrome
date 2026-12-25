@@ -41,7 +41,6 @@ func plan(way: int) -> void:
 	if planned.is_empty():
 		hills = route as Flanders
 		ardennes = route as Ardennes
-		board_art = "ard_boards"
 		var list := hills.data.trees
 		for i in range(0, list.size(), 5):
 			var key := Vector2i(int(list[i + 3]), int(list[i + 4] / CHUNK))
@@ -449,12 +448,12 @@ func _circuit(road: int, a: float, b: float) -> void:
 	if int(a / CHUNK) % 2: _rows(road, a, b, "spruce", 7.0, 12.0, [1.0 if int(a / CHUNK) % 4 == 1 else -1.0], true)
 	else: _hoarding(road, lerpf(a, b, 0.4), 1.0 if int(a / CHUNK) % 4 == 0 else -1.0, int(a / CHUNK))
 
-## Long boards on scaffolding, painted for a race that nobody remembers.
+## Long boards on scaffolding beside the old circuit, two sponsors each.
 func _hoarding(road: int, s: float, side: float, index: int) -> void:
 	var half := route.half_width(road, s)
 	var pose := frame(road, s, side * (half + 7.6), -Path.ROAD_Y).rotated_local(Vector3.UP, PI - side * 0.5)
-	var text: Array = [["VÉLODROME  ·  VIRAGE SUIVANT", Color("0062c5")], ["PNEUS D'ÉPOQUE", Color("b3342c")], ["HUILE & FRITES", Color("e8a81c")], ["PELOTON PREDICTOR", Color("16785c")]][index / 2 % 4]
-	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(0, 1.4, 0)), Vector2(9.4, 1.7), text[1], [[text[0], 0.85, 104, SAIRA]])
+	var pair: Array = [["velodrome_red", "frites"], ["euromax", "coffee"], ["wielerpraat", "sjampanje_light"], ["peloton", "stef_light"]][index / 2 % 4]
+	for k in 2: sponsor(pose * Vector3(-2.62 + k * 5.24, 1.4, 0.02), pose.basis.z, 5.16, pair[k])
 	for x in [-4.2, 0.0, 4.2]: batch("plain").bar(pose * Vector3(x, -1.6, -0.1), pose * Vector3(x, 3.1, -0.1), 0.12, Color("5b5148"))
 
 # --- trees ---------------------------------------------------------------------------------------

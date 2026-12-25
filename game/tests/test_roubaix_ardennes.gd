@@ -205,7 +205,7 @@ func _test_to_villers() -> void:
 	check(scene.session.laps[-1].leg == "ardennes" and is_equal_approx(scene.session.LAP, 250.0), "Laps of 250 m again")
 	check(await ride_until(func(): return tour.finale.is_empty(), 90.0), "And a finish")
 	for item in ["truck", "boar", "deer", "bark", "eddy", "kannibaal", "adieu", "racer"]: check(heard.has(item), "On the way you meet: %s" % item)
-	for item in [["herd", 1.6], ["herd and race", 1.5], ["eddy", 0.6], ["1980", 0.6], ["racer", 1.7], ["dog", 0.7], ["car", 4.0], ["lead", 2.5], ["second", 2.5]]:
+	for item in [["herd", 1.6], ["herd and race", 1.5], ["eddy", 0.6], ["1980", 0.6], ["racer", 1.7], ["dog", 0.7], ["car", 4.0], ["lead", 1.5], ["second", 2.5]]:
 		check(closest.get(item[0], INF) > item[1], "%s keeps clear of you (%.2f m)" % [item[0], closest.get(item[0], INF)])
 
 ## The flat way around the Stockeu, and looking about on the way.

@@ -328,6 +328,11 @@ def star(d, cx, cy, r, colour):
     d.polygon(pts, fill=colour)
 
 
+def board(name, width, height):
+    """A sponsor of the stadiums (assets/boarding)."""
+    return Image.open(os.path.join(HERE, "../../boarding", name + ".png")).convert("RGB").resize((width, height), Image.LANCZOS)
+
+
 def arches():
     """Rows of 2048 x 256: beam artwork; bottom row: leg patterns."""
     atlas = Image.new("RGB", (2048, 2048), INK)
@@ -344,7 +349,8 @@ def arches():
             for k in range(stars):
                 star(d, x + 150 + (k - (stars - 1) / 2) * w, y + 214, 21, INK)
         d.rectangle([300, y, 1747, y + 104], fill=INK)
-        d.text((1024, y + 52), "VÉLODROME  ·  WIELERPRAAT  ·  VÉLODROME", font=fit(d, "VÉLODROME  ·  WIELERPRAAT  ·  VÉLODROME", SAIRA, 72, 1380), fill=WHITE, anchor="mm")
+        for k, who in enumerate(["velodrome-boarding", "wielerpraat-boarding", "euromax-boarding", "pelotonpredictor-boarding"]):
+            atlas.paste(board(who, 294, 98), (324 + k * 368, y + 3))
         d.text((1024, y + 178), name, font=fit(d, name, SAIRA, 124, 1400), fill=INK, anchor="mm")
 
     sector(0, "1", "ROUBAIX (ESPACE CHARLES CRUPELANDT)", 1)
@@ -355,7 +361,7 @@ def arches():
     d.rectangle([0, y, 2047, y + 255], fill=RED)
     d.text((1024, y + 128), "1 KM", font=ImageFont.truetype(SAIRA, 230), fill=WHITE, anchor="mm")
     for x in (300, 1748):
-        d.text((x, y + 128), "VÉLODROME", font=ImageFont.truetype(SAIRA, 84), fill=WHITE, anchor="mm")
+        atlas.paste(WHITE, (x - 270, y + 38), board("velodrome-boarding-rood", 540, 180).convert("L").point(lambda v: max(0, min(255, (v - 100) * 2))))
     y = 5 * 256
     d.rectangle([0, y, 2047, y + 255], fill=NAVY)
     d.rectangle([0, y + 226, 2047, y + 255], fill=LIME)

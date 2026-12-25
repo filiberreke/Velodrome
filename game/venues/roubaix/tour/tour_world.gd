@@ -20,6 +20,7 @@ var fan_s := 0.0
 
 func plan() -> void:
 	streets = route as Route
+	sponsors = SPONSORS # With the town and the region.
 	_reserve()
 	tasks = [_ground, _forecourt, _gate_public]
 	for road in [Route.CITY, Route.HELL, Route.CARS, Route.TO_GENT, Route.FROM_GENT]:
@@ -951,10 +952,8 @@ func _figures() -> void:
 	out.block(desk * Transform3D(Basis.IDENTITY, Vector3(0, floor_y, 0.80)), Vector3(3.2, 0.92, 0.45), Color("182968"))
 	for x in [-1.75, 1.75]: out.bar(desk * Vector3(x, floor_y, -1.0), desk * Vector3(x, floor_y + 2.7, -1.0), 0.07, Color("9aa4aa"))
 	out.block(desk * Transform3D(Basis.IDENTITY, Vector3(0, floor_y + 2.6, -0.3)), Vector3(3.9, 0.08, 1.9), Color("182968"))
-	for spot in [[Vector3(0, 0.30, 1.31), Vector2(3.4, 0.85)], [Vector3(0, floor_y + 0.13, 1.04), Vector2(2.6, 0.65)], [Vector3(0, floor_y + 2.62, 0.66), Vector2(3.0, 0.75)]]:
-		var at: Vector3 = desk * (spot[0] as Vector3)
-		var x: Vector3 = desk.basis.x * spot[1].x * 0.5
-		batch("boards").quad(at - x, at + x, at + x + Vector3.UP * spot[1].y, at - x + Vector3.UP * spot[1].y, desk.basis.z, Color.WHITE, board_uv(3))
+	for spot in [[Vector3(0, 0.14, 1.31), 3.3], [Vector3(0, floor_y + 0.06, 1.04), 2.5], [Vector3(0, floor_y + 2.62, 0.66), 3.0]]:
+		sponsor(desk * (spot[0] as Vector3), desk.basis.z, spot[1], "euromax")
 	commit("EuroMax live", 150.0)
 	for side in [-1.0, 1.0]:
 		var name_text := "left" if side < 0.0 else "right"
