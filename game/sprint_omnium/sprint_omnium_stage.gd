@@ -93,7 +93,7 @@ func _refresh_bar(active: Dictionary, next: Dictionary, cooldown: bool) -> void:
 	var sums := Rules.totals(active.order, active.events)
 	var standing: Array = active.standings if cooldown else controller.manager.standing()
 	var data := {"heading": tr("SPRINT_COOLDOWN") if cooldown else tr("SPRINT_RECOVERY"), "power": "%.0f" % game.watts,
-		"cadence": str(roundi(game.cadence)) if game.cadence >= 0.0 and game.connected else "—", "heart": bpm}
+		"cadence": str(roundi(game.cadence)) if game.cadence >= 0.0 and game.connected else "—", "heart": bpm, "gear": game.trainer_gear}
 	if cooldown:
 		var champion: Dictionary = active.entrants[standing[0]]
 		data.merge({"one_caption": tr("SPRINT_BAR_FINAL_RANK"), "one_value": str(standing.find(active.player) + 1),

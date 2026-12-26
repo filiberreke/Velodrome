@@ -40,6 +40,14 @@ var last_duel := ""
 func enabled() -> bool:
 	return not state.is_empty()
 
+## Tussen de wedstrijden op de rollen: de trainer blijft aan en schakelen kan.
+func on_rollers() -> bool:
+	return enabled() and state not in ["preparing", "qualification", "own"]
+
+## Klaar voor de eigen start: de trainer blijft aan, zodat je je versnelling al kan kiezen.
+func at_start(game: Node) -> bool:
+	return state in ["qualification", "own"] and game.start_state in ["WAIT_STOP", "COUNTDOWN"]
+
 func enter(game: Node, owner_manager) -> bool:
 	if enabled() or owner_manager.state.active.is_empty():
 		return false
@@ -232,7 +240,11 @@ func _show_recovery(game: Node) -> void:
 func recovery_tick(game: Node, delta: float) -> bool:
 	if not enabled() or state in ["qualification", "own"]:
 		return false
-	game.trainer_control.tick(state != "preparing" and game.trainer_ready, 0.0, 1.0, game._now_s())
+	# Na een kort signaalverlies laat de koppeling de trainer los; op de rollen pikt ze vanzelf weer in.
+	var trainer = game.trainer_control
+	if on_rollers() and game.trainer_ready and not trainer.armed and trainer.error.is_empty() and trainer.phase != "RELEASING":
+		trainer.arm()
+	trainer.tick(state != "preparing" and game.trainer_ready, 0.0, 1.0, game._now_s())
 	session.tick(game, delta, false)
 	if is_instance_valid(display):
 		refresh_left -= delta

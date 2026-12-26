@@ -82,6 +82,7 @@ func change_venue() -> void:
 	_enter_training_venue()
 func touring() -> bool: return tour != null and tour.outside
 func looks_around() -> bool: return touring()
+func on_open_road() -> bool: return touring()
 func leave() -> void:
 	if tour != null: tour.stop()
 	_show_own_name(true)

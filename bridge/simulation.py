@@ -14,6 +14,7 @@ SIMULATION_FEATURE = 1 << 13
 PUSH_GRADE_MAX = 1.5
 PUSH_GRADE_RATE = 5.0
 PUSH_DURATION_MAX_MS = 5000
+CASSETTES = ('track', 'road')
 CONFIG_PATH = Path(__file__).with_name('simulation_config.json')
 
 def finite_number(value, minimum, maximum):
@@ -63,12 +64,15 @@ def add_push_grade(base_grade, push_grade):
 class RoadSimulation:
     def __init__(self, clock=time.monotonic, config_path=CONFIG_PATH):
         config = json.loads(Path(config_path).read_text(encoding='utf-8'))
-        factors = config.get('gear_factors')
-        if not isinstance(factors, list) or len(factors) != 12 or any(not finite_number(x, 0.5, 2) for x in factors):
-            raise ValueError('simulation_config: twaalf gear_factors van 0.5..2 vereist')
-        if any(b <= a for a, b in zip(factors, factors[1:])):
-            raise ValueError('simulation_config: gear_factors moeten strikt oplopen')
-        self.factors = factors
+        self.cassettes = {}
+        for cassette, key, lowest in (('track', 'gear_factors', 0.5), ('road', 'road_gear_factors', 0.2)):
+            factors = config.get(key)
+            if not isinstance(factors, list) or len(factors) != 12 or any(not finite_number(x, lowest, 2) for x in factors):
+                raise ValueError(f'simulation_config: twaalf {key} van {lowest}..2 vereist')
+            if any(b <= a for a, b in zip(factors, factors[1:])):
+                raise ValueError(f'simulation_config: {key} moeten strikt oplopen')
+            self.cassettes[cassette] = factors
+        self.cassette = 'track'
         self.crr = config.get('rolling_resistance')
         self.cw = config.get('wind_resistance')
         self.rate = validate_grade_rate(config.get('grade_ramp_pct_per_s'))
@@ -77,11 +81,24 @@ class RoadSimulation:
                 and finite_number(self.factor_rate, 0.01, 5)):
             raise ValueError('simulation_config: ongeldige weerstandscoefficienten/versnellingsramp')
         # Verify the entire permitted domain, not just the current gear/grade.
-        for factor in [*self.factors, 1.0]:
+        for factor in [*self.cassettes['track'], *self.cassettes['road'], 1.0]:
             for grade in (-20, 0, 20):
                 encode_simulation(*model(grade, factor, self.crr, self.cw))
         self.clock = clock
         self.reset()
+
+    @property
+    def factors(self):
+        return self.cassettes[self.cassette]
+
+    def change_cassette(self, cassette, gear):
+        # Track gears stay close together; climbs need a far lower first gear.
+        # Returns the gear that feels most like the current one.
+        if cassette == self.cassette:
+            return gear
+        current = self.factors[gear - 1]
+        self.cassette = cassette
+        return 1 + min(range(len(self.factors)), key=lambda i: abs(math.log(self.factors[i] / current)))
 
     def reset(self):
         self.grade = 0.0

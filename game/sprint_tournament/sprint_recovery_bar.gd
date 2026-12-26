@@ -13,6 +13,7 @@ var tile_three: VBoxContainer
 var power: Label
 var cadence: Label
 var heart: Label
+var gear: Label
 var shown_key := ""
 
 func _init() -> void:
@@ -56,6 +57,7 @@ func _init() -> void:
 	power = _sensor(sensors, "SPRINT_BAR_POWER", "W")
 	cadence = _sensor(sensors, "SPRINT_BAR_CADENCE", "rpm")
 	heart = _sensor(sensors, "SPRINT_BAR_HEART", "bpm")
+	gear = _sensor(sensors, "HUD_GEAR", "")
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -116,12 +118,13 @@ func _flag(country: String) -> TextureRect:
 	return node
 
 ## data: heading, one_caption/one_value, two_caption/two_chip (gouden chip), three_caption + three_flags (Array van landen)
-## + three_text; power, cadence, heart zijn al opgemaakte tekst.
+## + three_text; power, cadence, heart, gear zijn al opgemaakte tekst.
 func set_data(data: Dictionary) -> void:
 	heading.text = String(data.heading)
 	power.text = String(data.power)
 	cadence.text = String(data.cadence)
 	heart.text = String(data.heart)
+	gear.text = String(data.gear)
 	var key := JSON.stringify([data.get("one_caption"), data.get("one_value"), data.get("two_caption"), data.get("two_chip"), data.get("three_caption"), data.get("three_flags"), data.get("three_text")])
 	if key == shown_key: return
 	shown_key = key

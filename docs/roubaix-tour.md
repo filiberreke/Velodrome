@@ -162,6 +162,12 @@ Extra rolweerstand bovenop de gewone 0,004: Crupelandt 0,006, Nokereberg 0,007, 
 Paterberg 0,009, Koppenberg 0,011, Carrefour de l'Arbre 0,012, Arenberg 0,017. Dat gaat als een kleine extra
 helling naar de trainer. De kruin en de berm lopen lichter.
 
+## Versnellingen
+Op de piste liggen de 12 versnellingen dicht bij elkaar (verzet 2,5 tot 4,8 op een Zwift Ride). Daarmee kom je de
+Stockeu niet op. Zodra je buiten rijdt, krijg je daarom een bergcassette: ook 12 versnellingen, maar van 0,75 tot 4,1.
+Versnelling 4 op de piste voelt als 10 op de weg; de bridge kiest bij elke wissel zelf de dichtstbijzijnde. Aanpassen:
+`road_gear_factors` in `bridge/simulation_config.json`. Dit vraagt een bridge van na deze wijziging.
+
 ## Code
 - `game/venues/roubaix/tour/`: `tour_path.gd` (wegen in het algemeen), `tour_route.gd` (Roubaix),
   `tour_ride.gd` (het rijden en het wisselen van plaats), `tour_kit.gd` (bouwstenen voor het decor),

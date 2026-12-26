@@ -19,6 +19,8 @@ var enabled_before := false
 var owned := false
 var may_resume := false
 var aero_supported := false
+var road_cassette := false ## Wide gears for the climbs outside the stadium; the scene sets this every frame.
+var last_road_cassette := false
 var last_status := -100.0
 var last_heartbeat := -100.0
 var last_change := -100.0
@@ -118,6 +120,7 @@ func _block(reason: String, release_owned: bool = false, now: float = 0.0) -> vo
 	if release_owned: release(now)
 
 func release(now: float) -> void:
+	road_cassette = false
 	var command: Dictionary = pending.get("packet", {})
 	var acquiring: bool = command.get("command", "") == "set_grade" or (command.get("command", "") == "set_target_power" and int(command.get("watts", 0)) > 0)
 	if not owned and not acquiring: return
@@ -314,9 +317,12 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 		return
 	grade = snappedf(clampf(grade, -20.0, 20.0), 0.01)
 	aero = snappedf(clampf(aero, 0.0, 1.0), 0.01)
-	if not push_edge and absf(push_grade - last_push_grade) < PUSH_GRADE_DEADBAND and absf(grade - last_grade) < 0.05 and (not aero_supported or absf(aero - last_aero) < 0.02): return
+	var road_supported: bool = state.get("road_cassette_supported", false) == true
+	var cassette_edge := road_supported and road_cassette != last_road_cassette
+	if not push_edge and not cassette_edge and absf(push_grade - last_push_grade) < PUSH_GRADE_DEADBAND and absf(grade - last_grade) < 0.05 and (not aero_supported or absf(aero - last_aero) < 0.02): return
 	var params := {"grade_pct": grade, "ramp_pct_per_s": clampf(grade_rate, 0.1, 100.0)}
 	if aero_supported: params["aero_scale"] = aero
+	if road_supported: params["cassette"] = "road" if road_cassette else "track"
 	if push_grade > 0.0:
 		params["push_grade_pct"] = push_grade
 		params["push_duration_ms"] = push_ms
@@ -324,6 +330,7 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 	last_grade = grade
 	last_push_grade = push_grade
 	last_aero = aero
+	last_road_cassette = road_cassette
 	last_change = now
 
 func close() -> void:

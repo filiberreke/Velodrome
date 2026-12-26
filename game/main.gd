@@ -1309,7 +1309,7 @@ func _keyboard_race_action(action: String) -> void:
 			var exchange = _madison_input_target()
 			if exchange != null: exchange.grab_button("keyboard", true)
 		"shift_up", "shift_down":
-			if connected and (training or (_riding() and not finished)):
+			if connected and (training or (_riding() and not finished) or sprint_controller.on_rollers() or sprint_controller.at_start(self)):
 				trainer_control.shift(1 if action == "shift_up" else -1, _now_s())
 		"camera_next": _cycle_camera(1)
 		"camera_previous": _cycle_camera(-1)
@@ -2434,7 +2434,8 @@ func _update_trainer_control() -> void:
 		if trainer_control.phase == "RELEASING": return
 		if trainer_control.error.is_empty(): trainer_control.arm(false)
 		trainer_pause_resume = false
-	var racing: bool = trainer_seen and running and not finished and _riding()
+	# Between two heats the trainer stays on, so you can pick your gear before the start.
+	var racing: bool = trainer_seen and ((running and not finished and _riding()) or sprint_controller.at_start(self))
 	var live: bool = connected and trainer_ready
 	# Ignore very brief invalid samples only for an already active, owned session.
 	# The bridge retains its independent three-second safety watchdog.

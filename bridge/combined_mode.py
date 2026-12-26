@@ -6,7 +6,7 @@ from virtual_shift import VirtualShifter, RAMP_PERIOD
 from erg_protocol import encode_target_power, parse_power_range, POWER_RANGE, TARGET_POWER_FEATURE
 from resistance import FEATURE
 from simulation import (RoadSimulation, SIMULATION_FEATURE, grade_units, validate_grade_rate,
-                        validate_aero_scale, add_push_grade, PUSH_GRADE_MAX, PUSH_DURATION_MAX_MS)
+                        validate_aero_scale, add_push_grade, CASSETTES, PUSH_GRADE_MAX, PUSH_DURATION_MAX_MS)
 
 log = logging.getLogger(__name__)
 LEASE_SECONDS = 5.0
@@ -164,6 +164,7 @@ class CombinedMode:
                 'sim_backend': self.sim_backend, 'desired_sim_backend': self.desired_sim_backend,
                 'push_grade_supported': True,
                 'push_grade_pct': extra,
+                'road_cassette_supported': True, 'cassette': self.road.cassette,
                 'aero_scale_supported': True, 'aero_scale': self.aero_scale,
                 'grade_pct': self.grade_pct, 'grade_ramp_pct_per_s': self.road.rate,
                 'gear_factor': self.road.factors[self.shifter.gear - 1],
@@ -229,12 +230,18 @@ class CombinedMode:
                 aero = validate_aero_scale(params.get('aero_scale', 1.0))
                 extra = grade_units(params.get('push_grade_pct', 0.0)) / 100
                 duration = params.get('push_duration_ms', 0)
+                cassette = params.get('cassette', 'track')
+                if cassette not in CASSETTES:
+                    raise ValueError('cassette moet track of road zijn')
                 if (type(duration) is not int or not 0 <= duration <= PUSH_DURATION_MAX_MS
                         or not 0 <= extra <= PUSH_GRADE_MAX or bool(duration) != bool(extra)):
                     raise ValueError('Ongeldige tijdelijke duwhelling of duur')
             except ValueError as exc:
                 raise CommandError('invalid_grade', str(exc)) from exc
             self.grade_pct, self.road.rate, self.aero_scale = grade, rate, aero
+            if cassette != self.road.cassette:
+                self.shifter.select_gear(self.road.change_cassette(cassette, self.shifter.gear))
+                log.info('Cassette=%s versnelling=%s', cassette, self.shifter.gear)
             self.push_grade_pct = extra
             self.push_until = self.clock() + duration / 1000 if duration else 0.0
             self.desired_sim_backend = 'simulation'

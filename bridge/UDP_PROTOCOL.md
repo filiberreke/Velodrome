@@ -56,6 +56,16 @@ helling alleen bruikbaar. Zie [spelkoppeling](../docs/archive/game/README_traine
 voor routehelling, lifecycle en tests. Hardwarewerking blijft te bevestigen.
 
 
+## Bergcassette buiten de piste
+
+`set_grade` accepteert optioneel `cassette`: `"track"` (standaard, ook bij weglaten)
+of `"road"`. Status adverteert `road_cassette_supported=true` en toont `cassette`.
+Beide cassettes hebben 12 versnellingen. De factoren staan in `simulation_config.json`:
+`gear_factors` (0,84 tot 1,59) en `road_gear_factors` (0,25 tot 1,36). Op een Zwift Ride
+met 42x14 is dat een verzet van 2,5 tot 4,8 en van 0,75 tot 4,1. Bij een wissel kiest de
+bridge de versnelling die het dichtst bij de huidige ligt; versnelling 4 op de piste wordt
+10 op de weg. Een ongeldige waarde geeft `invalid_grade`, zonder gedeeltelijke wijziging.
+
 ## Transport en envelope
 
 Eén UTF-8 JSON-object per datagram van 1..1024 bytes, geen BOM. IPv4 bestemming

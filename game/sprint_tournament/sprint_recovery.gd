@@ -235,7 +235,7 @@ func refresh() -> void:
 	var cooldown: bool = event.phase == "cooldown"
 	var bpm := "—" if game.trainer_heart_rate_bpm == null else str(roundi(game.trainer_heart_rate_bpm))
 	var data := {"heading": tr("SPRINT_COOLDOWN") if cooldown else tr("SPRINT_RECOVERY"),
-		"power": "%.0f" % game.watts, "cadence": str(roundi(game.cadence)) if game.cadence >= 0.0 and game.connected else "—", "heart": bpm}
+		"power": "%.0f" % game.watts, "cadence": str(roundi(game.cadence)) if game.cadence >= 0.0 and game.connected else "—", "heart": bpm, "gear": game.trainer_gear}
 	if cooldown:
 		var champion: Dictionary = event.entrants[event.standings[0]]
 		data.merge({"one_caption": tr("SPRINT_BAR_FINAL_RANK"), "one_value": str(event.standings.find(event.player) + 1),

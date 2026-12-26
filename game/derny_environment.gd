@@ -199,7 +199,9 @@ func advance(dt: float) -> void:
 	_present(0 if paused else dt)
 	if total_elapsed - last_sample >= 1.0: _capture_sample()
 	if total_elapsed - last_save >= 10.0: _persist(false)
+func on_open_road() -> bool: return false ## Climbs instead of banking: the trainer gets road gears.
 func _drive_trainer(source, enabled: bool, _live: bool, now: float) -> void:
+	game.trainer_control.road_cassette = on_open_road()
 	source.drive_trainer(game.trainer_control,enabled,road_grade,1.0-reduction,now)
 func _step(dt: float, power: float) -> void:
 	if not tempo_requests.is_empty():
