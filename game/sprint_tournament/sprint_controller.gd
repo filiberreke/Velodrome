@@ -6,6 +6,8 @@ const AIResult := preload("res://sprint_tournament/sprint_ai_result.gd")
 const Session := preload("res://sprint_tournament/sprint_session.gd")
 const Notice := preload("res://sprint_tournament/sprint_notice.gd")
 const Replay := preload("res://sprint_tournament/sprint_replay.gd")
+const PresenterSet := preload("res://euromax/presenters/presenter_set.gd")
+const Banter := preload("res://euromax/euromax_banter.gd")
 const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
 const STEP := 1.0 / 60.0
 ## Na de streep rollen de renners uit terwijl de camera ze volgt en de uitslag in beeld staat.
@@ -95,10 +97,14 @@ func _prepare_qualification(game: Node) -> void:
 		simulator.queue_free()
 	prep_running = false
 	if not enabled() or state != "preparing" or not failure.is_empty(): return
-	var mode: int = game.FLYING_200_MODE if tournament.setup.discipline == "flying_200" else game.FLYING_LAP_MODE
-	_configure(game, [tournament.entrants[tournament.player]], mode, false, false)
-	game._prepare_flying_lap()
-	_start_own(game, "qualification")
+	# Eerst opent de rechter presentator het tornooi; zonder studio gaat het meteen door.
+	var start := func() -> void:
+		var mode: int = game.FLYING_200_MODE if tournament.setup.discipline == "flying_200" else game.FLYING_LAP_MODE
+		_configure(game, [tournament.entrants[tournament.player]], mode, false, false)
+		game._prepare_flying_lap()
+		_start_own(game, "qualification")
+	if is_instance_valid(display): display.play_studio(String(tr("EUROMAX_STUDIO_OPENING")), start, 1)
+	else: start.call()
 
 func _configure(game: Node, riders: Array, mode: int, ai_only: bool, no_visuals: bool) -> void:
 	var tournament: Dictionary = manager.state.active
@@ -167,8 +173,8 @@ func own_tick(game: Node, delta: float) -> bool:
 		state = "save_heat"
 	var played := heat.duplicate()
 	_commit_result(game)
-	# De finale is net beslist: de studio sluit het tornooi af voordat de herhalingen starten.
-	if not played.is_empty() and failure.is_empty() and manager.state.active.get("phase") == "cooldown":
+	# Na de eigen manche de stand-up van de reporter; na de finale sluit de studio het tornooi af, voor de herhalingen.
+	if not played.is_empty() and failure.is_empty():
 		_studio_after(game, played)
 	return true
 
@@ -303,7 +309,7 @@ func watch(game: Node) -> void:
 
 func _start_ai(game: Node, visible: bool) -> void:
 	if visible and is_instance_valid(display):
-		display.play_studio(_studio_before(), func(): _begin_ai(game, true))
+		display.play_studio(String(tr("EUROMAX_STUDIO_BEFORE")), func(): _begin_ai(game, true))
 		return
 	_begin_ai(game, visible)
 
@@ -528,11 +534,8 @@ func _publish_session(game: Node, uploads: Node, id: String, had_session: bool) 
 	uploads.request_upload(id)
 
 # ---------- studio-zinnen (EuroMax Cycling) ----------
-func _studio_before() -> String:
-	var round_phrase := String(tr("EUROMAX_STUDIO_ROUND_" + String(heat.round).to_upper()))
-	return String(tr("EUROMAX_STUDIO_BEFORE")).replace("{round}", round_phrase)
-
-## De zin van de linker presentator na een manche, afhankelijk van de stand in de reeks.
+## De zin na een manche, afhankelijk van de stand in de reeks: de stand-up van de reporter, of na de finale het slot
+## van de linker presentator in de studio.
 func _studio_after(game: Node, played: Dictionary) -> void:
 	if not is_instance_valid(display) or played.is_empty(): return
 	var event: Dictionary = manager.state.active
@@ -546,7 +549,16 @@ func _studio_after(game: Node, played: Dictionary) -> void:
 		else: key = "EUROMAX_STUDIO_THIRD"
 	elif duel.heats.size() >= 2:
 		key = "EUROMAX_STUDIO_SECOND"
+	if key == "EUROMAX_STUDIO_FIRST" and event.player in Bracket.riders(duel, event.duels, event.seeds):
+		key += "_WON" if String(duel.heats[0].winner) == String(event.player) else "_LOST"
 	var line := String(tr(key))
-	if not replay_queue.is_empty():
-		line += " " + String(tr("EUROMAX_STUDIO_REPLAY" if event.phase == "cooldown" else "EUROMAX_STUDIO_REPLAY_ROUND"))
-	display.play_studio(line, func(): display.end_broadcast())
+	var replays := not replay_queue.is_empty()
+	if replays:
+		# Na de finale eerst de herhaling aankondigen: het afscheid blijft het laatste woord.
+		if key == "EUROMAX_STUDIO_FINAL": line = String(tr("EUROMAX_STUDIO_REPLAY")) + " " + line
+		else:
+			line += " " + String(tr("EUROMAX_STUDIO_REPLAY"))
+			if event.phase != "cooldown": line += " " + String(tr("EUROMAX_STUDIO_NEXT_ROUND"))
+	# Een beslist duel of een 1-1 is soms een gesprekje tussen de studio en de reporter.
+	var turns: Array = Banter.exchange(line) if key != "EUROMAX_STUDIO_FINAL" and (decided or key == "EUROMAX_STUDIO_SECOND") else []
+	display.play_studio(line, func(): display.end_broadcast(), 0 if key == "EUROMAX_STUDIO_FINAL" else PresenterSet.REPORTER, "", turns)

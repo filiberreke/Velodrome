@@ -34,10 +34,19 @@ static func _name(active: Dictionary, id: String) -> String:
 static func intro(active: Dictionary) -> String:
 	match String(active.events[-1].kind):
 		"kilo": return say("INTRO_KILO")
-		"lap": return say("INTRO_200" if Rules.lap_is_flying_200(float(active.geometry.lap_length_m)) else "INTRO_LAP")
-		"elimination": return say("INTRO_ELIMINATION")
-		"keirin": return say("INTRO_KEIRIN")
-	return say("INTRO_SPRINT")
+		# De uitleg van de rechter presentator; intro_follow() voegt er de zin van de linker achter.
+		"lap": return String(TranslationServer.translate("DISCIPLINE_TV_FLYING_200" if Rules.lap_is_flying_200(float(active.geometry.lap_length_m)) else "DISCIPLINE_TV_FLYING_LAP"))
+		"elimination": return String(TranslationServer.translate("DISCIPLINE_TV_ELIMINATION"))
+		"keirin": return String(TranslationServer.translate("DISCIPLINE_TV_KEIRIN"))
+	return String(TranslationServer.translate("DISCIPLINE_TV_SPRINT"))
+
+## Wie de inleiding doet: de opening is van de linker presentator, de uitleg van een onderdeel van de rechter.
+static func intro_speaker(active: Dictionary) -> int:
+	return 0 if String(active.events[-1].kind) == "kilo" else 1
+
+## Wat de linker presentator na de uitleg toevoegt; leeg als hij de inleiding zelf doet.
+static func intro_follow(active: Dictionary) -> String:
+	return say("LEADER_LAST") if String(active.events[-1].kind) == "lap" else ""
 
 ## Snelste tijd tot nu toe in een tijdrit: {id, seconds} of leeg.
 static func best_time(event: Dictionary) -> Dictionary:
@@ -79,19 +88,25 @@ static func after(active: Dictionary, race: Dictionary, replay: bool) -> String:
 					riders += 1
 					if float(other.result.times[other.riders[0]]) < time: place += 1
 				line = say("AFTER_OWN_FIRST" if riders == 1 else ("AFTER_OWN_BEST" if place == 1 else "AFTER_OWN_RIDE"))
-		"elimination": line = say("AFTER_ELIMINATION")
+		"elimination":
+			line = say("AFTER_ELIMINATION")
+			# Naast het podium: de reporter haalt Lotte Kopecky erbij.
+			if played.result.order.find(active.player) >= 3: line = String(TranslationServer.translate("EUROMAX_ELIMINATION_KOPECKY"))
 		"keirin":
 			# Het klassement volgt de tijden over alle reeksen: pas na de laatste reeks staat er een winnaar.
 			if event.done: line = say("AFTER_KEIRIN_FINAL")
 			elif own: line = say("AFTER_KEIRIN_OWN")
 			else: line = _variant("AFTER_HEAT", 2, seed)
 		"sprint":
-			if race.round != "final": line = _variant("AFTER_SPRINT", 2, seed)
+			if race.round != "final": line = say("AFTER_SPRINT_1")
 	if active.phase == "cooldown": line = say("AFTER_ALL")
 	elif event.done and race.kind != "sprint":
 		if race.kind in Rules.TIMED: line = say("AFTER_TIMED")
 		line += " " + say("AFTER_EVENT")
-	if replay: line = (line + " " + say("REPLAY")).strip_edges()
+	if replay:
+		# Aan het slot van het toernooi blijft het afscheid het laatste woord.
+		var look_back := String(TranslationServer.translate("EUROMAX_STUDIO_REPLAY"))
+		line = (look_back + " " + line) if active.phase == "cooldown" else (line + " " + look_back)
 	return line.strip_edges()
 
 ## Nieuwsbalk onderaan de uitzending.

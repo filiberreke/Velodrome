@@ -280,7 +280,7 @@ func momentum_and_finale() -> void:
 		var safe_power := decision(safe,[570.0,600.0],[10.0,13.0],[2.38,1.18],42.0)
 		record("3.5",profile,"visible alongside rival versus distant slower rival",press_power > safe_power+1.0,{"pressured_w":press_power,"safe_w":safe_power})
 		for lead_gap in [0.8,4.0]:
-			var ai := brain(profile); ai.state = "SPRINT"; ai.banking_dive_done = true
+			var ai := brain(profile); ai.state = "SPRINT"
 			ai._choose_line([600.0-lead_gap,600.0],[13.0,14.0],[1.18,2.38],[-1.0,-1.0])
 			var target: float = ai.lane_targets[1]
 			record("3.8",profile,"ahead%.1fm"%lead_gap,target >= 2.03 if lead_gap < 2.5 else target <= 1.3,{"target_lane_m":target})
@@ -491,7 +491,9 @@ func collision_probe(profile: int, id: String, human_moves: bool, dt: float) -> 
 				if free_acceleration_at < 0.0: free_acceleration_at = elapsed-opening_at
 		min_distance = minf(min_distance,absf(after.x))
 	var ok := not overlap
-	if id == "B5": ok = not before_open_overlap and not overlap and free_acceleration
+	# A small opening is no reason to attack for a virtual rider: it may keep the shelter and pass later.
+	var saving: bool = not human_moves and game.x_ai.state in ["FOLLOW", "CHASE"]
+	if id == "B5": ok = not before_open_overlap and not overlap and (free_acceleration or saving)
 	record(id,profile,"%s dt%.3f"%["human" if human_moves else "AI",dt],ok,{"swept_overlap":overlap,"overlap_before_opening":before_open_overlap,"escaped_after_opening":escaped,"free_acceleration_after_opening":free_acceleration,"free_acceleration_after_s":free_acceleration_at,"min_longitudinal_gap_m":min_distance})
 	game.free()
 

@@ -1,19 +1,23 @@
 extends Node
 ## Virtuele EuroMax-studio: enkel de presentatoren zijn 3D, de cabine is een vooraf gebakken afbeelding per camerastand.
+## De reporter (spreker REPORTER) staat op dezelfde manier voor de vooraf gebakken mixed-zonetent.
 ## De set heeft een eigen wereld. De piste wordt dus niet mee getekend zolang dit beeld op antenne is.
 ##   direct(zin, seconden, spreker)   regisseert totaalshot en close-up en laat de spreker de zin zeggen
 ##   advance(delta)                   beweegt en tekent een beeld (op het ritme van de uitzending)
 ##   texture()                        het beeld voor een TextureRect
 const Presenter := preload("res://euromax/presenters/presenter.gd")
 const FOLDER := "res://euromax/presenters/"
-const NAMES := ["links", "rechts"]
+const NAMES := ["links", "rechts", "reporter"]
+const REPORTER := 2
 ## Stoelen in de cabine; gelijk aan build_commentary_box.py en bake_set.py.
-const SEATS := [Vector3(-0.90, 0.0, 0.0), Vector3(0.90, 0.0, 0.0)]
-## Camerastanden: positie, kijkpunt, verticale hoek. Gelijk aan SHOTS in bake_set.py; na een wijziging opnieuw bakken.
+## De reporter staat ver opzij, zodat cabine en tent elkaar nooit zien.
+const SEATS := [Vector3(-0.90, 0.0, 0.0), Vector3(0.90, 0.0, 0.0), Vector3(9.78, 0.0, 0.0)]
+## Camerastanden: positie, kijkpunt, verticale hoek. Gelijk aan SHOTS in bake_set.py en CAMERA in bake_mixed_zone.py; na een wijziging opnieuw bakken.
 const SHOTS := {
 	"links": [Vector3(-1.45, 1.62, 2.60), Vector3(-0.63, 1.70, 0.0), 26.0],
 	"rechts": [Vector3(1.45, 1.62, 2.60), Vector3(0.63, 1.70, 0.0), 26.0],
 	"duo": [Vector3(0.0, 1.90, 3.10), Vector3(0.0, 1.62, -0.10), 30.6],
+	"reporter": [Vector3(10.0, 1.34, 2.55), Vector3(10.0, 1.22, 0.0), 30.0],
 }
 const WIDE_SECONDS := 1.5
 ## Tekent de achtergrond op schermpositie; ook voor de onzichtbare hulpblokken van bureau en schermen.
@@ -181,8 +185,10 @@ func direct(line: String, seconds: float, speaker := 0, wide_first := true) -> v
 	time = 0.0
 	running = true
 	var close: String = NAMES[speaker]
-	cuts = [[0.0, "duo"], [WIDE_SECONDS, close]] if wide_first and seconds > WIDE_SECONDS + 1.0 else [[0.0, close]]
-	if wide_first and seconds > 9.0:
+	# De stand-up is één vast beeld; het totaalshot bestaat enkel in de cabine.
+	var wide := wide_first and speaker != REPORTER
+	cuts = [[0.0, "duo"], [WIDE_SECONDS, close]] if wide and seconds > WIDE_SECONDS + 1.0 else [[0.0, close]]
+	if wide and seconds > 9.0:
 		cuts.append([seconds * 0.62, "duo"])
 		cuts.append([seconds * 0.62 + 2.0, close])
 	for i in range(actors.size()):

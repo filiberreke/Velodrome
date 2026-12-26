@@ -643,7 +643,7 @@ func cancel_shoulder_push() -> void:
 		shoulder_push_layer.queue_free()
 	shoulder_push_layer = null
 
-func set_look_back(amount: float, side: float = -1.0) -> void:
+func set_look_back(amount: float, side: float = 1.0) -> void:
 	if amount <= 0.0 or rig_scene == null or stopped or victory_left > 0.0 or is_shoulder_push_active() or (exchange_overlay != null and is_instance_valid(exchange_overlay)):
 		cancel_look_back()
 		return

@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## hands, torso, bicycle and pedal phase retain their animated transforms.
 
 var weight := 0.0
-var side := -1.0
+var side := 1.0 # -1 = left shoulder (inside of the track), 1 = right shoulder (outside).
 var _skeleton_id := 0
 var _neck := -1
 var _head := -1
@@ -23,5 +23,6 @@ func apply_pose(skeleton: Skeleton3D) -> void:
 		# Work around the rider's up axis, including rest rotations and the
 		# current riding pose, rather than assuming a bone-local yaw axis.
 		var axis := (skeleton.get_bone_global_pose(bone).basis.inverse() * Vector3.UP).normalized()
-		var delta := Quaternion(axis, deg_to_rad(float(pair[1])) * signf(side) * clampf(weight, 0.0, 1.0))
+		# A positive turn around the up axis goes to the left, hence the minus.
+		var delta := Quaternion(axis, -deg_to_rad(float(pair[1])) * signf(side) * clampf(weight, 0.0, 1.0))
 		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone) * delta)

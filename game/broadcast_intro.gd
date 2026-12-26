@@ -8,11 +8,23 @@ const SIMPLE_DURATION := 2.5
 const OPPONENT_START := 8.0
 const OPPONENT_END := 10.0
 const WELCOME := "INTRO_WELCOME"
-const DISCIPLINES := {0: "RACE_MENU_SCRATCH_RACE", 2: "RACE_MENU_ELIMINATION_RACE", 1: "RACE_MENU_POINTS_RACE", 3: "MENU_KEIRIN", 4: "RACE_MENU_INDIVIDUAL_PURSUIT", 5: "RACE_MENU_TEAM_PURSUIT", 6: "RACE_MENU_MADISON", 7: "RACE_MENU_TIME_TRIAL", 8: "RACE_MENU_TEMPO_RACE", 9: "FLYING_LAP_TITLE", 11: "SPRINT_TITLE", 12: "FLYING_200_TITLE"}
+const Film := preload("res://euromax/euromax_film.gd")
+## Uitleg per onderdeel (`DISCIPLINE_TV_*`): de rechter presentator, behalve de onderdelen in `LEFT_EXPLAINS`.
+## Het gewone omnium gebruikt dezelfde opnames als rechts.
+const DISCIPLINES := {0: "SCRATCH", 2: "ELIMINATION", 1: "POINTS", 3: "KEIRIN", 4: "PURSUIT", 5: "TEAM_PURSUIT", 6: "MADISON", 7: "TIME_TRIAL", 8: "TEMPO", 9: "FLYING_LAP", 11: "SPRINT", 12: "FLYING_200"}
+## Onderdelen die enkel als losse wedstrijd voorkomen en die de linker presentator inspreekt.
+const LEFT_EXPLAINS := [4, 5, 6]
+
+static func explainer_for_mode(mode: int) -> int:
+	return 0 if mode in LEFT_EXPLAINS else 1
 
 static func welcome_for_mode(mode: int) -> String:
 	if not DISCIPLINES.has(mode): return String(TranslationServer.translate("INTRO_WELCOME"))
-	return TranslationServer.translate("INTRO_NEXT_RACE") % TranslationServer.translate(DISCIPLINES[mode])
+	return String(TranslationServer.translate("DISCIPLINE_TV_" + DISCIPLINES[mode]))
+
+## Tot wanneer de zin over het onderdeel in beeld blijft; lange zinnen lopen door over de vlucht.
+func line_end() -> float:
+	return maxf(5.5, WELCOME_END + Film.seconds_for(welcome_for_mode(game.race_mode)))
 
 # Lifetime is one game process/session, deliberately not cleared by cancel/reset.
 var shown_this_session := false
@@ -207,14 +219,17 @@ func opponent_visible(time: float) -> bool:
 func _update_dialogue() -> void:
 	if game.arena.simple_infield:
 		caption_panel.visible = true
-		subtitle.text = welcome_for_mode(game.race_mode)
+		# Te kort voor de uitleg van het onderdeel: enkel de welkomstzin.
+		subtitle.text = WELCOME
 		opponent_card.hide()
 		return
-	caption_panel.visible = elapsed < 5.5 and not introduced
+	caption_panel.visible = elapsed < line_end() and not introduced
 	subtitle.text = WELCOME if elapsed < WELCOME_END else welcome_for_mode(game.race_mode)
 	if is_instance_valid(suite):
-		suite.set_speaking(0, elapsed < WELCOME_END)
-		suite.set_speaking(1, elapsed >= WELCOME_END and elapsed < 5.5 and not introduced)
+		var explaining := elapsed >= WELCOME_END and elapsed < line_end() and not introduced
+		var explainer := explainer_for_mode(game.race_mode)
+		suite.set_speaking(0, elapsed < WELCOME_END or (explaining and explainer == 0))
+		suite.set_speaking(1, explaining and explainer == 1)
 	opponent_card.visible = opponent_visible(elapsed)
 	if opponent_card.visible:
 		opponent_card.reset_size()

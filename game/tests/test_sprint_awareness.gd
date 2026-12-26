@@ -77,6 +77,27 @@ func check_glances() -> void:
 			ai._update_look_back(dt, 75.0 + tick * dt, [110.0, 100.0], [10.0, 10.0], [1.18, 2.38], false)
 		check(ai.look_back_weight == 0.0 and ai.next_look_back_clock < 0.0, "Following a rider does not schedule unnecessary rearward glances")
 
+func check_shoulder() -> void:
+	# [own lane, chaser lane, shoulder]: right unless the chaser rides lower.
+	for sample in [[0.6, 0.6, 1.0], [0.6, 0.5, 1.0], [0.6, 2.4, 1.0], [3.5, 3.5, 1.0], [3.5, 5.0, 1.0], [3.5, 0.6, -1.0], [2.4, 1.2, -1.0]]:
+		var ai = brain(31); ai.next_look_back_clock = 4.0
+		ai._update_look_back(0.1, 4.0, [90.0, 100.0], [10.0, 10.0], [sample[1], sample[0]], false)
+		check(ai.look_back_started_clock == 4.0 and ai.look_back_side == sample[2], "The leader looks over the right shoulder unless the chaser rides lower: %s" % [sample])
+	# The shoulders on a real track: left is the inside, right the outside.
+	var game = fixture("velodrome", 2, 1)
+	var forward: Vector3 = (game._at(101.0, 1.2) - game._at(100.0, 1.2)).normalized()
+	var outside: Vector3 = (game._at(100.0, 3.0) - game._at(100.0, 1.0)).normalized()
+	for side in [-1.0, 1.0]:
+		var sk := skeleton_fixture(); root.add_child(sk)
+		sk.rotation.y = atan2(forward.x, forward.z)
+		var before := (sk.global_basis * sk.get_bone_global_pose(3).basis).orthonormalized()
+		var layer := LookBack.new(); layer.weight = 1.0; layer.side = side
+		layer.apply_pose(sk)
+		var gaze := (sk.global_basis * sk.get_bone_global_pose(3).basis).orthonormalized() * before.inverse() * forward
+		check(gaze.dot(outside) * side > 0.5, "The head turns to the chosen side of the track")
+		layer.free(); sk.free()
+	game.free()
+
 func skeleton_fixture() -> Skeleton3D:
 	var sk := Skeleton3D.new()
 	var names := ["pelvis", "chest", "neck", "head", "hand.L", "hand.R", "crank"]
@@ -102,7 +123,7 @@ func check_pose() -> void:
 				var crank := sk.get_bone_pose_rotation(6)
 				var layer := LookBack.new(); layer.weight = amount; layer.side = side
 				layer.apply_pose(sk)
-				var expected := Basis(Vector3.UP, deg_to_rad(105.0) * side * amount) * head_before.basis
+				var expected := Basis(Vector3.UP, -deg_to_rad(105.0) * side * amount) * head_before.basis
 				check(sk.get_bone_global_pose(3).basis.is_equal_approx(expected), "Neck and head form the requested glance despite different animated/rest rotations")
 				check(sk.get_bone_global_pose(4).is_equal_approx(hands[0]) and sk.get_bone_global_pose(5).is_equal_approx(hands[1]) and sk.get_bone_pose_rotation(6).is_equal_approx(crank), "Looking back preserves the grips, torso and pedal phase")
 				layer.free(); sk.free()
@@ -123,7 +144,7 @@ func check_runtime_pose() -> void:
 	var samples: Array[Basis] = []
 	layer.modification_processed.connect(func(): samples.append(sk.get_bone_global_pose(3).basis))
 	for frame in range(4): await process_frame
-	var expected := Basis(Vector3.UP, deg_to_rad(105.0) * 0.8) * base
+	var expected := Basis(Vector3.UP, -deg_to_rad(105.0) * 0.8) * base
 	check(not samples.is_empty(), "Godot executes the attached SkeletonModifier3D through its normal animation pipeline")
 	for sample in samples: check(sample.is_equal_approx(expected), "The runtime glance does not accumulate rotations across frames")
 	layer.weight = 0.0
@@ -174,7 +195,7 @@ func lead_attack(venue_id: String, profile: int, watching: bool, dt: float = 0.1
 	cue.free(); game.free()
 
 func run() -> void:
-	check_visibility(); check_glances(); check_pose()
+	check_visibility(); check_glances(); check_shoulder(); check_pose()
 	await check_runtime_pose()
 	for venue_id in ["velodrome", "gent", "roubaix"]:
 		for profile in [1, 2, 3]:

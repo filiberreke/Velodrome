@@ -2846,13 +2846,13 @@ func _present_rider_look_back(visual: Node, rider: int, dt: float = 0.0) -> void
 		# De eigen renner draait ook zijn hoofd wanneer de speler achteruit kijkt.
 		var looking: bool = look_back_held and (finish_times.is_empty() or finish_times[0] < 0.0)
 		player_look_back_weight = move_toward(player_look_back_weight, 1.0 if looking else 0.0, dt / PLAYER_LOOK_BACK_TURN_S if dt > 0.0 else 1.0)
-		# Kijk over de schouder aan de kant van de tegenstander; zonder tegenstander over de binnenschouder.
-		var side := -1.0
-		if race_mode == SPRINT_MODE and lane_offsets.size() > 1 and lane_offsets[1] > lane_offsets[0]: side = 1.0
+		# Over de rechterschouder (buitenkant), tenzij de tegenstander in de sprint lager rijdt.
+		var side := 1.0
+		if race_mode == SPRINT_MODE and lane_offsets.size() > 1: side = x_ai.look_side(lane_offsets[0], lane_offsets[1])
 		visual.call("set_look_back", player_look_back_weight, side)
 		return
 	var sprint_opponent := race_mode == SPRINT_MODE and rider == 1 and finish_times[rider] < 0.0 and _riding()
-	visual.call("set_look_back", x_ai.look_back_weight if sprint_opponent else 0.0, x_ai.look_back_side if sprint_opponent else -1.0)
+	visual.call("set_look_back", x_ai.look_back_weight if sprint_opponent else 0.0, x_ai.look_back_side if sprint_opponent else 1.0)
 
 func _update_visuals(dt: float) -> void:
 	if race_mode == 3: keirin._present_pilot(self)

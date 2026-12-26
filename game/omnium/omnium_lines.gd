@@ -1,5 +1,5 @@
 extends RefCounted
-## Wat de linker presentator van EuroMax Cycling zegt rond de onderdelen van het omnium.
+## Wat de rechter presentator (en na de rit de reporter) van EuroMax Cycling zegt rond de onderdelen van het omnium.
 ## De zinnen bevatten bewust geen namen, tijden, plaatsen of punten: elke sleutel is één opname.
 ## Tussen twee onderdelen kunnen dagen zitten, dus ook geen "straks" of "vanavond".
 const Scores := preload("res://omnium/omnium_scoring.gd")
@@ -9,8 +9,12 @@ const CLOSE_GAP := [10, 15, 20]
 static func say(key: String) -> String:
 	return String(TranslationServer.translate("OMNIUM_TV_" + key))
 
-static func before(discipline: String) -> String:
-	return say("BEFORE_" + discipline.to_upper())
+## De uitleg van het onderdeel is dezelfde opname als in de intro van een losse wedstrijd.
+static func before(discipline: String) -> Array[String]:
+	var explanation := String(TranslationServer.translate("DISCIPLINE_TV_" + discipline.to_upper()))
+	if discipline == "scratch": return _filled([say("OPENING"), explanation])
+	if discipline == "points": return _filled([explanation, say("BEFORE_POINTS")])
+	return _filled([explanation])
 
 static func player_id(tournament: Dictionary) -> String:
 	for rider: Dictionary in tournament.riders:
@@ -34,8 +38,10 @@ static func result(tournament: Dictionary) -> String:
 	if place < 1: return ""
 	if place == 1: return say("RESULT_WON")
 	if place <= 3: return say("RESULT_TOP_THREE")
+	# Inside joke: de reporter is fan van Lotte Kopecky, meervoudig kampioene afvalling.
+	if latest.discipline == "elimination": return String(TranslationServer.translate("EUROMAX_ELIMINATION_KOPECKY"))
 	if place <= ceili(riders * 2.0 / 3.0): return say("RESULT_MIDDLE")
-	return say("RESULT_EARLY_OUT" if latest.discipline == "elimination" else "RESULT_BACK")
+	return say("RESULT_BACK")
 
 static func standing(tournament: Dictionary) -> String:
 	var player := player_id(tournament)

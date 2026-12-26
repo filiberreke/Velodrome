@@ -17,7 +17,7 @@ func run() -> void:
 	root.add_child(studio)
 	studio.build(Vector2i(960, 540), Viewport.MSAA_DISABLED)
 	check(studio.viewport.own_world_3d, "De studio moet een eigen wereld hebben, anders wordt de piste mee getekend")
-	check(studio.actors.size() == 2, "Twee presentatoren verwacht")
+	check(studio.actors.size() == 3, "Twee presentatoren en de reporter verwacht")
 	var triangles := 0
 	for actor in studio.actors:
 		var shapes := {}
@@ -25,7 +25,7 @@ func run() -> void:
 			for i in range(node.mesh.get_surface_count()): triangles += node.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX].size() / 3
 			for i in range(node.mesh.get_blend_shape_count()): shapes[String(node.mesh.get_blend_shape_name(i))] = true
 		for shape in ["open", "round", "blink", "brow", "look_l", "look_r"]: check(shapes.has(shape), "Vorm ontbreekt: " + shape)
-	check(triangles < 160000, "Studiofiguren te zwaar: %d driehoeken" % triangles)
+	check(triangles < 340000, "Studiofiguren te zwaar: %d driehoeken" % triangles)
 	# Mond: klinkers open, m/b/p dicht, alles binnen de spreektijd.
 	var steps: Array = Presenter.timeline("Mama!", 2.0)
 	check(steps[0][1] == 0.0 and steps[1][1] > 0.8 and steps[2][1] == 0.0, "Mond volgt de letters niet")
@@ -44,6 +44,8 @@ func run() -> void:
 	check(studio.actors[0].weights["open"] < 0.05, "Mond moet sluiten na de zin")
 	studio.direct("Welkom!", 2.2, 1, false)
 	check(studio.shot == "rechts", "Rechter presentator kan ook spreken")
+	studio.direct("Mooie overwinning, maar afwachten wat de volgende manche geeft!", 5.0, PresenterSet.REPORTER)
+	check(studio.shot == "reporter" and studio.actors[2].visible and not studio.actors[0].visible and studio.actors[2].speaking, "Stand-up van de reporter ontbreekt")
 	studio.stop()
 	check(not studio.running and studio.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "Studio tekent door na het einde")
 	studio.free()

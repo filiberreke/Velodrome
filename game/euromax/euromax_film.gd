@@ -1,6 +1,7 @@
 extends CanvasLayer
-## Schermvullend tussenfilmpje van EuroMax: logo-swirl, de linker presentator met één of meer zinnen, logo-swirl.
-##   play(game, zinnen, klaar, overslaan)   false als er geen studio kan zijn (headless, eenvoudige graphics)
+## Schermvullend tussenfilmpje van EuroMax: logo-swirl, de linker presentator (of de reporter in de mixed zone) met één of
+## meer zinnen, logo-swirl. Wisselt de spreker, dan zit er weer een swirl tussen.
+##   play(game, zinnen, klaar, overslaan, van_zwart, sprekers)   false als er geen studio kan zijn (headless, eenvoudige graphics)
 ##   skip()                                 de Overslaan-knop, of A/B op de controller
 ##   abort()                                stopt zonder iets op te starten
 const PresenterSet := preload("res://euromax/presenters/presenter_set.gd")
@@ -33,7 +34,9 @@ static func seconds_for(line: String) -> float:
 	return clampf(float(line.split(" ", false).size()) / 2.6 + 0.9, 2.8, 16.0)
 
 ## `from_black`: begin meteen op zwart, bijvoorbeeld na een herhaling. `on_skip` leeg: overslaan doet hetzelfde als klaar.
-func play(owner_game: Node3D, lines: Array[String], on_done: Callable, on_skip := Callable(), from_black := false) -> bool:
+## `speakers`: per zin 0 (linker presentator), 1 (rechter) of PresenterSet.REPORTER; wat ontbreekt is de linker.
+## `cuts`: zinnen waarbij het beeld rechtstreeks van spreker wisselt, zonder logo-swirl (een gesprekje).
+func play(owner_game: Node3D, lines: Array[String], on_done: Callable, on_skip := Callable(), from_black := false, speakers: Array = [], cuts: Array = []) -> bool:
 	if running or lines.is_empty() or not possible(owner_game): return false
 	_clear()
 	game = owner_game
@@ -53,9 +56,17 @@ func play(owner_game: Node3D, lines: Array[String], on_done: Callable, on_skip :
 	story.tween_method(studio.set_amount, 0.0, 1.0, 0.5)
 	story.tween_interval(0.25)
 	for i in range(lines.size()):
-		story.tween_callback(_say.bind(lines[i], i == 0))
-		if i == 0: _veil_out(story)
-		story.tween_interval(seconds_for(lines[i]) + (0.0 if i == lines.size() - 1 else PAUSE_S))
+		var speaker: int = speakers[i] if i < speakers.size() else 0
+		var change: bool = i > 0 and speaker != (speakers[i - 1] if i - 1 < speakers.size() else 0) and i not in cuts
+		if change:
+			story.tween_callback(_hush)
+			story.tween_method(studio.set_black, 0.0, 1.0, 0.12)
+			story.tween_method(studio.set_amount, 0.0, 1.0, 0.5)
+			story.tween_interval(0.2)
+		story.tween_callback(_say.bind(lines[i], i == 0, speaker, i == 0 or change))
+		if i == 0 or change: _veil_out(story)
+		var ends: bool = i == lines.size() - 1 or (i + 1 not in cuts and (speakers[i + 1] if i + 1 < speakers.size() else 0) != speaker)
+		story.tween_interval(seconds_for(lines[i]) + (0.0 if ends else PAUSE_S))
 	story.tween_callback(_hush)
 	story.tween_method(studio.set_black, 0.0, 1.0, 0.12)
 	story.tween_method(studio.set_amount, 0.0, 1.0, 0.5)
@@ -96,15 +107,15 @@ func _veil_out(tween: Tween) -> void:
 	tween.tween_method(studio.set_amount, 1.0, 0.0, 0.5)
 	tween.parallel().tween_method(studio.set_black, 1.0, 0.0, 0.4).set_delay(0.15)
 
-func _say(line: String, first: bool) -> void:
+func _say(line: String, first: bool, speaker: int, opening: bool) -> void:
 	speaking = true
 	credit = 0.0
 	if first:
 		feed.texture = presenters.texture()
 		feed.show()
 		game.get_viewport().disable_3d = true
-	studio.show_studio(line)
-	presenters.direct(line, seconds_for(line) + (0.35 if first else 0.0), 0, first)
+	studio.show_studio(line, speaker == PresenterSet.REPORTER)
+	presenters.direct(line, seconds_for(line) + (0.35 if opening else 0.0), speaker, opening)
 
 func _hush() -> void:
 	if is_instance_valid(presenters): presenters.silence()

@@ -1,9 +1,10 @@
 extends SceneTree
 ## Studiozinnen rond het gewone omnium: juiste zin per uitslag en stand, en alles in te spreken. Verwacht OMNIUM_STUDIO_OK.
 const Lines := preload("res://omnium/omnium_lines.gd")
+const Intro := preload("res://broadcast_intro.gd")
 const Scores := preload("res://omnium/omnium_scoring.gd")
 const Formats := preload("res://omnium/omnium_formats.gd")
-const KEYS := ["BEFORE_SCRATCH", "BEFORE_TEMPO", "BEFORE_ELIMINATION", "BEFORE_POINTS", "RESULT_WON", "RESULT_TOP_THREE", "RESULT_MIDDLE", "RESULT_BACK", "RESULT_EARLY_OUT",
+const KEYS := ["OPENING", "BEFORE_POINTS", "RESULT_WON", "RESULT_TOP_THREE", "RESULT_MIDDLE", "RESULT_BACK",
 	"STANDING_LEADER", "STANDING_CLOSE", "STANDING_FAR", "HIGHLIGHTS", "REST", "FINAL_WON", "FINAL_PODIUM", "FINAL_OTHER", "GOODBYE"]
 var failures := 0
 
@@ -20,11 +21,21 @@ func _initialize() -> void:
 		for key: String in KEYS:
 			check(Lines.say(key) != "OMNIUM_TV_" + key, "Vertaling ontbreekt: %s %s" % [locale, key])
 			check(digits.search(Lines.say(key)) == null, "Wisselend stuk in een gesproken zin: " + key)
-	for discipline: String in Formats.DISCIPLINES: check(Lines.before(discipline) == Lines.say("BEFORE_" + discipline.to_upper()), "Inleiding " + discipline)
+	for locale in ["nl", "en"]:
+		TranslationServer.set_locale(locale)
+		for mode: int in Intro.DISCIPLINES:
+			var line: String = Intro.welcome_for_mode(mode)
+			check(not line.begins_with("DISCIPLINE_TV_") and digits.search(line) == null, "Uitleg per onderdeel: %s %s" % [locale, line])
+	TranslationServer.set_locale("nl")
+	for discipline: String in Formats.DISCIPLINES:
+		var explanation := String(TranslationServer.translate("DISCIPLINE_TV_" + discipline.to_upper()))
+		check(explanation in Lines.before(discipline), "Inleiding " + discipline)
+	check(Lines.before("scratch")[0] == Lines.say("OPENING") and Lines.before("points")[1] == Lines.say("BEFORE_POINTS"), "Opening en slotstuk")
 	# Uitslag met 12 renners: 1, 2-3, 4-8, 9-12.
 	for item in [[1, "RESULT_WON"], [3, "RESULT_TOP_THREE"], [4, "RESULT_MIDDLE"], [8, "RESULT_MIDDLE"], [9, "RESULT_BACK"], [12, "RESULT_BACK"]]:
 		check(Lines.result(_tournament([item[0]])) == Lines.say(item[1]), "Uitslag voor plaats %d" % item[0])
-	check(Lines.result(_tournament([1, 1, 12])) == Lines.say("RESULT_EARLY_OUT"), "Vroeg uit de afvalling")
+	for place in [4, 12]: check(Lines.result(_tournament([1, 1, place])) == String(TranslationServer.translate("EUROMAX_ELIMINATION_KOPECKY")), "Afvalling naast het podium, plaats %d" % place)
+	check(Lines.result(_tournament([1, 1, 3])) == Lines.say("RESULT_TOP_THREE"), "Afvalling op het podium")
 	check(Lines.result(_tournament([1, 1, 1])) == Lines.say("RESULT_WON"), "Afvalling gewonnen")
 	# Stand: leider, dichtbij (hoogstens 10 punten na het eerste onderdeel), ver.
 	for item in [[1, "STANDING_LEADER"], [2, "STANDING_CLOSE"], [6, "STANDING_CLOSE"], [7, "STANDING_FAR"], [12, "STANDING_FAR"]]:

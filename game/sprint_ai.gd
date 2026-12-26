@@ -29,6 +29,7 @@ var decision_clock := 0.0
 var sprint_kick_remaining := 0.0
 var wheel_burst_until := -1.0
 var passing_lane := -1.0
+var waits_to_go_round := false
 var observed_opponent_lane := -1.0
 var opponent_lateral_speed := 0.0
 var early_positioning := false
@@ -46,7 +47,6 @@ var race_length_m := 750.0
 var momentum_range_m := 500.0
 var track_point: Callable
 var banking_setup_lane := -1.0
-var banking_dive_done := false
 var advantage_seconds := 0.0
 var player_acceleration := 0.0
 var previous_closing_speed := 0.0
@@ -54,7 +54,7 @@ var wheel_chase_active := false
 var wheel_settled_seconds := 0.0
 var momentum_finish_active := false
 var look_back_weight := 0.0
-var look_back_side := -1.0
+var look_back_side := 1.0
 var next_look_back_clock := -1.0
 var look_back_started_clock := -1.0
 var opponent_visible := true
@@ -95,6 +95,7 @@ func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float
 	decision_clock = 0.0
 	wheel_burst_until = -1.0
 	passing_lane = -1.0
+	waits_to_go_round = false
 	observed_opponent_lane = -1.0
 	opponent_lateral_speed = 0.0
 	early_positioning = false
@@ -115,7 +116,6 @@ func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float
 	sprint_start_remaining_m = -1.0
 	sprint_start_estimate_s = -1.0
 	banking_setup_lane = -1.0
-	banking_dive_done = false
 	advantage_seconds = 0.0
 	player_acceleration = 0.0
 	previous_closing_speed = 0.0
@@ -123,7 +123,7 @@ func reset(profiles: Array[int], forms: Array[float], initial_lanes: Array[float
 	wheel_settled_seconds = 0.0
 	momentum_finish_active = false
 	look_back_weight = 0.0
-	look_back_side = -1.0
+	look_back_side = 1.0
 	next_look_back_clock = -1.0
 	look_back_started_clock = -1.0
 	opponent_visible = true
@@ -152,6 +152,12 @@ func prepare_tactics() -> void:
 	surplace_rng.seed = rng.randi()
 	plan_ready = true
 
+## Over which shoulder a leader looks back: the right one (outside), where a chaser can come past.
+## Only over the left one (-1) when the chaser really rides lower on the track.
+const LOWER_CHASER_M := 0.25
+static func look_side(own_lane: float, chaser_lane: float) -> float:
+	return -1.0 if chaser_lane < own_lane - LOWER_CHASER_M else 1.0
+
 func _look_duration(speed: float) -> float:
 	return lerpf(3.0, 0.8, clampf((speed * 3.6 - 20.0) / 40.0, 0.0, 1.0))
 
@@ -169,7 +175,7 @@ func _update_look_back(dt: float, clock: float, positions: Array[float], speeds:
 	if look_back_started_clock < 0.0 and clock >= next_look_back_clock:
 		look_back_started_clock = clock
 		look_back_duration = _look_duration(speeds[1])
-		look_back_side = -1.0 if lanes[0] <= lanes[1] else 1.0
+		look_back_side = look_side(lanes[1], lanes[0])
 	if look_back_started_clock >= 0.0:
 		var elapsed := clock - look_back_started_clock
 		look_back_weight = smoothstep(0.0, LOOK_BACK_TURN_S, elapsed) * (1.0 - smoothstep(look_back_duration - LOOK_BACK_TURN_S, look_back_duration, elapsed))
@@ -219,9 +225,27 @@ func _can_finish_from_momentum(remaining: float, gap: float, positions: Array[fl
 	# Budget the unsheltered run-in plus a conservative height-change margin.
 	var energy_needed := maxf(0.0, solo_power - adjusted_cp) * seconds_left * 1.15 + MASS * G * 2.0
 	if wprime[1] < energy_needed or solo_power > pmax[1] * (1.0 - 0.25 * fatigue[1]): return false
-	for candidate in TRACK_LANE_POSITIONS:
-		if absf(candidate - lanes[0]) >= 1.05 and _inner_corridor_clear(1, candidate, positions, speeds, lanes, finished): return true
-	return false
+	return _inner_corridor_clear(1, _overtaking_lane(lanes[0], lanes[1]), positions, speeds, lanes, finished)
+
+## House rule for virtual riders: whoever wants to pass goes round the outside, unless the leader leaves
+## at least one and a half rider widths free underneath. Someone already riding higher stays outside.
+## When no bicycle fits above the leader, only the inside remains.
+const PASSING_ROOM_M := 1.05
+const RIDER_WIDTH_M := 0.85
+const INSIDE_ROOM_M := 1.5 * RIDER_WIDTH_M
+func _inside_open(leader_lane: float, own_lane: float) -> bool:
+	return leader_lane - TRACK_LANE_POSITIONS[0] >= INSIDE_ROOM_M and own_lane <= leader_lane + 0.3
+
+func _overtaking_lane(leader_lane: float, own_lane: float) -> float:
+	if leader_lane + PASSING_ROOM_M > TRACK_LANE_POSITIONS[-1] or _inside_open(leader_lane, own_lane): return TRACK_LANE_POSITIONS[0]
+	return minf(TRACK_LANE_POSITIONS[-1], leader_lane + 1.2)
+
+## Keep one reserved line instead of following every small movement of the leader.
+func _reserve_passing_lane(leader_lane: float, own_lane: float) -> float:
+	var wanted := _overtaking_lane(leader_lane, own_lane)
+	var fits := passing_lane >= leader_lane + PASSING_ROOM_M if wanted > leader_lane else passing_lane <= leader_lane - PASSING_ROOM_M
+	if passing_lane < 0.0 or not fits or (absf(passing_lane - wanted) > 1.0 and absf(opponent_lateral_speed) < 0.1): passing_lane = wanted
+	return passing_lane
 
 func _defend_wheel(dt: float, reacting: bool, gap: float, speeds: Array[float], draft: float, remaining: float, opponent_finished: bool) -> bool:
 	if gap < 0.0 and (speeds[0] < speeds[1] - 0.2 or (speeds[0] <= speeds[1] + 0.2 and player_acceleration <= 0.2) or not reacting):
@@ -372,26 +396,22 @@ func _choose_line(positions: Array[float], speeds: Array[float], lanes: Array[fl
 		target = lanes[0]
 	elif state == "LEAD" and gap < 0.0:
 		target = TRACK_LANE_POSITIONS[0]
-	elif state == "SPRINT" and gap >= 0.0 and gap < 25.0 and (lanes[1] < lanes[0] - 0.05 or (momentum_finish_active and lanes[0] >= TRACK_LANE_POSITIONS[0] + 1.05)):
-		target = TRACK_LANE_POSITIONS[0]
+	elif state in ["SPRINT", "LEAD"] and gap >= 0.0 and gap < 25.0 and finished[0] < 0.0:
+		# Second: round the outside, or underneath when there is ample room. Already side by side below the leader (who
+		# moved up in the meantime): finish that pass, there is no way across.
+		var beside_inside := gap < 2.0 and lanes[0] - lanes[1] >= 0.85
+		target = lanes[1] if beside_inside else _reserve_passing_lane(lanes[0], lanes[1])
+	elif state == "SPRINT" and gap < 0.0 and finished[0] < 0.0:
+		# First: a sprint from the front always takes the inside, as low as is free.
+		target = _dive_line(positions, speeds, lanes, finished)
 	elif state == "CHASE" and gap >= 30.0:
 		target = TRACK_LANE_POSITIONS[0]
-	elif state == "SPRINT" and track_point.is_valid() and not banking_dive_done:
+	elif state == "SPRINT" and track_point.is_valid():
 		target = _dive_line(positions, speeds, lanes, finished)
-		if lanes[1] <= TRACK_LANE_POSITIONS[0] + 0.05: banking_dive_done = true
 	elif finished[0] >= 0.0 or gap < -3.0:
 		target = TRACK_LANE_POSITIONS[0]
 	elif state in ["FOLLOW", "CHASE", "START"] and gap > 2.0 and gap < 30.0:
 		target = lanes[0]
-	elif state in ["SPRINT", "LEAD"] and gap >= -3.0 and gap < 25.0:
-		# Reserve a fixed passing line rather than chasing each small lateral
-		# movement of the leader into successively higher lanes.
-		if passing_lane < 0.0 or (absf(passing_lane-lanes[0]) < 1.05 and absf(opponent_lateral_speed) < 0.1):
-			for candidate in TRACK_LANE_POSITIONS:
-				if absf(candidate-lanes[0]) >= 1.05:
-					passing_lane = candidate
-					break
-		target = passing_lane if passing_lane >= 0.0 else lanes[1]
 	elif state in ["WAIT", "SURPLACE"]:
 		# Invite the opponent to lead without occupying the inside corridor.
 		target = minf(TRACK_LANE_POSITIONS[-1], lanes[0] + 1.2)
@@ -410,7 +430,14 @@ func _choose_line(positions: Array[float], speeds: Array[float], lanes: Array[fl
 	var gap_after_clear := gap + (speeds[0] - speeds[1]) * clear_time
 	var safe_departure := leaving_wheel and absf(gap) >= 1.99999 and signf(gap) * gap_after_clear >= 1.99999
 	var matched_crossing := gap >= 1.99999 and speeds[1] <= speeds[0] + 0.35
-	if safe_departure or matched_crossing or _inner_corridor_clear(1, target, positions, speeds, lanes, finished):
+	# Passing only needs the leader's own corridor to be behind us before we reach
+	# that wheel, not the whole way to the passing line.
+	var to_clear := 0.88 + (lanes[0] - lanes[1]) * signf(target - lanes[0])
+	var rounding := finished[0] < 0.0 and state in ["SPRINT", "LEAD"] and gap >= 1.99999 and absf(target - lanes[0]) >= 0.88 and to_clear > 0.0
+	var rounding_time := maxf(0.0, to_clear) / INSIDE_LANE_CHANGE_MPS
+	var safe_rounding := rounding and gap - maxf(0.0, speeds[1] - speeds[0]) * rounding_time >= 2.2
+	waits_to_go_round = rounding and not safe_rounding and gap < 6.0
+	if safe_departure or matched_crossing or safe_rounding or _inner_corridor_clear(1, target, positions, speeds, lanes, finished):
 		lane_targets[1] = target
 	else:
 		lane_targets[1] = lanes[1]
@@ -452,8 +479,8 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	if opponent_visible and not opponent_finished and _can_finish_from_momentum(remaining, gap, positions, speeds, lanes, finished):
 		momentum_finish_active = true
 		_start_sprint(clock, remaining, estimate)
-	var opening_corridor := race_progress >= 1.0 / 3.0 and gap >= 1.8 and gap <= 4.0 and (lanes[0] > lanes[1] + 0.001 or (opponent_lateral_speed > 0.3 and lanes[0] >= TRACK_LANE_POSITIONS[0] + 1.05)) and _passing_affordable(positions, speeds)
-	if opening_corridor:
+	# On the wheel of a leader who leaves the inside wide open: attack there.
+	if race_progress >= 1.0 / 3.0 and opponent_visible and not opponent_finished and gap >= 1.8 and gap <= 4.0 and _inside_open(lanes[0], lanes[1]) and _passing_affordable(positions, speeds):
 		momentum_finish_active = true
 		_start_sprint(clock, remaining, estimate)
 	has_rolled = has_rolled or speeds[1] > ROLLING_RESET_SPEED_MPS
@@ -546,6 +573,10 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	modes[1] = MODE_ATTACK if state == "SPRINT" else MODE_CHASE if state == "CHASE" else MODE_PULL if state in ["LEAD", "SETUP"] else MODE_DRAFT
 	# The shared physical ceiling and reserve model apply to every phase,
 	# including a response to the player. Tactics never set speed or distance.
+	if waits_to_go_round:
+		# Too fast to cross behind the leader: ease to that speed first.
+		var crossing_speed := maxf(2.0, speeds[0] + 0.30 * (gap - 2.0))
+		if speeds[1] > crossing_speed: wanted = minf(wanted, road_power(crossing_speed, aero) / DRIVETRAIN)
 	wanted = _traffic_power(1, wanted, positions, speeds, lanes, finished, aero)
 	output[1] = _phys_power(1, wanted, dt)
 	power_w[1] = output[1]

@@ -239,7 +239,8 @@ func _plan(game: Node) -> void:
 	if introduced < int(next.event):
 		introduced = int(next.event)
 		if not start_requested:
-			display.play_studio(Lines.intro(manager.state.active), func(): display.end_broadcast())
+			var follow := Lines.intro_follow(manager.state.active)
+			display.play_studio(Lines.intro(manager.state.active), func(): display.end_broadcast(), Lines.intro_speaker(manager.state.active), follow)
 			if display.studio_busy: return
 	if next.own and not start_requested: return
 	if not _flush_recovery(true):
@@ -530,4 +531,9 @@ func _studio_after(_game: Node, played: Dictionary) -> void:
 	if not is_instance_valid(display) or played.is_empty(): return
 	var line := Lines.after(manager.state.active, played, not replay_queue.is_empty())
 	if line.is_empty(): return
-	display.play_studio(line, func(): display.end_broadcast())
+	# Vlak na een wedstrijd doet de reporter de stand-up; enkel het slot van het omnium komt uit de studio.
+	var speaker := 0 if manager.state.active.phase == "cooldown" else PresenterSet.REPORTER
+	# Is het onderdeel afgelopen, dan praat de studio soms even met de reporter.
+	var finished: bool = manager.state.active.events[int(played.event)].done
+	var turns: Array = Banter.exchange(line) if speaker == PresenterSet.REPORTER and finished else []
+	display.play_studio(line, func(): display.end_broadcast(), speaker, "", turns)

@@ -394,8 +394,10 @@ func _exit_stage() -> void:
 # ---------- studioshots ----------
 ## Speelt een korte studio-overgang: logo-swirl op zwart, kort de hele cabine, dan de spreker in close-up die de zin
 ## zegt, en weer logo-swirl terug. `on_done` start wat daarna komt (bijv. de manche) terwijl de sluier nog wegtrekt.
-## `speaker`: 0 = linker presentator, 1 = rechter.
-func play_studio(line: String, on_done: Callable, speaker := 0) -> void:
+## `speaker`: 0 = linker presentator, 1 = rechter, PresenterSet.REPORTER = stand-up in de mixed zone.
+## `follow`: een tweede zin van de linker presentator, meteen erachter in dezelfde uitzending.
+## `turns`: een gesprekje als [[zin, spreker], ...]; vervangt dan `line` en `speaker`.
+func play_studio(line: String, on_done: Callable, speaker := 0, follow := "", turns: Array = []) -> void:
 	studio_suite = game.arena.get_node_or_null("EuroMaxCyclingCommentaryBox") if game.arena != null else null
 	if DisplayServer.get_name() == "headless" or not shown or not is_instance_valid(studio_suite) or game.arena.simple_infield or studio_busy:
 		on_done.call()
@@ -405,6 +407,11 @@ func play_studio(line: String, on_done: Callable, speaker := 0) -> void:
 	studio_callback_pending = true
 	if not live: broadcast(game)
 	_prepare_set()
+	if not turns.is_empty():
+		line = turns[0][0]
+		speaker = turns[0][1]
+	var rest: Array = turns.slice(1)
+	if not follow.is_empty(): rest.append([follow, 0])
 	var speak := clampf(float(line.split(" ", false).size()) / 2.6 + 0.9, 2.8, 16.0)
 	studio_tween = create_tween()
 	_veil_in(studio_tween)
@@ -412,6 +419,11 @@ func play_studio(line: String, on_done: Callable, speaker := 0) -> void:
 	_veil_out(studio_tween)
 	studio_tween.tween_interval(speak)
 	studio_tween.tween_callback(_studio_silence)
+	for turn: Array in rest:
+		var next := clampf(float(String(turn[0]).split(" ", false).size()) / 2.6 + 0.9, 2.8, 16.0)
+		studio_tween.tween_callback(_studio_follow.bind(turn[0], next, turn[1]))
+		studio_tween.tween_interval(next)
+		studio_tween.tween_callback(_studio_silence)
 	_veil_in(studio_tween)
 	studio_tween.tween_callback(_studio_exit)
 	_veil_out(studio_tween)
@@ -436,11 +448,17 @@ func _prepare_set() -> void:
 func _studio_enter(line: String, seconds: float, speaker: int) -> void:
 	studio_on = true
 	hud.visible = false
-	studio.show_studio(line)
+	studio.show_studio(line, speaker == PresenterSet.REPORTER)
 	render_credit = 0.0
 	# De sluier heeft vooraan nog ~0,5 s nodig; de zin loopt door tot het einde van de spreektijd.
 	presenter_set.direct(line, seconds + 0.35, speaker)
 	feed.texture = presenter_set.texture()
+
+## Zonder sluier of totaalshot: het beeld snijdt meteen naar de volgende spreker.
+func _studio_follow(line: String, seconds: float, speaker: int) -> void:
+	studio.show_studio(line, speaker == PresenterSet.REPORTER)
+	render_credit = 0.0
+	presenter_set.direct(line, seconds, speaker, false)
 
 func _studio_silence() -> void:
 	if is_instance_valid(presenter_set): presenter_set.silence()

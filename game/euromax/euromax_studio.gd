@@ -39,6 +39,7 @@ var veil: ColorRect
 var material_veil: ShaderMaterial
 var caption_text := ""
 var studio_visible := false
+var on_location := false
 var built_key := ""
 
 func _init() -> void:
@@ -88,8 +89,10 @@ func get_black() -> float:
 func get_amount() -> float:
 	return float(material_veil.get_shader_parameter("amount"))
 
-func show_studio(line: String) -> void:
+## `live`: de reporter ter plaatse in plaats van de cabine.
+func show_studio(line: String, live := false) -> void:
 	caption_text = line
+	on_location = live
 	studio_visible = true
 	_rebuild(false)
 
@@ -98,7 +101,7 @@ func hide_studio() -> void:
 	_rebuild(false)
 
 func _rebuild(force: bool) -> void:
-	var key := "%s|%s|%s|%s" % [studio_visible, caption_text, size, reserve_px]
+	var key := "%s|%s|%s|%s|%s" % [studio_visible, caption_text, size, reserve_px, on_location]
 	if not force and key == built_key: return
 	built_key = key
 	for child in canvas.get_children(): child.queue_free()
@@ -118,7 +121,10 @@ func _rebuild(force: bool) -> void:
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(picture)
 	_slab(Rect2(316, 34, 250, 42), S.RED, 12.0)
-	_label("STUDIO", Rect2(340, 34, 220, 42), "xb", 24, S.WHITE, 2)
+	_label("LIVE" if on_location else "STUDIO", Rect2(340, 34, 220, 42), "xb", 24, S.WHITE, 2)
+	if on_location:
+		_slab(Rect2(316, 76, 250, 42), S.NAVY, 12.0)
+		_label("MIXED ZONE", Rect2(340, 76, 220, 42), "xb", 22, S.WHITE, 2)
 	# Ondertitel onderaan, op dezelfde manier als in de intro van een wedstrijd (broadcast_intro.gd).
 	var factor := minf(1.0, size.x / 1280.0)
 	var panel := PanelContainer.new()

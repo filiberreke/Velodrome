@@ -33,7 +33,7 @@ func arriving(venue_id: String, low_reserve: bool, remaining: float) -> void:
 	check(healthy and game._all_riders_finished(), "Momentum scenario completes within real physical limits")
 	if not low_reserve:
 		check(committed_at >= 0.0 and committed_at <= 0.2, "Arriving fast in a free corridor commits immediately instead of waiting for a later sprint cue")
-		check(passed_at >= 0.0 and passed_at <= 6.0, "Use the closing speed to pass when the player opens the inside")
+		check(passed_at >= 0.0 and passed_at <= 6.0, "Use the closing speed to pass the player round the outside")
 		check(intentional_coast_s <= 0.1 and minimum_speed >= 13.0, "Keep driving the arrival speed instead of coasting to the wheel; allow real slope losses")
 	momentum_results.append({"venue":venue_id,"remaining_m":remaining,"low_reserve":low_reserve,"committed_s":committed_at,"passed_s":passed_at,"minimum_arrival_speed_mps":minimum_speed,"intentional_coast_s":intentional_coast_s})
 	game.free()
