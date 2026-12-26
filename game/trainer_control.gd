@@ -21,6 +21,8 @@ var may_resume := false
 var aero_supported := false
 var road_cassette := false ## Wide gears for the climbs outside the stadium; the scene sets this every frame.
 var last_road_cassette := false
+const STALL_S := 3.0 ## The bridge drops a silent game after five seconds.
+var last_tick := -100.0
 var last_status := -100.0
 var last_heartbeat := -100.0
 var last_change := -100.0
@@ -118,6 +120,21 @@ func _block(reason: String, release_owned: bool = false, now: float = 0.0) -> vo
 	push_warning("Trainerkoppeling: " + reason)
 	phase = "BLOCKED"
 	if release_owned: release(now)
+
+## The game itself stood still, for instance while it built another stadium. By now the bridge
+## may have let go of the trainer. Ask how things stand instead of claiming the old session.
+func _start_over() -> void:
+	requests.clear() # Late answers say nothing about the present.
+	pending = {}
+	state = {}
+	owned = false
+	allow_released_session = true
+	phase = "PROBE"
+	last_status = -100.0
+	last_grade = INF
+	last_push_grade = 0.0
+	last_aero = INF
+	last_target = -1
 
 func release(now: float) -> void:
 	road_cassette = false
@@ -269,6 +286,9 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 	if not enabled and enabled_before:
 		release(now)
 		armed = false
+	if enabled and enabled_before and not erg_only and phase in ["PROBE", "READY", "ACTIVE"] and last_tick >= 0.0 and now - last_tick > STALL_S:
+		_start_over()
+	last_tick = now
 	enabled_before = enabled
 	_receive(now)
 	if not pending.is_empty() and now >= float(pending.get("expires_at", INF)):

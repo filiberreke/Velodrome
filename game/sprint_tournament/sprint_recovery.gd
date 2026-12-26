@@ -12,6 +12,8 @@ const EuroMaxTicker := preload("res://euromax/euromax_ticker.gd")
 const EuroMaxStyle := preload("res://euromax/euromax_style.gd")
 const Bracket := preload("res://sprint_tournament/sprint_bracket.gd")
 const Countries := preload("res://rennersboxen/race_countries.gd")
+const Navigation := preload("res://ride_navigation.gd")
+const SIDES := {"LEFT": SIDE_LEFT, "RIGHT": SIDE_RIGHT, "UP": SIDE_TOP, "DOWN": SIDE_BOTTOM}
 const CAPTURE_SIZE := Vector2i(1280, 720)
 const TV_SIZE := Vector2i(960, 540)
 const FRAME_INTERVAL := 1.0 / 30.0
@@ -48,6 +50,8 @@ var capture_key := ""
 var screen_box := Rect2(0.26, 0.06, 0.48, 0.48)
 var pov := false
 var shown := false
+## Kader al eens op "Start volgende manche" gezet sinds de speler op de rollen kwam.
+var focus_offered := false
 var live := false
 var render_credit := 0.0
 
@@ -106,11 +110,17 @@ func _button(parent: Node, title: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.pressed.connect(action)
+	# De gekozen knop wordt blauw met een gouden rand, zoals de tegels in het hoofdmenu: goed te zien vanop de fiets.
+	var lit := Style.logo_card(Style.LOGO_BLUE, Style.TRACK_GOLD, 4, Style.NAVY, 10, 4, 12)
+	for state in ["hover", "pressed", "focus"]: button.add_theme_stylebox_override(state, lit)
+	for state in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(state, Color.WHITE)
 	parent.add_child(button)
 	return button
 
 func show_stage() -> void:
 	shown = true
+	focus_offered = false
 	root.show()
 	end_broadcast()
 	game.get_viewport().disable_3d = true
@@ -151,6 +161,50 @@ func _reserve() -> float:
 func switch_camera() -> void:
 	pov = not pov
 	_layout()
+
+# ---------- knoppen van de Zwift Ride ----------
+## Pijltjes verplaatsen het gele kader, A bevestigt, B sluit een venster.
+func ride_action(key: String) -> void:
+	var dialog := _open_dialog()
+	if dialog != null and key == "B":
+		dialog.hide()
+		dialog.canceled.emit()
+		return
+	var items: Array[Control] = Navigation.controls(dialog if dialog != null else bar.actions)
+	if dialog != null:
+		for button: Button in [dialog.get_ok_button(), dialog.get_cancel_button() if dialog is ConfirmationDialog else null]:
+			if button != null and button.visible and button not in items: items.append(button)
+	if items.is_empty(): return
+	var focused: Control = (dialog if dialog != null else get_viewport()).gui_get_focus_owner()
+	if focused not in items: # De eerste druk toont enkel waar je staat.
+		(dialog.get_ok_button() if dialog != null else _first_button()).grab_focus()
+	elif SIDES.has(key):
+		_next_button(focused, items, SIDES[key]).grab_focus()
+	elif key == "A": focused.pressed.emit()
+
+func _open_dialog() -> AcceptDialog:
+	for i in range(root.get_child_count() - 1, -1, -1):
+		var child := root.get_child(i)
+		if child is AcceptDialog and child.visible and not child.is_queued_for_deletion(): return child
+	return null
+
+## Op dezelfde rij, en links of rechts voorbij het einde naar de vorige of volgende rij.
+func _next_button(from: Control, items: Array[Control], side: int) -> Control:
+	var next: Control = game.ride_navigation.neighbor(from, items, side)
+	if next != from or side in [SIDE_TOP, SIDE_BOTTOM]: return next
+	return items[clampi(items.find(from) + (1 if side == SIDE_RIGHT else -1), 0, items.size() - 1)]
+
+## Verdwijnt de gekozen knop, dan gaat het kader naar een knop die niets start: een dubbele druk mag geen manche beginnen.
+func _first_button() -> Button:
+	if not focus_offered and start_button.visible and not start_button.disabled:
+		focus_offered = true
+		return start_button
+	return table_button if table_button.visible else end_button.get_parent().get_child(end_button.get_index() - 2)
+
+func _offer_focus() -> void:
+	if not game.trainer_seen or not bar.is_visible_in_tree() or game._ride_context() != "rollers" or _open_dialog() != null: return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == null or not focused.is_visible_in_tree() or focused is BaseButton and focused.disabled: _first_button().grab_focus()
 
 func broadcast(owner_game: Node3D) -> void:
 	if DisplayServer.get_name() == "headless":

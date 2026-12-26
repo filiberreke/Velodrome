@@ -152,6 +152,7 @@ func _start_own(game: Node, phase: String) -> void:
 	if not game.trainer_seen: game.watts = 0.0
 	game.zero_stable = 0.0
 	game._set_menu_visible(false)
+	game._show_own_bike()
 	game.start_state = "WAIT_STOP"
 	replay.frames.clear()
 
@@ -246,11 +247,15 @@ func recovery_tick(game: Node, delta: float) -> bool:
 		trainer.arm()
 	trainer.tick(state != "preparing" and game.trainer_ready, 0.0, 1.0, game._now_s())
 	session.tick(game, delta, false)
+	if on_rollers():
+		# Op tv rijdt iedereen mee: ook wie zelf in POV reed, of in een vorige herhaling uitgeschakeld was.
+		for i in mini(game.rider_count, game.bikes.size()): game.bikes[i].show()
 	if is_instance_valid(display):
 		refresh_left -= delta
 		if refresh_left <= 0.0:
 			refresh_left = 0.20
 			display.refresh()
+			display._offer_focus()
 	if is_instance_valid(display) and display.studio_busy:
 		# Studioshot: de speler recupereert op de rollen, maar er start niets nieuws.
 		if state == "recovery": recovery_buffer += delta

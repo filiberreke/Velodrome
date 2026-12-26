@@ -1271,7 +1271,7 @@ func _input(event: InputEvent) -> void:
 	if focused is LineEdit and scope not in ["race","piste"]:
 		var menu_action: String = keyboard_mapping.action_for("menu", key)
 		if menu_action not in ["back", "up", "down"] and not (focused.get_parent() is SpinBox and menu_action in ["left", "right"]): return
-	var profile := _keyboard_profile() if scope in ["race","piste"] else "menu"
+	var profile := _keyboard_profile() if scope in ["race","piste","rollers"] else "menu"
 	action = keyboard_mapping.action_for(profile, key)
 	if scope == "results" and keyboard_mapping.action_for(_keyboard_profile(), key) == "restart": action = "restart"
 	if action.is_empty(): return
@@ -1399,18 +1399,22 @@ func _shutdown_player(reason: String) -> void:
 	_save_recording("exit")
 	while video.busy(): await get_tree().process_frame
 
+## Through your own eyes you do not see yourself; on television everybody does.
+func _show_own_bike() -> void:
+	if not bikes.is_empty(): bikes[0].visible = look_back_held or camera_mode != 2 or sprint_controller.on_rollers()
+
 func _cycle_camera(direction: int) -> void:
 	if is_instance_valid(sprint_controller.display) and sprint_controller.display.shown:
 		sprint_controller.display.switch_camera()
 		return
 	camera_mode = posmod(camera_mode + direction, CAMERA_NAMES.size())
 	if not bikes.is_empty():
-		bikes[0].visible = look_back_held or camera_mode != 2
+		_show_own_bike()
 
 func _refresh_look_back() -> void:
 	look_back_held = keyboard_look_back or ride_look_back
 	look_side = ride_look_side if ride_look_side != 0 else keyboard_look_side
-	if not bikes.is_empty(): bikes[0].visible = look_back_held or camera_mode != 2
+	_show_own_bike()
 
 func _clear_look_back() -> void:
 	if _madison_training_active(): piste_training.grab_button("keyboard", false)
@@ -1429,6 +1433,7 @@ func _ride_context() -> String:
 	if race_paused or (exit_menu != null and (exit_menu.quitting_application or exit_menu.returning_to_menu)): return "pause"
 	if piste_training != null and piste_training.active: return "piste"
 	if omnium_studio.running(): return "studio"
+	if is_instance_valid(sprint_controller.display) and sprint_controller.display.shown: return "rollers"
 	if setup_panel != null and setup_panel.visible: return "setup"
 	if broadcast_intro != null and broadcast_intro.active: return "intro"
 	if finished: return "results" if finish_overlay != null and finish_overlay.visible else "finish"
@@ -1479,6 +1484,10 @@ func _ride_action(key: String, source: String = "B") -> void:
 			elif not ride_navigation.edit_control(key): setup_panel.bridge_action(key)
 		"studio":
 			if key in ["A", "B"]: omnium_studio.skip()
+		"rollers":
+			if source.begins_with("SHIFT_"): return # Those change gear, whatever they do in a menu.
+			if key == "Z": preferences.toggle_menu()
+			else: sprint_controller.display.ride_action(key)
 		"intro":
 			if key == "A": broadcast_intro.finish()
 			elif key == "B": _reset()
@@ -5512,7 +5521,7 @@ func _video_session(omnium_id: String = "") -> String:
 func _video_can_start() -> bool:
 	if video_quitting or video_leaving: return false
 	var scope := _ride_context()
-	return not video_training.is_empty() and scope in ["piste", "setup"] or (scope == "race" and start_state != "SETUP")
+	return not video_training.is_empty() and scope in ["piste", "setup"] or (scope in ["race", "rollers"] and start_state != "SETUP")
 
 func _toggle_video() -> void:
 	if video.busy():

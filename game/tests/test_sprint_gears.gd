@@ -65,6 +65,44 @@ func shifts(where: String) -> void:
 	check(gear == before, "Shift down " + where)
 	check(game.trainer_gear == str(gear), "Gear is known " + where)
 
+func press(button: String) -> void:
+	for down in [true, false]:
+		game._process_bridge_packet({"type": "controller_button", "source_button": button, "pressed": down})
+
+## The arrows and A of the handlebar work the buttons below the rollers.
+func _test_buttons(controller) -> void:
+	var stage = controller.display
+	var focus := func() -> Control: return root.gui_get_focus_owner()
+	check(stage.is_overview_open(), "The result is open")
+	press("A")
+	press("A")
+	check(not stage.is_overview_open(), "A closes the result")
+	check(game._ride_context() == "rollers", "The handlebar belongs to the rollers")
+	stage.refresh()
+	stage._offer_focus()
+	check(focus.call() == stage.start_button, "The next heat is offered first")
+	var view: int = game.camera_mode
+	press("SHIFT_UP_RIGHT")
+	press("B")
+	check(focus.call() == stage.start_button and not controller.start_requested and game.bikes[0].visible, "Shifting and B press nothing")
+	var seen := {}
+	for button in ["RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT"]:
+		seen[focus.call()] = true
+		press(button)
+	for item in [stage.start_button, stage.table_button, stage.end_button]: check(seen.has(item) or focus.call() == item, "Within reach: %s" % item.text)
+	for i in 8: press("LEFT")
+	check(focus.call() == stage.start_button, "And back again")
+	check(game.camera_mode == view, "The arrows leave the race camera alone")
+	stage.table_button.grab_focus()
+	press("A")
+	check(stage.is_overview_open(), "A opens the overview")
+	press("B")
+	check(not stage.is_overview_open(), "B closes it")
+	stage.start_button.grab_focus()
+	press("A")
+	check(controller.start_requested, "A starts the next heat")
+	controller.start_requested = false
+
 func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	game = Game.new()
@@ -88,6 +126,9 @@ func _run() -> void:
 	await process_frame
 	var controller = game.sprint_controller
 	check(controller.state == "qualification", "Qualification launched")
+	game.camera_mode = 2 # Through your own eyes.
+	game._refresh_look_back()
+	check(not game.bikes[0].visible, "You do not see yourself")
 	var line := func() -> void: game._update_trainer_control()
 	await ride(1.5, line)
 	await shifts("at the start line of the qualification")
@@ -106,21 +147,25 @@ func _run() -> void:
 	var rollers := func() -> void: controller.recovery_tick(game, 1.0 / 60.0)
 	await ride(2.0, rollers)
 	await shifts("on the rollers")
+	check(game.bikes[0].visible, "Television shows the first rider as well")
+	game._refresh_look_back()
+	check(game.bikes[0].visible, "Also after looking back on the rollers")
 	if "gear" in controller.display.bar:
 		controller.display.refresh()
 		check(controller.display.bar.gear.text == str(gear), "Gear in the bar below the rollers")
 	else: check(false, "Gear in the bar below the rollers")
+	_test_buttons(controller)
 	signal_ok = false
 	await ride(1.5, rollers)
 	signal_ok = true
 	await ride(2.0, rollers)
 	await shifts("on the rollers after a lost signal")
-	controller.display.overview.confirmed.emit()
 	controller.request_start(game)
 	for _i in range(10):
 		if controller.state == "own": break
 		controller.recovery_tick(game, 1.0 / 60.0)
 	check(controller.state == "own", "Own heat")
+	check(not game.bikes[0].visible and game.bikes[1].visible, "In your own heat you see the opponent, not yourself")
 	await ride(1.5, line)
 	await shifts("at the start line of the heat")
 	game._begin_riding()

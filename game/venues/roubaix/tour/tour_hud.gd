@@ -185,6 +185,8 @@ func refresh(dt: float) -> void:
 	ranking.visible = ranking_left > 0.0 and tour.outside and not ranking_key.is_empty()
 	if not tour.outside: _gate_hint()
 	tip.visible = tip_left > 0.0
+	# The plate of a climb stays for as long as you ride it. Whoever stops halfway leaves it behind.
+	if plate_left == INF and tour.in_sector != plate_key: plate_left = 0.0
 	if tour.outside and plate_left <= 0.0: _next_sector()
 	plate.visible = plate_left > 0.0 and not plate_key.is_empty() and (tour.outside or plate_time >= 0.0)
 	waiting -= dt

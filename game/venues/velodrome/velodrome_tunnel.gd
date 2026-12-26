@@ -239,12 +239,13 @@ func _open_fence(out: Batch) -> void:
 			for i in 6: out.bar(Vector3(x, 0.24 * i - 0.05, z), Vector3(x, 0.24 * i + 0.19, z), 0.09, Color("face16") if i % 2 else Color("1d2126"))
 
 ## Floors that lie over the longer opening get a hole in them, whatever they are made of.
+## The lowest one is the ground of the arena, at -0.20.
 func _cut_floors() -> void:
 	var hole := Rect2(STAIR.position.x, STAIR.end.y - 0.1, STAIR.size.x, LONGER - STAIR.end.y + 0.1)
 	for node: MeshInstance3D in game.find_children("*", "MeshInstance3D", true, false):
 		if is_ancestor_of(node) or not node.mesh is ArrayMesh: continue
 		var box: AABB = node.global_transform * node.get_aabb()
-		if box.size.y > 0.12 or box.position.y < -0.2 or box.end.y > 0.12: continue
+		if box.size.y > 0.12 or box.position.y < -0.25 or box.end.y > 0.12: continue
 		if not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(hole): continue
 		var fresh := _with_hole(node, hole)
 		if fresh == null: continue

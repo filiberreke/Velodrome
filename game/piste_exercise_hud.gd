@@ -6,7 +6,10 @@ var totals_label: Label
 var current_lap_label: Label
 var lap_rows: VBoxContainer
 var lap_scroll: ScrollContainer
+var table_title: Label
+var table_column: Label
 var shown_laps := -1
+var shown_segments := "" ## Empty as long as the table shows laps.
 var mission_title: Label
 var mission_text: Label
 var mission_bar: ProgressBar
@@ -40,7 +43,9 @@ func update_training(scene) -> void:
 	show_live_graph(session.kind == "free_ride" and not scene.touring()) # The streets of Roubaix deserve the whole screen.
 	mission_panel.visible = session.kind != "free_ride"
 	laps_panel.visible = session.kind == "free_ride"
-	if session.kind == "free_ride": _update_lap_table(scene)
+	if session.kind == "free_ride":
+		if scene.touring(): _update_segment_table(scene)
+		else: _update_lap_table(scene)
 	mission_title.text = session.title(session.kind)
 	lap_label.text = "%d:%02d" % [int(session.elapsed)/60,int(session.elapsed)%60]
 	if session.kind == "flying_start":
@@ -78,17 +83,22 @@ static func lap_time(seconds: float) -> String:
 func _build_lap_table() -> void:
 	laps_panel = PanelContainer.new(); laps_panel.add_theme_stylebox_override("panel",style()); left_stack.add_child(laps_panel)
 	var box := VBoxContainer.new(); box.add_theme_constant_override("separation",7); laps_panel.add_child(box)
-	box.add_child(text("Vrije training · rondetijden",22))
+	table_title = text("Vrije training · rondetijden",22); box.add_child(table_title)
 	totals_label = text("",20); box.add_child(totals_label)
 	current_lap_label = text("",18); box.add_child(current_lap_label)
 	var header := HBoxContainer.new(); box.add_child(header)
-	var number := text("Ronde",16); number.size_flags_horizontal = Control.SIZE_EXPAND_FILL; header.add_child(number); header.add_child(text("Tijd",16))
+	table_column = text("Ronde",16); table_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL; header.add_child(table_column); header.add_child(text("Tijd",16))
 	lap_scroll = ScrollContainer.new(); lap_scroll.custom_minimum_size.y = 126; box.add_child(lap_scroll)
 	lap_rows = VBoxContainer.new(); lap_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lap_scroll.add_child(lap_rows)
 func _update_lap_table(scene) -> void:
 	var session = scene.session
 	totals_label.text = "%d:%02d · %.3f km" % [int(session.elapsed)/60,int(session.elapsed)%60,scene.total_distance/1000]
 	current_lap_label.text = String(TranslationServer.translate("TRACK_HUD_CURRENT_LAP")) % [session.laps.size()+1,lap_time(session.elapsed-session.lap_started_s)]
+	if not shown_segments.is_empty(): # Back in a stadium: laps again.
+		shown_segments = ""
+		shown_laps = -1
+		table_title.text = "Vrije training · rondetijden"
+		table_column.text = "Ronde"
 	if shown_laps == session.laps.size(): return
 	shown_laps = session.laps.size()
 	for child in lap_rows.get_children(): lap_rows.remove_child(child); child.queue_free()
@@ -96,6 +106,41 @@ func _update_lap_table(scene) -> void:
 		var row := HBoxContainer.new(); lap_rows.add_child(row)
 		var number := text(tr("TOUR_LEG_"+String(lap.leg).to_upper()) % int(lap.lap) if lap.has("leg") else tr("TOUR_LAP") % int(lap.lap) if lap.get("tour",false) else str(int(lap.lap)),18); number.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(number); row.add_child(text(lap_time(float(lap.seconds)),18))
 	if not session.laps.is_empty(): _scroll_laps_latest.call_deferred()
+
+## Out on the road there are no laps: the climbs and cobbles of this training instead, your best time ever in gold.
+func _update_segment_table(scene) -> void:
+	var tour = scene.tour
+	var names: Dictionary = load("res://venues/roubaix/tour/tour_ranking.gd").NAMES
+	totals_label.text = "%d:%02d · %.3f km" % [int(scene.session.elapsed)/60,int(scene.session.elapsed)%60,scene.total_distance/1000]
+	if not tour.in_sector.is_empty(): current_lap_label.text = "%s · %s" % [names[tour.in_sector],lap_time(tour.sector_clock)]
+	else:
+		var next := _next_segment(tour)
+		current_lap_label.text = tr("TOUR_SEGMENT_NEXT") % [names[next[0]],next[1]] if not next.is_empty() else ""
+	var ridden: Array = scene.activity.get("tour_sectors",[])
+	var key := "%s %d" % [scene.activity.get("id",""),ridden.size()]
+	if shown_segments == key: return
+	shown_segments = key
+	table_title.text = "TOUR_SEGMENTS_TITLE"
+	table_column.text = "TOUR_SEGMENT"
+	for child in lap_rows.get_children(): lap_rows.remove_child(child); child.queue_free()
+	for item in ridden:
+		var row := HBoxContainer.new(); lap_rows.add_child(row)
+		var title := text(names[item.key],18); title.size_flags_horizontal = Control.SIZE_EXPAND_FILL; title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; title.clip_text = true
+		row.add_child(title)
+		var time := text(lap_time(float(item.seconds)),18); row.add_child(time)
+		if int(item.place) == 1:
+			for label in [title,time]: label.add_theme_color_override("font_color",MenuStyle.TRACK_GOLD)
+	if ridden.is_empty(): lap_rows.add_child(text("TOUR_SEGMENTS_NONE",18))
+	else: _scroll_laps_latest.call_deferred()
+
+## [key, metres to go]. What lies behind a fork you have not reached yet stays a surprise, as on the plate.
+func _next_segment(tour) -> Array:
+	var found := []
+	for item in tour.sectors():
+		if not tour.decided and item[0] in ["arbre","arenberg"]: continue
+		var metres := ceili((item[1]-tour.progress)/10.0)*10
+		if metres > 0 and (found.is_empty() or metres < found[1]): found = [item[0],metres]
+	return found
 
 func _scroll_laps_latest() -> void:
 	if is_inside_tree() and lap_rows.get_child_count() > 0:
