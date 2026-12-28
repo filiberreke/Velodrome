@@ -445,7 +445,8 @@ func _on_apply() -> void:
 		return
 	var video_error: Error = video_settings.apply()
 	if video_error != OK:
-		save_status.text = "VIDEO_ERROR_FOLDER" if video_error == ERR_FILE_BAD_PATH else "VIDEO_ERROR_SETTINGS"
+		save_status.text = video_settings.error_text(video_error)
+		appearance_tabs.current_tab = video_settings.get_index()
 		return
 	resolution = OPTIONS[resolution_choice.selected]
 	render_scale = float(scale_slider.value)

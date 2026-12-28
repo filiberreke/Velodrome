@@ -9,6 +9,9 @@ var route := Curve2D.new()
 var distance := 0.0
 var outline := PackedVector2Array()
 var uvs := PackedVector2Array()
+## The rider is a canvas item of its own, so advance() also works while the main thread builds
+## the game and queued redraws have to wait (see loading_screen.gd).
+var rider := RenderingServer.canvas_item_create()
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(172, 92)
@@ -31,20 +34,27 @@ func _ready() -> void:
 	route.add_point(Vector2(1546, 313), Vector2(116, 0))
 	route.add_point(Vector2(1355, 313), Vector2.ZERO, Vector2(-96, 0))
 	route.add_point(Vector2(1295, 462), Vector2(-120, 0))
+	RenderingServer.canvas_item_set_parent(rider, get_canvas_item())
+	advance(0.0)
 	visibility_changed.connect(_update_animation)
 	_update_animation()
 
 func _update_animation() -> void:
 	set_process(is_visible_in_tree())
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE: RenderingServer.free_rid(rider)
+
 func _process(delta: float) -> void:
+	advance(delta)
+
+func advance(delta: float) -> void:
 	var length := route.get_baked_length()
 	distance = fposmod(distance + delta * length / LAP_SECONDS, length)
-	queue_redraw()
+	var place := (route.sample_baked(distance) - ORIGIN) / TRACK_SIZE * custom_minimum_size
+	RenderingServer.canvas_item_clear(rider)
+	for ring in [[8.5, Color("07183c")], [6.5, Color.WHITE], [4.5, Color("0062c5")]]:
+		RenderingServer.canvas_item_add_circle(rider, place, ring[0], ring[1], true)
 
 func _draw() -> void:
 	draw_colored_polygon(outline, Color.WHITE, uvs, LOGO)
-	var rider := (route.sample_baked(distance) - ORIGIN) / TRACK_SIZE * custom_minimum_size
-	draw_circle(rider, 8.5, Color("07183c"), true, -1, true)
-	draw_circle(rider, 6.5, Color.WHITE, true, -1, true)
-	draw_circle(rider, 4.5, Color("0062c5"), true, -1, true)

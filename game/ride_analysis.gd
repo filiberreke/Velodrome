@@ -164,6 +164,8 @@ static func laps(entry: Dictionary, samples: Array) -> Array:
 				if number(seconds) and float(seconds) > 0:
 					var end: Variant = lap.get("elapsed_s")
 					var row: Dictionary = _lap(samples, float(end) - float(seconds), float(end), float(lap.length_m) if number(lap.get("length_m")) else length) if number(end) else {"seconds":seconds}
+					for mark in ["tour", "leg"]:
+						if lap.has(mark): row[mark] = lap[mark]
 					result.append(row)
 		if not result.is_empty(): return result
 	# Race distance can include a rolling approach. Use official splits for races.

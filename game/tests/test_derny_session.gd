@@ -29,7 +29,19 @@ func _initialize() -> void:
 	session.advance(.01, 1, session.derny_distance - 3, 1)
 	check(session.loss_seconds == 0, "Rejoining resets loss timer")
 	for i in range(501): session.advance(.01, 1, session.derny_distance - 20, 1)
-	check(session.phase == "RESULT" and session.reason == "Aansluiting verloren", "Sustained gap ends session")
+	check(session.running() and session.waiting, "After a sustained gap the pacer waits instead of ending the session")
+	var clock: float = session.step_elapsed
+	for i in range(3000): session.advance(.01, 1, session.derny_distance - 20, 1, 5.0, 0.0, 20.0)
+	check(session.pace_kmh < 20.0 and session.step_elapsed == clock, "While waiting the pacer rides slower than you and the step stands still")
+	session.advance(.01, 1, session.derny_distance - 4, 1, 5.0, 0.0, 20.0)
+	check(not session.waiting and session.rejoining and session.pace_kmh == session.target_kmh, "Back in the wheel the pacer speeds up again")
+	session.advance(.01, 1, session.derny_distance - 3, 1, session.target_kmh/3.6)
+	check(not session.rejoining, "At the old speed the training goes on")
+	var held: int = session.completed_kmh
+	for i in range(9000): session.advance(.01, 1, session.derny_distance + 5, 1)
+	check(session.completed_kmh == held, "Riding ahead of the pacer completes no step")
+	for i in range(9000): session.advance(.01, 1, session.derny_distance - 3, 1, -1.0, 1.0)
+	check(session.completed_kmh == held, "Riding beside the pacer completes no step")
 	session.start(0)
 	signals.clear()
 	for i in range(1600): session.advance(.01, 1, session.derny_distance - 3, 1)
@@ -76,5 +88,55 @@ func _initialize() -> void:
 	session.target_kmh = Session.MIN_START_KMH
 	check(not session.change_tempo(-1) and not session.automatic_pacing,"Slower at minimum speed still takes manual control")
 	check(not session.change_tempo(0),"Empty direction does not change tempo")
+	_plans()
 	print("DERNY_SESSION failures=", failures)
 	quit(0 if failures == 0 else 1)
+
+func _ride(session, seconds: float) -> void:
+	for i in range(roundi(seconds*100)): session.advance(.01, 1, session.derny_distance-3, 1)
+
+func _plans() -> void:
+	var session := Session.new()
+	var speeds := []
+	var calls := []
+	session.speed_changed.connect(func(kmh): speeds.append(kmh))
+	session.gesture_requested.connect(func(action): calls.append(action))
+	session.tempo = "steady"
+	session.start(0, 40)
+	session.phase = "PACE"
+	session.target_kmh = 40
+	_ride(session, 180)
+	check(speeds.is_empty() and session.target_kmh == 40 and session.completed_kmh == 40 and session.next_change() < 0, "A steady pace never changes by itself")
+	session.tempo = "blocks"
+	session.block_count = 2
+	session.block_minutes = 3
+	session.rest_minutes = 1
+	session.block_rise_kmh = 6
+	session.start(0, 35)
+	session.phase = "PACE"
+	session.target_kmh = 35
+	calls.clear()
+	_ride(session, 60.1)
+	check(speeds == [41] and calls.has("speed_up") and session.step_seconds() == 180, "The first block follows the warm-up")
+	calls.clear()
+	_ride(session, 180)
+	check(speeds == [41, 35] and calls.has("slow_down"), "Recovery at the starting speed")
+	_ride(session, 30)
+	var clock: float = session.step_elapsed
+	for i in range(1000): session.advance(.01, 1, session.derny_distance-12, 1)
+	check(session.step_elapsed == clock, "Out of the wheel the block stands still")
+	session.change_tempo(1)
+	check(session.target_kmh == 36 and session.can_resume_automatic() and session.next_change() < 0, "Your own pace interrupts the plan")
+	session.resume_automatic()
+	check(session.target_kmh == 35 and session.automatic_pacing and session.part == 2, "The plan continues with the same part")
+	_ride(session, 60+180+300)
+	check(session.target_kmh == 35 and session.blocks_done() and session.next_change() < 0 and session.running() and session.completed_kmh == 41, "After the last block you ride on at the starting speed")
+	session.tempo = "steps"
+	session.waits = false
+	session.start(0, 40)
+	session.phase = "PACE"
+	session.target_kmh = 40
+	for i in range(499): session.advance(.01, 1, session.derny_distance-20, 1)
+	check(session.running(), "Five seconds to come back")
+	for i in range(3): session.advance(.01, 1, session.derny_distance-20, 1)
+	check(not session.running() and session.reason == String(TranslationServer.translate("DERNY_LOST")) and not session.waiting, "Without waiting the training ends when you lose the wheel: "+session.reason)

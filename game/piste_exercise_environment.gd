@@ -20,10 +20,10 @@ func _setup_session() -> void:
 	store = game.setup_panel.training_store
 	popup = preload("res://race_popup.gd").new(); game.setup_panel.add_child(popup)
 	hud = preload("res://piste_exercise_hud.gd").new(); game.setup_panel.add_child(hud)
-	hud.stop_button.pressed.connect(func(): finish_session(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY"))))
-	hud.leave_button.pressed.connect(page.leave); hud.hide()
+	hud.stop_button.pressed.connect(func(): game.setup_panel.piste_pause.open(self))
+	hud.hide()
 	pack_markers = preload("res://peloton_markers.gd").new(); add_child(pack_markers)
-	line_marker = Label3D.new(); line_marker.text = "START · ACHTERVOLGINGSLIJN"; line_marker.font_size = 48; line_marker.pixel_size = .008; line_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(line_marker)
+	line_marker = Label3D.new(); line_marker.text = "PISTE_PURSUIT_START"; line_marker.font_size = 48; line_marker.pixel_size = .008; line_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(line_marker)
 func enter() -> void:
 	if active: leave()
 	_prepare_venue()
@@ -48,6 +48,7 @@ func enter() -> void:
 	var stamp := Time.get_datetime_string_from_system().replace(":","-")
 	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":page.kind,"title":Exercise.title(page.kind),"started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo,"trainer_virtual":game.trainer_virtual,"initial_speed_kmh":player_speed*3.6,"line_distance":start_distance if page.kind == "free_ride" else line}
 	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
+	hud.graph.ftp = float(activity.analysis_references.get("ftp_w",0))
 	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	if not page.omnium_origin.is_empty():
 		activity["omnium_id"] = page.omnium_origin
@@ -57,6 +58,8 @@ func enter() -> void:
 	for bike in pack_bikes: bike.visible = page.kind == "take_lap"
 	if page.kind == "free_ride" and pacer_bikes.is_empty(): _build_pacers()
 	for bike in pacer_bikes: bike.visible = page.kind == "free_ride"
+	pacers.speeds = page.pacer_speeds()
+	for i in range(pacer_bikes.size()): pacer_bikes[i].get_child(1).text = Pacers.rider_name(pacers.speeds[i])
 	if not demo:
 		game.setup_panel.ftp_page.reset_session(game._now_s(),game.trainer_control)
 		game.trainer_control.arm()
@@ -105,10 +108,10 @@ func _build_pack() -> void:
 		pack_bikes.append(bike)
 func _build_pacers() -> void:
 	for i in range(4):
-		var bike := Node3D.new(); bike.name = Pacers.rider_name(i); add_child(bike)
+		var bike := Node3D.new(); bike.name = "Pacer%d" % i; add_child(bike)
 		var rider := preload("res://rider_visual.gd").new(); rider.set_meta("rider_index",1+i%3); bike.add_child(rider)
 		rider.set_training_colour(Pacers.COLOURS[i])
-		var tag := Label3D.new(); tag.text = Pacers.rider_name(i); tag.position.y = 2.6; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.font_size = 42; tag.pixel_size = .005; tag.outline_size = 10; tag.modulate = Pacers.COLOURS[i].lightened(.2); tag.no_depth_test = true; tag.layers = 2; bike.add_child(tag)
+		var tag := Label3D.new(); tag.position.y = 2.6; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.font_size = 42; tag.pixel_size = .005; tag.outline_size = 10; tag.modulate = Pacers.COLOURS[i].lightened(.2); tag.no_depth_test = true; tag.layers = 2; bike.add_child(tag)
 		pacer_bikes.append(bike)
 func steer(direction: int) -> void:
 	if touring(): tour.steer(direction)
@@ -196,7 +199,7 @@ func _capture_sample() -> void:
 	if not demo and not game.setup_panel.ftp_page.fresh(game._now_s()): return
 	if not samples.is_empty() and total_elapsed <= float(samples[-1].time_s): return
 	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1 if demo else game.cadence,"draft_pct":reduction*100,"lane_m":player_lane_offset,"height_m":tour.altitude() if tour != null and tour.open else game._at(distance,player_lane_offset).y,"gained_m":session.gained_m,"assisted":false,"power_virtual":game.trainer_virtual,"power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
-	last_sample = total_elapsed; hud.graph.set_samples(samples)
+	last_sample = total_elapsed; hud.graph.set_marks(session.laps.map(func(lap): return lap.elapsed_s)); hud.graph.set_samples(samples)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
 	activity["control_mode"] = "keyboard" if demo else "trainer"
@@ -212,7 +215,7 @@ func _persist(final: bool) -> void:
 		save_status = String(TranslationServer.translate("TRAINING_PC_TEST_RIDE_SIMULATED_ACTIVITY"))
 		return
 	var saved_ok: bool = store.save(activity)
-	save_status = String(TranslationServer.translate("PISTE_EXERCISE_PAGE_TRAINING_SAVED_IN_THE_GAME")) if saved_ok else "Opslaan mislukt: "+store.error
+	save_status = String(TranslationServer.translate("PISTE_EXERCISE_PAGE_TRAINING_SAVED_IN_THE_GAME")) if saved_ok else String(TranslationServer.translate("TRAINING_SAVE_FAILED"))+": "+store.error
 	if saved_ok:
 		last_save = total_elapsed
 		if final:

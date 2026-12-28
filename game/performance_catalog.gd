@@ -17,11 +17,17 @@ const TRAINING := {
 const OMNIUM_MODES := {"scratch":0, "points":1, "elimination":2, "tempo":8}
 const SOURCES := {"physical":"PERFORMANCE_PHYSICAL", "manual":"PERFORMANCE_MANUAL",
 	"mixed":"PERFORMANCE_MIXED", "unknown":"PERFORMANCE_UNKNOWN"}
-const METRICS := {"finish_seconds":"RECORDS_PAGE_FINISH_TIME", "rank":"PERFORMANCE_RANK", "points":"PERFORMANCE_POINTS"}
+const METRICS := {"finish_seconds":"RECORDS_PAGE_FINISH_TIME", "rank":"PERFORMANCE_RANK", "points":"PERFORMANCE_POINTS",
+	"speed_kmh":"PERFORMANCE_BEST_DERNY", "lap_seconds":"RIDES_FASTEST_LAP"}
+## Trainings with a record, beside the race modes.
+const DERNY_RECORD := 100
+const STAYER_RECORD := 101
+const FREE_LAP_RECORD := 102
 const RULES := {
 	0:["rank"], 1:["rank", "points"], 2:["rank"], 3:["rank"], 4:["finish_seconds"],
 	5:["finish_seconds"], 6:["rank", "points"], 7:["finish_seconds"],
-	8:["rank", "points"], 9:["finish_seconds"], 10:["rank", "points"], 11:["rank"], 12:["finish_seconds"]
+	8:["rank", "points"], 9:["finish_seconds"], 10:["rank", "points"], 11:["rank"], 12:["finish_seconds"],
+	DERNY_RECORD:["speed_kmh"], STAYER_RECORD:["speed_kmh"], FREE_LAP_RECORD:["lap_seconds"]
 }
 
 static func source(entry: Dictionary) -> String:
@@ -56,6 +62,8 @@ static func variant(entry: Dictionary) -> String:
 		parts.append(TranslationServer.translate("FLYING_LAP_LEADOUT" if entry.leadout else "FLYING_LAP_SOLO"))
 	elif entry.has("start_type"):
 		parts.append(TranslationServer.translate("RACE_MENU_FLYING_START" if entry.start_type == "flying" else "RACE_MENU_STANDING_START"))
+	if entry.get("kind") == "derny":
+		parts.append(TranslationServer.translate("DERNY_HEAVY_MOTORBIKE") if entry.get("motor") == "stayer" else "Derny")
 	if mode == 5 and entry.has("team_size"):
 		parts.append(TranslationServer.translate("PERFORMANCE_TEAM_SIZE") % int(entry.team_size))
 	if entry.has("opponent_kind"):
@@ -75,7 +83,8 @@ static func category(entry: Dictionary) -> String:
 	return JSON.stringify(values)
 
 static func record_value(metric: String, value: float) -> String:
-	if metric != "finish_seconds": return str(int(value))
+	if metric == "speed_kmh": return TranslationServer.translate("PERFORMANCE_KMH_WHOLE") % int(value)
+	if metric not in ["finish_seconds", "lap_seconds"]: return str(int(value))
 	var centiseconds := roundi(value * 100.0)
 	return "%02d:%02d.%02d" % [centiseconds / 6000, (centiseconds / 100) % 60, centiseconds % 100]
 

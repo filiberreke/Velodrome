@@ -1176,6 +1176,13 @@ const HUD_CORNER_TOP := 8.0
 const RIGHT_TOP := 14.0
 ## Set by training HUDs that want the exit button in the corner.
 var exit_in_corner := false
+## Room of the Record button in the race row, including the space next to it.
+const RECORD_SLOT := 132.0
+
+## Record only has a place once video capture is on (settings, issue #125).
+func record_shown() -> bool:
+	if not is_inside_tree(): return false
+	return get_tree().get_nodes_in_group(&"hud_toolbar").any(func(item): return item.has_meta(&"hud_optional") and item.visible)
 
 func _place_toolbar() -> void:
 	if not is_inside_tree(): return
@@ -1183,6 +1190,7 @@ func _place_toolbar() -> void:
 	var workout_hud: Control
 	var radio_hud: Control
 	var corner := false
+	var record := record_shown()
 	for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
 		if hud is Control and hud.is_visible_in_tree():
 			active = true
@@ -1228,6 +1236,7 @@ func _place_toolbar() -> void:
 			var x: Array = control.get_meta(&"hud_x", [home[4], home[5]])
 			# Without the exit button at its end, the row moves right to the card margin.
 			var shift := 44.0 if corner and control.has_meta(&"hud_x") else 0.0
+			if not record and control.has_meta(&"hud_x") and not control.has_meta(&"hud_optional"): shift += RECORD_SLOT
 			control.offset_left = float(x[0]) + shift
 			control.offset_right = float(x[1]) + shift
 		if workout_hud != null and control.has_meta(&"workout_row"):

@@ -216,6 +216,7 @@ func place_workout_button(button: Control, row: int) -> void:
 	if not workout_panel.is_visible_in_tree(): return
 	# The radio bar takes the lowest row of the stack, the buttons move up one.
 	if radio_bar_shown(): row += 1
+	if not record_shown(): row = maxi(0, row - 1)
 	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	button.offset_right = workout_panel.offset_right
 	button.offset_left = button.offset_right - 278

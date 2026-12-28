@@ -11,6 +11,8 @@ const Graph := preload("res://ride_graph.gd")
 const LapGraph := preload("res://ride_lap_graph.gd")
 const Intensity := preload("res://workout_intensity.gd")
 const IntervalTable := preload("res://erg_interval_table.gd")
+const Report := preload("res://piste_report.gd")
+const ReportTable := preload("res://piste_report_table.gd")
 const AVERAGES := ["RIDES_AVERAGE_POWER", "RIDES_AVERAGE_HEART_RATE", "RIDES_AVERAGE_SPEED", "RIDES_AVERAGE_CADENCE"] # In the order of Graph.SERIES.
 const TIME := "HISTORY_DURATION"
 const TABS := ["RIDES_OVERVIEW", "RIDES_ANALYSIS", "PERFORMANCE_POWER", "RIDES_LAPS"]
@@ -74,7 +76,7 @@ func setup(activity: Dictionary, activities, title: String, date: String, result
 	add_child(navigation)
 	var group := ButtonGroup.new()
 	for i in range(TABS.size()):
-		var caption: String = "ERG_INTERVALS" if i == 3 and not IntervalTable.steps_of(entry).is_empty() else TABS[i]
+		var caption: String = "ERG_INTERVALS" if i == 3 and not IntervalTable.steps_of(entry).is_empty() else "DERNY_STEPS" if i == 3 and entry.get("kind") == "derny" else "PISTE_EXCHANGES" if i == 3 and not entry.get("exchanges", []).is_empty() else TABS[i]
 		var button := _button(navigation, caption, _open_tab.bind(i))
 		Style.tab_button(button)
 		button.toggle_mode = true
@@ -382,6 +384,9 @@ func _laps(body: VBoxContainer) -> void:
 		table.setup(steps, samples)
 		return
 	var laps := Analysis.laps(entry, samples)
+	if Report.covers(entry): _training_report(body, laps)
+	if not entry.get("exchanges", []).is_empty(): _report_table(body, "PISTE_EXCHANGES").show_exchanges(entry.exchanges)
+	if laps.is_empty() and not entry.get("exchanges", []).is_empty(): return
 	var result: Dictionary = entry.get("result", {})
 	var split_times: Array = result.get("splits", [])
 	if not split_times.is_empty():
@@ -400,6 +405,11 @@ func _laps(body: VBoxContainer) -> void:
 	if not race_events.is_empty():
 		body.add_child(_label("RIDES_RACE_EVENTS", 22, Style.INK))
 		body.add_child(_label("\n".join(race_events), 17))
+	if Report.covers(entry):
+		if laps.is_empty(): return
+		body.add_child(_label("RIDES_LAPS", 22, Style.INK))
+		_lap_inspector(body, laps)
+		return
 	var fastest := -1.0
 	var total := 0.0
 	for lap in laps:
@@ -416,6 +426,19 @@ func _laps(body: VBoxContainer) -> void:
 		body.add_child(_label("RIDES_NO_LAPS", 18, Style.MUTED))
 		return
 	_lap_inspector(body, laps)
+
+func _training_report(body: VBoxContainer, laps: Array) -> void:
+	_metric_band(body, preload("res://piste_result.gd").figures(entry, samples, laps))
+	var steps: Array = Report.steps(entry, samples) if entry.kind == "derny" else []
+	var sectors: Array = entry.get("tour_sectors", [])
+	if not steps.is_empty(): _report_table(body, "DERNY_STEPS").show_steps(steps)
+	if not sectors.is_empty(): _report_table(body, "TOUR_SEGMENTS_TITLE").show_segments(sectors)
+
+func _report_table(body: VBoxContainer, title: String) -> VBoxContainer:
+	body.add_child(_label(title, 22, Style.INK))
+	var table := ReportTable.new()
+	body.add_child(table)
+	return table
 
 func _lap_inspector(body: VBoxContainer, laps: Array) -> void:
 	var layout := HFlowContainer.new()
@@ -469,6 +492,7 @@ func _lap_inspector(body: VBoxContainer, laps: Array) -> void:
 	selected.set_border_width_all(0)
 	selected.border_width_left = 3
 	var group := ButtonGroup.new()
+	var fastest := int(Report.lap_stats(laps).get("fastest_index", -1))
 	for i in range(laps.size()):
 		var lap: Dictionary = laps[i]
 		var show_lap := _inspect_lap.bind(i + 1, lap, graph, heading, empty, legend)
@@ -486,6 +510,8 @@ func _lap_inspector(body: VBoxContainer, laps: Array) -> void:
 			format_value(lap, "game_speed_kmh", "PERFORMANCE_KMH"),
 			format_value(lap, "power_w", "PERFORMANCE_WATTS"),
 			format_value(lap, "heart_rate_bpm", "PERFORMANCE_BPM")])
+		if i == fastest:
+			for cell in row.get_children(): cell.add_theme_color_override("font_color", ReportTable.GOOD)
 		button.add_child(row)
 		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE)
 		row.offset_left = 10

@@ -262,7 +262,8 @@ func _browse_done(result: int, code: int, _headers: PackedStringArray, body: Pac
 	var entry := directory_entry(browsing)
 	browsing = ""
 	if not entry.is_empty():
-		var episodes := Feed.parse(body, entry.feed) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else []
+		var episodes: Array[Dictionary] = []
+		if result == HTTPRequest.RESULT_SUCCESS and code == 200: episodes = Feed.parse(body, entry.feed)
 		if episodes.is_empty(): browse_failed[entry.feed] = true
 		else: browsed[entry.feed] = true
 		var have := {}
@@ -294,7 +295,10 @@ func _next_feed() -> void:
 func _feed_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if feeds.has(active_feed):
 		var ok := result == HTTPRequest.RESULT_SUCCESS and code == 200
-		var episodes := Feed.parse(body, active_feed) if ok else []
+		# Typed on its own line: a failed request used to raise an error on "else []" here, and
+		# the page kept loading forever instead of showing RADIO_FEED_ERROR.
+		var episodes: Array[Dictionary] = []
+		if ok: episodes = Feed.parse(body, active_feed)
 		# A WielerPraat show feed with a recent start date may simply be empty.
 		if episodes.is_empty() and not (ok and not Feed.show_feed(active_feed).is_empty()):
 			feed_errors += 1

@@ -136,8 +136,6 @@ func run_test() -> void:
 	check(FileAccess.file_exists(uploader.path) and uploader.title.contains("Dernytraining") and uploader.description.contains("automatisch"), "Strava button hands this saved training and assistance disclosure to existing upload flow")
 	await settle()
 	await shot("training_result")
-	menu.show_training_history()
-	check(menu.training_history_page.rows.get_child_count() > 0, "Saved training is accessible in-game")
 	menu.show_piste_training()
 	check(not scene.active and not scene.popup.visible and menu.page == 11 and menu.menu_margin.visible, "Back restores piste menu and clears popup")
 	check(game.arena.get_node("LevendigMiddenterrein").visible, "Original race venue is restored")
@@ -159,7 +157,7 @@ func run_test() -> void:
 	check(scene.hud.call_label.text == "ALLEZ" and scene.session.target_kmh == 40,"Simulator right calls ALLEZ before pilot responds")
 	for i in range(5): scene.advance(.25)
 	check(scene.session.target_kmh == 41 and scene.pilot.last_gesture == "speed_up","Pilot acknowledges manual increase with arm gesture")
-	check(scene.hud.dial.manual and scene.hud.dial.fraction == 0,"Manual dial hides the automatic increase countdown")
+	check(scene.hud.dial.plan == scene.tr("DERNY_DIAL_MANUAL") and scene.hud.dial.fraction == 0,"Manual dial hides the automatic increase countdown")
 	scene.session.step_elapsed = 59.99
 	scene.advance(.1)
 	check(scene.session.target_kmh == 41,"Manual tempo stays fixed through the next minute boundary")

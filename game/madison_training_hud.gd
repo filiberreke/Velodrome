@@ -26,11 +26,11 @@ func update_training(scene) -> void:
 	state["speed_valid"] = pace.valid; state["speed_reason"] = pace.reason
 	state["instruction"] = String(TranslationServer.translate("MADISON_FOLLOW_YELLOW_MAX_SPEED")) % pace.giver_max_kmh if (scene.madison.giver if scene.madison.active else scene.madison.active_rider) == 0 else String(TranslationServer.translate("MADISON_FOLLOW_YELLOW_MIN_SPEED")) % pace.minimum_kmh
 	state["partner_present"] = scene.partner_present
-	state["role"] = "Uitgaand · jij geeft" if (scene.madison.giver if scene.madison.active else scene.madison.active_rider) == 0 else "Inkomend · jij ontvangt"
+	state["role"] = String(TranslationServer.translate("MADISON_ROLE_OUTGOING")) if (scene.madison.giver if scene.madison.active else scene.madison.active_rider) == 0 else String(TranslationServer.translate("MADISON_ROLE_INCOMING"))
 	state["feedback"] = scene.feedback if scene.total_elapsed < scene.feedback_until else ""
 	if not scene.partner_present:
 		var remaining: float = maxf(0,scene.next_spawn_player_distance-scene.distances[0])
-		state["message"] = ("Rustig wennen · eerste aflossing over %.0f m" if scene.exchange_results.is_empty() else "Volgende aflossing over %.0f m") % remaining
+		state["message"] = String(TranslationServer.translate("MADISON_FIRST_EXCHANGE_IN" if scene.exchange_results.is_empty() else "MADISON_NEXT_EXCHANGE_IN")) % remaining
 	exchange_hud.update_state(state)
 	phase_label.text = "" if scene.demo else scene.game.setup_panel.ftp_page.signal_state.status(scene.game._now_s())
 	status_panel.visible = not phase_label.text.is_empty()

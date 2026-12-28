@@ -239,7 +239,9 @@ func _process(dt: float) -> void:
 		_log_step()
 		var part: Dictionary = test.current()
 		if not part.is_empty(): countdown.update(float(part.block.duration) - float(part.seconds), float(part.block.duration))
-	if active_environment and not test.running(): finish(test.reason)
+	if active_environment and not test.running():
+		countdown.update(0.0, 0.0) # The last step ran out.
+		finish(test.reason)
 	_refresh()
 func finish(message: String) -> void:
 	if not active_environment: return

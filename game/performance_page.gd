@@ -12,7 +12,8 @@ const PAGE_SIZE := 10
 var menu
 var uploads
 var section := ""
-var erg_only := false ## Opened from ERG training: only those rides and FTP tests.
+var scope := "" ## Opened from ERG or track training: only the rides of that menu.
+const SCOPES := {"erg":["erg_workout", "ftp_test"], "piste":["derny", "madison", "free_ride", "flying_start", "take_lap"]}
 var listing: VBoxContainer
 var power_records: PowerRecordsPage
 var power_records_button: Button
@@ -168,13 +169,13 @@ func _button(parent: Node, title: String, action: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
-func open(value: String, only_erg: bool = false) -> void:
+func open(value: String, only: String = "") -> void:
 	_clear(detail)
 	detail_id = ""
 	detail_origin = null
 	detail.hide()
-	var retain_filters := section == value and erg_only == only_erg
-	erg_only = only_erg
+	var retain_filters := section == value and scope == only
+	scope = only
 	section = value
 	power_records.visible = section == "power_records"
 	listing.visible = not power_records.visible
@@ -191,14 +192,14 @@ func open(value: String, only_erg: bool = false) -> void:
 	_render()
 
 func _back_caption() -> String:
-	if section == "rides" and erg_only: return "WORKOUT_EDITOR_ERG_TRAINING"
+	if section == "rides" and not scope.is_empty(): return "WORKOUT_EDITOR_ERG_TRAINING" if scope == "erg" else "TRAINING_HISTORY_TRACK_TRAINING"
 	return {"rides":"RACE_MENU_MAIN_MENU", "race":"PERFORMANCE_RACES", "power_records":"MENU_RECORDS"}.get(section, "PERFORMANCE_TITLE")
 
 func _source_entries() -> Array:
 	if section == "records":
 		record_candidates = model.candidates(menu.tournament_page.manager.state.archive)
 		return model.best(record_candidates).map(func(record): return record.entry)
-	if section == "rides": return uploads.store.all().filter(func(entry): return not erg_only or entry.get("kind") in ["erg_workout", "ftp_test"])
+	if section == "rides": return uploads.store.all().filter(func(entry): return scope.is_empty() or entry.get("kind", "derny") in SCOPES[scope])
 	return uploads.store.all().filter(func(entry): return entry.get("kind") == "race")
 
 func _load_filters(retain_filters: bool) -> void:
@@ -585,7 +586,7 @@ func show_detail(entry: Dictionary, origin: Control, measurements: bool = false,
 	detail_origin = origin
 	detail_measurements = measurements
 	detail.show()
-	back_button.text = "ERG_OVERVIEW" if section == "rides" and erg_only else "RIDES_BACK_TO_LIST" if section == "rides" else ("PERFORMANCE_RESULT" if measurements else "ERG_OVERVIEW")
+	back_button.text = "ERG_OVERVIEW" if section == "rides" and not scope.is_empty() else "RIDES_BACK_TO_LIST" if section == "rides" else ("PERFORMANCE_RESULT" if measurements else "ERG_OVERVIEW")
 	var inner_scroll := ScrollContainer.new()
 	inner_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	inner_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -697,7 +698,8 @@ func go_back() -> void:
 		_render()
 		_restore_focus.call_deferred(_ride_row_focus(id))
 	elif section == "race": menu.show_performance_races()
-	elif section == "rides" and erg_only: menu.show_training()
+	elif section == "rides" and scope == "erg": menu.show_training()
+	elif section == "rides" and scope == "piste": menu.show_piste_training()
 	elif section == "rides": menu.show_hub()
 	elif section == "power_records": menu.show_records()
 	else: menu.show_performance()

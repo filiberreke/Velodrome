@@ -70,11 +70,11 @@ func run() -> void:
 	menu.bridge_action("B")
 	check(menu.performance_page.listing.visible,"Returning from details opens the activities list")
 	menu.show_erg_history()
-	check(menu.page == 20 and menu.performance_page.erg_only and menu.performance_page.entries.all(func(entry): return entry.kind in ["erg_workout","ftp_test"]) and menu.performance_page.entries.any(func(entry): return entry.id == stored.id),"History is the ride list, limited to ERG and FTP")
+	check(menu.page == 20 and menu.performance_page.scope == "erg" and menu.performance_page.entries.all(func(entry): return entry.kind in ["erg_workout","ftp_test"]) and menu.performance_page.entries.any(func(entry): return entry.id == stored.id),"History is the ride list, limited to ERG and FTP")
 	menu.performance_page.go_back()
 	check(menu.page == 6,"Back from the history returns to ERG training")
 	menu.show_activity_history("rides")
-	check(not menu.performance_page.erg_only,"My Rides still shows every ride")
+	check(menu.performance_page.scope.is_empty(),"My Rides still shows every ride")
 	menu.show_erg_history()
 	await process_frame
 	if "--capture" in OS.get_cmdline_user_args():

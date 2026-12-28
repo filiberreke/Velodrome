@@ -48,4 +48,4 @@ func passed() -> bool:
 	return complete() and successes * 10 >= target * 7
 
 func summary() -> String:
-	return "%d/%d · %d geslaagd" % [attempts, target, successes]
+	return String(TranslationServer.translate("MADISON_PROGRESS")) % [attempts, target, successes]

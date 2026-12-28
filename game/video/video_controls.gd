@@ -35,6 +35,8 @@ func _ready() -> void:
 	row.set_meta(&"workout_row", 0)
 	row.set_meta(&"hud_x", [-196.0, -68.0])
 	row.set_meta(&"hud_height", 52.0)
+	# Without video capture this place closes up (see race_hud._place_toolbar).
+	row.set_meta(&"hud_optional", true)
 	hud_row = row
 	indicator = Label.new()
 	indicator.add_theme_color_override("font_color", Color("ffe9ed"))
@@ -66,6 +68,11 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var recording: bool = video.busy() and not video.stop_requested
+	var available: bool = video.enabled or recording
+	if hud_row.visible != available:
+		hud_row.visible = available
+		for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
+			if hud is Control and hud.is_visible_in_tree(): hud.call("_place_toolbar")
 	button.visible = game._video_can_start() or recording
 	button.disabled = video.busy() and not recording
 	button.text = "VIDEO_STOP" if recording else "VIDEO_RECORD"

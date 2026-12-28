@@ -80,6 +80,7 @@ func refresh_focus(scope: Control = null) -> void:
 			item.set_focus_neighbor(side, item.get_path_to(neighbor(item, ordered, side)))
 
 func neighbor(source: Control, items: Array[Control], side: int) -> Control:
+	if side == SIDE_RIGHT and source.has_meta("focus_right") and items.has(source.get_meta("focus_right")): return source.get_meta("focus_right")
 	var rect := layout_rect(source)
 	var center := rect.get_center()
 	var horizontal := side in [SIDE_LEFT, SIDE_RIGHT]
@@ -119,6 +120,12 @@ func edit_control(button: String) -> bool:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if focused == null: return false
 	var spin := focused.get_parent() as SpinBox
+	if button in ["UP", "DOWN"] and spin != null and spin.has_meta("row_spins"):
+		var row: Array = spin.get_meta("row_spins")
+		var beside := row.find(spin) + (-1 if button == "UP" else 1)
+		if beside >= 0 and beside < row.size():
+			row[beside].get_line_edit().grab_focus()
+			return true
 	if button in ["UP", "DOWN"] and (spin != null or focused is Range):
 		var next := focused.find_valid_focus_neighbor(SIDE_TOP if button == "UP" else SIDE_BOTTOM)
 		if next != null: next.grab_focus()

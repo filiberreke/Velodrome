@@ -94,6 +94,7 @@ func run() -> void:
 	if not output.is_absolute_path():
 		quit(2)
 		return
+	video.enabled = true
 	video.folder = output
 	video.height = 1080
 	video.fps = 25
@@ -102,7 +103,7 @@ func run() -> void:
 	check(video.save_preferences() == OK, "Video settings write")
 	var second := Capture.new()
 	root.add_child(second)
-	check(second.folder == output and second.fps == 25 and second.height == 1080 and not second.sound and not second.hud,
+	check(second.enabled and second.folder == output and second.fps == 25 and second.height == 1080 and not second.sound and not second.hud,
 		"Video settings survive reload")
 	second.free()
 	video.height = 720

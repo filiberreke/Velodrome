@@ -961,7 +961,8 @@ func _physics_process(delta: float) -> void:
 	_read_bridge()
 	if piste_training != null and piste_training.active:
 		exit_menu.set_exit_visible(false)
-		piste_training.advance(delta)
+		if _ride_context() == "piste": piste_training.advance(delta)
+		else: piste_training.hold() # Paused, or a menu covers the ride.
 		return
 	if training_environment != null and training_environment.active:
 		trainer_control.tick(false, 0.0, 1.0, _now_s())
@@ -1330,7 +1331,7 @@ func _keyboard_race_action(action: String) -> void:
 		"steer_left": _steer_player(-1)
 		"steer_right": _steer_player(1)
 		"pause":
-			if training: piste_training.page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))
+			if training: setup_panel.piste_pause.open(piste_training)
 			else: _pause_race()
 		"tempo_up", "tempo_down":
 			if training: piste_training.request_tempo(1 if action == "tempo_up" else -1)
@@ -1438,7 +1439,7 @@ func _ride_context() -> String:
 	if preferences != null and preferences.panel_root.visible: return "settings"
 	if bridge_devices != null and bridge_devices.panel_root.visible: return "devices"
 	if race_paused or (exit_menu != null and (exit_menu.quitting_application or exit_menu.returning_to_menu)): return "pause"
-	if piste_training != null and piste_training.active: return "piste"
+	if piste_training != null and piste_training.active: return "piste_pause" if setup_panel.piste_pause.visible else "piste"
 	if omnium_studio.running(): return "studio"
 	if is_instance_valid(sprint_controller.display) and sprint_controller.display.shown: return "rollers"
 	if setup_panel != null and setup_panel.visible: return "setup"
@@ -1461,7 +1462,13 @@ func _ride_action(key: String, source: String = "B") -> void:
 			ride_look_source = source
 			ride_look_back = true
 			_refresh_look_back()
-		elif key == "Z": piste_training.page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))
+		elif key == "Z": setup_panel.piste_pause.open(piste_training)
+		return
+	if _ride_context() == "piste_pause":
+		var dialog: Control = setup_panel.piste_pause
+		if source.begins_with("SHIFT_"): return
+		if key in ["B", "Z"]: dialog.cancel()
+		else: ride_navigation.navigate(dialog.card, key, dialog.resume_button)
 		return
 	# Physical gears stay owned by the bridge during training, including when
 	# a user mapped their shift paddles to menu confirmation/back actions.
@@ -5419,19 +5426,9 @@ func _upload_training(activity: Dictionary) -> void:
 		return
 	file.store_buffer(payload)
 	file.close()
-	strava_desired_title = "Velodrome - " + str(activity.get("title","Dernytraining")) + (" (PC-proefrit)" if activity.get("demo",false) else "")
-	if not String(activity.get("omnium_id", "")).is_empty():
-		strava_desired_title = String(TranslationServer.translate("STRAVA_VE_LODROME_OMNIUM_WARM_UP_RIDE"))
-	strava_desired_description = String(TranslationServer.translate("STRAVA_DERNY_TRAINING_AVERAGE_STARTING_SPEED_D_KM_H_HIGHEST_COMPLETED_STEP_D_")) % [int(activity.get("start_speed_kmh",30)),int(activity.get("completed_kmh",0)),float(activity.get("assisted_seconds",0))]
-	if activity.get("kind","derny") != "derny" and activity.get("kind","") != "ftp_test":
-		strava_desired_description = String(TranslationServer.translate("STRAVA_S_S_STARTED_AT_A_VIRTUAL_ROLLING_SPEED_OF_0F_KM_H_VIRTUAL_SPEED_AND_DI")) % [activity.get("title","Pistetraining"),activity.get("reason",""),activity.get("initial_speed_kmh",30)]
-		if activity.get("kind") == "flying_start": strava_desired_description += String(TranslationServer.translate("STRAVA_PASSAGE_2F_KM_H_PEAK_0F_W")) % [activity.get("entry_speed_kmh",0),activity.get("peak_power_w",0)]
-		elif activity.get("kind") == "free_ride": strava_desired_description += String(TranslationServer.translate("STRAVA_FREE_RIDING_2F_KM_D_COMPLETED_LAPS")) % [float(activity.get("distance_m",0))/1000,activity.get("laps",[]).size()]
-		else: strava_desired_description += String(TranslationServer.translate("STRAVA_PELOTON_0F_KM_H_1F_M_GAINED")) % [activity.get("peloton_kmh",30),activity.get("gained_m",0)]
-	if activity.get("kind","") == "ftp_test":
-		strava_desired_description = String(TranslationServer.translate("STRAVA_FTP_TEST_S_ESTIMATED_FTP_0F_W_VIRTUAL_SPEED_AND_DISTANCE_POWER_HEART_R")) % [activity.get("reason",""),float(activity.get("ftp_w",0.0))]
-	strava_desired_description += preload("res://training_activity_metadata.gd").roubaix(activity)
-	if activity.get("demo",false): strava_desired_description = String(TranslationServer.translate("STRAVA_SIMULATED_PC_TEST_RIDE")) + strava_desired_description
+	var post := preload("res://training_activity_metadata.gd").build(activity)
+	strava_desired_title = post.title
+	strava_desired_description = post.description
 	strava_save_screenshot = false
 	strava_screenshot_path = ""
 	strava_client.begin_export(ProjectSettings.globalize_path("user://training_upload.fit"),strava_desired_title,strava_desired_description)
@@ -5550,7 +5547,7 @@ func _video_session(omnium_id: String = "") -> String:
 	return Crypto.new().generate_random_bytes(12).hex_encode()
 
 func _video_can_start() -> bool:
-	if video_quitting or video_leaving: return false
+	if not video.enabled or video_quitting or video_leaving: return false
 	var scope := _ride_context()
 	return not video_training.is_empty() and scope in ["piste", "setup"] or (scope in ["race", "rollers"] and start_state != "SETUP")
 

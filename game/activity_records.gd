@@ -3,6 +3,7 @@ extends RefCounted
 const Catalog := preload("res://performance_catalog.gd")
 const Scores := preload("res://omnium/omnium_scoring.gd")
 const Venues := preload("res://venues/venue_catalog.gd")
+const Report := preload("res://piste_report.gd")
 var store
 var pursuit := preload("res://performance_records.gd").new()
 var flying := preload("res://flying_lap_records.gd").new()
@@ -30,11 +31,24 @@ func candidates(omniums: Array = [], only_mode: int = -1) -> Array:
 		entries.append(legacy)
 	entries.append_array(_legacy_flying(9))
 	entries.append_array(_legacy_flying(12))
+	entries.append_array(_trainings())
 	var by_id := {}
 	for entry in entries: by_id[entry.id] = entry
 	for tournament in omniums:
 		var overall := _omnium_record(tournament, by_id)
 		if not overall.is_empty(): entries.append(overall)
+	return entries
+
+## The fastest step behind the motor and the fastest free lap of every measured training.
+func _trainings() -> Array:
+	var entries := []
+	for ride in store.all():
+		var figure := Report.achievement(ride)
+		if figure.is_empty(): continue
+		var entry: Dictionary = ride.duplicate()
+		entry.race_mode = Catalog.FREE_LAP_RECORD if ride.kind == "free_ride" else Catalog.STAYER_RECORD if ride.get("motor") == "stayer" else Catalog.DERNY_RECORD
+		entry.result = {figure.metric:figure.value}
+		entries.append(entry)
 	return entries
 
 func _legacy_flying(mode: int) -> Array:
@@ -85,7 +99,7 @@ func reset_category(category: String, entries: Array) -> bool:
 
 static func _better(entry: Dictionary, value: float, previous: Dictionary, metric: String) -> bool:
 	if value != float(previous.value):
-		return value > float(previous.value) if metric == "points" else value < float(previous.value)
+		return value > float(previous.value) if metric in ["points", "speed_kmh"] else value < float(previous.value)
 	var stamp := float(entry.get("ended_unix", entry.get("started_unix", 0)))
 	var previous_stamp := float(previous.entry.get("ended_unix", previous.entry.get("started_unix", 0)))
 	return str(entry.id) < str(previous.entry.id) if stamp == previous_stamp else stamp < previous_stamp

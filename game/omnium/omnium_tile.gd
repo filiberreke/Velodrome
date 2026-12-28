@@ -45,7 +45,7 @@ func _ready() -> void:
 		var description: Label = menu.label(String(TranslationServer.translate("OMNIUM_TILE_DESCRIPTION")), 22)
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		copy.add_child(description)
-		copy.add_child(menu.label("Nieuw omnium samenstellen", 22, Style.BLUE))
+		copy.add_child(menu.label("OMNIUM_TILE_NEW", 22, Style.BLUE))
 	else:
 		var completed: int = active.results.size()
 		var rider_count: int = active.riders.size()

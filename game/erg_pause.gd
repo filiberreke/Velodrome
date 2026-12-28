@@ -31,7 +31,7 @@ func _ready() -> void:
 	detail = _label(box, 20, Style.MUTED)
 	resume_button = _button(box, cancel)
 	Style.primary(resume_button)
-	skip_button = _button(box, func(): workout_page.skip_step())
+	skip_button = _button(box, _skip)
 	skip_button.text = "ERG_SKIP_STEP"
 	stop_button = _button(box, _stop)
 	Style.destructive(stop_button)
@@ -70,6 +70,8 @@ func _stop() -> void:
 	var page = workout_page if workout_page.active_environment else test_page
 	page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))
 	refresh()
+
+func _skip() -> void: workout_page.skip_step()
 
 func refresh() -> void:
 	var pausing: bool = workout_page.active_environment and workout_page.paused

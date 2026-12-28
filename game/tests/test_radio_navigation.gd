@@ -18,6 +18,25 @@ func test_episode(id: String, show: String, days_ago: int) -> Dictionary:
 	var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 	return {"id": id.sha256_text(), "title": id, "show": show, "pubDate": "%d %s %d 12:00:00 +0000" % [day.day, months[day.month - 1], day.year], "duration": 120, "language": "nl", "url": "https://example.test/episode.mp3"}
 
+## Issue #125: the loading track covers the page until it is ready, or shows its error.
+func check_first_opening(menu, radio) -> void:
+	radio.radio.library.clear()
+	radio.radio.directory.clear()
+	radio.radio.feeds.assign(["http://127.0.0.1:9/unreachable"])
+	radio.first_open = true
+	menu.show_radio()
+	check(radio.loading.is_visible_in_tree() and not radio.scroll.visible, "The loading track shows at once")
+	check(radio.back_button.is_visible_in_tree(), "Back stays available while the Radio loads")
+	var track: Control = radio.loading.find_children("*", "Control", true, false).filter(func(node): return node.has_method("advance"))[0]
+	var before: float = track.distance
+	await settle()
+	check(track.distance != before, "The rider keeps moving")
+	var deadline := Time.get_ticks_msec() + 30000
+	while radio.loading.visible and Time.get_ticks_msec() < deadline: await process_frame
+	check(not radio.loading.visible and radio.scroll.visible, "The overlay goes when loading fails")
+	check(not radio.radio.refreshing and radio.state_label.text == tr("RADIO_FEED_ERROR"), "The page then shows the error")
+	radio.radio.feeds.assign([radio.radio.Feed.WIELERPRAAT])
+
 func run_test() -> void:
 	root.size = Vector2i(1920, 1080)
 	var game := Game.new()
@@ -53,8 +72,12 @@ func run_test() -> void:
 	radio.radio.library.clear()
 	radio.radio.progress.clear()
 	radio.radio.library_changed.emit()
-	var shortcut := menu.find_child("RadioShortcut", true, false) as Button
-	check(shortcut != null and shortcut.is_visible_in_tree(), "Radio header shortcut")
+	# Issue #125: the header has no headphone button, and no empty place where it was.
+	var cloud := menu.find_child("AccountCloudStatus", true, false) as Control
+	check(menu.find_child("RadioShortcut", true, false) == null, "No Radio button in the header")
+	var header: Array = cloud.get_parent().get_children()
+	check(header[header.find(cloud) + 1] is Control and not header[header.find(cloud) + 1] is Button
+		and is_equal_approx(header[header.find(cloud) + 1].position.x - cloud.position.x - cloud.size.x, 22.0), "The trainer status follows the cloud directly")
 	menu.radio_tile.pressed.emit()
 	await settle()
 	check(menu.page == menu.RADIO_PAGE and radio.is_visible_in_tree() and not menu.hub_page.visible, "Radio tile opens standalone page")
@@ -86,11 +109,7 @@ func run_test() -> void:
 	menu.bridge_action("B")
 	await settle()
 	check(menu.hub_page.is_visible_in_tree() and not radio.visible, "Controller B returns to hub")
-	menu.show_choices()
-	await settle()
-	shortcut.pressed.emit()
-	await settle()
-	check(radio.is_visible_in_tree() and not menu.choice_page.visible, "Header opens Radio from another menu")
+	await check_first_opening(menu, radio)
 	menu.hide()
 	await settle()
 	# Playback now continues in races and trainings: the radio bar (radio_dock.gd) takes over.

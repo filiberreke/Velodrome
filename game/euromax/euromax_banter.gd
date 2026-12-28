@@ -24,7 +24,10 @@ static func exchange(line: String, back := false) -> Array:
 	if float(_pick(1000)) >= chance * 1000.0: return [[line, PresenterSet.REPORTER]]
 	var host := 1 if back else _pick(2)
 	var name: String = HOSTS[host]
-	var answer := _say("SAAR_YES_" + name) + " " + _say("SAAR_%d" % (_pick(2) + 1)) + " " + line
-	var turns: Array = [[_say("%s_%d" % [name, _pick(2) + 1]), host], [answer, PresenterSet.REPORTER]]
+	# De Kopecky-variant niet vlak voor haar andere Kopecky-zin na de afvalling.
+	var variants := [1, 2, 3, 4]
+	if line.contains(String(TranslationServer.translate("EUROMAX_ELIMINATION_KOPECKY"))): variants.erase(3)
+	var answer := _say("SAAR_YES_" + name) + " " + _say("SAAR_%d" % variants[_pick(variants.size())]) + " " + line
+	var turns: Array = [[_say("%s_%d" % [name, _pick(3) + 1]), host], [answer, PresenterSet.REPORTER]]
 	if back: turns.append([_say("EMILE_THANKS"), host])
 	return turns

@@ -33,7 +33,8 @@ func configure(menu: Control, training: VBoxContainer, controls: Array, artwork:
 	columns.add_child(information)
 	preview = artwork
 	preview.custom_minimum_size = Vector2(540, 190)
-	information.add_child(preview)
+	if preview.get_parent() != null: preview.reparent(information)
+	else: information.add_child(preview)
 	summary = Label.new()
 	summary.custom_minimum_size.x = 540
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -103,6 +104,12 @@ func configure(menu: Control, training: VBoxContainer, controls: Array, artwork:
 	var edit: Button = page.get("edit_button")
 	if edit != null: edit.reparent(actions)
 	page.stop_button.reparent(actions)
+	if "start_hint" in page:
+		page.start_hint = Label.new()
+		page.start_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		page.start_hint.add_theme_color_override("font_color", Style.MUTED)
+		page.start_hint.hide()
+		actions.add_child(page.start_hint)
 	page.start_button.reparent(actions)
 	page.start_button.custom_minimum_size = Vector2(310, 60)
 	Style.primary(page.start_button)
@@ -137,8 +144,8 @@ func _refresh() -> void:
 	page.title.hide()
 	if preview is TextureRect and not exercise_previews.is_empty():
 		preview.texture = exercise_previews.get(page.get("kind"), preview.texture)
-		overview.visible = page.get("kind") != "take_lap"
-		overview.text = "TRAINING_DURATION_FREE_WITHOUT_A_TIME_LIMIT_PACERS_30_35_40_45_KM_H_RECORDING_T" if page.get("kind") == "free_ride" else "TRAINING_START_30_KM_H_AT_THE_BOTTOM_OF_THE_TRACK_PREPARATION_ONE_LAP_GOAL_HIGH"
+		overview.visible = page.get("kind") == "flying_start"
+		overview.text = "TRAINING_START_30_KM_H_AT_THE_BOTTOM_OF_THE_TRACK_PREPARATION_ONE_LAP_GOAL_HIGH"
 
 static func chart(blocks: Array = []) -> Control:
 	var node := preload("res://training_tile_art.gd").new()

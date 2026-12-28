@@ -164,12 +164,8 @@ keys,en,nl
 "WORKOUT_EDITOR_FAILED_TO_OPEN","Failed to open","Openen mislukt"
 "WORKOUT_EDITOR_ZWO_IMPORTED","ZWO imported and saved","ZWO geïmporteerd en opgeslagen"
 "WORKOUT_EDITOR_FAILED_TO_SAVE","Failed to save","Opslaan mislukt"
-"TRAINING_HISTORY_DATE_TIME","DATE / TIME ↓","DATUM / TIJD ↓"
 "TRAINING_HISTORY_TRACK_TRAINING","← Track training","← Pistetraining"
 "TRAINING_HISTORY_DATE_UNKNOWN","Date unknown","Datum onbekend"
-"TRAINING_HISTORY_TRAINING_SAVED","Training saved","Training bewaard"
-"TRAINING_HISTORY_START_D_KM_H_BEST_D_KM_H","Start %d km/h · best %d km/h","Start %d km/u · beste %d km/u"
-"TRAINING_HISTORY_1F_KM_H_PEAK_0F_W","%.1f km/h · peak %.0f W","%.1f km/u · piek %.0f W"
 "TRAINING_HISTORY_DERNY_TRAINING","Derny training","Dernytraining"
 "OMNIUM_OMNIUM_PAGE_RIDER_SOURCE","← Rider source","← Deelnemersbron"
 "OMNIUM_OMNIUM_PAGE_GAME_SETTINGS","← Game settings","← Speelinstellingen"
@@ -723,36 +719,10 @@ Bewaar om je keuze in de wedstrijd te gebruiken."
 "SETTINGS_FRONT","Front","Voorkant"
 "SETTINGS_TAB_LEFT_RIGHT_CONTROLLER_B_Z_TO_CLOSE_KEYBOARD","Tab: left/right · Controller: B/Z to close · Keyboard: ","Tab: links/rechts · Controller: B/Z sluiten · Toetsenbord: "
 "SETTINGS_TO_CLOSE"," to close"," sluiten"
-"HISTORY_TRACK_TRAINING","TRACK TRAINING","PISTETRAINING"
 "HISTORY_DURATION","DURATION","DUUR"
-"HISTORY_RESULT","RESULT","RESULTAAT"
-"HISTORY_SAVED_BEFORE_COMPLETION","
-Saved before completion","
-Tussentijds bewaard"
-"HISTORY_D_SAVED_TRACK_TRAINING_SESSION_S_NEWEST_FIRST","%d saved track training session%s · newest first","%d opgeslagen pistetraining%s · nieuwste eerst"
-"HISTORY_YOUR_TRACK_TRAINING_SESSIONS_APPEAR_HERE_COMPLETE_A_TRACK_TRAINING_SES","Your track training sessions appear here
-
-Complete a track training session, then view its results and graph here.","Je pistetrainingen verschijnen hier
-
-Rijd een pistetraining en bekijk daarna de resultaten en grafiek in dit overzicht."
 "WORKOUT_BUILDING_BLOCKS","BUILDING BLOCKS","BOUWSTENEN"
 "WORKOUT_POWER","POWER","VERMOGEN"
 "WORKOUT_POWER_STEPS","POWER STEPS","VERMOGENSSTAPPEN"
-"TRAINING_DURATION_FREE_WITHOUT_A_TIME_LIMIT_PACERS_30_35_40_45_KM_H_RECORDING_T","Duration
-Free, without a time limit
-
-Pacers
-30 · 35 · 40 · 45 km/h
-
-Recording
-Time, distance, lap times and power","Duur
-Vrij, zonder tijdslimiet
-
-Pacers
-30 · 35 · 40 · 45 km/u
-
-Registratie
-Tijd, afstand, rondetijden en vermogen"
 "TRAINING_START_30_KM_H_AT_THE_BOTTOM_OF_THE_TRACK_PREPARATION_ONE_LAP_GOAL_HIGH","Start
 30 km/h at the bottom of the track
 
@@ -772,11 +742,7 @@ Hoogste snelheid op de startlijn"
 "RECORDS_OLD_RIDE_PLAYER_NAME_WAS_NOT_SAVED_THE_DATE_IS_THE_ORIGINAL_SAVE_TIME_","
 Old ride: player name was not saved; the date is the original save time (UTC).","
 Oude rit: spelernaam was niet opgeslagen; de datum is het toenmalige opslagmoment (UTC)."
-"TRAINING_RIDE_FREELY_ON_THE_TRACK_FOR_AS_LONG_AS_YOU_LIKE_TIME_DISTANCE_AND_EVE","Ride freely on the track for as long as you like. Time, distance and every lap time are recorded.
-Four independent pacers ride at 30, 35, 40 and 45 km/h, wearing blue, green, orange and red jerseys. Join their slipstream whenever you like.
-Left/right or paddles: riding line. Cameras and looking behind work as in races.","Rijd vrij op de piste, zolang je wilt. Tijd, afstand en iedere rondetijd worden bijgehouden.
-Vier onafhankelijke pacers rijden op 30, 35, 40 en 45 km/u, met blauwe, groene, oranje en rode truien. Sluit aan in hun slipstream wanneer je wilt.
-Links/rechts of de paddles: rijlijn. Camera's en achteruitkijken werken zoals in wedstrijden."
+"TRAINING_RIDE_FREELY_ON_THE_TRACK_FOR_AS_LONG_AS_YOU_LIKE_TIME_DISTANCE_AND_EVE","Ride freely on the track for as long as you like. Time, distance and every lap time are recorded.","Rijd vrij op de piste, zolang je wilt. Tijd, afstand en iedere rondetijd worden bijgehouden."
 "TRAINING_ONE_PREPARATION_LAP_FROM_THE_RED_PURSUIT_LINE_EACH_ATTEMPT_STARTS_AT_3","One preparation lap from the red pursuit line. Each attempt starts at 30 km/h at the bottom of the track. Use the banking and choose when to descend.
 Compare your speed at the line with your average and maximum power. The best completed attempts are listed below, sorted by highest speed.","Eén voorbereidingsronde vanaf de rode achtervolgingslijn. Iedere poging begint op 30 km/u onderaan de piste. Gebruik de hoogte en kies wanneer je afdaalt.
 Vergelijk je snelheid op de lijn met je gemiddelde en maximale vermogen. De beste voltooide pogingen staan hieronder, gesorteerd op hoogste snelheid."
@@ -1013,26 +979,16 @@ FIT GPS opgeslagen in Downloads"
 "DERNY_ACTUAL_POWER","Actual power","Geleverd vermogen"
 "DERNY_CONTROLS","CONTROLS","BEDIENING"
 "DERNY_TOO_CLOSE_SPEED_LIMITED","Too close - speed limited","Te dicht - snelheid begrensd"
-"DERNY_CHOOSE_YOUR_STARTING_SPEED_YOU_ARE_AUTOMATICALLY_PACED_DURING_THE_LEAD","Choose your starting speed. You are automatically paced during the lead-in lap. The selected speed is a lap average, increasing by 1 km/h every minute.
-The derny rides at constant power: slower uphill, faster downhill. It starts at the bottom and moves one line higher for every additional 5 km/h. You follow automatically.
-While drafting, the game prevents accidental overtaking; deliberately steer two lines sideways to pass.
-Request pace: → faster (+1 km/h), ← slower (−1 km/h), on trainer and simulator. Once you request a change, automatic acceleration stops and you control the pace for the rest of the session.
-Falling more than 15 metres behind for 5 seconds ends the session.
-Every session is saved locally. You can upload to Strava afterwards.","Kies je startsnelheid. Tijdens de aanloopronde word je automatisch meegenomen. De gekozen snelheid is een rondegemiddelde, elke minuut +1 km/u.
-De derny rijdt met vast vermogen: trager bergop, sneller bergaf. Hij begint onderaan en gaat bij elke extra 5 km/u één rijlijn hoger. Jij volgt automatisch.
-In het wiel remt het spel onbedoeld inhalen af; stuur bewust twee rijlijnen opzij om te passeren.
-Tempo vragen: → sneller (+1 km/u), ← trager (−1 km/u), op trainer en simulator. Zodra je sneller of trager vraagt, stopt het automatisch versnellen en bepaal je zelf het tempo voor de rest van de training.
-Meer dan 15 meter achterstand gedurende 5 seconden beëindigt de training.
-Elke training wordt lokaal bewaard. Na afloop kun je naar Strava uploaden."
-"DERNY_UP_TO_60_AERODYNAMIC_BENEFIT_0_65_KM_H","Up to 60% aerodynamic benefit
-0–65 km/h","Tot 60% aerovoordeel
-0–65 km/u"
+"DERNY_CHOOSE_YOUR_STARTING_SPEED_YOU_ARE_AUTOMATICALLY_PACED_DURING_THE_LEAD","Follow the motor and stay in its slipstream. You choose the starting speed and how the pace goes on after the lead-in lap.","Volg de motor en blijf in zijn zog. Je kiest de startsnelheid en hoe het tempo na de aanloopronde verdergaat."
+"DERNY_UP_TO_60_AERODYNAMIC_BENEFIT_0_65_KM_H","Up to 60% less wind
+Start at 10–60 km/h","Tot 60% aerovoordeel
+Start op 10–60 km/u"
 "DERNY_SELECTED_PACER_UP_TO_60_AERODYNAMIC_BENEFIT_WHILE_DRAFTING_DEPENDING_O","Selected pacer. Up to 60% aerodynamic benefit while drafting, depending on distance and lateral position.","Geselecteerde gangmaker. Tot 60% aerovoordeel in het wiel, afhankelijk van afstand en zijwaartse positie."
 "DERNY_NOT_YET_AVAILABLE_THIS_MOTORBIKE_WILL_OFFER_MORE_AERODYNAMIC_SHELTER_T","Not yet available. This motorbike will offer more aerodynamic shelter than the current derny.","Nog niet beschikbaar. Deze motor zal meer aerodynamische beschutting bieden dan de huidige derny."
 "DERNY_HEAVY_MOTORBIKE","Heavy motorbike","Zware motor"
-"DERNY_STAYER_UP_TO_75_AERODYNAMIC_BENEFIT_0_80_KM_H","Up to 75% aerodynamic benefit
-0–80 km/h","Tot 75% aerovoordeel
-0–80 km/u"
+"DERNY_STAYER_UP_TO_75_AERODYNAMIC_BENEFIT_0_80_KM_H","Up to 75% less wind
+Start at 10–80 km/h","Tot 75% aerovoordeel
+Start op 10–80 km/u"
 "DERNY_STAYER_SELECTED_PACER_UP_TO_75_AERODYNAMIC_BENEFIT_BEHIND_THE_ROLLER","Heavy stayer motorbike with roller. Up to 75% aerodynamic benefit right behind the roller, depending on distance and lateral position.","Zware stayermotor met rol. Tot 75% aerovoordeel vlak achter de rol, afhankelijk van afstand en zijwaartse positie."
 "DERNY_START_STAYER_TRAINING","Start stayer training","Start stayertraining"
 "TRAINING_HISTORY_STAYER_TRAINING","Stayer training","Stayertraining"
@@ -1040,15 +996,12 @@ Elke training wordt lokaal bewaard. Na afloop kun je naar Strava uploaden."
 Coming soon","Meer aerovoordeel
 Binnenkort"
 "DERNY_START_DERNY_TRAINING","Start derny training","Start dernytraining"
-"DERNY_SAVED_TRAINING_SESSIONS","← Saved training sessions","← Opgeslagen trainingen"
-"DERNY_STARTING_SPEED_FOR_NEXT_SESSION","Starting speed for next session","Startsnelheid volgende training"
 "DERNY_S_D_02D_2F_KM_STARTING_SPEED_D_KM_H_HIGHEST_COMPLETED_STEP_D_KM_H_S","%s · %d:%02d · %.2f km
 Starting speed: %d km/h · highest completed step: %d km/h
 %s","%s · %d:%02d · %.2f km
 Startsnelheid: %d km/u · hoogste voltooide stap: %d km/u
 %s"
 "DERNY_TRAINING_SAVED_BEFORE_COMPLETION","Training saved before completion","Tussentijds bewaarde training"
-"DERNY_YOU_CAN_DO_A_PC_TEST_RIDE_WITHOUT_A_TRAINER","You can do a PC test ride without a trainer.","Zonder trainer kun je een PC-proefrit maken."
 "ERG_COMPLETED_ERG_SESSIONS_AND_FTP_TESTS","COMPLETED ERG SESSIONS AND FTP TESTS","GEREDEN ERG-TRAININGEN EN FTP-TESTS"
 "ERG_OVERVIEW","← Overview","← Overzicht"
 "ERG_NO_RECORDED_ERG_SESSIONS_OR_FTP_TESTS_YET_AFTER_A_RIDE_THE_MEASURED_VA","No recorded ERG sessions or FTP tests yet.
@@ -1850,6 +1803,10 @@ ACTIVITY_UPLOAD_QUEUED,Queued for Strava upload…,Klaar voor upload naar Strava
 "FLYING_LAP_HAND_SLING","Hand-sling","Handwissel"
 "FLYING_LAP_EXCHANGE_SCORE","Hand-sling %d/100","Handwissel %d/100"
 VIDEO_SETTINGS,Video capture,Video-opnames
+VIDEO_ENABLE,Enable video capture,Video-opnames inschakelen
+VIDEO_DISABLE,Disable video capture,Video-opnames uitschakelen
+VIDEO_DISABLED_HINT,Record short clips of your races and training. The Record button then appears in the HUD.,Neem korte fragmenten op van je wedstrijden en trainingen. De knop Opnemen verschijnt dan in de HUD.
+VIDEO_ENABLED_HINT,Video capture is on. You will find the Record button in the HUD of races and training.,Video-opnames staan aan. De knop Opnemen vind je in de HUD van wedstrijden en trainingen.
 VIDEO_ACTION,Start/stop video capture,Video-opname starten/stoppen
 VIDEO_RIDE_MAPPING,Zwift Ride button,Zwift Ride-knop
 VIDEO_FOLDER,Save location,Opslaglocatie
@@ -1892,6 +1849,21 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "HUD_PURSUIT_FRONT","FRONT","KOP"
 "HUD_PURSUIT_CHASER","CHASING","ACHTERVOLGER"
 "SYNC_TAB","Account & sync","Account & synchronisatie"
+"SYNC_SECTION_ACCOUNT","Account","Account"
+"SYNC_SECTION_SYNC","Synchronization","Synchronisatie"
+"SYNC_SECTION_DATA","Which data to synchronize","Welke gegevens synchroniseren"
+"SYNC_SECTION_STATUS","Status","Status"
+"SYNC_AUTOMATIC_HINT","Runs in the background while you play with this account.","Loopt op de achtergrond zolang je met dit account speelt."
+"SYNC_ON","On","Aan"
+"SYNC_OFF","Off","Uit"
+"SYNC_NEEDS_PERMISSION","Permission needed","Machtiging nodig"
+"SYNC_DATA_RIDES","Rides","Ritten"
+"SYNC_DATA_RIDER","Rider, power records and game settings","Renner, vermogensrecords en spelinstellingen"
+"SYNC_DATA_TOURNAMENTS","Omniums and sprint tournaments","Omniums en sprinttornooien"
+"SYNC_DATA_RADIO","Vélodrome Radio","Vélodrome Radio"
+"SYNC_LOCAL_RIDES_HINT","Copy the rides of a local profile on this computer to this account.","Kopieer de ritten van een lokaal profiel op deze computer naar dit account."
+"SYNC_LAST_RUN_LABEL","Last sync","Laatste synchronisatie"
+"SYNC_PENDING_LABEL","Pending changes","Wachtende wijzigingen"
 "SYNC_HANDLE","ATProto handle, e.g. name.example","ATProto-handle, bv. naam.voorbeeld"
 "SYNC_SIGN_IN","Sign in with browser","Aanmelden via browser"
 "SYNC_SIGN_OUT","Sign out","Afmelden"
@@ -1977,9 +1949,39 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "PLAYER_LOCAL_ACCOUNT","Local account","Lokaal account"
 "PLAYER_ATPROTO_ACCOUNT","ATProto account","ATProto-account"
 "PLAYER_EXISTING_LOCAL","Existing local player","Bestaande lokale speler"
+"PLAYER_HELP_LINK","Local or ATProto: which one suits you?","Lokaal of ATProto: wat past bij jou?"
+"PLAYER_HELP_TITLE","Local or ATProto?","Lokaal of ATProto?"
+"PLAYER_HELP_INTRO","Both give you the full game, without limits. The difference is where your data is kept.","Met allebei speel je het volledige spel, zonder beperkingen. Het verschil is waar je gegevens staan."
+"PLAYER_HELP_LOCAL_FOR","Perfect if you play on one computer","Perfect als je op één computer speelt"
+"PLAYER_HELP_LOCAL_TEXT","You start right away: no registration, no password.
+Everything works: races, training, tournaments, Vélodrome Radio and Strava.
+Your rider, rides, records and podcast progress stay on this computer.
+With a backup you can move your profile to another computer.","Je begint meteen: geen registratie, geen wachtwoord.
+Alles werkt: wedstrijden, trainingen, toernooien, Vélodrome Radio en Strava.
+Je renner, ritten, records en waar je zat in je podcasts blijven op deze computer.
+Met een reservekopie zet je je profiel op een andere computer."
+"PLAYER_HELP_ATPROTO_FOR","Handy if you play on several computers","Handig als je op meerdere computers speelt"
+"PLAYER_HELP_ATPROTO_TEXT","Your rider, trainer rides, records and tournaments are ready on every computer where you log in.
+Start a podcast in Vélodrome Radio and continue listening on WielerPraat later, or the other way round.
+On Bluesky? Then you already have an ATProto account.
+Your game data is kept in your own private space, not in public.
+No internet for a while? Keep playing, it synchronizes later.","Je renner, trainerritten, records en toernooien staan klaar op elke computer waarop je inlogt.
+Begin een podcast in Vélodrome Radio en luister later verder op WielerPraat, of omgekeerd.
+Zit je op Bluesky? Dan heb je al een ATProto-account.
+Je spelgegevens staan in je eigen privéruimte en zijn niet openbaar.
+Even geen internet? Je speelt verder en synchroniseert later."
+"PLAYER_HELP_CHOOSE_LOCAL","Use a local account","Lokaal account gebruiken"
+"PLAYER_HELP_CHOOSE_ATPROTO","Use ATProto","ATProto gebruiken"
+"PLAYER_HELP_CREATE_ACCOUNT","Create an account ↗","Account aanmaken ↗"
+"PLAYER_HELP_LATER","You can switch later","Overstappen kan later nog"
+"PLAYER_HELP_LATER_TEXT","Feel free to start with a local account. “Import local rides” copies your trainer rides to an ATProto account later. You set up your rider and settings again there.","Begin gerust lokaal. Met “Lokale ritten overnemen” kopieer je je trainerritten later naar een ATProto-account. Je renner en instellingen stel je daar opnieuw in."
 "PLAYER_NEW_NAME","New profile name","Naam nieuw profiel"
 "PLAYER_CREATE_LOCAL","Create a local player","Nieuwe lokale speler maken"
 "PLAYER_CONTINUE","Continue","Doorgaan"
+"PLAYER_LOG_IN","Log in","Inloggen"
+"PLAYER_SWITCH_USER","Switch user","Wissel gebruiker"
+"PLAYER_REAUTHENTICATE","Authenticate again","Authenticeer opnieuw"
+"PLAYER_CANCEL","Cancel","Annuleren"
 "PLAYER_SWITCH_ATPROTO","Sign in as another user","Aanmelden als andere gebruiker"
 "PLAYER_CREATE_FAILED","Could not open or create the profile.","Kon het profiel niet openen of aanmaken."
 "PLAYER_LOCAL_SYNC_NOTE","Choose an ATProto account when starting the game to use private sync.","Kies bij het opstarten een ATProto-account om privésync te gebruiken."
@@ -2001,7 +2003,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "PLAYER_SERVICE_RETRY","Sync service unavailable. Retrying…","Synchronisatieservice niet bereikbaar. Opnieuw proberen…"
 "PLAYER_LOADING_GAME","Loading Vélodrome…","Vélodrome laden…"
 "PLAYER_LOADING_DATA","Opening your profile and activities…","Je profiel en activiteiten openen…"
-"PLAYER_LOADING_ARENA","Preparing the velodrome and main menu…","De piste en het hoofdmenu voorbereiden…"
+"PLAYER_LOADING_ARENA","Preparing the track and main menu…","Preparing the track and main menu…"
 "PLAYER_GAME_LOAD_FAILED","Could not load Vélodrome. Please try again.","Vélodrome kon niet laden. Probeer opnieuw."
 "PLAYER_PROFILE_LOADING","Loading profile…","Profiel laden…"
 "PLAYER_PROFILE_UNAVAILABLE","Profile name unavailable","Profielnaam niet beschikbaar"
@@ -2077,6 +2079,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "RADIO_MOVE_UP","Move up","Naar boven"
 "RADIO_REMAINING","%s left","nog %s"
 "RADIO_EPISODE_COUNT","%d episodes","%d afleveringen"
+"RADIO_OPENING","Opening Vélodrome Radio…","Vélodrome Radio openen…"
 "RADIO_LOADING_SHOW","Loading this podcast's episodes…","Afleveringen van deze podcast laden…"
 "SYNC_LOCAL_RIDES","Import local rides","Lokale ritten overnemen"
 "SYNC_LOCAL_RIDES_CONFIRM","Copy and sync privately","Kopiëren en privé synchroniseren"
@@ -2226,11 +2229,15 @@ SPRINT_BACK_TO_ROLLERS,Back to the rollers,Naar de rollenbank
 "EUROMAX_STUDIO_NEXT_ROUND","Whenever you are ready, you can start the next round.","Wanneer je klaar bent kan je de volgende ronde starten."
 "EUROMAX_BANTER_TIM_1","What a battle! Saar, can you describe the atmosphere trackside?","Wat een strijd! Saar, kan je de sfeer op de piste beschrijven?"
 "EUROMAX_BANTER_TIM_2","Saar, can you tell us what you saw down there?","Saar, kan jij vertellen wat je beneden zag?"
+"EUROMAX_BANTER_TIM_3","Saar, can you tell us if the crowd enjoyed that as much as we did?","Saar, kan je vertellen of het publiek even hard genoten heeft als wij?"
 "EUROMAX_BANTER_EMILE_1","We go over to the mixed zone. Saar, are you there?","We schakelen over naar de mixed zone. Saar, ben je daar?"
 "EUROMAX_BANTER_EMILE_2","Saar, can you tell us how the crowd is taking this?","Saar, kan je vertellen hoe het publiek dit beleeft?"
-"EUROMAX_BANTER_EMILE_THANKS","Thank you, Saar. We look ahead.","Dank je, Saar. Wij kijken vooruit."
+"EUROMAX_BANTER_EMILE_3","Saar, you're right by the track. Can you give us a taste of the mood?","Saar, jij staat vlak bij de piste. Kan je ons de sfeer laten proeven?"
+"EUROMAX_BANTER_EMILE_THANKS","Thanks for your report, Saar!","Dankjewel voor de bijdrage, Saar!"
 "EUROMAX_BANTER_SAAR_1","The crowd here is loving every minute!","Het publiek geniet hier met volle teugen!"
 "EUROMAX_BANTER_SAAR_2","You can feel the tension down here!","Je kan de spanning hier voelen!"
+"EUROMAX_BANTER_SAAR_3","The whole velodrome was chanting the riders' names as if they were Lotte Kopecky! The atmosphere is incredible!","De hele velodroom scandeerde de namen van de renners alsof het Lotte Kopecky was! De sfeer is ongelooflijk!"
+"EUROMAX_BANTER_SAAR_4","Even the mechanics stopped working to watch this one!","Zelfs de mecaniciens stopten met werken om dit te zien!"
 "EUROMAX_BANTER_SAAR_YES_TIM","Of course, Tim!","Zeker, Tim!"
 "EUROMAX_BANTER_SAAR_YES_EMILE","Of course, Emile!","Zeker, Emile!"
 "EUROMAX_BRACKET_LAST","Last match","Afgelopen wedstrijd"
@@ -2316,6 +2323,7 @@ SPRINT_BACK_TO_ROLLERS,Back to the rollers,Naar de rollenbank
 "SPRINT_OMNIUM_PLACES","Places %d–%d","Plaats %d–%d"
 "SPRINT_OMNIUM_TILE_CAPTION","FIVE DISCIPLINES · ONE SPRINT TITLE","VIJF DISCIPLINES · ÉÉN SPRINTTITEL"
 "SPRINT_OMNIUM_TILE_DESCRIPTION","Kilometre, flying lap, elimination, keirin and sprint, with six-day points.","Kilometer, baanronde, afvalling, keirin en sprint, met de punten van de zesdaagse."
+"OMNIUM_TILE_NEW","New omnium","Nieuw omnium samenstellen"
 "SPRINT_OMNIUM_TILE_NEW","New sprint omnium","Nieuw sprint-omnium"
 "SPRINT_OMNIUM_TILE_PROGRESS","Event %d of 5 · %s","Onderdeel %d van 5 · %s"
 "SPRINT_OMNIUM_RESULTS_CAPTION","FINISHED SPRINT OMNIUMS","AFGERONDE SPRINT-OMNIUMS"
@@ -2785,3 +2793,159 @@ FTP = 95 % van je gemiddelde. Alleen een volledige test telt, en de uitslag word
 "STARTER_ENDURANCE","Endurance ride 60 min","Duurrit 60 min"
 "STARTER_ENDURANCE_START","An easy ride. You should be able to keep talking.","Een rustige rit. Praten moet blijven lukken."
 "STARTER_ENDURANCE_CADENCE","Same power, but pedal faster: around 100 rpm.","Zelfde vermogen, maar trap sneller: rond 100 rpm."
+"PISTE_PAUSED_DETAIL","The clock and all riders stand still.","De klok en alle renners staan stil."
+"PISTE_CLOCK_WAITS","The clock stands still until you ride.","De klok staat stil tot je rijdt."
+"DERNY_WAITS_FOR_YOU","The pacer is waiting for you. Ride back to the wheel.","De gangmaker wacht op je. Rijd terug naar het wiel."
+"DERNY_MOTOR_SPEED","Motor","Motor"
+"DERNY_STEPS","Steps","Stappen"
+"DERNY_STEP_SPEED","Speed","Snelheid"
+"DERNY_IN_WHEEL","In the wheel","In het wiel"
+"DERNY_GAP","To motor","Tot motor"
+"DERNY_BEST_HELD","Highest speed held","Hoogste volgehouden snelheid"
+"DERNY_TIME_IN_WHEEL","Time in the wheel","Tijd in het wiel"
+"PISTE_POWER_SAVED","Saved by the slipstream","Bespaard door het zog"
+"PISTE_REGULARITY","Regularity","Regelmaat"
+"PISTE_BEST_4","Best 4 laps in a row","Beste 4 ronden na elkaar"
+"PISTE_BEST_10","Best 10 laps in a row","Beste 10 ronden na elkaar"
+"PISTE_TIME_IN_WAKE","Time in a slipstream","Tijd in het zog"
+"PISTE_TO_AVERAGE","To average","Tot gemiddelde"
+"PISTE_NEW_RECORD","New record · %s: %s","Nieuw record · %s: %s"
+"PISTE_PREVIOUS_RECORD","previous %s","vorige %s"
+"PERFORMANCE_KMH_WHOLE","%d km/h","%d km/u"
+"DERNY_LOST","You lost the wheel","Aansluiting verloren"
+"DERNY_LOSING","Losing the wheel: %d s left","Je lost: nog %d s"
+"DERNY_RIDE_CLOSER","Ride closer to the motor","Rijd dichter bij de motor"
+"DERNY_DIAL_LEAD_IN","Lead-in","Aanloop"
+"DERNY_DIAL_REMAINING","%s to go","nog %s"
+"DERNY_DIAL_MANUAL","Your own pace","Handmatig tempo"
+"DERNY_DIAL_STEADY","Steady pace","Vast tempo"
+"DERNY_DIAL_COOL_DOWN","Cool-down","Uitrijden"
+"DERNY_DIAL_WARM_UP","warm-up","inrijden"
+"DERNY_DIAL_RECOVERY","recovery","herstel"
+"DERNY_DIAL_BLOCK","block %d/%d","blok %d/%d"
+"DERNY_DIAL_TO_MOTOR","to motor","tot motor"
+"DERNY_TEMPO","Pace","Tempo"
+"DERNY_TEMPO_STEPS","1 km/h faster every minute","Elke minuut 1 km/u sneller"
+"DERNY_TEMPO_STEADY","Steady pace","Vast tempo"
+"DERNY_TEMPO_BLOCKS","Blocks with recovery","Blokken met herstel"
+"DERNY_BLOCK_COUNT","Blocks","Blokken"
+"DERNY_BLOCK_MINUTES","Length","Duur"
+"DERNY_BLOCK_RISE","Faster by","Sneller"
+"DERNY_BLOCK_REST","Recovery","Herstel"
+"DERNY_WAITS_CHOICE","The motor waits when you lose the wheel","De motor wacht als je lost"
+"DERNY_RESUME_PLAN","Resume automatic pace","Automatisch tempo hervatten"
+"PISTE_PAUSE_OR_STOP","Pause / stop","Pauze / stoppen"
+"PISTE_NEW_TRAINING","New training","Nieuwe training"
+"PISTE_PC_RIDE_NOT_SAVED","Without a trainer this is a PC test ride. It is not saved.","Zonder trainer rijd je een PC-proefrit. Die wordt niet bewaard."
+"PISTE_PACER_SPEEDS","Speed of the pacers","Snelheid van de pacers"
+"PISTE_PACER_BLUE","Blue","Blauw"
+"PISTE_PACER_GREEN","Green","Groen"
+"PISTE_PACER_ORANGE","Orange","Oranje"
+"PISTE_PACER_RED","Red","Rood"
+"PISTE_PACER_NAME","Pacer %d km/h","Pacer %d km/u"
+"PISTE_PURSUIT_START","START · PURSUIT LINE","START · ACHTERVOLGINGSLIJN"
+"PISTE_LINE_PASSED","Start line passed","Startlijn gepasseerd"
+"PISTE_TIME_LIMIT_REACHED","Time limit reached","Tijdslimiet bereikt"
+"PISTE_TO_PREVIOUS","+/−","+/−"
+"PISTE_FASTEST_LAP","Fastest: %s (lap %d)","Snelste: %s (ronde %d)"
+"PISTE_HISTORY","History · Track training","Historiek · Pistetraining"
+"PISTE_EXCHANGES","Exchanges","Aflossingen"
+"PERFORMANCE_GRAPH_AVERAGE","%s avg. %s %s · scale 0–%.0f","%s gem. %s %s · schaal 0–%.0f"
+"STRAVA_FASTEST_LAP","fastest lap %.2f s","snelste ronde %.2f s"
+"STRAVA_AVERAGE_POWER","average %.0f W","gemiddeld %.0f W"
+"STRAVA_VIRTUAL_DISTANCE","Virtual speed and distance; power, heart rate and cadence from sensors where available.","Virtuele snelheid en afstand; vermogen, hartslag en cadans uit sensoren waar beschikbaar."
+"PISTE_HELP_TITLE","How track training works","Uitleg pistetraining"
+"PISTE_HELP_PAUSE","Pause or stop","Pauze of stoppen"
+"PISTE_HELP_TEMPO","Derny slower / faster","Derny trager / sneller"
+"PISTE_HELP_LINE","Riding line","Rijlijn"
+"PISTE_HELP_PADDLES","Paddles","Paddles"
+"PISTE_HELP_SHIFT","Shift gears","Schakelen"
+"PISTE_HELP_GRAB","Relay: grab and release","Aflossing: grijpen en loslaten"
+"PISTE_AVERAGE_WATTS","Avg. W","Gem. W"
+"MADISON_ROLE_OUTGOING","Outgoing · you give","Uitgaand · jij geeft"
+"MADISON_ROLE_INCOMING","Incoming · you receive","Inkomend · jij ontvangt"
+"MADISON_FIRST_EXCHANGE_IN","Settle in · first exchange in %.0f m","Rustig wennen · eerste aflossing over %.0f m"
+"MADISON_NEXT_EXCHANGE_IN","Next exchange in %.0f m","Volgende aflossing over %.0f m"
+"MADISON_TRAINING_COMPLETED","Training completed","Training voltooid"
+"MADISON_PROGRESS","%d/%d · %d successful","%d/%d · %d geslaagd"
+"MADISON_CANCELLED","Exchange cancelled","Aflossing afgebroken"
+"MADISON_CONTACT_LOST","Lost hand contact — ","Handcontact verloren — "
+"STRAVA_EXCHANGES","%d of %d exchanges successful","%d van %d aflossingen gelukt"
+"PISTE_HELP_TOPIC","How it works · %s","Uitleg · %s"
+"PISTE_HELP_MORE","Choose a training and open its instructions there for more details and advice.","Kies een training en open daar de uitleg voor meer details en tips."
+"PISTE_HELP_GOAL","What it is for","De bedoeling"
+"PISTE_HELP_HOW","How it goes","Zo werkt het"
+"PISTE_HELP_TIPS","Advice","Tips"
+"PISTE_GOAL_DERNY","Hold the wheel of the motor and ride faster than you could alone. You get used to a high pace and learn to follow steadily. Your result is the highest speed you hold for a full minute in the wheel.","Hou het wiel van de motor en rijd sneller dan je alleen zou kunnen. Zo wen je aan een hoog tempo en leer je stabiel volgen. Je resultaat is de hoogste snelheid die je een volle minuut in het wiel volhoudt."
+"PISTE_HOW_DERNY","In the first lap the motor brings you up to your starting speed.
+Then it follows your choice: 1 km/h faster every minute, a steady pace, or blocks with recovery. Three beeps announce the next speed.
+The time only counts in the wheel. Beside the clock you see your distance to the motor.
+Ask for faster (ALLEZ) or slower (HOW) and you set the pace yourself. The pause window brings the plan back.
+If you fall more than 15 m behind for 5 seconds, the motor waits for you. Switch that off before the start and the training ends there.","In de eerste ronde brengt de motor je op je startsnelheid.
+Daarna volgt hij je keuze: elke minuut 1 km/u sneller, een vast tempo, of blokken met herstel. Drie piepjes kondigen de volgende snelheid aan.
+De tijd telt alleen in het wiel. Naast de klok zie je je afstand tot de motor.
+Vraag je sneller (ALLEZ) of trager (HOW), dan bepaal je zelf het tempo. Via het pauzevenster hervat je het plan.
+Lig je 5 seconden meer dan 15 m achter, dan wacht de motor op je. Zet je dat voor de start uit, dan stopt de training daar."
+"PISTE_TIPS_DERNY","Choose a starting speed you can handle easily. It gets hard by itself.
+Press on at the third beep. Closing a gap costs more than following.
+The derny takes up to 60% of the wind away, the heavy motorbike up to 75%. Take the heavy one for the highest speeds.
+To pass the motor, steer two lines sideways.","Kies een startsnelheid die je vlot aankunt. Zwaar wordt het vanzelf.
+Zet aan bij het derde piepje. Een gat dichtrijden kost meer dan volgen.
+De derny neemt tot 60% van de wind weg, de zware motor tot 75%. Neem de zware motor voor de hoogste snelheden.
+Wil je de motor passeren, stuur dan twee rijlijnen opzij."
+"PISTE_GOAL_FREE_RIDE","Ride the way you like: an easy spin, a long endurance ride or a few fast laps. Afterwards you see your fastest lap, how regular you rode and your power in every lap.","Rijd zoals je zelf wilt: rustig losrijden, een lange duurtraining of een paar snelle ronden. Na de rit zie je je snelste ronde, hoe regelmatig je reed en je vermogen per ronde."
+"PISTE_HOW_FREE_RIDE","There is no time limit. The clock starts when you ride and stands still when you do.
+Four pacers ride along at a steady speed. You choose those speeds before the start.
+In the slipstream of a pacer you save power.
+The table shows each lap, the difference with the lap before and your average power. Your fastest lap is gold.","Er is geen tijdslimiet. De klok start als je rijdt en staat stil als jij stilstaat.
+Vier pacers rijden mee op een vast tempo. Hun snelheid kies je voor de start.
+In het zog van een pacer spaar je vermogen.
+De tabel toont elke ronde, het verschil met de vorige ronde en je gemiddelde vermogen. Je snelste ronde staat in het goud."
+"PISTE_TIPS_FREE_RIDE","Latch on to a pacer who rides just a bit faster than you can alone.
+Look around you. Who knows, the gate in Roubaix might just be open to an adventure.","Pik aan bij een pacer die net iets sneller rijdt dan jij alleen kunt.
+Kijk goed rond. Wie weet staat de poort in Roubaix wel open naar een avontuur."
+"PISTE_GOAL_FLYING_START","Cross the red pursuit line as fast as you can. You learn to turn height on the banking into speed, as in a sprint or a flying lap.","Rijd zo snel mogelijk over de rode achtervolgingslijn. Je leert hoogte op de baan omzetten in snelheid, zoals bij een sprint of een vliegende ronde."
+"PISTE_HOW_FLYING_START","You start at the red line, at 30 km/h and at the bottom of the track.
+You have one lap to build up speed.
+Back at the line the training ends. Your speed there is your result.
+Your ten best attempts per track are in the list.","Je start aan de rode lijn, op 30 km/u en onderaan de baan.
+Je hebt één ronde om snelheid te maken.
+Terug aan de lijn stopt de training. Je snelheid daar is je resultaat.
+Je tien beste pogingen per piste staan in de lijst."
+"PISTE_TIPS_FLYING_START","Climb early in the lap and save your sprint for the way down.
+Dive in time, so you cross the line at full speed.
+Compare your attempts. More speed with the same power means a better line.","Klim vroeg in de ronde en bewaar je sprint voor de afdaling.
+Duik op tijd naar beneden, zodat je op volle snelheid over de lijn gaat.
+Vergelijk je pogingen. Meer snelheid met hetzelfde vermogen betekent een betere lijn."
+"PISTE_GOAL_TAKE_LAP","Ride away from the peloton, gain a full lap and join it again at the back. You practise the long attack that wins you a lap in a race.","Rijd weg uit het peloton, win een volledige ronde en sluit achteraan weer aan. Zo oefen je de lange aanval waarmee je in een wedstrijd een ronde neemt."
+"PISTE_HOW_TAKE_LAP","You start three metres behind eight riders who keep a steady pace.
+Before the start you choose the pace of the peloton and the time limit.
+You decide when to attack. The bar shows how many metres you have gained.
+The training ends when you have gained the lap or the time is up.","Je start drie meter achter acht renners die een vast tempo rijden.
+Voor de start kies je het tempo van het peloton en de tijdslimiet.
+Je kiest zelf wanneer je aanvalt. De balk toont hoeveel meter je al gewonnen hebt.
+De training stopt als je de ronde gewonnen hebt of als de tijd om is."
+"PISTE_TIPS_TAKE_LAP","Save your strength first. In the peloton you have up to 50% less wind.
+Spread your effort. After the attack you still have to ride a whole lap out alone.
+Too hard? Lower the pace of the peloton.","Spaar eerst je krachten. In het peloton heb je tot 50% minder wind.
+Verdeel je inspanning. Na de aanval moet je nog alleen een hele ronde goedmaken.
+Te zwaar? Verlaag dan het tempo van het peloton."
+"PISTE_GOAL_MADISON","Sling your teammate into the race and take over smoothly yourself. The better the exchange, the more speed you pass on.","Slinger je ploegmaat in koers en neem zelf vlot over. Hoe beter de aflossing, hoe meer snelheid je doorgeeft."
+"PISTE_HOW_MADISON","Every lap your teammate appears for one exchange. You choose 10 or 20 attempts.
+Outgoing: you give. Ride on the inside and faster than your teammate, but not above the maximum on your screen.
+Incoming: you receive. Ride on the blue line or one line below it and keep up enough speed.
+Grab when the marker is in the green zone.
+Easy lets go by itself and passes on at most 70%. In Advanced you hold the button and let go yourself.
+With 7 out of 10 or 14 out of 20 in Easy you unlock Advanced.","Elke ronde verschijnt je ploegmaat voor één aflossing. Je kiest 10 of 20 pogingen.
+Uitgaand: jij geeft. Rijd aan de binnenkant en sneller dan je ploegmaat, maar niet boven het maximum op je scherm.
+Inkomend: jij ontvangt. Rijd op de blauwe lijn of één lijn eronder en hou genoeg snelheid.
+Grijp als de streep in de groene zone staat.
+Easy laat vanzelf los en geeft hoogstens 70% door. In Advanced hou je de knop vast en laat je zelf los.
+Met 7 op 10 of 14 op 20 in Easy speel je Advanced vrij."
+"PISTE_TIPS_MADISON","Find the right line first, the yellow zone shows it. Then look at your speed.
+Wait for the green zone. Pressing too early costs you the attempt.
+The middle of the green zone gives the highest score.
+In Advanced your score rises and then falls again. Let go at the top.","Zoek eerst de juiste lijn, de gele zone wijst ze aan. Kijk daarna naar je snelheid.
+Wacht op de groene zone. Druk je te vroeg, dan ben je je poging kwijt.
+Het midden van de groene zone geeft de hoogste score.
+In Advanced stijgt je score en zakt hij daarna weer. Laat los op het hoogste punt."

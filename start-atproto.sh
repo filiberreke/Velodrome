@@ -38,4 +38,10 @@ if command -v cygpath >/dev/null 2>&1; then
 fi
 export VELODROME_SYNC_ENTRY VELODROME_SYNC_NODE
 
-exec "$godot" --editor --path "$game_dir"
+set -- --editor --path "$game_dir"
+if command -v cygpath >/dev/null 2>&1; then
+    # Windows: native OpenGL can crash Godot at startup (signal 11); ANGLE draws through Direct3D 11.
+    # This only covers the editor. The game reads its driver from project.godot or game/override.cfg.
+    set -- --rendering-driver opengl3_angle "$@"
+fi
+exec "$godot" "$@"

@@ -76,15 +76,15 @@ static func heart_rate_value(value: Variant) -> int:
         return 255
     return int(number)
 
-static func build(samples: Array[Dictionary], start_unix: int, with_gps: bool, location: Dictionary = {}) -> PackedByteArray:
+static func build(samples: Array[Dictionary], start_unix: int, with_gps: bool, location: Dictionary = {}, laps: Array = []) -> PackedByteArray:
     if samples.size() < 2:
         return PackedByteArray()
     var fields_file := [[0, 1, 0x00], [1, 2, 0x84], [2, 2, 0x84], [4, 4, 0x86]]
     var fields_record := [[253, 4, 0x86], [5, 4, 0x86], [6, 2, 0x84], [7, 2, 0x84], [4, 1, 0x02], [3, 1, 0x02]]
     if with_gps:
         fields_record.append_array([[0, 4, 0x85], [1, 4, 0x85]])
-    var fields_lap := [[253, 4, 0x86], [2, 4, 0x86], [7, 4, 0x86], [8, 4, 0x86], [9, 4, 0x86], [25, 1, 0x00], [26, 1, 0x00]]
-    var fields_session := [[253, 4, 0x86], [2, 4, 0x86], [7, 4, 0x86], [8, 4, 0x86], [9, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00]]
+    var fields_lap := [[254, 2, 0x84], [253, 4, 0x86], [2, 4, 0x86], [7, 4, 0x86], [8, 4, 0x86], [9, 4, 0x86], [25, 1, 0x00], [26, 1, 0x00]]
+    var fields_session := [[253, 4, 0x86], [2, 4, 0x86], [7, 4, 0x86], [8, 4, 0x86], [9, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00], [25, 2, 0x84], [26, 2, 0x84]]
     var fields_activity := [[253, 4, 0x86], [0, 4, 0x86], [1, 2, 0x84], [2, 1, 0x00], [3, 1, 0x00], [4, 1, 0x00]]
     var body := PackedByteArray()
     var first_t: float = float(samples[0]["time_s"])
@@ -115,9 +115,12 @@ static func build(samples: Array[Dictionary], start_unix: int, with_gps: bool, l
             values.append_array(_semicircles_position(distance) if location.is_empty() else _location_position(distance, location))
         body.append_array(_message(1, fields_record, values))
     body.append_array(_definition(2, 19, fields_lap))
-    body.append_array(_message(2, fields_lap, [end_fit, start_fit, roundi(elapsed * 1000.0), roundi(elapsed * 1000.0), roundi(metres * 100.0), 2, 58]))
+    var bounds := _lap_bounds(samples, laps)
+    for i in range(bounds.size() - 1):
+        var lap_ms := roundi((bounds[i + 1].x - bounds[i].x) * 1000.0)
+        body.append_array(_message(2, fields_lap, [i, start_fit + roundi(bounds[i + 1].x), start_fit + roundi(bounds[i].x), lap_ms, lap_ms, roundi((bounds[i + 1].y - bounds[i].y) * 100.0), 2, 58]))
     body.append_array(_definition(3, 18, fields_session))
-    body.append_array(_message(3, fields_session, [end_fit, start_fit, roundi(elapsed * 1000.0), roundi(elapsed * 1000.0), roundi(metres * 100.0), 2, 58]))
+    body.append_array(_message(3, fields_session, [end_fit, start_fit, roundi(elapsed * 1000.0), roundi(elapsed * 1000.0), roundi(metres * 100.0), 2, 58, 0, bounds.size() - 1]))
     body.append_array(_definition(4, 34, fields_activity))
     body.append_array(_message(4, fields_activity, [end_fit, roundi(elapsed * 1000.0), 1, 0, 26, 1]))
     var header := PackedByteArray([14, 0x20])
@@ -128,6 +131,26 @@ static func build(samples: Array[Dictionary], start_unix: int, with_gps: bool, l
     var result := header
     result.append_array(body)
     result.append_array(_field(_crc(result), 2))
+    return result
+
+# Time and distance since the start at every lap line: Vector2(seconds, metres). Without laps the
+# whole ride is one lap; what follows the last line is the last lap.
+static func _lap_bounds(samples: Array[Dictionary], laps: Array) -> Array[Vector2]:
+    var first: Dictionary = samples[0]
+    var whole := Vector2(maxf(0.0, float(samples[-1].time_s) - float(first.time_s)), maxf(0.0, float(samples[-1].distance_m) - float(first.distance_m)))
+    var result: Array[Vector2] = [Vector2.ZERO]
+    var i := 1
+    for lap in laps:
+        if not lap is Dictionary or not lap.has("elapsed_s"): return [Vector2.ZERO, whole]
+        var line := float(lap.elapsed_s)
+        while i < samples.size() - 1 and float(samples[i].time_s) < line: i += 1
+        var a: Dictionary = samples[i - 1]
+        var b: Dictionary = samples[i]
+        var span := float(b.time_s) - float(a.time_s)
+        var metres := lerpf(float(a.distance_m), float(b.distance_m), clampf((line - float(a.time_s)) / span, 0.0, 1.0) if span > 0 else 1.0) - float(first.distance_m)
+        # FIT counts in whole seconds, so a lap needs at least one.
+        if line - float(first.time_s) >= result[-1].x + 1.0 and line - float(first.time_s) <= whole.x - 1.0: result.append(Vector2(line - float(first.time_s), metres))
+    result.append(whole)
     return result
 
 # Optional real venue coordinates; older callers retain their original virtual track.

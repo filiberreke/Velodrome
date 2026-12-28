@@ -14,6 +14,7 @@ const Metrics := preload("res://activity_metrics.gd")
 const Analysis := preload("res://ride_analysis.gd")
 const PowerRecords := preload("res://ride_power_records.gd")
 const PlayerProfile := preload("res://player_profile.gd")
+const LoadingScreen := preload("res://loading_screen.gd")
 const POWER_RECORD_RESET := "power_records"
 var power_records := PowerRecords.new()
 var power_records_folder := ""
@@ -99,13 +100,17 @@ func capture(metadata: Dictionary, samples: Array[Dictionary], gps: bool = true)
 		activity["with_gps"] = gps
 		if gps and activity.get("location", {}).is_empty():
 			activity["location"] = {"latitude":53.0, "longitude":-30.0, "virtual":true}
-		var payload := preload("res://fit_export.gd").build(samples, int(activity.started_unix), gps, activity.get("location", {}))
+		var payload := preload("res://fit_export.gd").build(samples, int(activity.started_unix), gps, activity.get("location", {}), _fit_laps(activity))
 		if not payload.is_empty() and _write_payload(path(id, "fit"), payload) and fit_eligible:
 			activity.status = "pending"
 	if not save(activity): return {}
 	if PowerRecords.eligible(activity):
 		prepare_power_records()
 	return activity
+
+## Laps of the trainings on the track; a race keeps one lap.
+func _fit_laps(activity: Dictionary) -> Array:
+	return activity.get("laps", []) if preload("res://piste_report.gd").covers(activity) else []
 
 func _write_payload(filename: String, payload: PackedByteArray) -> bool:
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(filename.get_base_dir())) != OK: return false
@@ -203,7 +208,9 @@ func prepare_power_records() -> void:
 		saved_power_records.clear()
 		power_profile.save_all_time_power(power_account, {}, power_reset_ms())
 	var now := Time.get_unix_time_from_system()
-	for activity in all(): _observe_power_record(activity, now)
+	for activity in all():
+		LoadingScreen.keep_alive()
+		_observe_power_record(activity, now)
 	save_power_records()
 
 func save_power_records() -> void:
@@ -352,6 +359,7 @@ func all() -> Array[Dictionary]:
 				if not filename.ends_with(".json") and not filename.ends_with(".json.bak"): continue
 				var id := filename.trim_suffix(".bak").get_basename()
 				if index.has(id): continue
+				LoadingScreen.keep_alive()
 				var entry := load_activity(id)
 				if not entry.is_empty(): index[id] = entry
 		if not synced_folder.is_empty():
@@ -366,6 +374,7 @@ func all() -> Array[Dictionary]:
 					if not filename.begins_with("atproto-v-") or not filename.ends_with(".json"): continue
 					var synced_id := filename.get_basename()
 					if own.has(synced_id): continue
+					LoadingScreen.keep_alive()
 					var synced := load_activity(synced_id)
 					if not synced.is_empty(): index[synced_id] = synced
 	if index_dirty:
@@ -397,7 +406,7 @@ func ensure_trainer_fit(entry: Dictionary) -> bool:
 	var location: Dictionary = entry.get("location", {})
 	if location.is_empty() and entry.has("venue_id"):
 		location = preload("res://venues/venue_catalog.gd").location(str(entry.venue_id))
-	var payload := preload("res://fit_export.gd").build(samples, int(entry.started_unix), gps, location)
+	var payload := preload("res://fit_export.gd").build(samples, int(entry.started_unix), gps, location, _fit_laps(entry))
 	return not payload.is_empty() and _write_payload(filename, payload)
 
 func export_fit(id: String, destination: String) -> Error:

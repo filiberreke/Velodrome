@@ -33,35 +33,39 @@ func refresh() -> void:
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 20)
 	add_child(columns)
-	var left := _column(columns)
-	var controls := _card(left, "ERG_HELP_CONTROLS")
+	_fill(_column(columns), _column(columns))
+
+func _controls_card(parent: Control, note: String) -> void:
+	var controls := _card(parent, "ERG_HELP_CONTROLS")
 	table = GridContainer.new()
 	table.columns = 3
 	table.add_theme_constant_override("h_separation", 24)
 	table.add_theme_constant_override("v_separation", 10)
 	controls.add_child(table)
+	for caption in ["", "Zwift Ride", "ERG_HELP_KEYBOARD"]: _cell(caption, Style.MUTED, 17)
 	_fill_table()
-	_text(controls, "ERG_HELP_CONTROLS_NOTE", Style.MUTED)
+	if not note.is_empty(): _text(controls, note, Style.MUTED)
+
+func _fill(left: VBoxContainer, right: VBoxContainer) -> void:
+	_controls_card(left, "ERG_HELP_CONTROLS_NOTE")
 	_points(_card(left, "ERG_HELP_WORKOUT"), "ERG_HELP_WORKOUT_TEXT")
-	var right := _column(columns)
 	_points(_card(right, "MENU_FTP_RAMP_TEST"), "ERG_HELP_RAMP_TEXT")
 	_points(_card(right, "MENU_20_MINUTE_FTP_TEST"), "ERG_HELP_TWENTY_TEXT")
 	_zones(_card(right, "ERG_HELP_COLOURS"))
 
 func _fill_table() -> void:
-	for caption in ["", "Zwift Ride", "ERG_HELP_KEYBOARD"]: _cell(caption, Style.MUTED, 17)
-	for row in CONTROLS:
-		_cell(row[0], Style.INK).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_cell(" / ".join(row[1].map(_handlebar)), Style.NAVY).add_theme_font_override("font", bold(self))
-		_cell(" / ".join(row[2].map(_key)) if keyboard.enabled and not row[2].is_empty() else "—", Style.NAVY).add_theme_font_override("font", bold(self))
-	_cell("ERG_HELP_SHIFT", Style.INK)
-	_cell("ERG_HELP_SHIFTERS", Style.NAVY).add_theme_font_override("font", bold(self))
-	_cell("—", Style.NAVY)
+	for row in CONTROLS: _control(row[0], " / ".join(row[1].map(_handlebar)), " / ".join(row[2].map(_key)))
+	_control("ERG_HELP_SHIFT", "ERG_HELP_SHIFTERS", "")
 
-func _key(action: String) -> String: return keyboard.caption("menu", action)
+func _control(caption: String, buttons: String, keys: String) -> void:
+	_cell(caption, Style.INK).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for value in [buttons, keys if keyboard.enabled else ""]:
+		_cell("—" if value.is_empty() else value, Style.NAVY).add_theme_font_override("font", bold(self))
 
-func _handlebar(action: String) -> String:
-	var button: String = handlebar.profiles.menu[action].button
+func _key(action: String, profile: String = "menu") -> String: return keyboard.caption(profile, action)
+
+func _handlebar(action: String, profile: String = "menu") -> String:
+	var button: String = handlebar.profiles[profile][action].button
 	return "—" if button.is_empty() else ARROWS.get(button, RideMapping.display(button))
 
 ## The normal lettering, only heavier.

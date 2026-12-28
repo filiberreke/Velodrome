@@ -1,6 +1,6 @@
 # Vélodrome Radio – phases 1 and 2 (v0.5)
 
-A standalone Radio menu page, powered by WielerPraat. The main menu tile and headphone shortcut open the same page. This prototype does not play audio during races or training: leaving the Radio page stops playback and saves the position. The compact ride HUD and training notification behaviour are later phases.
+A standalone Radio menu page, powered by WielerPraat. The main menu tile opens the page. The first time, the loading track covers it until the page, its covers and the feeds (or their error) are ready; worker threads decode the covers. This prototype does not play audio during races or training: leaving the Radio page stops playback and saves the position. The compact ride HUD and training notification behaviour are later phases.
 
 ## Listening
 

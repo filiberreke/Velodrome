@@ -1,5 +1,6 @@
 extends RefCounted
 const Paths := preload("res://config_paths.gd")
+const LoadingScreen := preload("res://loading_screen.gd")
 const FILENAME := "riders_config.cfg"
 const Countries := preload("res://rennersboxen/race_countries.gd")
 const CP := [0.0, 265.0, 240.0, 250.0]
@@ -39,6 +40,7 @@ static func load_config(cfg: ConfigFile, path: String = "") -> String:
 static func entries(config: ConfigFile) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for section in config.get_sections():
+		LoadingScreen.keep_alive()
 		var slot := rider_slot(section)
 		if slot > 0:
 			result.append(entry(config, slot, 1 + ((slot - 1) % 3)))
@@ -66,6 +68,7 @@ static func parse_config(source: String, cfg: ConfigFile) -> String:
 	for raw_line in structure.split("\n"):
 		var line := raw_line.strip_edges()
 		if line.begins_with("["):
+			LoadingScreen.keep_alive()
 			var end := line.find("]")
 			if end < 0: continue
 			var header := line.substr(1, end - 1)
@@ -92,6 +95,7 @@ static func config_structure(source: String) -> String:
 static func validate(cfg: ConfigFile) -> String:
 	var ids := {}
 	for section in cfg.get_sections():
+		LoadingScreen.keep_alive()
 		if not section.begins_with("rider_"): continue
 		var slot := rider_slot(section)
 		if slot == 0:

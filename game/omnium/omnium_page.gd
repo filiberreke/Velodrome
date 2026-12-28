@@ -98,7 +98,6 @@ func refresh() -> void:
 		if menu.sprint_omnium_page != null: sprint_omnium.manager = menu.sprint_omnium_page.manager
 		sprint_omnium.pressed.connect(menu.show_sprint_omnium)
 		rows.add_child(sprint_omnium)
-		_render_cloud()
 		return
 	if editing: render_editor(); return
 	if not manager.clock_warning.is_empty(): body.add_child(menu.label(manager.clock_warning, 20))
@@ -131,7 +130,8 @@ func refresh() -> void:
 		button(String(TranslationServer.translate("OMNIUM_OMNIUM_PAGE_COPY_RIDERS")) + String(tournament.id), copy_previous.bind(tournament))
 
 func _cloud_changed() -> void:
-	if not is_visible_in_tree() or editing or archive_list or not archived_tournament.is_empty() or result_index >= 0: return
+	# The copies are only shown inside the omnium, so the overview has nothing to update.
+	if not is_visible_in_tree() or not opened or editing or archive_list or not archived_tournament.is_empty() or result_index >= 0: return
 	var id: String = sync_client.did()
 	var digest := id
 	if not id.is_empty():
@@ -155,7 +155,7 @@ func _render_cloud() -> void:
 					place = int(overall.rank)
 					points = int(overall.points)
 		var stage_count: int = snapshot.stages.size()
-		var title := tr("SYNC_OMNIUM_COPY") % [stage_count,place,points,str(snapshot.lastSeenAt)]
+		var title := tr("SYNC_OMNIUM_COPY") % [stage_count,place,points,preload("res://local_time.gd").moment(str(snapshot.lastSeenAt))]
 		if int(copy.branches) > 1: title += " · " + tr("SYNC_OMNIUM_MULTIPLE")
 		var title_label: Label = menu.label(title,18)
 		title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -345,6 +345,7 @@ func handle_navigation(key: String) -> bool:
 	return false
 
 func render_setup() -> void:
+	_render_cloud()
 	body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_NEW_OMNIUM_GAME_SETTINGS", 28))
 	body.add_child(menu.label("OMNIUM_OMNIUM_PAGE_CHOOSE_YOUR_FORMAT_AND_THE_STRENGTH_OF_YOUR_OPPONENTS", 20))
 	var formats := OptionButton.new()
