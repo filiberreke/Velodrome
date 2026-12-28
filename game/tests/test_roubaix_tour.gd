@@ -175,7 +175,7 @@ func run_test() -> void:
 	check(not tour.wardrobe.worn and kit == game.bikes[0].get_child(0).country_kit + game.bikes[0].get_child(0).skinsuit_png, "After the race you wear your own shirt again")
 	check(scene.session.laps.size() >= 1 and scene.session.laps[laps].get("tour", false) and not scene.session.laps[-1].get("tour", false), "Only the lap through the city is marked")
 	# Out again, and into the hell of the north.
-	scene.demo_power = 260.0
+	scene.demo_power = 300.0
 	to_gate(8)
 	check(ride_until(func(): return tour.outside, 10.0), "Every lap you can ride out again")
 	ride_until(func(): return tour.progress > tour.route.fork_s - 120.0)
@@ -210,7 +210,7 @@ func run_test() -> void:
 	check(seen.jump > 0.2 and seen.jump < 1.2, "The fork and the merge are seamless (%.2f m)" % seen.jump)
 	check(tour.records.best("pc", "arbre") > 0.0 and tour.records.best("pc", "arenberg") > 0.0, "Both extra sectors are timed")
 	times = tour.records.times("pc", "crupelandt")
-	check(times.size() == 2 and float(times[0].seconds) < float(times[1].seconds) and float(times[0].watts) == 260.0, "The faster second ride leads the ranking")
+	check(times.size() == 2 and float(times[0].seconds) < float(times[1].seconds) and float(times[0].watts) == 300.0, "The faster second ride leads the ranking")
 	# Stopping halfway outside restores the stadium.
 	to_gate(8)
 	ride_until(func(): return tour.outside and tour.progress > 300.0)

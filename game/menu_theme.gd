@@ -33,8 +33,8 @@ static func heading() -> SystemFont:
 	font.font_italic = true
 	return font
 
-static func icon(mark: String, colour: Color = INK) -> ImageTexture:
-	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">%s</g></svg>' % [colour.to_html(false), mark]
+static func icon(mark: String, colour: Color = INK, side: int = 24) -> ImageTexture:
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 24 24"><g fill="none" stroke="#%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">%s</g></svg>' % [side, side, colour.to_html(false), mark]
 	var image := Image.new()
 	image.load_svg_from_string(svg)
 	return ImageTexture.create_from_image(image)

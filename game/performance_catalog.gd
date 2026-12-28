@@ -79,6 +79,10 @@ static func record_value(metric: String, value: float) -> String:
 	var centiseconds := roundi(value * 100.0)
 	return "%02d:%02d.%02d" % [centiseconds / 6000, (centiseconds / 100) % 60, centiseconds % 100]
 
+static func clock(seconds: float) -> String:
+	var total := roundi(seconds)
+	return "%d:%02d:%02d" % [total / 3600, total / 60 % 60, total % 60] if total >= 3600 else "%d:%02d" % [total / 60, total % 60]
+
 static func legacy_time(entry: Dictionary, mode: int, origin: String) -> Dictionary:
 	var id := str(entry.get("id", JSON.stringify(entry).sha256_text()))
 	return {"id":"legacy_%s_%s" % [origin, id], "kind":"race", "race_mode":mode,

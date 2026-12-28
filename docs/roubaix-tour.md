@@ -6,8 +6,8 @@ onder het binnenplein, in het Vélodrome een onder de keldertrap.
 | Vertrek | Zo raak je buiten | Waarheen |
 |---|---|---|
 | Roubaix | aan de poort boven rijlijn 6 rijden | stadslus, L'Enfer du Nord, of rechtdoor naar Gent |
-| Gent | **T** 5 seconden, dan vanop de onderste lijn nog eens naar beneden sturen | links Roubaix, **rechts houden** voor de Ardennen en het Vélodrome |
-| Vélodrome | **T** 5 seconden, dan vanop de onderste lijn nog eens naar beneden sturen | eerste wegwijzer: **links houden** voor Gent via de vallei (vlak); anders de Stockeu op, met boven links Gent en **rechts houden** voor het rondje Luik |
+| Gent | **T** 5 seconden, dan vanop de onderste lijn nog eens naar beneden sturen | buiten, aan het einde van de eerste rechte straat: links Roubaix, **rechts houden** (rechtdoor, onder de spoorwegbrug) voor de Ardennen en het Vélodrome |
+| Vélodrome | **T** 5 seconden, dan vanop de onderste lijn nog eens naar beneden sturen | eerste wegwijzer: **links houden** voor Gent via de vallei (vlak); anders de Stockeu op, met boven links Gent en **rechts houden** voor het rondje Luik. Voor de Roche-aux-Faucons **links houden** voor het vlakke rondje langs de Amblève |
 
 Je kan dus in één training van Roubaix over Gent naar het Vélodrome rijden, en terug.
 
@@ -90,8 +90,11 @@ Er staan geen echte sponsors of ploeglogo's op. Aanpassen: `game/assets/source_b
 - Kom je van Roubaix, dan blijft de tunnel open.
 - De opening en haar hekken liggen volledig op het binnenplein, minstens 34 cm van de rand van de piste.
 
-## Onder Gent: kiezen
-Beneden in de tunnel kom je in een ondergrondse hal. Gele lijn links: Roubaix. Rode lijn rechts: Ardennen.
+## Uit Gent: kiezen
+De tunnel komt boven in de stad. Op het einde van de eerste rechte straat, 410 m verder, zie je een spoorwegbrug met
+"Villers Pratte" erop. De straat buigt daar naar links af, richting Roubaix. **Rechts houden** is rechtdoor: het tunneltje
+onder de brug, naar de Ardennen. Een portiek met twee borden hangt 36 m voor de splitsing. De rittijd naar Villers Pratte
+loopt zoals vroeger van tunnel tot tunnel; het stukje door de stad telt niet mee.
 
 ## Het Vélodrome in en uit
 - Houd in de vrije training **T** (of "achterom kijken") **5 seconden** ingedrukt. De treden van de keldertrap zakken tot
@@ -110,6 +113,8 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 | Rondje Luik (Vélodrome - Vélodrome) | 5,1 km | Stockeu, Col du Rosier |
 | Villers Pratte - Gent | 4,1 km | Stockeu, Roche-aux-Faucons |
 | Villers Pratte - Gent (vallei) | 4,3 km | Roche-aux-Faucons |
+| Rondje Amblève (Vélodrome - Vélodrome) | 6,8 km, elke extra ronde 6,7 km | geen; enkel een brug |
+| Rondje Stockeu en Amblève | 6,7 km | Stockeu |
 
 | Helling | Lengte in het spel | Gemiddeld | Steilste stuk | In het echt |
 |---|---|---|---|---|
@@ -118,17 +123,18 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 | Stockeu | 560 m | 12 % | 18 % | 1 km |
 | Roche-aux-Faucons | 440 m | 9 % | 12 % | 1,3 km |
 
-- **Rond de Stockeu:** in Villers Pratte, 340 m na het vertrek, houd je **links** aan de wegwijzer "Gent via de vallei".
+- **Rond de Stockeu:** in Villers Pratte, 340 m na het vertrek, houd je **links** aan de wegwijzer "Gand, par la vallée".
   Je volgt de oude spoorweg, nergens steiler dan 2 %, en komt voorbij de Stockeu weer op de weg naar Gent. Zonder sturen
   rijd je de Stockeu op.
 - **De Rosier in twee tijden:** van voet tot top (1100 m) rijd je hem alleen vanuit Gent. Het rondje Luik komt 300 m
   onder de top op de klim; dat stuk heeft een eigen klassement.
-- **Sneeuw:** de allereerste keer altijd, daarna af en toe. Hoe hoger, hoe witter. In de sneeuw krijg je warme choco.
+- **Sneeuw:** gemiddeld één rit op vier (`SNOW_CHANCE` in `tour_air.gd`). Hoe hoger, hoe witter. In de sneeuw krijg je warme choco.
 - **Tim** zit op zolder langs de Col du Rosier, links van de weg, op zijn Zwift Ride. Op zijn scherm staat de koers zoals
   ze op dat moment echt voorbijrijdt. Hij zwaait als je passeert.
 - **Eddy** (nummer 51, oranje) wacht naast zijn lege monument op de Stockeu en rijdt mee tot het stadion. Achter hem zit
   je uit de wind. Elke top en elke boog is voor hem.
-- **De hond** van het Vélodrome loopt mee tot aan de voet van de Stockeu.
+- **De hond** van het Vélodrome loopt mee tot aan de voet van de Stockeu. Je hoort de echte blaf van Mies: zes keer als hij
+  komt meelopen, twee keer als hij naar huis draait (`make_bark.py`).
 - **Everzwijnen en reeën** steken in de bossen over, lopen even mee en duiken dan vlak voor de renners weer over de weg.
 - **De GO** heeft langs het oude circuit een buitenverblijf, Chalet d'Ambiance, met hottub en helikopterplatform.
 - **Champagnebar** op de top van La Redoute. Rijd dicht langs het dienblad voor een coupe.
@@ -138,6 +144,50 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
   sneeuwmannen, en carnaval in Villers Pratte (van december tot begin januari met kerstmarkt).
 - De winnaar in het Vélodrome krijgt het Gouden Everzwijn.
 - Geen echte merken: Eddy's trui is oranje en zwart zonder sponsornaam.
+
+## Vlak rondje langs de Amblève
+1. Uit het Vélodrome aan de eerste wegwijzer **links**, de vallei in (of neem eerst de Stockeu).
+2. Voor de voet van de Roche-aux-Faucons **links**: "Villers Pratte, langs de Amblève".
+3. De weg volgt een kronkelend riviertje, gaat over een oude stenen brug en door het industrieterrein.
+4. Terug in het stadje, aan de wegwijzer: **rechts houden** is door de oostpoort het Vélodrome in. Zonder sturen rijd je
+   gewoon door voor **nog een ronde**; je komt dan vanzelf weer in de vallei terecht.
+
+Elke ronde krijgt een eigen tijd, genomen aan die laatste wegwijzer. De eerste 1,2 km langs het water is ook een getimede
+tijdrit (nummer 14 op de kaart).
+
+**Het industrieterrein** (2060 tot 2840 m na de afslag), in volgorde:
+
+| Kant | Gebouw |
+|---|---|
+| links | Kopwerk, koffiebranderij |
+| links | Chasse Patate, frietfabriek |
+| rechts | Pursoet, limonadefabriek, tussen de weg en de rivier |
+| links | Cristalleries Val-Saint-Gilbert: glazen bollen voor Peloton Predictor |
+| links | Hoofdkwartier van Wielerprono: gevel in verval, design uit 2003, en één man aan de uitslagen |
+| rechts | WielerPraat, met schotels en een zendtoren die je al van ver ziet |
+
+Het logo van Wielerprono is nagetekend van de hoofding van wielerprono.be (`make_works.py`).
+
+## Bos en water
+De Ardennen hebben geen kale vlaktes meer. Naast elke weg ligt nu bos, een steile berm, rots of een vallei met een smal
+riviertje met watervalletjes en rotsblokken. Af en toe komt er een kajakker voorbij, behalve in de sneeuw. EuroMax meldt hem
+pas als hij echt in beeld is. Alleen de Hoge Venen en een paar weiden zijn open, met bos eromheen. Vlak bij de weg staan
+twee of drie rijen echte bomen; alles daarachter is heel eenvoudig, zodat het vlot blijft. Het kanaal met het yacht bij Gent is niet veranderd.
+
+## Taal van de borden
+Borden langs en boven de weg staan in de taal van de plaats, zoals in het echt: Frans in Roubaix, in de Ardennen en in het
+Vélodrome (Gent heet daar **Gand**), Nederlands in Vlaanderen en in Gent. Aan elke splitsing staat onderaan in beeld
+dezelfde keuze in de taal van de speler. Merken houden hun eigen slogan, en Wielerprono blijft Nederlandstalig.
+
+## Kaart rechts en commentaar
+- In Vlaanderen en de Ardennen toont de kaart rechts het profiel van de **hele weg** tot het volgende stadion, met bovenaan
+  "naar Gent". Een driehoekje wijst de volgende helling aan. In het blauw staat hoever ze nog is, in het geel hoeveel je
+  op de helling zelf nog te gaan hebt. Pas vanaf 3,5 % krijgt een stuk kleur.
+- Een zin van EuroMax die langer dan 7 seconden moet wachten, valt weg: dan ben je er al voorbij.
+
+## De drie medevluchters
+Wie je in het wiel zit, rijdt nu in een rechte lijn: hij stuurt niet meer opzij en wisselt niet van plaats zolang je achter
+hem zit. Alleen als je er met snelheid voorbij komt, gaat hij opzij. Daardoor zit je ook steviger uit de wind.
 
 ## De motard en de spandoeken
 - De voorste motor zakt ongeveer elke minuut langs links uit tot naast jou, filmt je een tiental seconden van opzij en
@@ -176,10 +226,13 @@ Versnelling 4 op de piste voelt als 10 op de weg; de bridge kiest bij elke wisse
 - Yacht, kasteel, trein en spandoek: `game/assets/source_blender/roubaix_tour/build_landmarks.py` (numpy en Pillow,
   zonder Blender). De supporter: `build_lotte_fan.py` (met Blender), op basis van `crowd/build_journalist.py`.
 - `game/venues/flanders/`: weg en decor tussen Roubaix en Gent.
-- `game/venues/gent/gent_tunnel.gd`: de luiken, de tunnel en de ondergrondse hal.
+- `game/venues/gent/gent_tunnel.gd`: de luiken en de tunnel. De splitsing staat in `flanders_route.gd` (`SOUTH`).
 - `game/venues/velodrome/velodrome_tunnel.gd`: de keldertrap, de doorgang tussen de boxen.
 - `game/venues/ardennes/`: `ardennes_route.gd` (wegen), `ardennes_world.gd` (decor), `ardennes_life.gd` (alles wat
-  beweegt), `ardennes_attic.gd` (Tim op zolder). Afgeleid van `flanders`.
+  beweegt), `ardennes_attic.gd` (Tim op zolder), `ardennes_nature.gd` (bos, rotsen, riviertjes en kajaks),
+  `ardennes_works.gd` (het industrieterrein). Afgeleid van `flanders`.
+- Hoe het land naast elke weg ligt (bos, berm, rots, vallei) en waar de riviertjes lopen: `ardennes_valleys.py`. Borden en
+  fabrieksmuren: `make_works.py` (Pillow, cairocffi). De figuren: `build_works.py` (met Blender).
 - Landschap van de Ardennen: `game/assets/source_blender/ardennes/make_ardennes.py`, daarna `pack_ardennes.gd`, zoals
   hieronder voor Vlaanderen. Modellen: `build_ardennes.py` (zonder Blender) en `build_tim.py` (met Blender).
 - Het landschap wordt vooraf gemaakt. Na een wijziging in `make_flanders.py`:

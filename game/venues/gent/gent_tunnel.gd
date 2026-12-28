@@ -4,9 +4,6 @@ extends "res://venues/roubaix/tour/tour_kit.gd"
 ## starts there, see venues/roubaix/tour/tour_ride.gd.
 const WAY_OUT := 0
 const WAY_IN := 1
-const WAY_SOUTH := 2 ## Underground to the right: the Ardennes and Villers Pratte.
-const HALL := Rect2(4.0, -66.0, 10.6, 20.0) ## Underground hall where the ways part.
-const SOUTH_X := 11.9
 const DEEP_END := -100.0
 const FLOOR := -0.02
 const DEEP := -3.2
@@ -61,13 +58,7 @@ func build(owner_game: Node3D) -> void:
 		for mark in marks:
 			road.sections.append({"key": mark[0], "from": s, "to": mark[1], "half": 1.5, "crr": 0.0})
 			s = mark[1]
-	var south := Path.Road.new([[Vector2(RAMP_X, HALL.end.y + 1.0), 0], [Vector2(RAMP_X, HALL.end.y - 4.0), 20], [Vector2(SOUTH_X, HALL.position.y + 5.0), 20], [Vector2(SOUTH_X, DEEP_END), 0]])
-	south.heights = PackedFloat32Array([DEEP, DEEP])
-	south.sections = [{"key": "tunnel", "from": 0.0, "to": south.length, "half": 1.5, "crr": 0.0}]
-	path.roads.append(south)
-	var parts := _where(out_road, HALL.end.y + 1.0)
-	path.ways = {WAY_OUT: [[0, 0.0, out_road.length]], WAY_IN: [[1, 0.0, in_road.length]], WAY_SOUTH: [[0, 0.0, parts], [2, 0.0, south.length]]}
-	path.forks = [{"way": WAY_OUT, "s": parts, "to": WAY_SOUTH, "decide": 2.0, "ahead_left": "TOUR_GENT_FORK_LEFT", "ahead_right": "TOUR_GENT_FORK_RIGHT", "took_left": "TOUR_GENT_TOOK_ROUBAIX", "took_right": "TOUR_GENT_TOOK_ARDENNES"}]
+	path.ways = {WAY_OUT: [[0, 0.0, out_road.length]], WAY_IN: [[1, 0.0, in_road.length]]}
 	prepare(path, game.arena.crowd, 0.6, true)
 	holes = [Rect2(RAMP_X - WIDE, TOP - CUT, WIDE * 2.0, CUT), Rect2(-RAMP_X - WIDE, TOP - CUT, WIDE * 2.0, CUT)]
 	hide()
@@ -222,10 +213,8 @@ func _ramp(road: int) -> void:
 	add_child(sign)
 	var dark := line.length + BLACK_AFTER if road == WAY_OUT else -BLACK_BEFORE
 	var end := dark + (40.0 if road == WAY_OUT else -40.0)
-	if road == WAY_OUT: _hall(s_low, lintel - y_low, end, dark)
-	else:
-		tube(road, minf(s_low, end), maxf(s_low, end), WIDE, lintel - y_low, false, dark)
-		ribbon(road, minf(s_low, dark), maxf(s_low, dark), 0.0, WIDE)
+	tube(road, minf(s_low, end), maxf(s_low, end), WIDE, lintel - y_low, false, dark)
+	ribbon(road, minf(s_low, dark), maxf(s_low, dark), 0.0, WIDE)
 	commit("Ramp %d" % road, 0.0)
 	# Yellow and black stripes around the opening.
 	var edge := batch("plain")
@@ -264,65 +253,6 @@ func _ramp(road: int) -> void:
 	rail.mesh = fence.mesh(null, paint("plain"))
 	add_child(rail)
 	rails.append(rail)
-
-## The passage opens into a hall with two doors at the far end; keep right for the south.
-func _hall(s_low: float, tall: float, end: float, dark: float) -> void:
-	var line := route.roads[WAY_OUT]
-	var s_in := _where(line, HALL.end.y)
-	var s_out := _where(line, HALL.position.y)
-	tube(WAY_OUT, s_low, s_in, WIDE, tall, false)
-	ribbon(WAY_OUT, s_low, s_in, 0.0, WIDE)
-	tube(WAY_OUT, s_out, end, WIDE, tall, false, dark)
-	ribbon(WAY_OUT, s_out, dark, 0.0, WIDE)
-	var south := route.roads[2]
-	var south_in := _where(south, HALL.position.y)
-	tube(2, south_in, south.length + 40.0, WIDE, tall, false, south.length + BLACK_AFTER)
-	ribbon(2, south_in, south.length + BLACK_AFTER, 0.0, WIDE)
-	var out := batch("plain")
-	var lamps := batch("lamps")
-	var y0 := DEEP
-	var y1 := DEEP + tall
-	var a := Vector3(HALL.position.x, y0, HALL.position.y)
-	var up := Vector3.UP * tall
-	var wide := Vector3.RIGHT * HALL.size.x
-	var long := Vector3.BACK * HALL.size.y
-	for i in 5: # Floor in slabs, walls in panels.
-		var p := a + long * (i / 5.0)
-		var q := a + long * ((i + 1) / 5.0)
-		out.quad(p, p + wide, q + wide, q, Vector3.UP, Color("55585a").lightened(0.05 * (i % 2)))
-		out.quad(p, q, q + up, p + up, Vector3.RIGHT, Color("a9a698") if i % 2 else Color("9d9a8c"))
-		out.quad(p + wide, q + wide, q + wide + up, p + wide + up, Vector3.LEFT, Color("a9a698") if i % 2 else Color("9d9a8c"))
-		lamps.block(Transform3D(Basis.IDENTITY, (p + q) * 0.5 + wide * 0.5 + up - Vector3.UP * 0.07), Vector3(5.6, 0.06, 0.22), Color("fff0b8"))
-	out.quad(a + up, a + wide + up, a + wide + long + up, a + long + up, Vector3.DOWN, Color("6f6d66"))
-	# Walls at both ends, with the openings left out.
-	var wall := func(x0: float, x1: float, z: float, facing: Vector3) -> void:
-		if x1 - x0 > 0.02: out.quad(Vector3(x0, y0, z), Vector3(x1, y0, z), Vector3(x1, y1, z), Vector3(x0, y1, z), facing, Color("8f8c80"))
-	wall.call(HALL.position.x, RAMP_X - WIDE, HALL.end.y, Vector3.FORWARD)
-	wall.call(RAMP_X + WIDE, HALL.end.x, HALL.end.y, Vector3.FORWARD)
-	wall.call(HALL.position.x, RAMP_X - WIDE, HALL.position.y, Vector3.BACK)
-	wall.call(RAMP_X + WIDE, SOUTH_X - WIDE, HALL.position.y, Vector3.BACK)
-	wall.call(SOUTH_X + WIDE, HALL.end.x, HALL.position.y, Vector3.BACK)
-	for item in [[RAMP_X, Color("face16"), Color("18191b"), "◤ ROUBAIX", "kasseien"], [SOUTH_X, Color("8e1628"), Color("f6f4ea"), "ARDENNEN ◥", "Villers Pratte"]]:
-		# Yellow line or red line on the floor, and a sign above the door.
-		out.block(Transform3D(Basis.IDENTITY, Vector3(item[0], y1 - 0.86, HALL.position.y + 0.14)), Vector3(WIDE * 2.0 + 0.2, 0.84, 0.16), item[1])
-		for text in [[item[3], y1 - 0.34, 78], [item[4], y1 - 0.68, 44]]:
-			var label := Label3D.new()
-			label.text = text[0]
-			label.font = load("res://assets/fonts/Saira-BlackItalic.ttf")
-			label.font_size = text[2]
-			label.pixel_size = 0.0052
-			label.outline_size = 0
-			label.modulate = item[2]
-			label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-			label.position = Vector3(item[0], text[1], HALL.position.y + 0.24)
-			add_child(label)
-		for i in 9:
-			var t0 := i / 9.0
-			var x := func(t: float) -> float: return lerpf(RAMP_X, item[0], smoothstep(0.1, 0.9, t))
-			var z0 := HALL.end.y - t0 * HALL.size.y
-			var z1 := z0 - HALL.size.y / 9.0 * 0.62
-			out.quad(Vector3(x.call(t0) - 0.09, y0 + 0.02, z0), Vector3(x.call(t0) + 0.09, y0 + 0.02, z0), Vector3(x.call(t0 + 0.07) + 0.09, y0 + 0.02, z1), Vector3(x.call(t0 + 0.07) - 0.09, y0 + 0.02, z1), Vector3.UP, item[1])
-	commit("Underground hall", 0.0)
 
 func _where(line: Path.Road, z: float) -> float:
 	var best := 0

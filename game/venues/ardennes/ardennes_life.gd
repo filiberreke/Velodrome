@@ -174,6 +174,17 @@ func reset(on_way: int) -> void:
 	_post_eddy(on_way)
 	eddy.node.show()
 
+## Another round: everybody moves back by as much as the riders, the animals are ready again.
+func new_lap(metres: float) -> void:
+	eddy.progress -= metres
+	for herd in herds:
+		if herd.state == 2: herd.state = 0
+	if eddy_state != 1:
+		eddy_state = 0
+		eddy.speed = 0.0
+		way = -1 # Finds his place again.
+	else: way = Ardennes.WAY_VALLEY
+
 func set_snow(value: float) -> void:
 	snow = value
 	for man in snowmen: man.visible = value > 0.45
@@ -419,9 +430,9 @@ func animate(dt: float, ride: Node) -> void:
 func _post_eddy(on_way: int) -> void:
 	match on_way:
 		Ardennes.WAY_OUT: eddy.progress = route.progress_of(Ardennes.OUT, route.join_s + 16.0, on_way)
-		Ardennes.WAY_VALLEY: eddy.progress = route.progress_of(Ardennes.BACK, route.valley_join_s + 24.0, on_way)
+		Ardennes.WAY_VALLEY, Ardennes.WAY_FLAT, Ardennes.WAY_GATE: eddy.progress = route.progress_of(Ardennes.BACK, route.valley_join_s + 24.0, on_way)
 		_: eddy.progress = route.progress_of(Ardennes.BACK, world.monument_s + 14.0, on_way)
-	eddy.lateral = 2.0 if on_way in [Ardennes.WAY_OUT, Ardennes.WAY_VALLEY] else -2.1
+	eddy.lateral = 2.0 if on_way not in [Ardennes.WAY_BACK, Ardennes.WAY_LOOP, Ardennes.WAY_HILLS, Ardennes.WAY_HILLS_GATE] else -2.1
 	eddy_side = signf(eddy.lateral)
 
 ## Which way was chosen at the fork: distances count from the same start.
@@ -525,7 +536,7 @@ func _run_dog(dt: float, ride: Node, here: Dictionary) -> void:
 		if here.road == Ardennes.BACK: dog_s = lerpf(dog_s + ride.speed * dt, here.s + 4.3, 1.0 - exp(-dt * 2.0))
 		if here.road != Ardennes.BACK or here.s > 60.0 + DOG_RUNS_M:
 			dog_state = 2
-			events.append("bark")
+			events.append("bark_home")
 	else: # He turns around and trots home, tail up.
 		dog_s -= 4.6 * dt
 		if dog_s < ride.progress - 45.0: # Until there BACK is counted from the same start.
@@ -582,7 +593,7 @@ func _run_eddy(dt: float, ride: Node) -> void:
 		if before < line and eddy.progress >= line and line < INF:
 			eddy_arms = 2.6
 			events.append("kannibaal")
-		if ride.progress > total - (118.0 if ride.way not in [Ardennes.WAY_BACK, Ardennes.WAY_VALLEY] else 95.0):
+		if ride.progress > total - (118.0 if ride.way not in Ardennes.TO_GENT else 95.0):
 			eddy_state = 2
 			events.append("adieu")
 	else: # Pulls over and waves you in.
@@ -628,7 +639,7 @@ func _run_ghost(dt: float, ride: Node) -> void:
 func _run_racer(dt: float, ride: Node) -> void:
 	if racer_state == 2: return
 	var circuit := route.span(Ardennes.OUT, "circuit")
-	var from := route.progress_of(Ardennes.OUT, circuit.from + 190.0, ride.way)
+	var from := route.progress_of(Ardennes.OUT, circuit.from + 250.0, ride.way)
 	if from == INF: return
 	if racer_state == 0:
 		if ride.progress < from or ride.progress > from + 60.0: return

@@ -15,6 +15,7 @@ const VISIT_S := 11.0 ## How long the first motorbike rides beside you ...
 const VISIT_EVERY := 34.0 ## ... and how long he stays away afterwards.
 const VISIT_ROOM := 2.85 ## Half a road needs to be this wide.
 const ELBOWS := 1.55 ## Between him and a rider.
+const LINES := [0.0, -0.6, 1.15] ## Where the three ride: the wheels in front are easy to follow.
 const DIRECTOR := preload("res://assets/crowd/flag_official.glb")
 const DUST := preload("res://assets/roubaix_tour/dust.png")
 # From the gate onwards, in the order in which they will ride.
@@ -169,7 +170,7 @@ func reset(keep_riders := false, further := 0.0) -> void:
 		rivals[i].wait_at = RIDERS_WAIT + further + i * 3.2
 		rivals[i].progress = rivals[i].wait_at
 		rivals[i].speed = 5.0
-		rivals[i].lateral = [0.5, -0.5, 1.1][i]
+		rivals[i].lateral = LINES[i]
 		rivals[i].aim = rivals[i].lateral
 		rivals[i].away = false
 		rivals[i].node.show()
@@ -203,7 +204,7 @@ func advance(dt: float, ride: Node) -> void:
 	if barrier != null and barrier.holds(): # In front of the train, not under it.
 		lead.gap += 45.0
 		car.gap += 45.0
-	lead.aim = 0.9 if int(clock / 24.0) % 2 == 0 else -0.9
+	if not follows(lead, ride): lead.aim = 0.9 if int(clock / 24.0) % 2 == 0 else -0.9
 	second.aim = 0.8
 	car.aim = -0.2
 	_visit(dt, ride, ends, turn_off, fork)
@@ -220,16 +221,17 @@ func advance(dt: float, ride: Node) -> void:
 		if mover.progress > turn_off: mover.away = true
 	for mover: Mover in [car, lead, second]:
 		if mover.away and mover.progress > turn_off + _way_off(ride.way): mover.node.hide()
-	if clock > next_swap:
-		next_swap = clock + 22.0
-		order.push_back(order.pop_front())
+	var followed := rivals.any(func(rider): return follows(rider, ride))
+	if clock > next_swap: # Nobody leaves his place while you sit in his wheel.
+		next_swap = clock + (3.0 if followed else 22.0)
+		if not followed: order.push_back(order.pop_front())
 	for i in rivals.size():
 		var rider := rivals[i]
 		if rider.away: continue
 		var place: int = order.find(i)
 		# The one behind keeps clear of the camera: just in front of it, or well behind the close view.
 		rider.gap = [7.6 if room_ahead == 0.0 else 5.2, 4.4 if room_ahead == 0.0 else 3.0, -3.4 if ride.game.camera_mode != 0 else -7.5][place]
-		rider.aim = [0.15, -0.45, 1.15][place] + (0.9 if place == 1 and absf(ride.lateral) < 0.5 else 0.0)
+		if not follows(rider, ride): rider.aim = LINES[place]
 		# Whoever leads tries to ride away on the cobbles.
 		if on_cobbles and place == 0: rider.gap = 13.0
 		_keep_clear(rider, i, ride)
@@ -253,7 +255,7 @@ func _visit(dt: float, ride: Node, ends: Vector2, turn_off: float, fork: Diction
 	if visit.is_empty() and clock < next_visit - 6.0: return
 	var free := _room_beside(ride, turn_off, fork)
 	if visit.is_empty():
-		if clock < next_visit or not free or pace < 2.5 or lead.progress > ends.y + 24.0: return
+		if clock < next_visit or not free or pace < 2.5 or lead.progress > ends.y + 24.0 or lead.progress < ends.y + 5.0: return # He moves over with room to spare.
 		visit = "aside"
 		visit_left = VISIT_S
 		visits += 1
@@ -294,6 +296,18 @@ func bunch(player: float) -> Vector2:
 		ends = Vector2(minf(ends.x, rider.progress), maxf(ends.y, rider.progress))
 	return ends
 
+## You are in the slipstream of this one: he rides on in a straight line.
+func follows(rider: Mover, ride: Node) -> bool:
+	var gap: float = rider.progress - ride.progress
+	return not rider.away and gap > 0.8 and gap < 13.0 and absf(rider.lateral - ride.lateral) < 1.0
+
+## Whoever has his place in front of you or behind you, and is there, need not move over.
+## Only when you come past at speed.
+func _in_line(rider: Mover, ride: Node) -> bool:
+	var ahead: float = rider.progress - ride.progress
+	if ahead > 0.8: return rider.gap > 0.0 and ride.speed - rider.speed < 1.6
+	return ahead < -1.9 and rider.gap < 0.0 and rider.speed - ride.speed < 1.6
+
 ## Elbows out: whoever still gets too close moves over quickly, or waits behind.
 func _no_contact(rider: Mover, index: int, ride: Node, dt: float) -> void:
 	var here := route.locate(rider.progress, ride.way)
@@ -305,6 +319,11 @@ func _no_contact(rider: Mover, index: int, ride: Node, dt: float) -> void:
 		var ahead := other_progress - rider.progress
 		var aside := rider.lateral - other_lateral
 		if absf(ahead) > 2.6 or absf(aside) > 0.75: continue
+		if k == index and _in_line(rider, ride):
+			if ahead < 0.0: # He keeps his line, and his distance.
+				rider.progress += minf(2.1 + ahead, dt * 1.5) if ahead > -2.1 else 0.0
+				rider.speed = maxf(rider.speed, ride.speed)
+			continue
 		var side := 1.0 if aside >= 0.0 else -1.0
 		if absf(other_lateral + side * 0.8) > room and absf(aside) < 0.4: side = -side
 		rider.lateral = clampf(move_toward(rider.lateral, other_lateral + side * 0.8, dt * 2.2), -room, room)
@@ -320,7 +339,8 @@ func _keep_clear(rider: Mover, index: int, ride: Node) -> void:
 		var other_progress: float = ride.progress if k == index else rivals[k].progress
 		var other_lateral: float = ride.lateral if k == index else rivals[k].lateral
 		if k < index and rivals[k].away: continue
-		if absf(other_progress - rider.progress) > 4.5 or absf(rider.aim - other_lateral) >= 0.85: continue
+		if k == index and _in_line(rider, ride) or k < index and follows(rider, ride): continue
+		if absf(other_progress - rider.progress) > (4.5 if k == index or rivals[k].gap * rider.gap < 0.0 else 2.7) or absf(rider.aim - other_lateral) >= 0.85: continue
 		var side := 1.0 if rider.lateral >= other_lateral else -1.0
 		if absf(other_lateral + side * 0.85) > room: side = -side
 		rider.aim = other_lateral + side * 0.85

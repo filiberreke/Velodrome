@@ -103,17 +103,18 @@
 
   <section class="prose" id="strava-setup">
     <h2>Strava instellen</h2>
-    <p>Voor rechtstreeks uploaden heb je een eigen Strava-app nodig. Strava vereist een abonnement om die app aan te maken. <a href="https://www.strava.com/settings/api">Open de Strava API-instellingen</a>.</p>
+    <p>Heb je een uitnodigingscode? Open in Vélodrome <strong>Instellingen → Strava</strong>, vul de code in, kies <strong>Koppel je Strava-account</strong> en geef in je browser toestemming. Voorlopig is het aantal plaatsen beperkt. Zonder code kan je een eigen Strava-app gebruiken. Strava vereist een abonnement om die app aan te maken. <a href="https://www.strava.com/settings/api">Open de Strava API-instellingen</a>.</p>
     <ol class="steps">
-      <li>Vul de Client ID en Client Secret van je eigen Strava-app in <code>strava_config.cfg</code> in. Op Windows staat dat bestand in <code>config/</code> naast het spel. Op macOS staat het in <code>config/</code> in de gebruikersmap hierboven.</li>
-      <li>Gebruik <code>localhost</code> als callbackdomein en <code>http://localhost</code> als redirect-URL. Geef Vélodrome bij je eerste upload in de browser toestemming om activiteiten te uploaden.</li>
-      <li>Kopieer de volledige localhost-URL uit de adresbalk en plak die in het koppelvenster van Vélodrome. Kies <strong>Koppel en upload</strong>.</li>
+      <li>Maak je Strava-app aan met <code>localhost</code> als <strong>Authorization Callback Domain</strong>.</li>
+      <li>Zet bij <strong>Instellingen → Strava</strong> de optie <strong>Mijn eigen Strava-app gebruiken</strong> aan. Vul de Client ID en het Client Secret van je app in en kies <strong>App-gegevens bewaren</strong>.</li>
+      <li>Kies <strong>Koppel je Strava-account</strong> en geef in je browser toestemming. Vélodrome gaat daarna vanzelf verder.</li>
     </ol>
     <p>Ga na het koppelen naar <strong>Instellingen → Strava</strong> en zet <strong>Automatisch uploaden naar Strava</strong> aan als je voltooide ritten automatisch wilt uploaden.</p>
   </section>
 </main><footer class="foot"><div class="wrap">
   <img src="../../assets/img/piste-o.svg" alt="" width="32" height="32">
   <p>Vélodrome is een open-sourcespel onder GPLv3, gemaakt met Godot.</p>
+  <a href="../../nl/privacy/">Privacyverklaring</a>
   <a href="https://github.com/filiberreke/Velodrome">Broncode op GitHub</a>
 </div></footer>
 <script>document.addEventListener("click",function(e){var a=e.target.closest("[data-lang]");if(a)try{localStorage.setItem("velodrome-lang",a.dataset.lang)}catch(_){}});</script>

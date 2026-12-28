@@ -82,7 +82,7 @@ func _record_activity(at: float, power: float) -> void:
 	activity_samples.append({"time_s":elapsed,"distance_m":activity_distance,"game_speed_kmh":speed,"power_w":power,"power_virtual":activity_virtual,"cadence_rpm":cadence_rpm,"heart_rate_bpm":heart_rate_bpm if heart_rate_bpm > 0 else null})
 func _complete_activity() -> void:
 	if not selected_activity.is_empty() or activity_samples.size() < 2: return
-	selected_activity = {"version":1,"started_local":activity_started_local,"id":"ftp_%d" % activity_started_unix + "_%08x" % randi(),"kind":"ftp_test", "trainer_distance_version":1,"demo":false,"training_title_key":"FTP_20_MINUTE_FTP" if twenty_mode else "MENU_FTP_RAMP_TEST_2","title":String(TranslationServer.translate("FTP_20_MINUTE_FTP")) if twenty_mode else String(TranslationServer.translate("MENU_FTP_RAMP_TEST_2")),"reason":test.reason,"started_unix":activity_started_unix,"duration_s":float(activity_samples[-1].time_s),"distance_m":activity_distance,"samples":activity_samples.duplicate(true),"ftp_w":test.ftp(),"ftp_reference_w":player_profile.ftp()}
+	selected_activity = {"version":1,"started_local":activity_started_local,"id":"ftp_%d" % activity_started_unix + "_%08x" % randi(),"kind":"ftp_test", "trainer_distance_version":1,"demo":false,"training_title_key":"MENU_20_MINUTE_FTP_TEST" if twenty_mode else "MENU_FTP_RAMP_TEST","title":String(TranslationServer.translate("MENU_20_MINUTE_FTP_TEST")) if twenty_mode else String(TranslationServer.translate("MENU_FTP_RAMP_TEST")),"reason":test.reason,"started_unix":activity_started_unix,"duration_s":float(activity_samples[-1].time_s),"distance_m":activity_distance,"samples":activity_samples.duplicate(true),"ftp_w":test.ftp(),"ftp_reference_w":player_profile.ftp()}
 	selected_activity.merge(activity_venue)
 	selected_activity["analysis_references"] = activity_analysis_references
 	selected_activity["power_source"] = activity_power_source()
@@ -92,6 +92,10 @@ func _complete_activity() -> void:
 	upload_status = String(TranslationServer.translate("FTP_TRAINING_SAVED_LOCALLY")) if store.save(selected_activity) else store.error
 
 
+var paused := false ## Only workouts can pause; an FTP test keeps running.
+var save_ftp_button: Button
+var countdown := preload("res://erg_countdown.gd").new()
+var pending_ftp := 0 ## A lower ramp result, waiting for the rider's decision.
 var ftp_persisted := false
 var ftp_save_message := ""
 var last_sample := -100.0
@@ -115,16 +119,18 @@ var stop_button: Button
 var back_button: Button
 
 func _ready() -> void:
+	add_child(countdown)
 	trainer.erg_only = true
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 22)
-	title = _label("MENU_FTP_RAMP_TEST_2", 38)
+	title = _label("MENU_FTP_RAMP_TEST", 38)
 	detail = _label("FTP_WARM_UP_FOR_5_MINUTES_AT_YOUR_OWN_POWER_WITHOUT_AN_ERG_TARGET_THEN_100", 24)
 	result = _label("", 30)
 	warmup_hint = _label("FTP_SUGGESTED_POWER_AROUND_80_120_W_OR_LOWER_IF_MORE_COMFORTABLE_THIS_IS_O", 22)
 	start_button = _button("FTP_START_FTP_TEST", begin)
 	stop_button = _button("FTP_STOP_TEST_RELEASE_ERG", func(): finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY"))))
 	upload_button = _button("PISTE_EXERCISE_PAGE_SAVE_TO_STRAVA", func(): upload_requested.emit(selected_activity))
+	save_ftp_button = _button("FTP_SAVE_LOWER", save_pending_ftp)
 	back_button = _button("WORKOUT_EDITOR_ERG_TRAINING", leave)
 	_refresh()
 
@@ -156,6 +162,9 @@ func reset_session(now: float, client) -> void:
 	signal_state.reset_clock(now); interrupted_clients.erase(client.get_instance_id()); control_started_at[client.get_instance_id()] = now
 func control_response_at(client) -> float: return maxf(client.last_response,float(control_started_at.get(client.get_instance_id(),-100.0)))
 func resume_pending(client) -> bool: return interrupted_clients.has(client.get_instance_id())
+## Free riding needs road resistance and gears. A released trainer has neither.
+func free_load_possible() -> bool: return trainer.state.get("simulation_supported", true)
+
 func drive_trainer(client, active: bool, grade: float, aero: float, now: float, target: int = 0, grade_rate: float = 10.0) -> void:
 	var id: int = client.get_instance_id()
 	var receiving := live(now)
@@ -232,6 +241,7 @@ func begin() -> void:
 	if test.running() or not live(now) or not release_complete(): return
 	ftp_persisted = false
 	ftp_save_message = ""
+	pending_ftp = 0
 	reset_session(now,trainer)
 	_reset_ramp_dashboard()
 	ramp_chart_start = session_now(now)
@@ -241,7 +251,8 @@ func begin() -> void:
 	trainer.arm()
 	_refresh()
 	environment_requested.emit(true)
-	stop_button.grab_focus()
+	# No focus on a button that is out of sight: one key press would end the test.
+	get_viewport().gui_release_focus()
 
 func release_complete() -> bool:
 	var free_sim: bool = trainer.state.get("mode") == "SIM" and now_s() - trainer.last_response <= 1.5
@@ -268,7 +279,15 @@ func track_activity_power_hold(now: float) -> void:
 	if (test.running() or twenty_warmup) and fresh(now) and not live(now):
 		activity_power_mask |= 4
 
+## Before the test, before each minute of the ramp and at the end of the 20 minutes.
+func _count_down(clock: float) -> void:
+	if twenty_warmup: countdown.update(twenty_warmup_at + Ramp.WARMUP_SECONDS - clock, Ramp.WARMUP_SECONDS)
+	elif test is Twenty: countdown.update(test.start_at + Twenty.DURATION - clock if test.running() else 0.0, Twenty.DURATION)
+	elif test.phase == "WARMUP": countdown.update(test.started_at + Ramp.WARMUP_SECONDS - clock, Ramp.WARMUP_SECONDS)
+	else: countdown.update(Ramp.STEP_SECONDS - fmod(clock - test.ramp_at, Ramp.STEP_SECONDS) if test.phase == "RAMP" else 0.0, Ramp.STEP_SECONDS)
+
 func _process(_delta: float) -> void:
+	_count_down(session_now(now_s()))
 	track_activity_power_hold(now_s())
 	if twenty_mode:
 		if twenty_warmup:
@@ -283,7 +302,8 @@ func _process(_delta: float) -> void:
 			if not is_visible_in_tree(): finish(String(TranslationServer.translate("MENU_EXIT_TEST")))
 			if _ftp_pause_expired(now_s()): finish(String(TranslationServer.translate("FTP_FTP_TEST_STOPPED_PAUSE_LONGER_THAN_1_MINUTE")))
 			else: test.tick(session_now(now_s()))
-		_release(now_s())
+		# Self-paced, but with road resistance and gears. Without them the test goes on as before.
+		drive_trainer(trainer, (twenty_warmup or test.running()) and free_load_possible() and trainer.error.is_empty(), 0, 1, now_s(), 0)
 		_refresh()
 		return
 	var now := now_s()
@@ -292,15 +312,17 @@ func _process(_delta: float) -> void:
 	if test.running() and not is_visible_in_tree(): finish(String(TranslationServer.translate("MENU_EXIT_TEST")))
 	if _ftp_pause_expired(now): finish(String(TranslationServer.translate("FTP_FTP_TEST_STOPPED_PAUSE_LONGER_THAN_1_MINUTE")))
 	var target: int = test.target(clock)
-	drive_trainer(trainer,test.phase in ["CONNECTING","RAMP"],0,1,now,target)
+	# A trainer without a road mode was let go during the warm-up. Claim it for the ramp.
+	if test.phase == "CONNECTING" and receiving and not trainer.armed and trainer.phase != "RELEASING" and trainer.error.is_empty(): trainer.arm()
+	drive_trainer(trainer,test.phase in ["CONNECTING","RAMP"] or (test.phase == "WARMUP" and free_load_possible()),0,1,now,target)
 	if test.running():
 		if not receiving or resume_pending(trainer):
 			confirmation_since = clock
 		elif test.phase == "RAMP" and now-control_response_at(trainer) > 3: finish(String(TranslationServer.translate("FTP_TRAINER_BRIDGE_NO_LONGER_RESPONDING")))
-		elif not trainer.error.is_empty(): finish("Trainerfout: "+tr(trainer.error))
+		elif not trainer.error.is_empty(): finish(tr("WORKOUT_TRAINER_ERROR") % tr(trainer.error))
 		if test.running() and fresh(now):
 			var state: Dictionary = trainer.state
-			var confirmed: bool = receiving and trainer.owned and state.get("mode") == "ERG" and state.get("desired_mode") == "ERG" and state.get("confirmed_target_w") == target and state.get("applied_revision",-1) == state.get("revision",-2)
+			var confirmed: bool = receiving and trainer.owned and state.get("mode") == "ERG" and state.get("desired_mode") == "ERG" and state.get("confirmed_target_w") == trainer.supported_power(target) and state.get("applied_revision",-1) == state.get("revision",-2)
 			if confirmation_target != target: confirmation_target = target; confirmation_since = clock
 			if confirmed: confirmation_since = clock
 			elif receiving and not resume_pending(trainer) and test.phase != "WARMUP" and clock-confirmation_since > 8: finish(String(TranslationServer.translate("FTP_ERG_TARGET_NOT_CONFIRMED_BY_TRAINER")))
@@ -324,6 +346,9 @@ func cadence_text() -> String:
 
 func _refresh() -> void:
 	_restore_result_navigation()
+	if save_ftp_button != null:
+		save_ftp_button.visible = test.phase == "RESULT" and pending_ftp > 0
+		save_ftp_button.text = tr("FTP_SAVE_LOWER") % pending_ftp
 	if upload_button != null:
 		upload_button.visible = test.phase == "RESULT" and not selected_activity.is_empty()
 		upload_button.disabled = activity_samples.size() < 2
@@ -340,26 +365,41 @@ func _refresh() -> void:
 	warmup_hint.visible = test.phase == "IDLE"
 	if test.running():
 		var elapsed := maxf(0.0, session_now(now_s()) - test.started_at)
-		var target_text := String(TranslationServer.translate("FTP_SELF_PACED_POWER")) if test.phase == "WARMUP" else "Doel %d W" % test.target(session_now(now_s()))
-		var caption := {"WARMUP": String(TranslationServer.translate("FTP_FREE_WARM_UP")), "CONNECTING": String(TranslationServer.translate("FTP_WAIT_FOR_ERG_CONFIRMATION")), "RAMP": "Ramp Test"}
+		var target_text := String(TranslationServer.translate("FTP_SELF_PACED_POWER")) if test.phase == "WARMUP" else tr("WORKOUT_TARGET_WATTS") % test.target(session_now(now_s()))
+		var caption := {"WARMUP": String(TranslationServer.translate("FTP_FREE_WARM_UP")), "CONNECTING": String(TranslationServer.translate("FTP_WAIT_FOR_ERG_CONFIRMATION")), "RAMP": tr("MENU_FTP_RAMP_TEST")}
 		result.text = String(TranslationServer.translate("FTP_S_02D_02D_S_MEASURED_0F_W_BEST_60_S_1F_W")) % [caption[test.phase], int(elapsed) / 60, int(elapsed) % 60, target_text, measured, test.best_60]
 		if test.phase == "WARMUP":
 			var remaining := int(ceil(maxf(0.0, Ramp.WARMUP_SECONDS - elapsed)))
 			result.text = String(TranslationServer.translate("FTP_TEST_STARTS_IN_02D_02D_S_MEASURED_0F_W_GEAR_SHIFTING_REMAINS_AVAILABLE")) % [remaining / 60, remaining % 60, target_text, measured]
-			if gear > 0: result.text += "\nVersnelling %d / 12" % gear
-		result.text += "\nCadans · " + cadence_text()
+			if gear > 0: result.text += "\n" + tr("FTP_GEAR") % gear
+		result.text += "\n" + tr("PERFORMANCE_CADENCE") + " · " + cadence_text()
 		var connection_status := signal_state.status(now_s())
 		if not connection_status.is_empty(): result.text += "\n"+connection_status
 	elif test.phase == "RESULT":
 		if test.best_60 > 0 and not ftp_persisted:
 			ftp_persisted = true
-			ftp_save_message = String(TranslationServer.translate("FTP_FTP_SAVED_IN_YOUR_PLAYER_PROFILE")) if player_profile.set_ftp(test.ftp(),"ramp_test") == OK else String(TranslationServer.translate("FTP_FTP_COULD_NOT_BE_SAVED"))
+			var measured_ftp := roundi(test.ftp())
+			if measured_ftp >= player_profile.ftp(): _store_ftp(measured_ftp)
+			else:
+				# Stopping early or coming to a halt says nothing about your best power.
+				pending_ftp = measured_ftp
+				ftp_save_message = tr("FTP_KEPT_BECAUSE_LOWER") % player_profile.ftp()
 		result.text = "%s\n" % TranslationServer.translate(test.reason)
-		result.text += String(TranslationServer.translate("FTP_ESTIMATED_FTP_0F_W_BEST_60_S_1F_W")) % [test.ftp(), test.best_60] if test.best_60 > 0.0 else String(TranslationServer.translate("FTP_NO_FTP_FEWER_THAN_60_SECONDS_OF_CONSECUTIVE_RAMP_READINGS"))
+		result.text += String(TranslationServer.translate("FTP_ESTIMATED_FTP_0F_W_BEST_60_S_1F_W")) % [roundi(test.ftp()), test.best_60] if test.best_60 > 0.0 else String(TranslationServer.translate("FTP_NO_FTP_FEWER_THAN_60_SECONDS_OF_CONSECUTIVE_RAMP_READINGS"))
 		result.text += "\n" + ftp_save_message + "\n" + upload_status
 		result.text += String(TranslationServer.translate("FTP_ERG_RELEASED")) if release_complete() else String(TranslationServer.translate("FTP_ERG_RELEASE_NOT_YET_CONFIRMED_THE_BRIDGE_ALSO_MONITORS_THE_LEASE"))
 	else:
 		result.text = "FTP_UPDATE_THE_BRIDGE_FOR_THE_FTP_TEST" if bridge_update_needed else "FTP_TRAINER_READY" if live(now_s()) else "FTP_WAIT_FOR_FRESH_TRAINER_DATA"
+
+func _store_ftp(watts: int) -> void:
+	ftp_save_message = String(TranslationServer.translate("FTP_FTP_SAVED_IN_YOUR_PLAYER_PROFILE")) if player_profile.set_ftp(watts,"ramp_test") == OK else String(TranslationServer.translate("FTP_FTP_COULD_NOT_BE_SAVED"))
+
+func save_pending_ftp() -> void:
+	if pending_ftp <= 0: return
+	_store_ftp(pending_ftp)
+	pending_ftp = 0
+	_refresh()
+	if back_button != null and back_button.is_visible_in_tree(): back_button.grab_focus()
 
 func shutdown() -> void:
 	finish(String(TranslationServer.translate("MAIN_GAME_CLOSED")))
@@ -377,9 +417,10 @@ func select_test(twenty: bool) -> void:
 	if test.running() or twenty_warmup: finish(String(TranslationServer.translate("MENU_EXIT_TEST")))
 	twenty_mode = twenty
 	test = Twenty.new() if twenty else Ramp.new()
+	pending_ftp = 0
 	ftp_persisted = false
 	ftp_save_message = ""
-	title.text = "MENU_20_MINUTE_FTP_TEST" if twenty else "MENU_FTP_RAMP_TEST_2"
+	title.text = "MENU_20_MINUTE_FTP_TEST" if twenty else "MENU_FTP_RAMP_TEST"
 	if twenty:
 		detail.text = "FTP_FIRST_WARM_UP_FREELY_FOR_5_MINUTES_THEN_RIDE_FOR_20_MINUTES_AT_THE_HIG"
 	else:
@@ -408,9 +449,10 @@ func _begin_twenty() -> void:
 	twenty_warmup_at = session_now(now)
 	twenty_warmup = true
 	twenty_reference_w = 0.95 * player_profile.ftp()
+	trainer.arm()
 	_refresh()
 	environment_requested.emit(true)
-	stop_button.grab_focus()
+	get_viewport().gui_release_focus()
 
 func _refresh_twenty() -> void:
 	_restore_result_navigation()
@@ -431,7 +473,7 @@ func _refresh_twenty() -> void:
 		var remaining := ceili(maxf(0.0,Twenty.DURATION-(session_now(now_s())-test.start_at)))
 		var mean: float = test.energy / test.covered if test.covered > 0 else measured
 		result.text = String(TranslationServer.translate("FTP_20_MINUTE_FTP_TEST_02D_02D_REMAINING_MEASURED_0F_W_AVERAGE_1F_W_SELF_P")) % [remaining/60,remaining%60,measured,mean,cadence_text()]
-		if gear > 0: result.text += "\nVersnelling %d / 12" % gear
+		if gear > 0: result.text += "\n" + tr("FTP_GEAR") % gear
 		var connection_status := signal_state.status(now_s())
 		if not connection_status.is_empty(): result.text += "\n" + connection_status
 	elif test.phase == "RESULT":

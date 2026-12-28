@@ -1,6 +1,13 @@
 extends "res://race_hud.gd"
 ## FTP test overlay reusing the race metrics and power meter, not the menu sheet.
+signal stop_requested
 var ftp_page
+var workout_name: Label
+var workout_progress: Label
+var intensity_value: Label
+var shown_intensity := 1.0
+const CLOCK_ICON := '<circle cx="24" cy="24" r="18" fill="#0a1b49" stroke="#6ecbf4" stroke-width="5"/><path d="M24 13 V24 L32 29" fill="none" stroke="#ffd064" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>'
+var tile_icons := {"HUD_GEAR": hud_icon(CASSETTE_ICON), "ERG_TIME_LEFT": hud_icon(CLOCK_ICON)}
 var live_power_label: Label
 var step_panel: PanelContainer
 var step_rows: VBoxContainer
@@ -53,6 +60,7 @@ func _ready() -> void:
 	# Standard top-left race panel supplies speed, heart rate, cadence, and gearing.
 	# The centre remains the unmodified race power meter with its red target arrow.
 	power_meter.show()
+	power_meter.exact_target = true
 	_build_workout_speed()
 	_build_dial()
 	_build_ftp()
@@ -67,12 +75,36 @@ func _build_timeline() -> void:
 	timeline_card.add_theme_stylebox_override("panel", style(Color(MenuStyle.ICE, 0.85)))
 	var column := VBoxContainer.new()
 	timeline_card.add_child(column)
+	workout_name = text("", 22, MenuStyle.NAVY)
+	workout_name.add_theme_font_override("font", MenuStyle.display())
+	workout_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	workout_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	column.add_child(workout_name)
+	workout_progress = text("", 17, MenuStyle.NAVY)
+	column.add_child(workout_progress)
+	var intensity := HBoxContainer.new()
+	column.add_child(intensity)
+	var intensity_caption := text("MENU_INTENSITY", 17, MenuStyle.NAVY)
+	intensity_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	intensity.add_child(intensity_caption)
+	_intensity_mark(intensity, "−")
+	intensity_value = text("100 %", 20, MenuStyle.NAVY)
+	intensity_value.custom_minimum_size.x = 64
+	intensity_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intensity.add_child(intensity_value)
+	_intensity_mark(intensity, "+")
 	timeline.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(timeline)
 	timeline_message = text("", 16, MenuStyle.NAVY)
 	timeline_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(timeline_message)
 	timeline_card.hide()
+
+## Left and right change the intensity, so these are signs and not buttons.
+func _intensity_mark(row: Control, sign: String) -> void:
+	var mark := text(sign, 24, MenuStyle.NAVY)
+	mark.add_theme_font_override("font", preload("res://erg_help.gd").bold(self))
+	row.add_child(mark)
 
 func _build_workout_speed() -> void:
 	workout_speed_card = panel(self, Control.PRESET_CENTER_TOP, -558, 14, -416, 110)
@@ -107,7 +139,7 @@ func _build_steps() -> void:
 	var target_label := text(String(TranslationServer.translate("FTP_RAMP_HUD_TARGET")), 16, MUTED)
 	target_label.custom_minimum_size.x = 115
 	heading.add_child(target_label)
-	var watt_label := text("Gem. W", 16, MUTED)
+	var watt_label := text("FTP_RAMP_HUD_AVG_W", 16, MUTED)
 	watt_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(watt_label)
 	heading.add_child(text(String(TranslationServer.translate("FTP_RAMP_HUD_AVG_HR")), 16, MUTED))
@@ -128,7 +160,7 @@ func _build_ftp() -> void:
 	column.add_child(text(String(TranslationServer.translate("FTP_RAMP_HUD_ESTIMATED_FTP")), 18, ACCENT))
 	ftp_value = text("— W", 49)
 	column.add_child(ftp_value)
-	best_value = text("Beste 60 s: —", 19, MUTED)
+	best_value = text("FTP_RAMP_HUD_NO_BEST", 19, MUTED)
 	column.add_child(best_value)
 	twenty_detail = text(String(TranslationServer.translate("FTP_RAMP_HUD_75_OF_BEST_60_SECONDS")), 15, MUTED)
 	column.add_child(twenty_detail)
@@ -155,6 +187,7 @@ func _build_profile() -> void:
 func _build_stop() -> void:
 	stop_test = Button.new()
 	stop_test.text = "FTP_RAMP_HUD_STOP_TEST"
+	stop_test.focus_mode = Control.FOCUS_NONE
 	stop_test.custom_minimum_size = Vector2(260, 48)
 	stop_test.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	stop_test.offset_left = -310
@@ -204,7 +237,7 @@ func place_radio_dock(radio_bar: Control) -> void:
 	radio_bar.offset_top = radio_bar.offset_bottom - 52
 
 func _stop_ramp() -> void:
-	if ftp_page != null: ftp_page.finish(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY")))
+	stop_requested.emit()
 
 func _make_step_row(key: int) -> Dictionary:
 	var line := HBoxContainer.new()
@@ -236,6 +269,7 @@ func update_ftp(page) -> void:
 	live_power_label.text = "%.0f W" % page.measured if fresh else "— W"
 	heart_label.text = "%d bpm" % roundi(page.heart_rate_bpm) if fresh and page.heart_rate_bpm > 0 else "— bpm"
 	cadence_label.text = page.cadence_text()
+	_gear_caption("HUD_GEAR")
 	gear_label.text = str(page.gear) if fresh and page.gear > 0 else "—"
 	power_meter.set_power(page.measured if fresh else 0.0, float(page.test.target(clock)) if not twenty else 0.0, not twenty and page.test.phase == "RAMP", "")
 	var elapsed: float = maxf(0.0, clock - page.ramp_chart_start)
@@ -259,14 +293,14 @@ func update_ftp(page) -> void:
 		twenty_detail.text = "FTP_RAMP_HUD_95_OF_AVERAGE_POWER"
 		var avg: float = page.test.energy / page.test.covered if page.test.covered > 0.0 else 0.0
 		ftp_value.text = "%.0f W" % (avg*0.95) if page.test.covered > 0.0 else "— W"
-		best_value.text = "Gemiddeld %.0f W" % avg if page.test.covered > 0.0 else String(TranslationServer.translate("FTP_RAMP_HUD_WARM_UP_NO_FTP_MEASUREMENT"))
+		best_value.text = tr("FTP_RAMP_HUD_AVERAGE") % avg if page.test.covered > 0.0 else String(TranslationServer.translate("FTP_RAMP_HUD_WARM_UP_NO_FTP_MEASUREMENT"))
 		var remaining_t: int = ceili(maxf(0.0,RampProtocol.WARMUP_SECONDS-(clock-page.twenty_warmup_at))) if page.twenty_warmup else ceili(maxf(0.0,1200.0-(clock-page.test.start_at)))
-		phase_caption.text = String(TranslationServer.translate("FTP_RAMP_HUD_S_02D_02D_REMAINING")) % [String(TranslationServer.translate("WORKOUT_EDITOR_WARM_UP")) if page.twenty_warmup else "Vrije 20'-test",remaining_t/60,remaining_t%60]
+		phase_caption.text = String(TranslationServer.translate("FTP_RAMP_HUD_S_02D_02D_REMAINING")) % [String(TranslationServer.translate("WORKOUT_EDITOR_WARM_UP")) if page.twenty_warmup else tr("ERG_DIAL_TWENTY"),remaining_t/60,remaining_t%60]
 		return
 	step_panel.show()
 	twenty_detail.text = "FTP_RAMP_HUD_75_OF_BEST_60_SECONDS"
 	ftp_value.text = "%.0f W" % page.test.ftp() if page.test.best_60 > 0 else "— W"
-	best_value.text = "Beste 60 s: %.1f W" % page.test.best_60 if page.test.best_60 > 0 else "Beste 60 s: —"
+	best_value.text = tr("FTP_RAMP_HUD_BEST") % page.test.best_60 if page.test.best_60 > 0 else "FTP_RAMP_HUD_NO_BEST"
 	var step_key: int = -1 if page.test.phase == "WARMUP" else int(maxf(0.0,clock-ramp_at)/60.0) if ramp_at >= 0.0 else -2
 	if page.test.phase == "WARMUP":
 		var seconds: int = ceili(maxf(0.0,300.0-(clock-page.test.started_at)))
@@ -295,29 +329,56 @@ func update_ftp(page) -> void:
 		row.hr.text = "%.0f" % (float(stat.get("hr_total",0.0))/hr_duration) if hr_duration > 0.0 else "—"
 		row.label.add_theme_color_override("font_color", ACCENT if key == step_key else INK)
 
+## One tile for two values: the gear, or the time left in a step with a target.
+func _gear_caption(key: String) -> void:
+	var column := gear_label.get_parent()
+	column.get_child(0).text = key
+	column.get_parent().get_child(0).texture = tile_icons[key]
+
+static func _clock(seconds: float) -> String:
+	var total := maxi(0, ceili(seconds))
+	return "%d:%02d:%02d" % [total / 3600, total / 60 % 60, total % 60] if total >= 3600 else "%d:%02d" % [total / 60, total % 60]
+
+func _progress(run, index: int) -> String:
+	if run.intervals.size() > 1:
+		for i in range(run.intervals.size()):
+			if run.intervals[i] == index: return tr("ERG_INTERVAL_OF") % [i + 1, run.intervals.size()]
+			if run.intervals[i] > index: return tr("ERG_NEXT_INTERVAL") % [i + 1, run.intervals.size()]
+	return tr("ERG_STEP_OF") % [index + 1, run.blocks.size()]
+
 func update_workout(page) -> void:
 	ftp_page = page
 	if not page.test.running(): return
 	ftp_panel.hide()
 	step_panel.hide()
-	stop_test.text = "FTP_RAMP_HUD_STOP_TRAINING"
+	stop_test.text = "ERG_PAUSE_OR_STOP"
 	var fresh: bool = page.live(page.now_s())
 	workout_speed.text = "%.1f" % page.last_speed_kmh if fresh else "—"
 	heart_label.text = "%d bpm" % roundi(page.heart_rate_bpm) if fresh and page.heart_rate_bpm > 0 else "— bpm"
 	cadence_label.text = page.cadence_text()
-	gear_label.text = str(page.gear) if fresh and page.gear > 0 else "—"
 	var target: int = page.test.target(page.now_s())
+	var left := _clock(page.test.duration() - page.test.elapsed)
+	# ERG has no gears, so that tile shows the time to go. Free riding does have them.
+	_gear_caption("HUD_GEAR" if target <= 0 else "ERG_TIME_LEFT")
+	gear_label.text = left if target > 0 else str(page.gear) if fresh and page.gear > 0 else "—"
 	power_meter.set_power(page.measured if fresh else 0.0,float(target),target > 0,"")
 	if not workout_panel.visible:
+		shown_intensity = page.test.intensity
+		workout_name.text = str(page.item.get("name", ""))
+		workout_name.tooltip_text = workout_name.text
 		timeline.prepare(page.test)
 		workout_graph.prepare(page.test.blocks, page.test.ftp_w, page.test.duration())
 		workout_panel.show()
 	graph_panel.hide()
+	if not is_equal_approx(shown_intensity, page.test.intensity):
+		shown_intensity = page.test.intensity
+		workout_graph.rescale(page.test.blocks, page.test.ftp_w * shown_intensity, page.test.elapsed)
+	intensity_value.text = "%d %%" % roundi(shown_intensity * 100)
 	workout_graph.update_live(page.ramp_samples, page.test.elapsed)
 	var part: Dictionary = page.test.current()
 	if part.is_empty(): return
 	var remaining: float = float(part.block.duration)-float(part.seconds)
+	workout_progress.text = _progress(page.test, int(part.index)) + ("" if target > 0 else " · " + tr("ERG_LEFT") % left)
 	timeline.update_step(int(part.index), target, remaining)
-	var message: String = page.signal_state.status(page.now_s())
-	timeline_message.text = page.test.instruction() if message.is_empty() else message
+	timeline_message.text = page.hud_message()
 	timeline_message.visible = not timeline_message.text.is_empty()

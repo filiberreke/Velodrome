@@ -16,9 +16,9 @@ func _ready() -> void:
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(status)
-	upload = Button.new(); upload.text = "MAIN_EXPORT_TO_STRAVA"; add_child(upload)
+	upload = Button.new(); upload.text = "TRAINING_MENU_CARD_UPLOAD_TO_STRAVA"; add_child(upload)
 	upload.pressed.connect(func(): uploads.request_upload(activity_id))
-	export = Button.new(); export.text = "RESULT_EXPORT_FIT"; add_child(export)
+	export = Button.new(); export.text = "WORKOUT_DOWNLOAD_FIT"; add_child(export)
 	export.pressed.connect(_export)
 	view = Button.new(); view.text = "ACTIVITY_VIEW_STRAVA"; add_child(view)
 	view.pressed.connect(func():

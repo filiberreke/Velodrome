@@ -73,6 +73,18 @@ class RouteGradeFilter extends RefCounted:
 		value = DIRECT_SHARE * fast + (1.0 - DIRECT_SHARE) * slow
 		return value
 
+## Some trainers only accept steps of 5 W or start at 50 W. Ask for the nearest
+## power they do accept; the bridge refuses anything else.
+func supported_power(watts: int) -> int:
+	var limits: Variant = state.get("power_range")
+	if watts <= 0 or not limits is Dictionary: return watts
+	var low := int(limits.get("min_w", 0))
+	var step := maxi(1, int(limits.get("increment_w", 1)))
+	var highest := low + (int(limits.get("max_w", 1300)) - low) / step * step
+	var nearest := clampi(low + roundi(float(watts - low) / step) * step, low, maxi(low, highest))
+	while nearest <= 0: nearest += step
+	return nearest
+
 static func route_grade(previous: Vector3, current: Vector3) -> float:
 	# Bank angle itself is not road grade. Use rise / horizontal travelled path.
 	var horizontal := Vector2(current.x - previous.x, current.z - previous.z).length()
@@ -245,7 +257,7 @@ func handle_response(packet: Dictionary, now: float) -> void:
 			elif state.get("mode") == "SIM" or (state.get("mode") == "RELEASED" and state.get("release_confirmed", false)):
 				phase = "READY"
 			else:
-				_block("Bestaande trainersessie blijft behouden")
+				_block("TRAINER_SESSION_KEPT")
 		elif not state.get("simulation_supported", false):
 			_block("simulation_unsupported")
 		elif state.get("udp_owned", false):
@@ -260,12 +272,12 @@ func handle_response(packet: Dictionary, now: float) -> void:
 		elif state.get("mode") == "SIM" and state.get("desired_mode") == "SIM":
 			phase = "READY"
 		else:
-			_block("Bestaande ERG/andere regelmodus blijft behouden")
+			_block("TRAINER_MODE_KEPT")
 	elif command in ["heartbeat", "status"] and owned and phase != "SWITCHING":
 		if not state.get("udp_owned", false) or (state.get("desired_mode") == "SIM" and state.get("desired_sim_backend") != "simulation") or state.get("desired_mode") not in ["SIM", "ERG"]:
 			owned = false
 			may_resume = false
-			_block("Trainerbediening overgenomen")
+			_block("TRAINER_TAKEN_OVER")
 
 func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int = 0, push_grade: float = 0.0, push_seconds: float = 0.0) -> void:
 	requested_erg = clampi(erg_watts, 0, 1300)
@@ -293,7 +305,7 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 	_receive(now)
 	if not pending.is_empty() and now >= float(pending.get("expires_at", INF)):
 		# Do not retry a short force pulse after its intended lifetime.
-		_block("Aflossingscommando verlopen", true, now)
+		_block("TRAINER_PUSH_EXPIRED", true, now)
 		return
 	if not pending.is_empty() and now >= float(pending.retry_at):
 		if pending.packet.has("push_duration_ms"):
@@ -323,6 +335,8 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 	var push_edge := (push_grade > 0.0) != (last_push_grade > 0.0)
 	if now - last_change < 0.2 and not push_edge: return
 	var target_mode := "ERG" if requested_erg > 0 else "SIM"
+	# An ERG-only trainer has no road mode; its page releases the trainer instead.
+	if erg_only and target_mode == "SIM" and not state.get("simulation_supported", false): return
 	if state.get("desired_mode", "SIM") != target_mode:
 		# Switch modes only within our own session; never take over another controller.
 		if not owned and state.get("udp_owned", false): return
@@ -331,8 +345,9 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 		last_change = now
 		return
 	if target_mode == "ERG":
-		if requested_erg != last_target:
-			_request("set_target_power", {"watts": requested_erg, "ramp_w_per_s": 300.0}, now, true)
+		var erg_target := supported_power(requested_erg)
+		if erg_target != last_target:
+			_request("set_target_power", {"watts": erg_target, "ramp_w_per_s": 300.0}, now, true)
 			last_change = now
 		return
 	grade = snappedf(clampf(grade, -20.0, 20.0), 0.01)

@@ -9,15 +9,15 @@ const Hud := preload("res://venues/roubaix/tour/tour_hud.gd")
 const Style := preload("res://menu_theme.gd")
 const NAMES := {"crupelandt": "Espace Charles Crupelandt", "arbre": "Carrefour de l'Arbre", "arenberg": "Trouée d'Arenberg",
 	"kwaremont": "Oude Kwaremont", "paterberg": "Paterberg", "koppenberg": "Koppenberg", "nokere": "Nokereberg", "tiegem": "Tiegemberg",
-	"redoute": "La Redoute", "rosier": "Col du Rosier", "rosier_top": "Col du Rosier · 300 m", "stockeu": "Stockeu", "faucons": "Roche-aux-Faucons"}
-const STARS := {"crupelandt": 1, "arbre": 5, "arenberg": 5, "kwaremont": 4, "paterberg": 5, "koppenberg": 5, "nokere": 2, "tiegem": 2, "redoute": 5, "rosier": 4, "rosier_top": 3, "stockeu": 5, "faucons": 4}
+	"redoute": "La Redoute", "rosier": "Col du Rosier", "rosier_top": "Col du Rosier · 300 m", "stockeu": "Stockeu", "faucons": "Roche-aux-Faucons", "ambleve": "L'Amblève"}
+const STARS := {"crupelandt": 1, "arbre": 5, "arenberg": 5, "kwaremont": 4, "paterberg": 5, "koppenberg": 5, "nokere": 2, "tiegem": 2, "redoute": 5, "rosier": 4, "rosier_top": 3, "stockeu": 5, "faucons": 4, "ambleve": 1}
 const TITLES := {"roubaix": "TOUR_REGION_ROUBAIX", "flanders": "TOUR_REGION_FLANDERS", "ardennes": "TOUR_REGION_ARDENNES", "rides": "TOUR_REGION_RIDES"}
 ## Whole rides: where they lie, and which way of that place.
-const RIDES := {"city": ["roubaix", Roubaix.WAY_CITY], "hell": ["roubaix", Roubaix.WAY_HELL], "gent": ["flanders", 0], "home": ["flanders", 1], "ardennes": ["ardennes", 0], "luik": ["ardennes", 2], "doyenne": ["ardennes", 1], "valley": ["ardennes", 3]}
+const RIDES := {"city": ["roubaix", Roubaix.WAY_CITY], "hell": ["roubaix", Roubaix.WAY_HELL], "gent": ["flanders", 0], "home": ["flanders", 1], "ardennes": ["ardennes", 0], "luik": ["ardennes", 2], "doyenne": ["ardennes", 1], "valley": ["ardennes", 3], "flat": ["ardennes", 5], "hills": ["ardennes", 7]}
 ## Why there may be no time although you rode there.
-const NOTES := {"rosier": "TOUR_NOTE_ROSIER", "rosier_top": "TOUR_NOTE_ROSIER_TOP"}
+const NOTES := {"rosier": "TOUR_NOTE_ROSIER", "rosier_top": "TOUR_NOTE_ROSIER_TOP", "flat": "TOUR_NOTE_FLAT", "hills": "TOUR_NOTE_FLAT"}
 ## How each stadium lets you out, and what you can win there.
-const DOORS := [["ROUBAIX", "TOUR_DOOR_ROUBAIX", "wins", false], ["GENT", "TOUR_DOOR_GENT", "wins_gent", false], ["VÉLODROME", "TOUR_DOOR_VELODROME", "wins_velodrome", true]]
+const DOORS := [["ROUBAIX", "TOUR_DOOR_ROUBAIX", "wins", false], ["TOUR_TOWN_GENT", "TOUR_DOOR_GENT", "wins_gent", false], ["VÉLODROME", "TOUR_DOOR_VELODROME", "wins_velodrome", true]]
 const HEADINGS := ["#", "TOUR_COLUMN_TIME", "TOUR_COLUMN_POWER", "TOUR_COLUMN_SPEED", "TOUR_COLUMN_DATE"]
 const LIME := Color("cedc28")
 const GOLD := Color("face16")
@@ -339,7 +339,7 @@ func _fill_doors() -> void:
 		row.add_child(words)
 		var top := HBoxContainer.new()
 		words.add_child(top)
-		_label(top, item[0], 18, Style.LOGO_BLUE, true)
+		_label(top, tr(item[0]), 18, Style.LOGO_BLUE, true)
 		top.add_spacer(false)
 		if not years.is_empty(): _label(top, tr("TOUR_RANKING_WINS") % years, 15, Style.MUTED)
 		_label(words, tr(item[1]), 16, Style.INK).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -360,6 +360,7 @@ func _span(key: String) -> Dictionary:
 	return {}
 
 func _length(key: String) -> float:
+	if key in ["flat", "hills"]: return _route("ardennes").progress_of(4, _route("ardennes").gate_s, RIDES[key][1]) # Up to the sign.
 	if not STARS.has(key): return _route(_place(key)).total(RIDES[key][1])
 	var item := _span(key)
 	return item.to - item.from
@@ -454,8 +455,10 @@ func _survey(size: Vector2) -> Dictionary:
 	var hills := _route("ardennes")
 	var share := func(road: int, s: float) -> Vector2: return _on_line(lines["ardennes %d" % road], s / hills.roads[road].length)
 	lines["ardennes 2"] = _lay("ardennes", 2, share.call(1, hills.fork_s), share.call(0, hills.join_s), 0.0, 0.7)
-	lines["ardennes 3"] = _lay("ardennes", 3, share.call(1, hills.valley_s), share.call(1, hills.valley_join_s), 16.0, 0.9)
-	return {"lines": lines, "stadiums": [[home, "ROUBAIX", -20], [ghent, "GENT", -22], [pratte, "VILLERS PRATTE", -42]]}
+	lines["ardennes 3"] = _lay("ardennes", 3, share.call(1, hills.valley_s), share.call(1, hills.valley_join_s), 10.0, 0.52)
+	lines["ardennes 4"] = _lay("ardennes", 4, share.call(1, hills.flat_s), share.call(1, hills.lap_in), 0.0, 0.46)
+	lines["ardennes 5"] = PackedVector2Array([share.call(4, hills.gate_s), pratte + Vector2(0, 8)])
+	return {"lines": lines, "stadiums": [[home, "ROUBAIX", -20], [ghent, tr("TOUR_TOWN_GENT"), -22], [pratte, "VILLERS PRATTE", -42]]}
 
 func _draw_map() -> void:
 	var skin := Style.logo_card(Color("e4efdc"), Style.NAVY, 3, Style.LOGO_BLUE, 16, 6)

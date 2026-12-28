@@ -95,8 +95,8 @@ func test_udp() -> void:
 	feed(page, 1)
 	page.begin()
 	page._process(0.0)
-	check(not page.trainer.socket.is_bound(), "Warmup sends no trainer commands")
-	check(page.result.text.contains("05:00") and page.warmup_hint.visible, "Countdown and advisory power displayed")
+	check(not page.trainer.owned, "Warmup never claims ERG")
+	check(page.result.text.contains("05:00") and not page.warmup_hint.visible, "Countdown displayed")
 	for second in range(1,300): page.signal_state.receive(true,float(second))
 	page.clock = 299.9
 	feed(page, 2)

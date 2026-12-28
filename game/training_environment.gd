@@ -178,7 +178,7 @@ func leave() -> void:
 func advance(dt: float) -> void:
 	if not active: return
 	var page = training_page if training_page != null else game.setup_panel.ftp_page
-	var live: bool = (page.test.running() or bool(page.get("twenty_warmup"))) and page.fresh(page.now_s())
+	var live: bool = (page.test.running() or bool(page.get("twenty_warmup"))) and page.fresh(page.now_s()) and not page.paused
 	var speed: float = clampf(page.last_speed_kmh / 3.6, 0.0, 35.0) if live else 0.0
 	distance += speed * dt / game._path_metric(distance, 1.18)
 	if live: coach_seconds += dt

@@ -1,6 +1,7 @@
 extends CenterContainer
 ## Shared preparation card; the existing session owns all training behaviour.
 const Style := preload("res://menu_theme.gd")
+const HELP_MARK := '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.800v.1"/>'
 var page: VBoxContainer
 var host: Control
 var summary: Label
@@ -12,7 +13,7 @@ var help_toggle: Button
 var help_panel: ScrollContainer
 var venue_picker: VBoxContainer
 
-func configure(menu: Control, training: VBoxContainer, controls: Array, artwork: Control) -> void:
+func configure(menu: Control, training: VBoxContainer, controls: Array, artwork: Control, open_help := Callable()) -> void:
 	host = menu
 	page = training
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -58,6 +59,12 @@ func configure(menu: Control, training: VBoxContainer, controls: Array, artwork:
 	page.detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.detail.add_theme_font_size_override("font_size", 19)
 	help.hide()
+	if open_help.is_valid():
+		# These trainings share a page of their own, so nothing unfolds here.
+		help_toggle.toggle_mode = false
+		help_toggle.icon = Style.icon(HELP_MARK, Style.BLUE)
+		help_toggle.tooltip_text = ""
+		help_toggle.pressed.connect(open_help)
 	help_toggle.toggled.connect(func(expanded):
 		help.visible = expanded
 		help_toggle.icon = Style.icon('<path d="m7 12 5-5 5 5M7 19l5-5 5 5"/>' if expanded else '<path d="m7 5 5 5 5-5M7 12l5 5 5-5"/>', Style.BLUE)
@@ -91,6 +98,8 @@ func configure(menu: Control, training: VBoxContainer, controls: Array, artwork:
 		upload.reparent(actions)
 		upload.text = "TRAINING_MENU_CARD_UPLOAD_TO_STRAVA"
 	actions.add_spacer(false)
+	var save_ftp: Button = page.get("save_ftp_button")
+	if save_ftp != null: save_ftp.reparent(actions)
 	var edit: Button = page.get("edit_button")
 	if edit != null: edit.reparent(actions)
 	page.stop_button.reparent(actions)
@@ -123,7 +132,8 @@ func _refresh() -> void:
 			page.result.add_theme_font_size_override("font_size", 22)
 			page.result.add_theme_color_override("font_color", Style.MUTED)
 	visible = not model.running() and not has_result and model.phase != "RESULT" and page.get("tab") != 1
-	summary.text = String(tr(page.detail.text)).get_slice("\n", 0)
+	var brief: Variant = page.get("brief")
+	summary.text = brief if brief is String and not brief.is_empty() else String(tr(page.detail.text)).get_slice("\n", 0)
 	page.title.hide()
 	if preview is TextureRect and not exercise_previews.is_empty():
 		preview.texture = exercise_previews.get(page.get("kind"), preview.texture)

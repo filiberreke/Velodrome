@@ -92,6 +92,7 @@ var barrier_mesh: ArrayMesh
 var flag_cloth: PlaneMesh
 var sights: Array[Dictionary] = [] ## Worth turning your head for: {at, reach, seen}. See tour_ride.
 var reserved: Array[Vector2] = [] ## Places beside the road that spectators leave open.
+var _houses: Array[Array] = [] ## [to its own space, half width, depth], so that no banner hangs in a front room.
 var _grid := {} ## Road points per 8 m cell, for quick clearance checks.
 var _batches := {}
 var _public := {} ## Spectators of this stretch, placed together on commit.
@@ -308,9 +309,9 @@ func tube(road: int, from: float, to: float, half := 3.9, height := 4.1, lid := 
 		var x := a.basis.x * (half - 0.6)
 		var w := b.basis.x * (half - 0.6)
 		out.quad(a.origin - x + Vector3.UP * height, a.origin + x + Vector3.UP * height, b.origin + w + Vector3.UP * height, b.origin - w + Vector3.UP * height, Vector3.DOWN, Color("93918a") * shade)
-		if int(roundf(s / 4.0)) % 2 == 0 and glow > 0.35:
+		if int(roundf(s / 4.0)) % 2 == 0 and glow > 0.35 and e - s > 2.2: # In the middle of its piece of ceiling: at the edge it would stick out of the mouth.
 			for side in [-1.0, 1.0]:
-				var spot := frame(road, s, side * (half - 1.1), height - 0.09)
+				var spot := frame(road, (s + e) * 0.5, side * (half - 1.1), height - 0.09)
 				light.block(Transform3D(spot.basis, spot.origin), Vector3(0.28, 0.07, 1.9), Color("fff3cf").darkened(1.0 - glow))
 		s = e
 	if not lid: return
@@ -405,6 +406,7 @@ const MILL := 15
 
 ## Terraced house; `place` = middle of its front on the pavement, +z towards the street.
 func house(place: Transform3D, width: float, floors: int, front: int, depth := 9.0) -> void:
+	_houses.append([place.affine_inverse(), width * 0.5, depth])
 	var out := batch("facades")
 	var tint := Color.WHITE.darkened(rng.randf() * 0.16)
 	var x := place.basis.x * width * 0.5
@@ -569,10 +571,35 @@ func banner(road: int, s: float, lateral: float, key: String, uv: Rect2, size :=
 	var pose := frame(road, s, lateral, -Path.ROAD_Y)
 	var z := (-pose.basis.z).rotated(Vector3.UP, deg_to_rad(angle) * -signf(lateral))
 	var x := Vector3.UP.cross(z)
+	# In a narrow street: closer to the kerb first, then turned further along the houses.
+	var kerb: float = route.half_width(road, s) + 0.35
+	var turned := angle
+	while _in_a_house(pose.origin, x * size.x * 0.5) and turned < 84.0:
+		var reach := absf(lateral)
+		while reach > kerb and _in_a_house(pose.origin, x * size.x * 0.5):
+			reach -= 0.2
+			if reach - size.x * 0.5 * cos(deg_to_rad(turned)) < kerb: break
+			pose = frame(road, s, reach * signf(lateral), -Path.ROAD_Y)
+		if not _in_a_house(pose.origin, x * size.x * 0.5): break
+		turned += 4.0
+		pose = frame(road, s, lateral, -Path.ROAD_Y)
+		z = (-pose.basis.z).rotated(Vector3.UP, deg_to_rad(turned) * -signf(lateral))
+		x = Vector3.UP.cross(z)
 	hang(pose.origin - x * size.x * 0.5, pose.origin + x * size.x * 0.5, z, key, uv, size.y, height)
 	for end in [-0.5, 0.5]:
 		var foot: Vector3 = pose.origin + x * size.x * end
 		batch("plain").bar(foot, foot + Vector3.UP * (height + size.y + 0.15), 0.07, Color("5c5f60"))
+
+## Does a cloth from middle - half to middle + half touch a house, or nearly so?
+func _in_a_house(middle: Vector3, half: Vector3) -> bool:
+	const CLEAR := 0.2
+	for item in _houses:
+		var own: Transform3D = item[0]
+		if (own * middle).length() > 30.0: continue
+		for i in 13:
+			var p := own * (middle + half * (i / 6.0 - 1.0))
+			if absf(p.x) < item[1] + CLEAR and p.z < CLEAR and p.z > -item[2] - CLEAR: return true
+	return false
 
 ## Slightly sagging cloth between two points; readable from both sides.
 func hang(a: Vector3, b: Vector3, z: Vector3, key: String, uv: Rect2, tall: float, height: float, sag := 0.05) -> void:
@@ -766,7 +793,9 @@ func _panel(pose: Transform3D, size: Vector2, back: Color, lines: Array) -> void
 		var label := Label3D.new()
 		label.text = line[0]
 		label.font = load(line[3] if line.size() > 3 else "res://assets/fonts/Saira-BlackItalic.ttf")
-		label.font_size = line[2]
+		# Whatever is written on it stays on it.
+		var wide: float = label.font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, line[2]).x * 0.005
+		label.font_size = mini(line[2], int(line[2] * size.x * 0.92 / maxf(wide, 0.01)))
 		label.pixel_size = 0.005
 		label.outline_size = 0
 		label.modulate = line[4] if line.size() > 4 else Color.WHITE

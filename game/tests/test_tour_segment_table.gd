@@ -26,7 +26,7 @@ func run() -> void:
 	var tour = scene.tour
 	var hud = scene.hud
 	hud.update_training(scene)
-	check(hud.table_column.text == "Ronde", "Laps on the track")
+	check(hud.table_column.text == "TRACK_HUD_LAP", "Laps on the track")
 	tour.outside = true
 	hud.update_training(scene)
 	check(hud.table_title.text == "TOUR_SEGMENTS_TITLE" and rows(hud) == [["TOUR_SEGMENTS_NONE"]], "Segments on the road")
@@ -46,7 +46,7 @@ func run() -> void:
 		root.get_texture().get_image().save_png(OS.get_environment("SHOT"))
 	tour.outside = false
 	hud.update_training(scene)
-	check(hud.table_column.text == "Ronde" and rows(hud).is_empty(), "Laps again in the stadium")
+	check(hud.table_column.text == "TRACK_HUD_LAP" and rows(hud).is_empty(), "Laps again in the stadium")
 	print("TOUR_SEGMENTS_OK" if failures == 0 else "TOUR_SEGMENTS_FAILED %d" % failures)
 	game.queue_free()
 	await process_frame

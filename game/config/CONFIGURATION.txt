@@ -77,8 +77,14 @@ Nieuwe renners krijgen een nieuwe vaste ID en standaardwaarden voor
 velden die je leeg laat. Met Geselecteerde renners importeren wordt de
 volledige selectie in één keer opgeslagen. Annuleren schrijft niets weg.
 
-Strava: kopieer strava_config.example.cfg naar strava_config.cfg in deze map.
-Vul je eigen gegevens in; persoonlijke configs worden niet gecommit.
+Strava: vul je uitnodigingscode in bij Instellingen → Strava. Heb je er geen,
+zet daar dan "Mijn eigen Strava-app gebruiken" aan en vul de Client ID en het
+Client Secret van je eigen app in, met uitleg stap voor stap. Het spel bewaart ze versleuteld in
+user://config/strava_app.cfg, voor alle spelers op deze computer.
+Een bestaande strava_config.cfg in deze map blijft werken. Gegevens uit
+Instellingen krijgen voorrang; je kan ze daarna uit strava_config.cfg wissen.
+redirect_uri=http://localhost mag blijven staan: het spel kiest zelf een vrije
+poort. Vul alleen een poort in, bv. http://localhost:8080, als je die nodig hebt.
 
 Bij een export staan deze bewerkbare bestanden in config/ naast het spel.
 Lever de samplebestanden daar ook los mee, of neem config/*.example.cfg op

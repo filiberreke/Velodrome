@@ -11,3 +11,5 @@ extends Resource
 @export var roads: Array[Dictionary] = [] ## {points, heights, limits, sections}
 @export var timed := PackedStringArray()
 @export var marks := {} ## Stations with a name, only for the Ardennes.
+@export var forest := PackedByteArray() ## On the grid of the land: 0 open, 1 woods far away, 2 woods within sight.
+@export var rivers: Array[Dictionary] = [] ## {road, course, white, wide}, a point every 1.5 m, downstream.

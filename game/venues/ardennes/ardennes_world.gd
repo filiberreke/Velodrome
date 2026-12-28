@@ -6,6 +6,8 @@ extends "res://venues/flanders/flanders_world.gd"
 const Ardennes := preload("res://venues/ardennes/ardennes_route.gd")
 const Life := preload("res://venues/ardennes/ardennes_life.gd")
 const Attic := preload("res://venues/ardennes/ardennes_attic.gd")
+const Nature := preload("res://venues/ardennes/ardennes_nature.gd")
+const Works := preload("res://venues/ardennes/ardennes_works.gd")
 const LAND := preload("res://assets/ardennes/terrain.glb")
 const FOLDER := "res://assets/ardennes/"
 const BAR := preload("res://scenes/bars/SjampanjeBar.tscn")
@@ -24,6 +26,8 @@ const PAINTED := [["ALLEZ", 0.0], ["PHIL", 0.0], ["PHIL", 0.0], ["PHIL", 0.0], [
 var ardennes: Ardennes
 var life: Life
 var attic: Attic
+var nature: Nature ## Woods, rocks and streams.
+var works: Works ## The industrial estate on the flat road.
 var snow := -1.0
 var later: Array[Callable] = [] ## Roads you may still choose: built while you ride.
 var _planned := {}
@@ -51,7 +55,14 @@ func plan(way: int) -> void:
 		add_child(life)
 		attic = Attic.new()
 		add_child(attic)
-		tasks.append_array([_land, _water, life.build.bind(self)])
+		nature = Nature.new()
+		add_child(nature)
+		nature.build(self)
+		works = Works.new()
+		add_child(works)
+		works.build(self)
+		tasks.append_array([_land, life.build.bind(self)])
+	var first := planned.is_empty()
 	planned[way] = true
 	tasks.append_array(later)
 	later.clear()
@@ -65,17 +76,29 @@ func plan(way: int) -> void:
 			_plan(tasks, Ardennes.LOOP, 0.0, near)
 			_plan(tasks, Ardennes.VALLEY, 0.0, near)
 			_plan(later, Ardennes.VALLEY, 0.0, INF)
+			_plan(tasks, Ardennes.FLAT, 0.0, near)
+			_plan(later, Ardennes.FLAT, 0.0, INF)
+			_plan(later, Ardennes.GATE, 0.0, INF)
 			_plan(later, Ardennes.LOOP, 0.0, INF)
 			_plan(later, Ardennes.OUT, ardennes.join_s - near, INF)
 		Ardennes.WAY_VALLEY:
 			_plan(tasks, Ardennes.BACK, 0.0, ardennes.valley_s + near)
 			_plan(tasks, Ardennes.VALLEY, 0.0, INF)
 			_plan(tasks, Ardennes.BACK, ardennes.valley_join_s - near, INF)
+			_plan(tasks, Ardennes.FLAT, 0.0, near)
 		Ardennes.WAY_LOOP:
 			_plan(tasks, Ardennes.BACK, 0.0, ardennes.fork_s + near)
 			_plan(tasks, Ardennes.VALLEY, 0.0, near)
 			_plan(tasks, Ardennes.LOOP, 0.0, INF)
 			_plan(tasks, Ardennes.OUT, ardennes.join_s - near, INF)
+		Ardennes.WAY_FLAT, Ardennes.WAY_GATE, Ardennes.WAY_HILLS, Ardennes.WAY_HILLS_GATE:
+			_plan(tasks, Ardennes.BACK, 0.0, ardennes.flat_s + near)
+			_plan(tasks, Ardennes.VALLEY, 0.0, INF)
+			_plan(tasks, Ardennes.FLAT, 0.0, INF)
+			_plan(tasks, Ardennes.GATE, 0.0, INF)
+	if first: # Streams and distant woods come last: from the tunnel you see neither.
+		tasks.append_array(nature.tasks())
+		tasks.append_array(nature.far_tasks())
 
 ## Whatever may still be needed goes to the end of the queue.
 func plan_rest() -> void:
@@ -110,12 +133,16 @@ func _choose_places() -> void:
 	sight(route.at(Ardennes.OUT, (square.x + square.y) * 0.5, -60.0) + Vector3.UP * 9.0, 92.0)
 	sight(route.at(Ardennes.BACK, monument_s, -7.5) + Vector3.UP * 2.0, 40.0)
 	for side in [-9.5, 8.2]: sight(route.at(Ardennes.VALLEY, halt_s, side) + Vector3.UP * 2.0, 46.0)
+	# Nor in the way of the postman, the clerk and the snail.
+	var works_s: float = hills.span(Ardennes.FLAT, "works").from
+	for k in 26: reserved.append(p2(route.at(Ardennes.FLAT, works_s + 522.0 + k * 2.2, -4.9)))
 	# Nothing and nobody between the road and the window of the attic.
 	for k in 14:
 		var s: float = hills.data.marks.attic - 15.6 + k * 2.4
 		for lateral in [-4.0, -5.2]: reserved.append(p2(route.at(Ardennes.OUT, s, lateral)))
 		keep_free(p2(route.at(Ardennes.OUT, s, -8.0)))
-	for x in range(-16, 17, 4): keep_free(p2(fall * Vector3(x, 0, 6)))
+	for x in range(-24, 25, 4): # The view of the waterfall stays open.
+		for z in [6, 13]: keep_free(p2(fall * Vector3(x, 0, z)))
 
 func _plan(list: Array[Callable], road: int, from: float, to: float) -> void:
 	for section in route.roads[road].sections:
@@ -140,9 +167,13 @@ func _extras(road: int) -> Array:
 				[bar_s, _champagne], [marks.attic - 60.0, attic.build.bind(self)], [hills.span(road, "fagnes").from + 5.0, _milestones.bind(road)], [chalet_s - 130.0, _chalet], [marks.fall - 90.0, _waterfall], [hills.span(road, "circuit").from + 30.0, _circuit_start],
 				[hills.span(road, "town").from + 5.0, _abbey], [hills.span(road, "town").from + 140.0, _square_life], [last - 170.0, _velodrome], [last - 170.0, _cars_road], [last - 170.0, _signs.bind(3)], [ardennes.join_s - 60.0, _wedge.bind(1)], [ardennes.join_s - 60.0, _rosier_arch]]
 		Ardennes.BACK:
-			return [[0.0, _velodrome], [80.0, _signs.bind(1)], [180.0, _town_exit], [ardennes.valley_s - 60.0, _valley_signpost], [last - 80.0, _side_street], [hills.span(road, "stockeu").from + 1.0, _climb_arches.bind(1)], [monument_s, _monument], [ardennes.fork_s - 30.0, _wedge.bind(0)], [ardennes.fork_s - 60.0, _signpost], [last - 200.0, _ends.bind(1)], [last - 200.0, _signs.bind(2)], [hills.span(road, "faucons").from - 30.0, _figures.bind(1)]]
+			return [[0.0, _velodrome], [80.0, _signs.bind(1)], [180.0, _town_exit], [ardennes.valley_s - 60.0, _valley_signpost], [ardennes.flat_s - 60.0, _flat_signpost], [last - 80.0, _side_street], [hills.span(road, "stockeu").from + 1.0, _climb_arches.bind(1)], [monument_s, _monument], [ardennes.fork_s - 30.0, _wedge.bind(0)], [ardennes.fork_s - 60.0, _signpost], [last - 200.0, _ends.bind(1)], [last - 200.0, _signs.bind(2)], [hills.span(road, "faucons").from - 30.0, _figures.bind(1)]]
 		Ardennes.VALLEY:
 			return [[0.0, _wedge.bind(2)], [70.0, _railway_signs], [halt_s - 20.0, _halt], [last - 150.0, _wedge.bind(3)]]
+		Ardennes.FLAT:
+			return [[0.0, _wedge.bind(4)], [ardennes.gate_s, _wedge.bind(6)], [last - 170.0, _wedge.bind(5)], [marks.bridge - 25.0, _stone_bridge], [ardennes.gate_s - 60.0, _gate_signpost]] + works.places()
+		Ardennes.GATE:
+			return [[0.0, _east_gate]]
 		_:
 			return [[90.0, _milestones.bind(road)], [1500.0, _milestones.bind(road + 10)], [1000.0, _doyenne_board]]
 
@@ -164,18 +195,18 @@ func paint(key: String) -> Material:
 		"needles":
 			shader.shader = preload("res://venues/ardennes/ardennes_needles.gdshader")
 			shader.set_shader_parameter("grain", load(ART + "asphalt.png"))
-		"plain", "facades", "ard_fronts":
+		"plain", "facades", "ard_fronts", "works_walls":
 			shader.shader = preload("res://venues/ardennes/ardennes_solid.gdshader")
 			shader.set_shader_parameter("grain", load(ART + "asphalt.png"))
-			if key != "plain": shader.set_shader_parameter("skin", load((FOLDER if key == "ard_fronts" else ART) + key + ".png"))
-			shader.set_shader_parameter("glow", 0.9 if key == "ard_fronts" else 0.35)
-		"ard_arches", "ard_boards":
+			if key != "plain": shader.set_shader_parameter("skin", load((FOLDER if key != "facades" else ART) + key + ".png"))
+			shader.set_shader_parameter("glow", 0.9 if key in ["ard_fronts", "works_walls"] else 0.35)
+		"ard_arches", "ard_boards", "works_signs", "works_boards":
 			var cloth := StandardMaterial3D.new()
 			cloth.vertex_color_use_as_albedo = true
 			cloth.vertex_color_is_srgb = true
 			cloth.roughness = 0.9
 			cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			cloth.albedo_texture = load(FOLDER + key + ".png")
+			cloth.albedo_texture = load(FOLDER + key + (".jpg" if key == "works_boards" else ".png"))
 			cloth.emission_enabled = true
 			cloth.emission_texture = cloth.albedo_texture
 			cloth.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
@@ -190,6 +221,12 @@ func paint(key: String) -> Material:
 			room.roughness = 0.9
 			materials[key] = room
 			return room
+		"far":
+			shader.shader = preload("res://venues/ardennes/ardennes_far.gdshader")
+			shader.set_shader_parameter("grain", load(ART + "asphalt.png"))
+		"stream":
+			shader.shader = preload("res://venues/ardennes/ardennes_stream.gdshader")
+			shader.set_shader_parameter("grain", load(ART + "asphalt.png"))
 		"falling":
 			shader.shader = preload("res://venues/ardennes/ardennes_water.gdshader")
 			shader.set_shader_parameter("grain", load(ART + "asphalt.png"))
@@ -206,7 +243,7 @@ func set_snow(value: float) -> void:
 		if materials[key] is ShaderMaterial: materials[key].set_shader_parameter("snow", value)
 	if life != null: life.set_snow(value)
 
-# --- land and water ------------------------------------------------------------------------
+# --- land ------------------------------------------------------------------------
 
 func _land() -> void:
 	var land := LAND.instantiate() as Node3D
@@ -217,24 +254,12 @@ func _land() -> void:
 		tile.visibility_range_end = 1300.0
 	add_child(land)
 
-## The Amblève runs beside the first village.
-func _water() -> void:
-	var river := hills.span(Ardennes.OUT, "river")
-	var out := batch("water")
-	var s: float = river.from - 40.0
-	while s < river.to + 45.0:
-		var p := [route.at(0, s, -6.0), route.at(0, s + 15.0, -6.0), route.at(0, s + 15.0, -36.0), route.at(0, s, -36.0)]
-		for i in 4: p[i].y = hills.roads[0].y(clampf(s, river.from, river.to)) - 1.1
-		out.quad(p[0], p[1], p[2], p[3], Vector3.UP)
-		s += 15.0
-	commit("Ambleve", 700.0)
-
 # --- roads --------------------------------------------------------------------------------------
 
 func ribbon(road: int, from: float, to: float, y := 0.0, half := -1.0, offset := 0.0, cobbles := -1.0, line := false) -> void:
 	# Where the loop touches another road it lies a finger lower.
 	var low := y
-	if road in [Ardennes.LOOP, Ardennes.VALLEY] and (from < 40.0 or to > route.roads[road].length - 40.0): low -= 0.014
+	if road in [Ardennes.LOOP, Ardennes.VALLEY, Ardennes.FLAT, Ardennes.GATE] and (from < 40.0 or to > route.roads[road].length - 40.0): low -= 0.014
 	super.ribbon(road, from, to, low, half, offset, cobbles, line)
 
 func _verges(road: int, a: float, b: float, mud := 0.2, paved := false) -> void:
@@ -268,29 +293,6 @@ func _verges(road: int, a: float, b: float, mud := 0.2, paved := false) -> void:
 				for k in 8: _patch(out, before[k], before[k + 1], row[k + 1], row[k])
 			before = row
 
-## The ground between two roads that part: grass, and gravel in the corner.
-func _wedge(end: int) -> void:
-	var item: Dictionary = ardennes.wedges[end * 2]
-	var there: Dictionary = ardennes.wedges[end * 2 + 1]
-	var out := batch("land")
-	var before := []
-	var count := maxi(2, ceili((item.to - item.from) / 3.0))
-	for i in count + 1:
-		var s := lerpf(item.from, item.to, float(i) / count)
-		var other := ardennes.beside(item.road, s, item.other)
-		var a := route.at(item.road, s, item.side * (route.half_width(item.road, s) - 0.06))
-		var b := route.at(item.other, other, there.side * (route.half_width(item.other, other) - 0.06))
-		var row := []
-		if (b - a).dot(route.right(item.road, s) * item.side) > 0.1:
-			for k in 6:
-				var t := k / 5.0
-				var p := a.lerp(b, t) - Vector3.UP * (0.03 + 0.25 * sin(t * PI) * clampf(a.distance_to(b) / 20.0, 0.0, 1.0))
-				row.append([p, _uv(p), Color(1.0 - 0.7 * clampf(1.0 - a.distance_to(b) / 9.0, 0.0, 1.0), 1, 1)])
-		if not before.is_empty() and not row.is_empty():
-			for k in 5: _patch(out, before[k], before[k + 1], row[k + 1], row[k])
-		before = row
-	commit("Wedge %d" % end, 400.0)
-
 func _stretch(road: int, a: float, b: float, key: String) -> void:
 	match key:
 		"tunnel":
@@ -312,7 +314,11 @@ func _stretch(road: int, a: float, b: float, key: String) -> void:
 		"plaza": _plaza(road, a, b)
 		"border": _border(road, a, b)
 		"ravel": _ravel(road, a, b)
+		"ambleve", "riverside", "ravin": _riverside(road, a, b)
+		"works": _works_road(road, a, b)
+		"bridge": ribbon(road, a, b)
 	if key not in ["town", "plaza"]: _field_trees(road, a, b)
+	if key not in ["town", "plaza", "works", "bridge"]: nature.roadside(road, a, b, 3.0 if key in ["redoute", "stockeu", "faucons", "rosier"] else 0.0)
 	commit("%s %d %d" % [key, road, int(a)])
 
 func _field_trees(road: int, a: float, b: float) -> void:
@@ -331,11 +337,13 @@ func _flag_beside(road: int, s: float) -> void:
 	flag(route.at(road, s, side * (route.half_width(road, s) + rng.randf_range(2.6, 5.5))), HERE_FLAGS[rng.randi_range(0, HERE_FLAGS.size() - 1)], rng.randf_range(3.0, 4.6), rng.randf_range(1.3, 2.1))
 
 func _cottage_beside(road: int, s: float, side: float, away: float, wide := 11.0) -> bool:
+	if ardennes.lie(road, s, side) in [Ardennes.VALE, Ardennes.ROCK]: return false # Nobody builds there.
 	var pose := frame(road, s, side * away)
 	var z: Vector3 = route.right(road, s) * -side
 	pose = Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), pose.origin)
 	for x in [-0.5, 0.5]:
 		if not is_free(p2(pose * Vector3(x * wide, 0, -3.0)), 6.8): return false
+	for x in [-0.5, 0.0, 0.5]: keep_free(p2(pose * Vector3(x * wide, 0, -3.3))) # No trees in the living room.
 	var walls := [Color("a39b8c"), Color("8f887c"), Color("e4ddcd"), Color("b3a48c")]
 	_cottage(pose, wide, 6.6, walls[rng.randi_range(0, 3)], SLATE_BLUE, [Color("2f6048"), Color("7a2a2a"), Color("3a4a5c")][rng.randi_range(0, 2)])
 	return true
@@ -345,7 +353,6 @@ func _river_road(road: int, a: float, b: float) -> void:
 	_verges(road, a, b, 0.2)
 	people(road, a, b, 1.0, 0.8, 1, 0.45)
 	people(road, a, b, -1.0, 0.7, 1, 0.12)
-	_rows(road, a, b, "plane", 14.0, 6.2, [-1.0], true)
 	var s := a + 3.0
 	while s < b - 6.0:
 		var wide := rng.randf_range(9.0, 12.0)
@@ -362,23 +369,166 @@ func _redoute(road: int, a: float, b: float) -> void:
 		people(road, a, b, side, 1.8, 2, 0.5 + up * 0.8)
 	for i in 4: _flag_beside(road, rng.randf_range(a, b))
 	if up < 0.55 and rng.randf() < 0.7: _cottage_beside(road, lerpf(a, b, 0.5), -1.0 if rng.randf() < 0.5 else 1.0, 14.0)
-	if up > 0.35: _rows(road, a, b, "bush", 7.0, 12.0)
 
 func _woods(road: int, a: float, b: float, crowd_per_m: float) -> void:
 	ribbon(road, a, b)
 	_verges(road, a, b, 0.4)
 	for side in [-1.0, 1.0]: people(road, a, b, side, 0.7, 1, crowd_per_m)
-	_spruces(road, a, b, 8.0)
 
-func _spruces(road: int, a: float, b: float, near: float) -> void:
-	for row in 4: _rows(road, a, b, "spruce", 5.6 + row * 1.2, near + row * 4.6, [-1.0, 1.0], row == 0)
+## Through the industrial estate: kerbs, street lamps, workers who came out to have a look.
+func _works_road(road: int, a: float, b: float) -> void:
+	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0, true)
+	_verges(road, a, b, 0.15)
+	for side in [-1.0, 1.0]:
+		pavement(road, a, b, side, 1.8)
+		people(road, a, b, side, 0.9, 1, 0.22, false, 0.1)
+	_rows(road, a, b, "plane", 15.0, 8.4, [-1.0, 1.0], true)
+	lamp(frame(road, (a + b) * 0.5, 5.6 if int(a / CHUNK) % 2 else -5.6).rotated_local(Vector3.UP, -PI * 0.5 if int(a / CHUNK) % 2 else PI * 0.5))
+
+## Three arches of rubble stone with a hump, as over every stream here.
+func _stone_bridge() -> void:
+	var road := Ardennes.FLAT
+	var middle: float = hills.data.marks.bridge
+	const HALF := 25.0
+	const SPAN := 8.4 ## Of one arch.
+	const PIER := 1.7
+	var out := batch("plain")
+	var up := Vector3.UP
+	var stone := func() -> Color: return Color("8f8a7e").lerp(Color("6f6b61"), rng.randf()).lerp(Color("9a8a6c"), rng.randf() * 0.35)
+	var low: float = route.roads[road].y(middle) - 6.4
+	var under := func(x: float) -> float: # Height of the stone above the water, x metres from the middle.
+		var i := roundi(x / (SPAN + PIER))
+		if absi(i) > 1: return low
+		var off := x - i * (SPAN + PIER)
+		if absf(off) >= SPAN * 0.5: return low
+		return low + 1.7 + sqrt(maxf(0.0, 1.0 - pow(off / (SPAN * 0.5), 2.0))) * (3.05 if i == 0 else 2.55)
+	for side in [-1.0, 1.0]:
+		var x := -HALF
+		var facing: Vector3 = route.right(road, middle) * side
+		var wide := route.half_width(road, middle) + 0.75
+		while x < HALF - 0.01:
+			var e := minf(x + 0.6, HALF)
+			var p := route.at(road, middle + x, side * wide)
+			var q := route.at(road, middle + e, side * wide)
+			var y0: float = under.call(x + 0.001)
+			var y1: float = under.call(e - 0.001)
+			var top0 := p.y + 1.0
+			var top1 := q.y + 1.0
+			for k in 5: # Courses, each stone in its own shade.
+				var a := lerpf(y0, top0, k / 5.0)
+				var b := lerpf(y1, top1, k / 5.0)
+				var c := lerpf(y1, top1, (k + 1) / 5.0)
+				var d := lerpf(y0, top0, (k + 1) / 5.0)
+				out.quad(Vector3(p.x, a, p.z), Vector3(q.x, b, q.z), Vector3(q.x, c, q.z), Vector3(p.x, d, p.z), facing, stone.call())
+			if y0 > low + 0.1 or y1 > low + 0.1: # The voussoirs stand out a little.
+				out.quad(Vector3(p.x, y0, p.z) + facing * 0.12, Vector3(q.x, y1, q.z) + facing * 0.12, Vector3(q.x, y1 + 0.55, q.z) + facing * 0.12, Vector3(p.x, y0 + 0.55, p.z) + facing * 0.12, facing, Color("b3ab98") if int(x / 0.6) % 2 else Color("a49c89"))
+			var ip := route.at(road, middle + x, side * (wide - 0.42))
+			var iq := route.at(road, middle + e, side * (wide - 0.42))
+			var tone: Color = stone.call()
+			out.quad(Vector3(ip.x, p.y - 0.1, ip.z), Vector3(iq.x, q.y - 0.1, iq.z), Vector3(iq.x, top1, iq.z), Vector3(ip.x, top0, ip.z), -facing, tone)
+			out.quad(Vector3(p.x, top0, p.z) + facing * 0.08, Vector3(q.x, top1, q.z) + facing * 0.08, Vector3(iq.x, top1, iq.z) - facing * 0.08, Vector3(ip.x, top0, ip.z) - facing * 0.08, up, Color("b3ab98").darkened(rng.randf() * 0.1))
+			# The strip between wall and road.
+			var r := route.at(road, middle + x, side * (wide - 0.9))
+			var t := route.at(road, middle + e, side * (wide - 0.9))
+			out.quad(r + up * 0.02, t + up * 0.02, Vector3(iq.x, q.y + 0.02, iq.z), Vector3(ip.x, p.y + 0.02, ip.z), up, Color("77746a"))
+			if side > 0.0: # The vault.
+				var far0 := route.at(road, middle + x, -wide)
+				var far1 := route.at(road, middle + e, -wide)
+				out.quad(Vector3(p.x, y0, p.z), Vector3(q.x, y1, q.z), Vector3(far1.x, y1, far1.z), Vector3(far0.x, y0, far0.z), Vector3.DOWN if absf(y0 - y1) < 1.0 else (q - p).normalized() * (1.0 if y0 < y1 else -1.0), Color("6a665c").darkened(rng.randf() * 0.1))
+			x = e
+		for i in [-1.0, 1.0]: # Cutwaters, pointed against the current.
+			var s: float = middle + i * (SPAN + PIER) * 0.5
+			var nose := route.at(road, s, side * (wide + 1.5))
+			var l := route.at(road, s - PIER * 0.5, side * wide)
+			var n := route.at(road, s + PIER * 0.5, side * wide)
+			var high := low + 3.2
+			for part in [[l, nose], [nose, n]]:
+				var u: Vector3 = part[0]
+				var w: Vector3 = part[1]
+				out.quad(Vector3(u.x, low - 1.0, u.z), Vector3(w.x, low - 1.0, w.z), Vector3(w.x, high, w.z), Vector3(u.x, high, u.z), facing, stone.call())
+			out.triangle(Vector3(l.x, high, l.z), Vector3(nose.x, high, nose.z), Vector3(n.x, high, n.z), up, Color("a49c89"))
+	_board(road, middle - 34.0, 5.0, Vector2(2.3, 1.15), Color("5b3a26"), [["PONT DE L'AMBLÈVE", 0.72, 74, SAIRA], ["1787  ·  un peu bossu", 0.28, 52, SAIRA, YELLOW]])
+	people(road, middle - 10.0, middle + 10.0, 1.0, 0.1, 1, 0.35)
+	commit("Stone bridge", 700.0)
+
+func _flat_signpost() -> void:
+	_gantry(Ardennes.BACK, ardennes.flat_s - 36.0, [Color("14545e"), "↖  VILLERS PRATTE", "PAR L'AMBLÈVE  ·  PLAT", 92], [Color("123a7c"), "GAND  ↑", "ROCHE-AUX-FAUCONS"])
+
+func _gate_signpost() -> void:
+	_gantry(Ardennes.FLAT, ardennes.gate_s - 36.0, [Color("14545e"), "↖  ENCORE UN TOUR", "6,7 km  ·  PLAT", 96], [WINE, "VÉLODROME  ↗", "PORTE EST", 112])
+
+## The east gate of the Vélodrome: a door in the side of the hall, and a car park before it.
+func _east_gate() -> void:
+	var road := Ardennes.GATE
+	var door: float = route.roads[road].sections[0].to
+	var pose := frame(road, door, 0.0, -Path.ROAD_Y).rotated_local(Vector3.UP, PI)
+	var out := batch("plain")
+	var navy := Color("142a43")
+	var gold := Color("f2c05e")
+	const HALF := 3.9
+	const TOP := 4.1
+	var z := pose.basis.z
+	for item in [[-13.0, -HALF, -1.5, TOP], [HALF, 13.0, -1.5, TOP], [-13.0, 13.0, TOP, 8.6]]:
+		out.quad(pose * Vector3(item[0], item[2], 0), pose * Vector3(item[1], item[2], 0), pose * Vector3(item[1], item[3], 0), pose * Vector3(item[0], item[3], 0), z, navy)
+	for x in [-13.0, 13.0]: out.quad(pose * Vector3(x, -1.5, 0), pose * Vector3(x, -1.5, -46), pose * Vector3(x, 8.6, -46), pose * Vector3(x, 8.6, 0), pose.basis.x * signf(x), navy.lightened(0.05))
+	out.quad(pose * Vector3(-13, 8.6, 0), pose * Vector3(13, 8.6, 0), pose * Vector3(13, 8.6, -46), pose * Vector3(-13, 8.6, -46), Vector3.UP, Color("9fa6aa"))
+	for side in [-1.0, 1.0]: out.block(pose * Transform3D(Basis.IDENTITY, Vector3(side * (HALF + 0.35), 0, 0.25)), Vector3(0.7, TOP + 0.4, 0.7), gold)
+	out.block(pose * Transform3D(Basis.IDENTITY, Vector3(0, TOP, 0.25)), Vector3(HALF * 2.0 + 1.4, 0.8, 0.7), gold)
+	commit("East gate", 700.0)
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(0, 5.2, 0.1)), Vector2(12.0, 2.6), navy, [["VÉLODROME", 1.60, 300, SAIRA], ["PORTE EST", 0.42, 100, SAIRA, gold]])
+	commit("East gate sign", 420.0)
+	tube(road, door, route.roads[road].length + 22.0, 3.9, 4.1, true, route.roads[road].length + BLACK_AFTER)
+	ribbon(road, door, route.roads[road].length + BLACK_AFTER)
+	commit("East tunnel", 240.0)
+	var side := Ardennes.PARKING
+	var length := route.roads[side].length
+	ribbon(side, 5.0, length, -0.012)
+	_verges(side, 13.0, length, 0.0, true)
+	_board(road, maxf(4.0, door - 52.0), 5.8, Vector2(1.9, 0.9), Color("f2c52e"), [["VOITURES  →", 0.50, 58, SAIRA, INK], ["MOTOS  ·  TV", 0.20, 46, SAIRA, INK]], 1.7)
+	commit("Car park", 300.0)
+
+## Down through the woods: arrows on the outside of the bends, a rail along the valley.
+func _descent(road: int, a: float, b: float) -> void:
+	ribbon(road, a, b)
+	_verges(road, a, b, 0.35)
+	for side in [-1.0, 1.0]: people(road, a, b, side, 1.0, 1, 0.12)
+	var s := a
+	while s < b:
+		var bend := route.curvature(road, s)
+		var side := -signf(bend)
+		if absf(bend) > 1.0 / 190.0 and not ardennes.in_wedge(road, s, side):
+			var pose := frame(road, s, side * (route.half_width(road, s) + 1.15)).rotated_local(Vector3.UP, PI)
+			_panel(pose * Transform3D(Basis.IDENTITY, Vector3(0, 0.75, 0)), Vector2(1.1, 0.8), Color("c42230"), [["»" if bend > 0.0 else "«", 0.44, 200, SAIRA]])
+		s += 16.0
+	_guard(road, a, b)
+
+## Beside the water: a road with a low wall of wooden posts, and somebody fishing now and then.
+func _riverside(road: int, a: float, b: float) -> void:
+	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0, true)
+	_verges(road, a, b, 0.25)
+	for side in [-1.0, 1.0]: people(road, a, b, side, 0.9, 1, 0.12)
+	_guard(road, a, b)
+
+## Where the land falls away: posts with a rail.
+func _guard(road: int, a: float, b: float) -> void:
+	var out := batch("plain")
+	var wood := Color("6f5a43")
+	for side in [-1.0, 1.0]:
+		var s := a
+		while s < b - 0.1:
+			var e := minf(s + 3.0, b)
+			if ardennes.lie(road, s, side) == Ardennes.VALE and ardennes.lie(road, e, side) == Ardennes.VALE and not ardennes.in_wedge(road, s, side):
+				var u := route.at(road, s, side * (route.half_width(road, s) + 1.75))
+				var w := route.at(road, e, side * (route.half_width(road, e) + 1.75))
+				out.block(Transform3D(Basis(route.right(road, s), Vector3.UP, route.direction(road, s)), u - Vector3.UP * 0.3), Vector3(0.16, 1.02, 0.16), wood)
+				out.bar(u + Vector3.UP * 0.56, w + Vector3.UP * 0.56, 0.13, wood.lightened(0.10))
+			s = e
 
 func _rosier(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b)
 	_verges(road, a, b, 0.6)
 	for side in [-1.0, 1.0]: people(road, a, b, side, 0.6, 2, 0.5)
 	if int(a / CHUNK) % 2: _flag_beside(road, lerpf(a, b, 0.5))
-	_spruces(road, a, b, 9.0)
 
 func _stockeu(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b)
@@ -389,14 +539,13 @@ func _stockeu(road: int, a: float, b: float) -> void:
 		people(road, a, b, side, 1.8, 2, 0.8)
 	for i in 3: _flag_beside(road, rng.randf_range(a, b))
 	if up < 0.28: _village(road, a, b, 9.6)
-	elif up < 0.8: _rows(road, a, b, "plane", 9.0, 10.0, [-1.0, 1.0], true)
 
 func _faucons(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b)
 	_verges(road, a, b, 0.7)
 	for side in [-1.0, 1.0]: people(road, a, b, side, 0.5, 2, 0.75)
 	for i in 2: _flag_beside(road, rng.randf_range(a, b))
-	for row in 3: _rows(road, a, b, "spruce", 6.0, 9.5 + row * 4.4, [-1.0], row == 0)
+	_guard(road, a, b)
 
 ## High fens: heather, a few crooked trees and poles that show the snowplough the way.
 func _fagnes(road: int, a: float, b: float) -> void:
@@ -414,7 +563,7 @@ func _fagnes(road: int, a: float, b: float) -> void:
 	var tufts: Array[Vector3] = []
 	var lone: Array[Vector3] = []
 	for i in int((b - a) * 0.9):
-		var p := route.at(road, rng.randf_range(a, b), (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(7.0, 60.0))
+		var p := route.at(road, rng.randf_range(a, b), (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(7.0, 44.0))
 		if not is_free(p2(p), 7.0): continue
 		p.y = maxf(p.y, hills.land(p2(p))) if is_free(p2(p), 18.0) else p.y
 		if i % 17 == 0: lone.append(p)
@@ -445,8 +594,7 @@ func _circuit(road: int, a: float, b: float) -> void:
 				if int(s / 2.0) % 2 == 0: out.bar(u - Vector3.UP * 0.2 + route.right(road, s) * side * 0.06, u + Vector3.UP * 0.98 + route.right(road, s) * side * 0.06, 0.10, Color("6f7678"))
 		s = e
 	for side in [-1.0, 1.0]: people(road, a, b, side, 2.9, 1, 0.35)
-	if int(a / CHUNK) % 2: _rows(road, a, b, "spruce", 7.0, 12.0, [1.0 if int(a / CHUNK) % 4 == 1 else -1.0], true)
-	else: _hoarding(road, lerpf(a, b, 0.4), 1.0 if int(a / CHUNK) % 4 == 0 else -1.0, int(a / CHUNK))
+	if int(a / CHUNK) % 2 == 0: _hoarding(road, lerpf(a, b, 0.4), 1.0 if int(a / CHUNK) % 4 == 0 else -1.0, int(a / CHUNK))
 
 ## Long boards on scaffolding beside the old circuit, two sponsors each.
 func _hoarding(road: int, s: float, side: float, index: int) -> void:
@@ -459,7 +607,7 @@ func _hoarding(road: int, s: float, side: float, index: int) -> void:
 # --- trees ---------------------------------------------------------------------------------------
 
 func tree_mesh(kind: String, variant: int) -> ArrayMesh:
-	if kind not in ["spruce", "heather"]: return super.tree_mesh(kind, variant)
+	if kind not in ["spruce", "heather", "fern"]: return super.tree_mesh(kind, variant)
 	var key := "%s%d" % [kind, variant]
 	if tree_meshes.has(key): return tree_meshes[key]
 	var r := RandomNumberGenerator.new()
@@ -473,6 +621,21 @@ func tree_mesh(kind: String, variant: int) -> ArrayMesh:
 			var top := Vector3(r.randf_range(-0.2, 0.2), r.randf_range(0.35, 0.7), r.randf_range(-0.2, 0.2))
 			for facing in [1.0, -1.0]: tuft.triangle(-x * 0.6 - Vector3.UP * 0.1, x * 0.6 - Vector3.UP * 0.1, top + x * 0.3, Vector3(-x.z, 0.2, x.x) * facing, tone.lightened(r.randf() * 0.15))
 		tree_meshes[key] = tuft.mesh(null, paint("plain"))
+		return tree_meshes[key]
+	if kind == "fern":
+		var plant := Batch.new()
+		for k in 8:
+			var turn := TAU * k / 8.0 + r.randf() * 0.5
+			var out := Vector3(cos(turn), 0, sin(turn))
+			var wide := Vector3(-out.z, 0, out.x) * 0.15
+			var knee := out * 0.36 + Vector3.UP * r.randf_range(0.42, 0.62)
+			var tip := out * r.randf_range(0.75, 0.95) + Vector3.UP * r.randf_range(0.16, 0.36)
+			var tone := Color("4f6f2f").lerp(Color("6b7f35"), r.randf())
+			for facing in [1.0, -1.0]:
+				plant.quad(-wide * 0.3, wide * 0.3, knee + wide, knee - wide, (Vector3.UP - out * 0.6) * facing, tone.darkened(0.15))
+				plant.triangle(knee - wide, knee + wide, tip, (Vector3.UP + out * 0.4) * facing, tone)
+		for n in plant.normals.size(): plant.normals[n] = (plant.vertices[n] * Vector3(0.5, 0, 0.5) + Vector3.UP).normalized()
+		tree_meshes[key] = plant.mesh(null, paint("plain"))
 		return tree_meshes[key]
 	var wood := Batch.new()
 	var needles := Batch.new()
@@ -686,8 +849,8 @@ func _signpost() -> void:
 	for x in [-4.6, 4.6]: out.bar(pose * Vector3(x, -0.6, -0.05), pose * Vector3(x, 6.3, -0.05), 0.20, Color("6b7376"))
 	out.bar(pose * Vector3(-4.6, 6.1, -0.05), pose * Vector3(4.6, 6.1, -0.05), 0.18, Color("6b7376"))
 	# Seen by the rider: +x of this pose is on his left.
-	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(-2.35, 4.7, 0)), Vector2(4.3, 1.3), Color("123a7c"), [["↖  GENT", 0.82, 130, SAIRA], ["ROCHE-AUX-FAUCONS", 0.30, 62, SAIRA]])
-	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.35, 4.7, 0)), Vector2(4.3, 1.3), WINE, [["VÉLODROME  ↗", 0.82, 118, SAIRA], ["RONDJE LUIK  ·  4 km", 0.30, 62, SAIRA]])
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(-2.35, 4.7, 0)), Vector2(4.3, 1.3), Color("123a7c"), [["↖  GAND", 0.82, 130, SAIRA], ["ROCHE-AUX-FAUCONS", 0.30, 62, SAIRA]])
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.35, 4.7, 0)), Vector2(4.3, 1.3), WINE, [["VÉLODROME  ↗", 0.82, 118, SAIRA], ["BOUCLE DE LIÈGE  ·  4 km", 0.30, 62, SAIRA]])
 	commit("Signpost", 360.0)
 
 func _rosier_arch() -> void: pass
@@ -787,18 +950,6 @@ func _town_row(road: int, a: float, b: float, side: float, away: float) -> void:
 			out.quad(d * Vector3(-0.5, 0.3, 0.92), d * Vector3(0.5, 0.3, 0.92), d * Vector3(0.5, 1.2, 0.92), d * Vector3(-0.5, 1.2, 0.92), z, Color("f0ce82") if rng.randf() < 0.5 else Color("34404c"))
 			out.block(d * Transform3D(Basis.IDENTITY, Vector3(0, 1.4, 0)), Vector3(1.8, 0.14, 2.1), SLATE_BLUE)
 
-## Pavement, but not across the mouth of another road.
-func _kerb(road: int, a: float, b: float, side: float, width: float) -> void:
-	var from := a
-	var s := a
-	while s < b - 0.01:
-		var next := minf(s + 2.0, b)
-		if ardennes.in_wedge(road, (s + next) * 0.5, side):
-			if s > from: pavement(road, from, s, side, width)
-			from = next
-		s = next
-	if b > from: pavement(road, from, b, side, width)
-
 func _square_span() -> Vector2:
 	var town := hills.span(Ardennes.OUT, "town")
 	return Vector2(town.from + 128.0, town.from + 236.0)
@@ -877,7 +1028,7 @@ func _side_street() -> void:
 	ribbon(Ardennes.SIDE_STREET, 5.0, length, -0.012)
 	_verges(Ardennes.SIDE_STREET, 13.0, length, 0.0, true)
 	var s: float = route.roads[Ardennes.BACK].sections[-1].from - 24.0
-	_board(Ardennes.BACK, s, 5.7, Vector2(1.9, 0.9), Color("f2c52e"), [["→  AUTO'S", 0.50, 74, SAIRA, INK], ["MOTO'S  ·  TV", 0.20, 46, SAIRA, INK]], 1.7)
+	_board(Ardennes.BACK, s, 5.7, Vector2(1.9, 0.9), Color("f2c52e"), [["→  VOITURES", 0.50, 58, SAIRA, INK], ["MOTOS  ·  TV", 0.20, 46, SAIRA, INK]], 1.7)
 	commit("Side street", 300.0)
 
 # --- the railway of long ago --------------------------------------------------------------------------------
@@ -888,8 +1039,8 @@ func _valley_signpost() -> void:
 	var out := batch("plain")
 	for x in [-5.0, 5.0]: out.bar(pose * Vector3(x, -0.6, -0.05), pose * Vector3(x, 6.3, -0.05), 0.20, Color("6b7376"))
 	out.bar(pose * Vector3(-5.0, 6.1, -0.05), pose * Vector3(5.0, 6.1, -0.05), 0.18, Color("6b7376"))
-	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(-2.5, 4.7, 0)), Vector2(4.5, 1.3), Color("1d6b43"), [["↖  GENT", 0.82, 130, SAIRA], ["VIA DE VALLEI  ·  VLAK", 0.30, 62, SAIRA]])
-	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.5, 4.7, 0)), Vector2(4.5, 1.3), WINE, [["STOCKEU  ↗", 0.82, 118, SAIRA], ["RONDJE LUIK  ·  GENT", 0.30, 62, SAIRA]])
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(-2.5, 4.7, 0)), Vector2(4.5, 1.3), Color("1d6b43"), [["↖  GAND", 0.82, 130, SAIRA], ["PAR LA VALLÉE  ·  PLAT", 0.30, 62, SAIRA]])
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.5, 4.7, 0)), Vector2(4.5, 1.3), WINE, [["STOCKEU  ↗", 0.82, 118, SAIRA], ["BOUCLE DE LIÈGE  ·  GAND", 0.30, 62, SAIRA]])
 	commit("Valley signpost", 360.0)
 
 ## A path for bicycles where the trains used to run: flat, between hedges and telegraph poles.
@@ -897,8 +1048,6 @@ func _ravel(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b)
 	_verges(road, a, b, 0.25)
 	for side in [-1.0, 1.0]: people(road, a, b, side, 0.9, 1, 0.14)
-	_rows(road, a, b, "bush", 6.5, 7.6)
-	_rows(road, a, b, "plane", 17.0, 11.0, [1.0 if int(a / CHUNK) % 2 else -1.0], true)
 	var out := batch("plain")
 	const EVERY := 36.0
 	var s := ceilf(a / EVERY) * EVERY
@@ -927,7 +1076,7 @@ func _ravel(road: int, a: float, b: float) -> void:
 		s += 100.0
 
 func _railway_signs() -> void:
-	_board(Ardennes.VALLEY, 92.0, 5.2, Vector2(2.7, 1.3), Color("1d6b43"), [["ANCIENNE VOIE FERRÉE", 0.88, 60, SAIRA], ["GENT  ·  0 col", 0.40, 78, SAIRA]])
+	_board(Ardennes.VALLEY, 92.0, 5.2, Vector2(2.7, 1.3), Color("1d6b43"), [["ANCIENNE VOIE FERRÉE", 0.88, 60, SAIRA], ["GAND  ·  0 col", 0.40, 78, SAIRA]])
 	_board(Ardennes.VALLEY, hills.span(Ardennes.VALLEY, "woods").to + 40.0, 5.0, Vector2(2.5, 1.2), Color("f2efe6"), [["DÉSOLÉ, EDDY", 0.70, 84, SAIRA, WINE], ["le Stockeu, c'est par là-haut", 0.28, 40, SAIRA, INK]])
 
 ## The halt where the last train left in the sixties. One wagon stayed behind, and sells waffles.
@@ -1061,10 +1210,10 @@ func _velodrome() -> void:
 func _hall_tube(road: int) -> void:
 	var sections := route.roads[road].sections
 	if road == Ardennes.OUT:
-		tube(road, sections[-1].from, sections[-1].to + 44.0, 3.9, 4.1, true, sections[-1].to + BLACK_AFTER)
+		tube(road, sections[-1].from, sections[-1].to + 23.0, 3.9, 4.1, true, sections[-1].to + BLACK_AFTER) # No further than the hall.
 		ribbon(road, sections[-1].to, sections[-1].to + BLACK_AFTER)
 	else:
-		tube(road, -44.0, sections[0].to, 3.9, 4.1, true, -BLACK_BEFORE)
+		tube(road, -23.0, sections[0].to, 3.9, 4.1, true, -BLACK_BEFORE)
 		ribbon(road, -BLACK_BEFORE, 0.0)
 	commit("Hall tunnel %d" % road, 240.0)
 
@@ -1113,12 +1262,18 @@ func _signs(which: int) -> void:
 			_board(0, hills.span(0, "redoute").from - 16.0, 5.4, Vector2(2.4, 1.3), Color("f2efe6"), [["2ème vitesse", 0.86, 70, SAIRA, INK], ["conseillée", 0.36, 70, SAIRA, INK]])
 			_board(0, hills.span(0, "woods").from + 26.0, 5.0, Vector2(1.9, 1.5), Color("f2efe6"), [["⚠", 0.92, 170, SAIRA, Color("d6202c")], ["SANGLIERS", 0.32, 66, SAIRA, INK]])
 		1:
-			_board(1, 200.0, 6.6, Vector2(2.6, 1.2), blue, [["STOCKEU  ↑", 0.76, 96, SAIRA], ["GENT  ·  LIÈGE", 0.30, 66, SAIRA]])
+			_board(1, 200.0, 6.6, Vector2(2.6, 1.2), blue, [["STOCKEU  ↑", 0.76, 96, SAIRA], ["GAND  ·  LIÈGE", 0.30, 66, SAIRA]])
 		2:
 			var border: Dictionary = hills.span(1, "border")
-			_board(1, border.from + 40.0, 5.6, Vector2(2.4, 1.1), blue, [["GENT", 0.72, 110, SAIRA], ["via tunnel", 0.28, 66, SAIRA]])
+			_board(1, border.from + 40.0, 5.6, Vector2(2.4, 1.1), blue, [["GAND", 0.72, 110, SAIRA], ["par le tunnel", 0.28, 66, SAIRA]])
 		3:
 			_board(0, hills.span(0, "plaza").from + 10.0, -5.8, Vector2(2.6, 1.1), Color("0062c5"), [["VÉLODROME", 0.70, 92, SAIRA], ["250 m  ·  bois", 0.28, 62, SAIRA]])
+
+## The next round of the flat road: who has gone home comes out again.
+func new_lap(metres: float) -> void:
+	life.new_lap(metres)
+	works.reset()
+	for item in sights: item.seen = false
 
 func animate(dt: float, ride: Node) -> void:
 	if life == null: return
@@ -1127,4 +1282,6 @@ func animate(dt: float, ride: Node) -> void:
 		hut_name.text = "ALLEZ " + (known if known not in ["", "JIJ", "YOU"] and known.length() < 12 else "TOI")
 		hut_name.basis.x = hut_name.basis.x.normalized() * clampf(9.0 / (hut_name.text.length() * 2.7 * 0.6), 0.2, 0.62)
 	life.animate(dt, ride)
+	nature.animate(dt, ride)
+	works.animate(dt, ride, route.locate(ride.progress, ride.way))
 	if attic.ready_: attic.animate(dt, ride)

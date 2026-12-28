@@ -36,6 +36,10 @@ func ride_until(done: Callable, limit := 1800.0) -> bool:
 ## Everything that moves keeps clear of the rider.
 func _look_around() -> void:
 	for item in tour.heard: heard[item] = int(heard.get(item, 0)) + 1
+	if tour.place == "ardennes":
+		var spot: Dictionary = tour.route.locate(tour.progress, tour.way)
+		if tour.heard.has("kayak") and tour.route.roads[spot.road].section(spot.s).key in ["tunnel", "plaza", "town"]: seen["kayak in town"] = true
+		if tour.commentary.said.has("ATTACK"): seen["cobbles"] = true
 	for mover in [tour.convoy.car, tour.convoy.lead, tour.convoy.second]:
 		if mover.node.is_visible_in_tree() and (tour.indoors() or not tour.outside): seen["driven in"] = tour.place
 	if tour.place != "ardennes" or not tour.outside: return
@@ -48,6 +52,13 @@ func _look_around() -> void:
 			seen["eddy turns"] = int(seen.get("eddy turns", 0)) + 1
 			seen["eddy went"] = signf(moved)
 			seen["eddy was"] = life.eddy.lateral
+	for i in tour.convoy.rivals.size(): # Whoever you follow rides in a straight line.
+		var rival = tour.convoy.rivals[i]
+		if tour.convoy.follows(rival, tour):
+			if seen.has("line %d" % i): seen["wandered"] = float(seen.get("wandered", 0.0)) + absf(rival.lateral - float(seen["line %d" % i]))
+			seen["followed"] = float(seen.get("followed", 0.0)) + DT
+			seen["line %d" % i] = rival.lateral
+		else: seen.erase("line %d" % i)
 	for herd in life.herds:
 		for beast in herd.beasts:
 			if not beast.node.is_visible_in_tree(): continue
@@ -88,6 +99,8 @@ func _open_tunnel() -> void:
 	check(await ride_until(func(): return tour.tunnel.open, 6.0), "Five seconds open the tunnel in %s" % tour.place)
 	tour.force_hold = false
 	await ride_until(func(): return tour.tunnel.opened_for > 4.0, 8.0)
+	var lights: MeshInstance3D = tour.tunnel.get_node_or_null("Passage lamps") # Only the Vélodrome has these.
+	if lights != null: check((lights.global_transform * lights.get_aabb()).position.z > tour.tunnel.LONGER, "No lamp hangs in the air in front of the passage")
 
 func _ride_into_tunnel() -> void:
 	scene.player_lane_target = 0
@@ -106,6 +119,7 @@ func run() -> void:
 	menu = game.setup_panel
 	menu.training_store.folder = "user://test_roubaix_ardennes"
 	await _test_loop()
+	await _test_flat()
 	await _test_to_ghent()
 	await _test_to_villers()
 	await _test_valley()
@@ -114,9 +128,9 @@ func run() -> void:
 	check(speeds.size() == scene.session.laps.size() and speeds.min() > 14.0 and speeds.max() < 60.0, "The history shows a believable speed for every lap (%s)" % str(speeds))
 	menu.exercise_page.show_tab(1)
 	var palmares = menu.exercise_page.cobble_ranking
-	check(palmares.visible and palmares.regions.get_child_count() == 4 and palmares.region == "ardennes" and palmares.cards.size() == 5, "The palmares lists the climbs of the Ardennes")
+	check(palmares.visible and palmares.regions.get_child_count() == 4 and palmares.region == "ardennes" and palmares.cards.size() == 6, "The palmares lists the climbs of the Ardennes")
 	palmares.show_region("rides")
-	check(palmares.cards.has("luik") and palmares.cards.has("valley"), "And the whole rides")
+	check(palmares.cards.has("luik") and palmares.cards.has("valley") and palmares.cards.has("flat"), "And the whole rides")
 	var worst := 0.0
 	for i in range(1, scene.samples.size()): worst = maxf(worst, absf(float(scene.samples[i].height_m) - float(scene.samples[i - 1].height_m)))
 	check(worst < 4.0, "The recorded height runs on without a jump (%.1f m)" % worst)
@@ -133,6 +147,13 @@ func run() -> void:
 func _test_loop() -> void:
 	_begin("velodrome")
 	var arena: Node3D = game.arena
+	var white := 0
+	for i in 600:
+		tour.air.enter_ardennes()
+		white += int(tour.air.snowing)
+		tour.air.leave_ardennes()
+	check(white > 100 and white < 200, "It snows one time in four (%d of 600)" % white)
+	tour.air.snow_chance = 1.0
 	check(tour.place == "velodrome" and not tour.tunnel.open and tour.tunnel.get_child_count() == 0, "The Vélodrome looks like it always did")
 	var boarding: Mesh = arena.get_node("Glazen binnenboarding").mesh
 	scene.steer(-1)
@@ -149,7 +170,8 @@ func _test_loop() -> void:
 			seen.was = game.bikes[0].global_position
 		return tour.place == "ardennes", 60.0) and tour.way == Ardennes.WAY_BACK, "The cellar comes out in Villers Pratte")
 	check(seen.step < 0.8, "Without a jump (%.2f m)" % seen.step)
-	check(tour.air.snowing, "The first time it snows")
+	check(tour.air.snowing, "It snows")
+	tour.air.snow_chance = 0.0
 	check(not game.arena.visible and tour.wallonia.visible, "Only the Ardennes are drawn")
 	check(await ride_until(func(): return tour.progress > 1090.0), "Up the Stockeu")
 	check(tour.records.best("pc", "stockeu") > 30.0, "The Stockeu is timed")
@@ -167,6 +189,50 @@ func _test_loop() -> void:
 	check(tour.records.best("pc", "luik") > 0.0, "The loop is timed")
 	check(tour.records.best("pc", "rosier_top") > 10.0 and tour.records.best("pc", "rosier") == 0.0, "So is its part of the Rosier")
 
+## Twice around the flat road beside the river, and in by the east gate.
+func _test_flat() -> void:
+	await _ride_into_tunnel()
+	check(await ride_until(func(): return tour.place == "ardennes", 60.0) and not tour.air.snowing, "Out of the cellar, and no snow this time")
+	tour.lane_target = -1
+	check(await ride_until(func(): return tour.way == Ardennes.WAY_VALLEY, 90.0), "Around the Stockeu")
+	check(await ride_until(func(): return tour.way == Ardennes.WAY_FLAT), "Before the Roche-aux-Faucons left, along the river")
+	tour.lane_target = 0
+	var river: float = tour.route.progress_of(Ardennes.FLAT, 60.0, tour.way)
+	check(await ride_until(func(): return tour.progress > river), "On the river road")
+	check(await ride_until(func(): return tour.laps == 1), "Past the sign before the gate")
+	check(tour.way == Ardennes.WAY_FLAT and tour.records.times("pc", "flat").size() == 1, "Who stays on the road rides another round, and has a time")
+	check(tour.records.best("pc", "ambleve") > 60.0, "The time trial along the Amblève is timed")
+	seen["was"] = game.bikes[0].global_position
+	seen["step"] = 0.0
+	check(await ride_until(func():
+		seen.step = maxf(seen.step, game.bikes[0].global_position.distance_to(seen.was))
+		seen.was = game.bikes[0].global_position
+		return tour.way == Ardennes.WAY_VALLEY, 200.0) and tour.progress < 700.0, "The next round starts in town")
+	await ride_until(func():
+		seen.step = maxf(seen.step, game.bikes[0].global_position.distance_to(seen.was))
+		seen.was = game.bikes[0].global_position
+		return false, 1.0)
+	check(seen.step < 0.9, "Without a jump (%.2f m)" % seen.step)
+	tour.lane_target = -1
+	check(await ride_until(func(): return tour.way == Ardennes.WAY_FLAT), "Along the river once more")
+	tour.lane_target = 0
+	await ride_until(func(): return tour.progress > river)
+	tour.lane_target = 1
+	check(await ride_until(func(): return tour.way == Ardennes.WAY_GATE), "Right at the sign")
+	tour.lane_target = 0
+	check(await ride_until(func(): return tour.place == "velodrome", 60.0), "Through the east gate")
+	check(tour.laps == 2 and tour.records.times("pc", "flat").size() == 2, "Two rounds, two times")
+	check(await ride_until(func(): return not tour.outside, 40.0) and tour.finale.leg == "flat", "Up into the Vélodrome")
+	check(await ride_until(func(): return tour.finale.is_empty(), 90.0), "And a finish after two rounds")
+	for item in ["kayak", "prono"]: check(heard.has(item), "Along the river you meet: %s" % item)
+	check(not seen.has("kayak in town"), "Nobody announces a kayak between the houses")
+	check(not seen.has("cobbles"), "No talk of cobbles on the asphalt of the Ardennes")
+	for label in tour.wallonia.find_children("*", "Label3D", true, false):
+		var words: PackedStringArray = label.text.split(" ", false)
+		for word in ["GENT", "VLAK", "RONDE", "RONDJE", "VALLEI", "AUTO'S", "OOSTPOORT", "ARDENNEN"]:
+			check(not words.has(word), "Signs in Villers Pratte are in French: " + label.text)
+	check(float(seen.get("followed", 0.0)) > 120.0 and seen.wandered / seen.followed * 60.0 < 1.5, "The wheel you follow stays in line (%.1f m sideways in %.0f s)" % [seen.wandered, seen.followed])
+
 ## Once more, and left at the signpost.
 func _test_to_ghent() -> void:
 	check(tour.tunnel.open, "The cellar stays open")
@@ -183,12 +249,15 @@ func _test_to_ghent() -> void:
 	check(scene.session.laps[-1].leg == "doyenne", "The road counts as one lap")
 	check(await ride_until(func(): return tour.finale.is_empty(), 90.0), "A finish there too")
 
-## Under Ghent: right is Villers Pratte.
+## Out of Ghent: straight on under the railway lies Villers Pratte.
 func _test_to_villers() -> void:
 	await _ride_into_tunnel()
 	check(tour.place == "gent", "Into the tunnel of Ghent")
+	check(tour.route.forks.is_empty(), "No choices under the ground")
+	check(await ride_until(func(): return tour.place == "flanders", 60.0), "Out into the streets of Ghent")
+	check(tour.next_fork().s > 350.0 and tour.route.at(3, tour.route.UNDER_M).distance_to(tour.route.at(1, 330.0)) < 135.0, "The bridge stands at the end of the street, in full view")
 	tour.lane_target = 1
-	check(await ride_until(func(): return tour.place == "ardennes", 60.0) and tour.way == Ardennes.WAY_OUT, "Right under Ghent leads to the Ardennes")
+	check(await ride_until(func(): return tour.place == "ardennes", 120.0) and tour.way == Ardennes.WAY_OUT, "Straight on, under the bridge, lie the Ardennes")
 	tour.lane_target = 0
 	seen["slowest"] = 99.0
 	seen["fastest"] = 0.0
@@ -204,7 +273,7 @@ func _test_to_villers() -> void:
 	check(await ride_until(func(): return not tour.outside, 40.0), "Up out of the cellar")
 	check(scene.session.laps[-1].leg == "ardennes" and is_equal_approx(scene.session.LAP, 250.0), "Laps of 250 m again")
 	check(await ride_until(func(): return tour.finale.is_empty(), 90.0), "And a finish")
-	for item in ["truck", "boar", "deer", "bark", "eddy", "kannibaal", "adieu", "racer"]: check(heard.has(item), "On the way you meet: %s" % item)
+	for item in ["truck", "boar", "deer", "bark", "bark_home", "eddy", "kannibaal", "adieu", "racer"]: check(heard.has(item), "On the way you meet: %s" % item)
 	for item in [["herd", 1.6], ["herd and race", 1.5], ["eddy", 0.6], ["1980", 0.6], ["racer", 1.7], ["dog", 0.7], ["car", 4.0], ["lead", 1.5], ["second", 2.5]]:
 		check(closest.get(item[0], INF) > item[1], "%s keeps clear of you (%.2f m)" % [item[0], closest.get(item[0], INF)])
 
@@ -278,6 +347,14 @@ func _test_roads() -> void:
 		climbed += maxf(0.0, up)
 		if up > 0.024: check(false, "The valley is flat (%.1f %% at %d m)" % [up * 100.0, s])
 	check(climbed < 32.0, "The valley hardly climbs (%.0f m)" % climbed)
+	road = route.roads[Ardennes.FLAT]
+	climbed = 0.0
+	for s in int(road.length) - 1:
+		var up: float = road.y(s + 1.0) - road.y(float(s))
+		climbed += maxf(0.0, up)
+		if up > (0.075 if absf(s - route.data.marks.bridge) < 80.0 else 0.015): check(false, "The river road is flat (%.1f %% at %d m)" % [up * 100.0, s])
+	check(climbed < 6.0, "Only the bridge is a hill (%.0f m)" % climbed)
+	check(absf(route.total(Ardennes.WAY_GATE) - 7000.0) < 250.0 and absf(route.lap(Ardennes.WAY_FLAT) - 6700.0) < 150.0, "A round is about seven kilometres (%.0f and %.0f m)" % [route.total(Ardennes.WAY_GATE), route.lap(Ardennes.WAY_FLAT)])
 	for way in route.ways:
 		var before := Vector3.INF
 		for s in range(0, int(route.total(way))):

@@ -25,6 +25,8 @@ var actions: HBoxContainer
 var details: Button
 var workouts: Button
 var activity_id := ""
+var interval_scroll: ScrollContainer
+var intervals: VBoxContainer
 
 func _ready() -> void:
 	theme = Style.create()
@@ -61,6 +63,12 @@ func _ready() -> void:
 	actions_slot.add_child(status)
 	details = _button("WORKOUT_VIEW_ACTIVITY_DETAILS", func(): details_requested.emit(activity_id))
 	workouts = _button("WORKOUT_BROWSE_ERG", func(): workouts_requested.emit())
+	interval_scroll = ScrollContainer.new()
+	interval_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(interval_scroll)
+	intervals = preload("res://erg_interval_table.gd").new()
+	intervals.size_flags_horizontal = SIZE_EXPAND_FILL
+	interval_scroll.add_child(intervals)
 	hide()
 
 func _add_metric(measure: Array) -> void:
@@ -97,6 +105,12 @@ func present(reason: String, activity: Dictionary, saved: bool) -> void:
 		if activity.has(key): summary[key] = activity[key]
 	for i in range(MEASURES.size()): values[i].text = _metric_text(summary, MEASURES[i])
 	metrics.visible = not summary.is_empty()
+	var steps: Array = activity.get("workout_steps", [])
+	interval_scroll.visible = not steps.is_empty()
+	if not steps.is_empty():
+		intervals.setup(steps, activity.get("samples", []), true)
+		# The page has room for this much; more steps scroll, all of them are in the details.
+		interval_scroll.custom_minimum_size.y = minf(400.0, intervals.get_combined_minimum_size().y)
 	if saved:
 		activity_id = str(activity.id)
 		actions = Actions.new()

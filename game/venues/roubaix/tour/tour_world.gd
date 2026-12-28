@@ -826,7 +826,7 @@ func _signpost() -> void:
 	out.bar(pose * Vector3(-4.9, 6.6, 0), pose * Vector3(4.9, 6.6, 0), 0.18, Color("6b7376"))
 	var saira := "res://assets/fonts/Saira-BlackItalic.ttf"
 	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(-2.35, 4.85, 0.1)), Vector2(4.5, 1.5), Color("123a7c"), [["↖  ROUBAIX", 0.98, 120], ["CENTRE  ·  VÉLODROME", 0.38, 62]])
-	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.35, 4.85, 0.1)), Vector2(4.5, 1.5), Color("face16"), [["↑  GENT", 0.98, 130, saira, Color("18191b")], ["KWAREMONT · PATERBERG · KOPPENBERG", 0.38, 43, saira, Color("18191b")]])
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(2.35, 4.85, 0.1)), Vector2(4.5, 1.5), Color("face16"), [["↑  GAND", 0.98, 130, saira, Color("18191b")], ["KWAREMONT · PATERBERG · KOPPENBERG", 0.38, 43, saira, Color("18191b")]])
 	commit("Gantry to Ghent", 220.0)
 	# And an old-fashioned one with arms, on the point between both roads.
 	var a := streets.at(Route.CITY, streets.gent_s + 102.0, 3.6)
@@ -834,7 +834,7 @@ func _signpost() -> void:
 	var foot := (a + b) * 0.5
 	out = batch("plain")
 	out.bar(foot, foot + Vector3.UP * 3.9, 0.16, Color("e9e6da"))
-	for arm in [[-1.0, 3.2, "ROUBAIX", Color("123a7c"), Color.WHITE], [1.0, 2.55, "GENT  52", Color("face16"), Color("18191b")]]:
+	for arm in [[-1.0, 3.2, "ROUBAIX", Color("123a7c"), Color.WHITE], [1.0, 2.55, "GAND  52", Color("face16"), Color("18191b")]]:
 		var board := pose * Transform3D(Basis(Vector3.UP, arm[0] * 0.35), Vector3.ZERO)
 		board.origin = foot + Vector3.UP * arm[1] + board.basis.x * arm[0] * 0.95
 		_panel(board, Vector2(1.7, 0.5), arm[3], [[arm[2], 0.25, 62, saira, arm[4]]])
@@ -1118,7 +1118,7 @@ func _castle() -> void:
 	for side in [-1.0, 1.0]:
 		out.block(board * Transform3D(Basis.IDENTITY, Vector3(side * 2.9, 0, -0.1)), Vector3(0.24, 5.0, 0.24), Color("1b2b44"))
 		out.block(board * Transform3D(Basis(Vector3.UP, 0.78), Vector3(side * 2.9, 5.0, -0.1)), Vector3(0.3, 0.34, 0.3), Color("e0b040"))
-	_name_plate(board * Transform3D(Basis.IDENTITY, Vector3(0, 2.35, 0)), Vector2(5.5, 2.4), [["CHÂTEAU", 1.86, 128], ["D'AMBIANCE", 1.13, 128], ["RESIDENTIE VAN DE GO   ↗", 0.42, 56]])
+	_name_plate(board * Transform3D(Basis.IDENTITY, Vector3(0, 2.35, 0)), Vector2(5.5, 2.4), [["CHÂTEAU", 1.86, 128], ["D'AMBIANCE", 1.13, 128], ["RÉSIDENCE DU GO   ↗", 0.42, 56]])
 	commit("Castle grounds", 420.0)
 	trees("bush", rows, 420.0)
 	flag(pose * Vector3(-8.5, 0, 24.5), "france", 7.5, 2.4)

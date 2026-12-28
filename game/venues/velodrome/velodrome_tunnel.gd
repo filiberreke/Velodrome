@@ -179,8 +179,8 @@ func _construct(scene: Node) -> void:
 	var edge := batch("plain")
 	edge.block(Transform3D(Basis.IDENTITY, Vector3(0, -0.52, LONGER + 0.1)), Vector3(4.6, 0.52, 0.2), Color("0062c5"))
 	commit("Passage", 0.0)
-	_text("VILLERS PRATTE  ·  ARDENNEN", Vector3(0, -0.26, LONGER - 0.02), 52, 0.0052, Color.WHITE, PI)
-	_text("◣  BUITEN", Vector3(0, 0.62, LONGER - 0.04), 60, 0.006, Color("face16"), PI)
+	_text("VILLERS PRATTE  ·  ARDENNES", Vector3(0, -0.26, LONGER - 0.02), 52, 0.0052, Color.WHITE, PI)
+	_text("◣  SORTIE", Vector3(0, 0.62, LONGER - 0.04), 60, 0.006, Color("face16"), PI)
 	_text("PISTE  ↑", Vector3(0, -0.26, LONGER + 0.22), 52, 0.0052, Color.WHITE, 0.0)
 	for z in [-1.5, 5.5]:
 		var glow := OmniLight3D.new()

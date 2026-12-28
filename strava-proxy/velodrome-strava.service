@@ -1,0 +1,21 @@
+[Unit]
+Description=Velodrome Strava-koppeling
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/velodrome-strava.env
+WorkingDirectory=/opt/velodrome-strava
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/velodrome-strava/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8011
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=150M
+
+[Install]
+WantedBy=multi-user.target

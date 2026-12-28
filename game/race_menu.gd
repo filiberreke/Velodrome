@@ -122,12 +122,15 @@ var derny_page: VBoxContainer
 var exercise_page: VBoxContainer
 var madison_page: VBoxContainer
 var training_history_page: VBoxContainer
-var erg_history_page: VBoxContainer
 var training_store = preload("res://training_store.gd").new()
 var tournament_page: VBoxContainer
 var sprint_tournament_page: VBoxContainer
 var sprint_omnium_page: VBoxContainer
 const SPRINT_OMNIUM_PAGE := 36
+const ERG_HELP_PAGE := 37
+var erg_help_page: Control
+var erg_help_button: Button
+var erg_help_return: Callable
 var tournament_back: Button
 var ftp_page
 var workout_editor_page: VBoxContainer
@@ -148,6 +151,7 @@ var menu_layout: VBoxContainer
 var menu_tint: ColorRect
 var session_panel: PanelContainer
 var ftp_ramp_hud: Control
+var erg_pause: Control
 
 static func panel_style(colour: Color, outline: Color = Color.TRANSPARENT) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -758,6 +762,20 @@ func _build_hub(layout: VBoxContainer) -> void:
 	workout_sections.add_child(workout_grid)
 	var training_back := _hub_button(training_page,"RACE_MENU_MAIN_MENU",show_hub)
 	place_back(training_back, training_page)
+	erg_help_button = Button.new()
+	erg_help_button.text = "TRAINING_MENU_CARD_INSTRUCTIONS_AND_CONTROLS"
+	erg_help_button.icon = MenuStyle.icon(preload("res://training_menu_card.gd").HELP_MARK, MenuStyle.BLUE)
+	erg_help_button.custom_minimum_size.y = 48
+	erg_help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	erg_help_button.pressed.connect(show_erg_help)
+	page_header.add_child(erg_help_button)
+	training_page.visibility_changed.connect(func(): erg_help_button.visible = training_page.visible)
+	erg_help_button.visible = training_page.visible
+	erg_help_page = preload("res://erg_help.gd").new()
+	layout.add_child(erg_help_page)
+	place_back(erg_help_page.back_button, erg_help_page)
+	erg_help_page.back_requested.connect(func(): erg_help_return.call())
+	erg_help_page.hide()
 	piste_page = VBoxContainer.new()
 	piste_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(piste_page)
@@ -837,10 +855,6 @@ func _build_hub(layout: VBoxContainer) -> void:
 	madison_page.back_requested.connect(_piste_back_requested.bind(madison_page))
 	madison_page.environment_requested.connect(_madison_environment)
 	madison_page.upload_requested.connect(func(activity): training_upload_requested.emit(activity))
-	erg_history_page = preload("res://erg_history.gd").new()
-	erg_history_page.menu = self
-	layout.add_child(erg_history_page)
-	place_back(erg_history_page.back_button, erg_history_page)
 	training_history_page = preload("res://training_history.gd").new()
 	training_history_page.menu = self
 	layout.add_child(training_history_page)
@@ -865,11 +879,14 @@ func _build_hub(layout: VBoxContainer) -> void:
 	workout_editor_page.workout_saved.connect(func(_id): refresh_workout_tiles())
 	workout_editor_page.workout_deleted.connect(func(_id): refresh_workout_tiles())
 	workout_editor_page.back_requested.connect(show_training)
+	workout_editor_page.start_requested.connect(func(id):
+		show_workout(id)
+		workout_play_page.begin()) # Without a trainer the start page stays open and says what is missing.
 	ftp_page = preload("res://ftp_training.gd").new()
 	layout.add_child(ftp_page)
 	var ftp_card := preload("res://training_menu_card.gd").new()
 	ftp_page.set_meta("preparation_card", ftp_card)
-	ftp_card.configure(self, ftp_page, [ftp_page.warmup_hint], ftp_card.chart(preload("res://ftp_ramp.gd").preview_blocks(ftp_page.player_profile.ftp())))
+	ftp_card.configure(self, ftp_page, [ftp_page.warmup_hint], ftp_card.chart(preload("res://ftp_ramp.gd").preview_blocks(ftp_page.player_profile.ftp())), show_erg_help)
 	ftp_page.back_requested.connect(show_training)
 	ftp_page.upload_requested.connect(func(activity): training_upload_requested.emit(activity))
 	ftp_page.environment_requested.connect(_training_environment)
@@ -877,11 +894,12 @@ func _build_hub(layout: VBoxContainer) -> void:
 	workout_play_page.menu = self
 	layout.add_child(workout_play_page)
 	var workout_card := preload("res://training_menu_card.gd").new()
-	workout_card.configure(self, workout_play_page, [workout_play_page.ftp_caption, workout_play_page.ftp_input], workout_card.chart())
+	workout_card.configure(self, workout_play_page, [workout_play_page.ftp_caption, workout_play_page.ftp_input], workout_card.chart(), show_erg_help)
 	workout_play_page.set_meta("preparation_card", workout_card)
 	workout_play_page.back_requested.connect(show_training)
 	workout_play_page.edit_requested.connect(edit_workout)
 	workout_play_page.environment_requested.connect(_workout_environment)
+	if workout_library.folder == workout_library.DEFAULT_FOLDER: preload("res://workout_starters.gd").offer(workout_library)
 	refresh_workout_tiles()
 	session_panel = PanelContainer.new()
 	session_panel.position = Vector2(30, 30)
@@ -893,11 +911,21 @@ func _build_hub(layout: VBoxContainer) -> void:
 	ftp_ramp_hud = preload("res://ftp_ramp_hud.gd").new()
 	add_child(ftp_ramp_hud)
 	ftp_ramp_hud.hide()
+	erg_pause = preload("res://erg_pause.gd").new()
+	erg_pause.workout_page = workout_play_page
+	erg_pause.test_page = ftp_page
+	add_child(erg_pause)
+	ftp_ramp_hud.stop_requested.connect(erg_pause.ask)
+
+## A workout or FTP test is being ridden, so buttons control the ride and not the menu.
+func erg_running() -> bool:
+	return ftp_ramp_hud != null and ftp_ramp_hud.visible and (workout_play_page.active_environment or ftp_page.test.running() or ftp_page.twenty_warmup)
 
 func _process(_delta: float) -> void:
 	if ftp_ramp_hud != null and ftp_ramp_hud.visible and ftp_page != null:
 		if workout_play_page.active_environment: ftp_ramp_hud.update_workout(workout_play_page)
 		else: ftp_ramp_hud.update_ftp(ftp_page)
+	if erg_pause != null: erg_pause.refresh()
 
 func _training_environment(active: bool) -> void:
 	if active:
@@ -933,7 +961,7 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
 	if rider_editor != null: rider_editor.stop_preview()
-	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, sprint_tournament_page, sprint_omnium_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, tournament_page, sprint_tournament_page, sprint_omnium_page, ftp_page, workout_editor_page, workout_play_page, erg_help_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -966,9 +994,8 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	if node == exercise_page: focus = exercise_page.tempo_input.get_line_edit() if exercise_page.kind == "take_lap" else exercise_page.start_button
 	if node == madison_page: focus = madison_page.difficulty if madison_page.selected_activity.is_empty() else madison_page.start_button
 	if node == training_history_page: focus = training_history_page.back_button
-	if node == erg_history_page: focus = erg_history_page.back_button
 	if node == workout_editor_page: focus = workout_editor_page.name_edit
-	if node == workout_play_page: focus = workout_play_page.start_button
+	if node == workout_play_page: focus = workout_play_page.start_button if not workout_play_page.start_button.disabled else workout_play_page.back_button
 	if node == ftp_page: focus = ftp_page.start_button if not ftp_page.start_button.disabled else ftp_page.back_button
 	if focus != null:
 		var reference: WeakRef = weakref(focus)
@@ -1050,6 +1077,23 @@ func show_training() -> void:
 	refresh_workout_tiles()
 	_show_section(6, "MENU_ERG_TRAINING", training_page)
 
+## Opens from the ERG menu and from a preparation card, and goes back to the same place.
+func show_erg_help() -> void:
+	var opener: Button = erg_help_button
+	for screen in [ftp_page, workout_play_page]:
+		if screen.is_visible_in_tree():
+			opener = screen.get_meta("preparation_card").help_toggle
+			erg_help_return = _show_section.bind(page, page_title.text, screen)
+	if opener == erg_help_button: erg_help_return = show_training
+	var go_back := erg_help_return
+	erg_help_return = func():
+		go_back.call()
+		opener.grab_focus.call_deferred()
+	erg_help_page.keyboard = keyboard_mapping
+	erg_help_page.handlebar = avatar_game.ride_mapping if avatar_game != null else preload("res://ride_mapping.gd").new()
+	erg_help_page.refresh()
+	_show_section(ERG_HELP_PAGE, "ERG_HELP_TITLE", erg_help_page)
+
 func _piste_back_requested(training) -> void:
 	if training == exercise_page and not exercise_page.omnium_origin.is_empty():
 		exercise_page.omnium_origin = ""
@@ -1103,11 +1147,12 @@ func _exercise_environment(active: bool) -> void:
 func _clear_training_videos(page: Control) -> void:
 	if is_instance_valid(avatar_game): avatar_game.clear_training_videos(page)
 
+## The same list and analysis as My Rides, limited to ERG workouts and FTP tests.
 func show_erg_history() -> void:
 	_clear_training_videos(ftp_page)
 	_clear_training_videos(workout_play_page)
-	erg_history_page.refresh()
-	_show_section(17,"MENU_HISTORY_ERG_TRAINING",erg_history_page)
+	performance_page.open("rides", true)
+	_show_section(20, "MENU_HISTORY_ERG_TRAINING", performance_page)
 
 func show_training_history() -> void:
 	for page in [derny_page, exercise_page, madison_page]: _clear_training_videos(page)
@@ -1160,6 +1205,7 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.tooltip_text = caption
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.accessibility_name = caption
 	(workout_grid if destination == null else destination).add_child(button)
 	var content := VBoxContainer.new()
 	button.add_child(content)
@@ -1172,7 +1218,8 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(art)
 	var title := label(caption,26)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# One line: with a second one the lowest row falls out of the tile. The tooltip has the full name.
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.add_theme_font_override("font",MenuStyle.display())
 	content.add_child(title)
 	if not badge_text.is_empty():
@@ -1192,21 +1239,61 @@ func refresh_workout_tiles() -> void:
 	ftp_tile = _workout_tile("MENU_FTP_RAMP_TEST","MENU_DETERMINE_YOUR_FTP_AND_SAVE_IT_IN_YOUR_PROFILE",show_ftp,preload("res://ftp_ramp.gd").preview_blocks(preload("res://player_profile.gd").new().ftp()),fixed_workout_grid,"MENU_STANDARD_VELODROME_TEST")
 	_workout_tile("MENU_20_MINUTE_FTP_TEST","MENU_5_MINUTES_OF_WARM_UP_20_MINUTES_OF_SELF_PACED_POWER_FTP_95_OF_AVERAGE_",show_ftp_twenty,_twenty_ftp_preview(),fixed_workout_grid,"MENU_STANDARD_TEST")
 	editor_tile = _workout_tile("MENU_WORKOUT_EDITOR","MENU_CREATE_A_CUSTOM_WORKOUT_OR_EDIT_AN_EXISTING_ONE",show_workout_editor,[],fixed_workout_grid,"MENU_EDITOR")
-	_workout_tile("MENU_HISTORY","MENU_ALL_COMPLETED_ERG_SESSIONS_AND_FTP_TESTS",show_erg_history,[],fixed_workout_grid,"MENU_RESULTS")
+	_tile_symbol(editor_tile, '<path d="M14.5 5.5l4 4L8 20H4v-4zM12.5 7.5l4 4"/>')
+	var history := _workout_tile("MENU_HISTORY","MENU_ALL_COMPLETED_ERG_SESSIONS_AND_FTP_TESTS",show_erg_history,[],fixed_workout_grid,"MENU_RESULTS")
+	_tile_symbol(history, '<path d="M4 5v14h16M7.5 15l3.5-4 3 2.500 5-6"/>')
+	for tile in fixed_workout_grid.get_children(): tile.custom_minimum_size.y = 224
 	saved_workout_tiles.clear()
 	for item in workout_library.all_workouts():
 		var seconds: float = workout_library.total_seconds(item.blocks)
-		var intensity: float = workout_library.average_target(item.blocks)
-		var intensity_text := String(TranslationServer.translate("MENU_FREE_RIDING")) if intensity < 0 else String(TranslationServer.translate("MENU_AVG_D_FTP")) % roundi(intensity * 100)
-		var tile := _workout_tile(item.name,String(TranslationServer.translate("MENU_D_S_D_MINUTES_S")) % [item.blocks.size(),"blok" if item.blocks.size() == 1 else "blokken",int(ceil(seconds/60)),intensity_text],show_workout.bind(str(item.id)),item.blocks)
+		var effort: Dictionary = workout_library.expected_effort(item.blocks)
+		var intensity: float = effort.power
+		var intensity_text := String(TranslationServer.translate("MENU_FREE_RIDING")) if intensity < 0 else workout_library.tss_text(effort)
+		var tile := _workout_tile(item.name,String(TranslationServer.translate("MENU_D_S_D_MINUTES_S")) % [item.blocks.size(),tr("MENU_BLOCK") if item.blocks.size() == 1 else tr("MENU_BLOCKS"),int(ceil(seconds/60)),intensity_text],show_workout.bind(str(item.id)),item.blocks)
 		var intensity_badge := preload("res://workout_intensity.gd").new()
 		intensity_badge.configure(intensity)
 		tile.get_child(0).add_child(intensity_badge)
 		tile.tooltip_text += "\n" + intensity_badge.tooltip_text
 		tile.set_meta("duration_s", seconds)
 		tile.set_meta("intensity", intensity)
+		tile.set_meta("workout_id", str(item.id))
+		_favorite_star(tile, str(item.id), item.get("favorite", false) == true)
 		saved_workout_tiles.append(tile)
 	apply_workout_filters()
+
+func _tile_symbol(tile: Button, mark: String) -> void:
+	tile.get_child(0).get_child(0).symbol = MenuStyle.icon(mark, MenuStyle.LOGO_BLUE, 96)
+
+## A star in the corner. Favourites come first in the list.
+func _favorite_star(tile: Button, id: String, favorite: bool) -> void:
+	tile.get_child(0).get_child(0).right_inset = 56.0
+	var star := Button.new()
+	star.name = "Favorite"
+	star.toggle_mode = true
+	star.button_pressed = favorite
+	star.icon = _star_icon(favorite)
+	star.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	star.tooltip_text = "ERG_FAVORITE_REMOVE" if favorite else "ERG_FAVORITE_ADD"
+	star.accessibility_name = star.tooltip_text
+	star.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "pressed", "hover_pressed", "hover"]:
+		star.add_theme_stylebox_override(state, MenuStyle.panel(MenuStyle.PALE, MenuStyle.TRACK_GOLD if state.begins_with("hover") else MenuStyle.LINE, 4, 10))
+	star.add_theme_stylebox_override("focus", MenuStyle.focus_ring(10))
+	tile.add_child(star)
+	star.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	star.offset_left = -66; star.offset_right = -18; star.offset_top = 18; star.offset_bottom = 66
+	star.pressed.connect(_toggle_favorite.bind(id, not favorite), CONNECT_DEFERRED)
+
+static func _star_icon(filled: bool) -> Texture2D:
+	var image := Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path d="M12 2.800l2.850 5.900 6.450.900-4.700 4.500 1.150 6.450L12 17.450 6.250 20.550 7.400 14.100 2.700 9.600l6.450-.900z" fill="%s" stroke="#0a1b49" stroke-width="1.600" stroke-linejoin="round"/></svg>' % ("#ffd064" if filled else "none"))
+	return ImageTexture.create_from_image(image)
+
+func _toggle_favorite(id: String, favorite: bool) -> void:
+	if not workout_library.set_favorite(id, favorite): return
+	refresh_workout_tiles()
+	for tile in saved_workout_tiles:
+		if tile.get_meta("workout_id") == id and tile.is_visible_in_tree(): tile.get_node("Favorite").grab_focus()
 
 func apply_workout_filters() -> void:
 	var visible_count := 0
@@ -1252,7 +1339,7 @@ func show_ftp() -> void:
 	_clear_training_videos(ftp_page)
 	ftp_page.select_test(false)
 	ftp_page.get_meta("preparation_card").preview.set_workout(preload("res://ftp_ramp.gd").preview_blocks(ftp_page.player_profile.ftp()))
-	_show_section(8, "MENU_FTP_RAMP_TEST_2", ftp_page)
+	_show_section(8, "MENU_FTP_RAMP_TEST", ftp_page)
 
 # Five minutes of free warmup followed by a 20-minute voluntary target at 95% of current FTP.
 func _twenty_ftp_preview() -> Array:
@@ -1528,7 +1615,7 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE, RADIO_PAGE]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE, RADIO_PAGE, ERG_HELP_PAGE]:
 		bridge_action("B")
 		get_viewport().set_input_as_handled()
 		return
@@ -1545,6 +1632,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func bridge_action(button: String) -> void:
 	if not visible:
 		return
+	if erg_running():
+		if button == "B":
+			if erg_pause.visible: erg_pause.cancel()
+			else: erg_pause.ask()
+		return
+	if page == 10 and workout_editor_page.dialog_action(button): return
 	if page == 7 and tournament_page.handle_navigation(button): return
 	if page in [29, SPRINT_OMNIUM_PAGE] and button == "B":
 		(sprint_tournament_page if page == 29 else sprint_omnium_page)._back()
@@ -1586,7 +1679,7 @@ func bridge_action(button: String) -> void:
 		if page in [2, 3]: show_choices()
 		elif page in [1, 6, 7, 11]: show_hub()
 		elif page == 8: ftp_page.leave()
-		elif page == 10: show_training()
+		elif page == 10: workout_editor_page.leave()
 		elif page == 12: derny_page.leave()
 		elif page == 13: show_piste_training()
 		elif page == 14: workout_play_page.leave()
@@ -1601,9 +1694,7 @@ func bridge_action(button: String) -> void:
 		elif page == RIDER_EDITOR_PAGE: rider_editor.cancel()
 		elif page == RIDER_IMPORT_PAGE: rider_import_page.cancel()
 		elif page == RADIO_PAGE: _back_from_radio()
-		elif page == 17:
-			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
-			else: show_training()
+		elif page == ERG_HELP_PAGE: erg_help_return.call()
 		return
 	var actions := {"LEFT": "ui_left", "RIGHT": "ui_right", "UP": "ui_up", "DOWN": "ui_down", "A": "ui_accept"}
 	if not actions.has(button): return

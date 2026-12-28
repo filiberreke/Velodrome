@@ -1,9 +1,10 @@
 extends Node
 ## Ambient sound along the way; synthesised by source_blender/roubaix_tour/make_sounds.py.
+## Only the dog is real: Mies, see source_blender/ardennes/make_bark.py.
 ## Off: display_settings.cfg, section [sound], tour_ambience=false.
 const FOLDER := "res://assets/roubaix_tour/"
 const ARDENNES := "res://assets/ardennes/"
-const EVENTS := {"truck": ["truck", -9.0], "boar": ["boars", -7.0], "bark": ["bark", -8.0]} ## What happens -> recording and level.
+const EVENTS := {"truck": ["truck", -9.0], "boar": ["boars", -7.0], "bark": ["bark", -2.0], "bark_home": ["bark_home", -3.5]} ## What happens -> recording and level.
 var voices := {}
 var enabled := true
 var next_horn := 18.0
@@ -16,10 +17,10 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	preload("res://config_paths.gd").load_user(cfg, "display_settings.cfg")
 	enabled = bool(cfg.get_value("sound", "tour_ambience", true))
-	for item in [["cobbles", true], ["crowd", true], ["helicopter", true], ["rain", true], ["horn", false], ["twinkle", false], ["crossing", true], ["train", false], ["wind", true], ["waterfall", true], ["racer", false], ["boars", false], ["bark", false], ["truck", false]]:
+	for item in [["cobbles", true], ["crowd", true], ["helicopter", true], ["rain", true], ["horn", false], ["twinkle", false], ["crossing", true], ["train", false], ["wind", true], ["waterfall", true], ["racer", false], ["boars", false], ["bark", false], ["bark_home", false], ["truck", false]]:
 		var voice := AudioStreamPlayer.new()
 		voice.name = item[0]
-		var stream := load((ARDENNES if item[0] in ["wind", "waterfall", "racer", "boars", "bark", "truck"] else FOLDER) + item[0] + ".wav") as AudioStreamWAV
+		var stream := load((ARDENNES if item[0] in ["wind", "waterfall", "racer", "boars", "bark", "bark_home", "truck"] else FOLDER) + item[0] + ".wav") as AudioStreamWAV
 		if item[1] and stream != null:
 			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			stream.loop_begin = 0
@@ -53,7 +54,7 @@ func follow(ride: Node, dt: float) -> void:
 		rough = clampf(crr / 0.012, 0.0, 1.0) * clampf(ride.speed / 7.0, 0.0, 1.0)
 		var key: String = ride.route.roads[here.road].section(here.s).key
 		crowd = {"gate": 0.5, "forecourt": 0.5, "verdun": 0.34, "schuman": 0.15, "lannoy": 0.2, "crupelandt": 0.55, "maufait": 0.55, "salengro": 0.36, "entry": 0.55, "fields": 0.10, "arbre": 0.34, "arenberg": 0.36, "tunnel": 0.12, "schuman_north": 0.3, "arrival": 0.3, "border": 0.3, "foot": 0.3, "kwaremont": 0.5, "paterberg": 0.6, "koppenberg": 0.6, "nokere": 0.5, "tiegem": 0.35, "city": 0.35, "plaza": 0.55, "ramp": 0.3,
-			"river": 0.2, "redoute": 0.6, "rosier": 0.32, "stockeu": 0.55, "faucons": 0.5, "town": 0.5, "circuit": 0.24, "woods": 0.07, "fagnes": 0.07, "plateau": 0.3, "ravel": 0.1}.get(key, 0.2)
+			"river": 0.2, "redoute": 0.6, "rosier": 0.32, "stockeu": 0.55, "faucons": 0.5, "town": 0.5, "circuit": 0.24, "woods": 0.07, "fagnes": 0.07, "plateau": 0.3, "ravel": 0.1, "ambleve": 0.09, "riverside": 0.07, "ravin": 0.07, "bridge": 0.14, "works": 0.24}.get(key, 0.2)
 		rotor = 0.10 if key not in ["tunnel", "ramp"] else 0.0
 		next_horn -= dt
 		if next_horn <= 0.0:
@@ -85,6 +86,7 @@ func _ardennes(ride: Node, dt: float) -> void:
 		var key: String = ride.route.roads[here.road].section(here.s).key
 		if key not in ["tunnel", "border"]: wind = {"fagnes": 0.20, "plateau": 0.13, "descent": 0.13}.get(key, 0.05) + (0.13 * ride.air.amount if ride.air.snowing else 0.0)
 		if here.road == 0: water = 0.42 * pow(clampf(1.0 - absf(here.s - ride.wallonia.hills.data.marks.fall) / 110.0, 0.0, 1.0), 2.0)
+		water = maxf(water, 0.10 * ride.wallonia.nature.murmur(here))
 		for item in ride.heard:
 			if EVENTS.has(item): _once(EVENTS[item][0], EVENTS[item][1])
 		var gap: float = ride.wallonia.life.distance_to_racer(ride)

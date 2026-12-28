@@ -7,7 +7,35 @@ const BAR_COLORS := [Color("1971d4"), Color("17874b"), Color("edbd2c"), Color("e
 const INACTIVE := Color("dce3eb")
 const ICON_SIZE := Vector2i(45, 24)
 const BAR_HEIGHTS := [6, 10, 14, 18, 22]
+## Coggan zones as fractions of FTP, the same as in the analysis pages.
+const ZONE_LIMITS := [0.55, 0.75, 0.90, 1.05, 1.20, 1.50]
+const ZONE_COLORS := BAR_COLORS + [Color("aa263f"), Color("751a34")]
+const FREE := Color("8b9bab")
 static var textures: Dictionary = {}
+
+## One colour for one effort, wherever a workout is drawn.
+static func zone_color(fraction: float) -> Color:
+	for i in range(ZONE_LIMITS.size()):
+		if fraction < ZONE_LIMITS[i]: return ZONE_COLORS[i]
+	return ZONE_COLORS[-1]
+
+## A step or ramp under its power line, cut where it passes into another zone.
+static func draw_step(canvas: CanvasItem, area: Rect2, low: float, high: float, peak: float, free: bool = false) -> void:
+	var cuts := [0.0, 1.0]
+	if not free and not is_equal_approx(low, high):
+		for limit in ZONE_LIMITS:
+			var at := (float(limit) - low) / (high - low)
+			if at > 0.001 and at < 0.999: cuts.append(at)
+		cuts.sort()
+	for i in range(cuts.size() - 1):
+		var a := lerpf(low, high, cuts[i])
+		var b := lerpf(low, high, cuts[i + 1])
+		var left := area.position.x + area.size.x * float(cuts[i])
+		var right := area.position.x + area.size.x * float(cuts[i + 1])
+		var top_a := area.end.y - area.size.y * clampf(a / peak, 0, 1)
+		var top_b := area.end.y - area.size.y * clampf(b / peak, 0, 1)
+		if right - left <= 0.01 or maxf(a, b) <= 0: continue
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(left, area.end.y), Vector2(left, top_a), Vector2(right, top_b), Vector2(right, area.end.y)]), FREE if free else zone_color((a + b) * 0.5))
 
 func configure(target: float) -> void:
 	var level := Library.intensity_level(target)

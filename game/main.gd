@@ -717,6 +717,7 @@ var trainer_disabled := false # Explicit "Geen / overslaan" from device selectio
 var zero_stable := 0.0
 const ZERO_CONFIRM_SECONDS := 1.0
 const ZERO_WATTS_THRESHOLD := 50.0
+const DUEL_LAUNCH_WATTS := 20.0
 const START_FINAL_SECOND_SPEED_KMH := 10.0
 # Demo-only burst: never alters real KICKR data or sends trainer commands.
 const BOOST_DURATION := 3.0
@@ -1023,8 +1024,9 @@ func _physics_process(delta: float) -> void:
 		elif start_state == "RACING":
 			# Once a real trainer was used, a lost signal must not become demo mode.
 			if not trainer_seen or (connected and trainer_ready) or _power_hold_active():
-				clock += delta
-				_update_race(delta)
+				if not _duel_waits_for_player():
+					clock += delta
+					_update_race(delta)
 	# After the player finishes, let AI riders complete their own races.
 	# The player's distance and time are frozen by finish_times[0].
 	if finished and not results_completion.active and start_state == "RACING" and not _all_riders_finished() and (race_mode != 3 or keirin_player_already_finished):
@@ -1204,6 +1206,11 @@ func _hud_race_lap() -> int:
 	if race_mode in [0, 1, 8]:
 		progress = float(peloton_info.get("center", distances[0] - float(_lap_credits()[0]) * LAP))
 	return clampi(floori(progress / LAP) + 1, 1, race_laps)
+
+## A duel starts when the player does: nobody can leave a trainer exactly on GO without risking a
+## false start. Until the first real pedal stroke the clock and the opponent stand still.
+func _duel_waits_for_player() -> bool:
+	return race_mode == SPRINT_MODE and trainer_seen and sprint_first_ai == null and clock <= 0.0 and watts < DUEL_LAUNCH_WATTS
 
 func _start_requires_standstill() -> bool:
 	return race_mode not in [0, 1, 2, 8, FLYING_LAP_MODE, FLYING_200_MODE] and not (race_mode == 7 and time_trial_start_type == "flying")
@@ -1460,6 +1467,9 @@ func _ride_action(key: String, source: String = "B") -> void:
 	# a user mapped their shift paddles to menu confirmation/back actions.
 	if setup_panel != null and setup_panel.visible and setup_panel.page in [8,14] and source.begins_with("SHIFT_"):
 		return
+	if setup_panel != null and setup_panel.erg_running() and _ride_context() == "setup":
+		_erg_action(key, source)
+		return
 	var preferences := get_node_or_null("GameSettings")
 	# The diagnostic page consumes every gameplay action. Z explicitly exits it.
 	if preferences != null and preferences.controller_test_active():
@@ -1475,7 +1485,8 @@ func _ride_action(key: String, source: String = "B") -> void:
 		"setup":
 			if setup_panel.page == setup_panel.RIDER_EDITOR_PAGE and setup_panel.rider_editor.handle_delete_navigation(key): return
 			if setup_panel.page == setup_panel.RIDER_IMPORT_PAGE and setup_panel.rider_import_page.handle_picker_navigation(key): return
-			if key == "Z": preferences.toggle_menu()
+			if setup_panel.page == 10 and setup_panel.workout_editor_page.dialog_open(): setup_panel.bridge_action(key)
+			elif key == "Z": preferences.toggle_menu()
 			elif key == "B" and setup_panel.page == 0: exit_menu.show_quit()
 			elif setup_panel.selected in [1, 2] and setup_panel.pursuit_flow.visible:
 				# The pursuit flow owns its rows; generic range editing must not
@@ -1509,6 +1520,26 @@ func _ride_action(key: String, source: String = "B") -> void:
 					if _riding(): _cycle_rider_names()
 				"UP": _cycle_camera(-1)
 				"DOWN": _cycle_camera(1)
+
+## The same buttons as in the track trainings. Nothing ends the ride at once.
+func _erg_action(key: String, source: String) -> void:
+	var dialog: Control = setup_panel.erg_pause
+	if dialog.visible:
+		if key in ["B", "Z"]: dialog.cancel()
+		else: ride_navigation.navigate(dialog.card, key, dialog.resume_button)
+		return
+	match key:
+		"Z": dialog.ask()
+		"B":
+			if source == "KEYBOARD": dialog.ask() # Escape
+			else:
+				ride_look_source = source
+				ride_look_back = true
+				_refresh_look_back()
+		"UP": _cycle_camera(-1)
+		"DOWN": _cycle_camera(1)
+		"LEFT", "RIGHT":
+			if setup_panel.workout_play_page.active_environment: setup_panel.workout_play_page.change_intensity(1 if key == "RIGHT" else -1)
 
 func _ride_profile() -> String:
 	return "race" if _ride_context() in ["race", "piste"] else "menu"

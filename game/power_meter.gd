@@ -22,6 +22,8 @@ var limit_label: Label
 var power_limit := -1.0
 var requested_watts := -1.0
 var warning_text := ""
+var exact_target := false ## ERG: too much is off target as well.
+const OVER := Color("ff922e")
 
 static func energy_warning(reserve: float) -> String:
 	if not is_finite(reserve) or reserve < 0.0 or reserve > 0.20: return ""
@@ -87,6 +89,7 @@ func set_power(actual: float, goal: float = -1.0, show_goal: bool = false, role:
 	target = goal if is_finite(goal) else -1.0
 	target_visible = show_goal and target >= 0.0
 	fill_color = (GREEN if meets_target(watts, target) else RED) if target_visible else zone_color(watts)
+	if exact_target and target_visible and watts > target + maxf(20.0, target * 0.1): fill_color = OVER
 	if value_label != null:
 		value_label.text = "%.0f W" % watts
 		target_label.text = "%.0f W" % target if target_visible else ""

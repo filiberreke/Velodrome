@@ -18,6 +18,7 @@ var targets: Array[Vector4] = []
 var maxima: Array[float] = BASE_MAXIMA.duplicate()
 var sample_count := 0
 var clock_tick := -1
+var zone_ftp := 200.0
 
 func _ready() -> void:
 	custom_minimum_size.y = 182
@@ -32,6 +33,7 @@ func prepare(blocks: Array, ftp: int, duration: float) -> void:
 	elapsed = 0.0
 	samples = []
 	workout_duration = maxf(1.0, duration)
+	zone_ftp = maxf(1.0, ftp)
 	var start := 0.0
 	for block in blocks:
 		var end := start + float(block.duration)
@@ -41,6 +43,26 @@ func prepare(blocks: Array, ftp: int, duration: float) -> void:
 			targets.append(Vector4(start, end, low, high))
 			maxima[0] = maxf(maxima[0], maxf(low, high))
 		start = end
+	queue_redraw()
+
+## The rider changed the intensity: what is ridden stays, the rest of the plan moves.
+func rescale(blocks: Array, ftp: float, from: float) -> void:
+	var plan: Array[Vector4] = []
+	for target in targets:
+		if target.x >= from: continue
+		var end := minf(target.y, from)
+		plan.append(Vector4(target.x, end, target.z, lerpf(target.z, target.w, (end - target.x) / (target.y - target.x))))
+	var start := 0.0
+	for block in blocks:
+		var end := start + float(block.duration)
+		if block.kind != "FreeRide" and end > from:
+			var low := float(block.power_low) * ftp
+			var high := float(block.power_high) * ftp if block.kind in ["Warmup", "Cooldown", "Ramp"] else low
+			var begin := maxf(start, from)
+			plan.append(Vector4(begin, end, lerpf(low, high, (begin - start) / float(block.duration)), high))
+			maxima[0] = maxf(maxima[0], maxf(low, high))
+		start = end
+	targets = plan
 	queue_redraw()
 
 func update_live(points: Array[Dictionary], seconds: float) -> void:
@@ -148,7 +170,7 @@ func _draw_run(points: PackedVector2Array, color: Color, channel: int, plot: Rec
 
 func _fill_color(point: Vector2, plot: Rect2, scale: float) -> Color:
 	var watts := roundi((plot.end.y - point.y) * scale / plot.size.y)
-	return Color(preload("res://power_meter.gd").zone_color(watts), 0.42)
+	return Color(preload("res://workout_intensity.gd").zone_color(watts / zone_ftp), 0.38)
 
 func _x(plot: Rect2, seconds: float) -> float:
 	return lerpf(plot.position.x, plot.end.x, clampf(seconds / workout_duration, 0.0, 1.0))

@@ -76,6 +76,9 @@ var sector_splits: Array = []
 var sector_bidon := false
 var tour_clock := 0.0
 var tour_energy := 0.0
+var laps := 0 ## Complete rounds of the flat road beside the Amblève, without the stadium in between.
+var lap_from := Vector2.ZERO ## Clock and energy at the start of this round.
+var street_from := Vector2.ZERO ## The same, at the first metre outside Ghent.
 var rides := 0
 var finale := {} ## Filled between coming back in and the finish.
 var records := Records.new()
@@ -350,7 +353,7 @@ func _go(where: String, to_way: int, over := 0.0) -> void:
 	elif where == "ardennes":
 		_build_ardennes(to_way)
 		while not wallonia.work(1000.0): pass
-		air.enter_ardennes(int(records.data.get("ardennes", 0)) == 0)
+		air.enter_ardennes()
 		records.data["ardennes"] = int(records.data.get("ardennes", 0)) + 1
 	elif place == "ardennes": air.leave_ardennes()
 	for mover in convoy.everyone():
@@ -369,6 +372,8 @@ func _go(where: String, to_way: int, over := 0.0) -> void:
 	if where == "ardennes":
 		wallonia.set_snow(air.amount if air.snowing else 0.0)
 		wallonia.life.reset(to_way)
+		wallonia.nature.reset()
+		wallonia.works.reset()
 		wallonia.plan_rest()
 	_set_air()
 	_snap = true
@@ -422,6 +427,7 @@ func _change_venue() -> void:
 
 ## The loop of Liège ends in the cellar where it began.
 func _return_to_tunnel() -> void:
+	came_by = way
 	_go(game.venue.id, Tunnel.WAY_IN)
 	for bike in scene.pacer_bikes: bike.show()
 	_fill_stadium(true)
@@ -572,6 +578,8 @@ func _ride_out(line: float) -> void:
 	lean = 0.0
 	tour_clock = 0.0
 	tour_energy = 0.0
+	laps = 0
+	lap_from = Vector2.ZERO
 	in_sector = ""
 	if indoors(): convoy.wait_away()
 	elif finale.is_empty(): convoy.reset()
@@ -672,6 +680,7 @@ func step(dt: float, power: float) -> void:
 	scene.player_speed = speed
 	scene.total_distance += progress - before
 	_decide()
+	if place == "ardennes" and Ardennes.IN_TOWN.has(way): _count_laps(before)
 	_teach_looking()
 	_sectors(before, dt, power)
 	_offer_bidons(before)
@@ -690,8 +699,8 @@ func _next_speed(power: float, shield: float, slope: float, bite: float, dt: flo
 func _watch_end() -> void:
 	var left := route.total(way) - progress
 	var next_venue := ""
-	if place == "flanders": next_venue = "gent" if way == Flanders.WAY_OUT else "roubaix"
-	elif place == "ardennes": next_venue = "gent" if way in [Ardennes.WAY_BACK, Ardennes.WAY_VALLEY] else "velodrome"
+	if place == "flanders": next_venue = {Flanders.WAY_OUT: "gent", Flanders.WAY_BACK: "roubaix"}.get(way, "")
+	elif place == "ardennes": next_venue = "gent" if way in Ardennes.TO_GENT else "velodrome"
 	if not next_venue.is_empty() and left < maxf(8.0, speed * 0.9): hud.curtain(tr("TOUR_ARRIVE_" + next_venue.to_upper()), 1.0)
 	if left > 0.0: return
 	if not next_venue.is_empty(): travelling = next_venue # present() builds it.
@@ -701,14 +710,41 @@ func _watch_end() -> void:
 	elif place == "gent" and way == Tunnel.WAY_OUT:
 		_go("flanders", Flanders.WAY_BACK, -left)
 		convoy.reset(false, 12.0)
-	elif place == "gent" and way == Tunnel.WAY_SOUTH:
+		street_from = Vector2(tour_clock, tour_energy)
+	elif place == "flanders" and way == Flanders.WAY_SOUTH:
 		_go("ardennes", Ardennes.WAY_OUT, -left)
-		convoy.reset(false, 12.0)
+		# The ride to Villers Pratte is timed from tunnel to tunnel, as before the bridge was found.
+		tour_clock = street_from.x
+		tour_energy = street_from.y
 		hud.message(tr("TOUR_IN_ARDENNES"), 4.0)
 	elif place == "velodrome" and way == Tunnel.WAY_OUT:
 		_go("ardennes", Ardennes.WAY_BACK, -left)
 		convoy.reset(false, 12.0)
 	else: _ride_in()
+
+## Around the flat road and around again: a time for every round, taken at the sign before the
+## east gate. Whoever rides on is put back to the start of the way, where nobody notices.
+func _count_laps(before: float) -> void:
+	var land := route as Ardennes
+	var gate := land.progress_of(Ardennes.FLAT, land.gate_s, way)
+	if before < gate and progress >= gate:
+		var time := tour_clock - lap_from.x
+		var key := "hills" if way in [Ardennes.WAY_HILLS, Ardennes.WAY_HILLS_GATE] else "flat"
+		var rank := records.add(ranking(), key, {"seconds": snappedf(time, 0.001), "watts": roundf((tour_energy - lap_from.y) / maxf(0.001, time)), "unix": int(Time.get_unix_time_from_system()), "wet": air.wet})
+		records.save()
+		laps += 1
+		lap_from = Vector2(tour_clock, tour_energy)
+		hud.message(tr("TOUR_ROUND_BEST" if rank == 1 else "TOUR_ROUND_TIME") % [laps, Records.clock(time)], 5.0)
+	var round_m := land.lap(way)
+	if round_m <= 0.0 or progress < round_m + land.valley_s + 130.0: return
+	for mover in convoy.everyone():
+		mover.progress -= round_m
+		mover.wait_at = -INF
+	progress -= round_m
+	way = Ardennes.WAY_VALLEY
+	forks_passed = 2 # The turn-offs to the Stockeu and to the Rosier lie behind you.
+	wallonia.new_lap(round_m)
+	hud.redraw_map()
 
 func _decide() -> void:
 	var fork := next_fork()
@@ -856,9 +892,9 @@ func _ride_in() -> void:
 		leg = {"gent": ("valley" if came_by == Ardennes.WAY_VALLEY else "doyenne") if came_from == "ardennes" else "gent", "velodrome": "ardennes"}.get(place, "home")
 		scene.session.relocate(scene.distance, game.LAP, leg)
 		_measure_laps()
-	elif in_gent: leg = "luik"
+	elif in_gent: leg = Ardennes.LEG_HOME.get(came_by, "luik")
 	records.data["rides"] = int(records.data.get("rides", 0)) + 1
-	records.add(ranking(), leg, {"seconds": snappedf(tour_clock, 0.001), "watts": roundf(tour_energy / maxf(0.001, tour_clock)), "unix": int(Time.get_unix_time_from_system())})
+	if not leg in Ardennes.LEG_HOME.values(): records.add(ranking(), leg, {"seconds": snappedf(tour_clock, 0.001), "watts": roundf(tour_energy / maxf(0.001, tour_clock)), "unix": int(Time.get_unix_time_from_system())})
 	records.save()
 	# Roubaix: 267 m to the white line, then one full lap. Ghent is short: three laps.
 	var first: float = ceilf(scene.distance / game.LAP) * game.LAP
@@ -997,8 +1033,9 @@ func _build_on() -> void:
 		if streets.work(3.0): _show_name()
 		for i in range(known, streets.get_child_count()): _focus_one(streets.get_child(i))
 	else: # The one that is needed first comes first; deep in a tunnel nobody minds a slower frame.
-		var budget := 9.0 if indoors() and outside else 3.0
-		for item in [wallonia, hills] if place == "velodrome" or way == Tunnel.WAY_SOUTH and place == "gent" else [hills, wallonia]:
+		var south := place == "flanders" and way == Flanders.WAY_SOUTH
+		var budget := 9.0 if indoors() and outside or south else 3.0
+		for item in [wallonia, hills] if place == "velodrome" or south else [hills, wallonia]:
 			if item != null and item.done < item.tasks.size():
 				item.work(budget)
 				break

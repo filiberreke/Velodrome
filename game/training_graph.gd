@@ -43,7 +43,7 @@ func _draw() -> void:
 				var x := area.position.x + start/duration*area.size.x
 				var width := (end-start)/duration*area.size.x
 				var height := float(value)/maximum*area.size.y
-				draw_rect(Rect2(x,area.end.y-height,width,height),Meter.zone_color(float(value)))
+				draw_rect(Rect2(x,area.end.y-height,width,height),Meter.zone_color(float(value)) if float(value) > 100.0 else Color("b9c6d3")) # White is invisible on this paper.
 			continue
 		var points := PackedVector2Array()
 		var stride := maxi(1, int(ceil(float(samples.size()) / maxf(200, area.size.x))))

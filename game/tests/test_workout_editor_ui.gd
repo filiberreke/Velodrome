@@ -52,9 +52,15 @@ func run_test() -> void:
 	var field = editor.inspector.get_child(2)
 	field.get_line_edit().grab_focus()
 	editor.message_edit.text = "Nog niet bewaard"
-	field.value = 250
+	field.minutes.value = 3
+	field.seconds_box.value = 70 # Too many for one minute.
 	await settle()
 	check(editor.blocks[1].duration == 250, "Duration updates data")
+	check(field.minutes.value == 4 and field.seconds_box.value == 10, "A duration shows minutes and seconds")
+	field.seconds_box.value = -5
+	check(editor.blocks[1].duration == 235, "Below zero seconds takes a minute")
+	field.value = 250
+	check("TSS" in editor.summary.text, "The editor shows the expected load")
 	check(is_instance_valid(field) and field.get_line_edit().has_focus(), "Editing preserves field focus")
 	check(editor.message_edit.text == "Nog niet bewaard", "Editing preserves pending message")
 	editor._save_message()
@@ -70,6 +76,7 @@ func run_test() -> void:
 	editor._add("IntervalsT")
 	await settle()
 	check(root.get_visible_rect().encloses(editor.inspector.get_global_rect()), "Interval inspector fits")
+	check(root.get_visible_rect().encloses(editor.get_global_rect()) and menu.menu_layout.get_parent().get_global_rect().end.y <= 1050, "Interval fields leave room for the footer")
 	await shot("v02_editor_intervals")
 	editor._save_file("user://workout_editor_ui.zwo")
 	var count: int = editor.blocks.size()
@@ -83,6 +90,10 @@ func run_test() -> void:
 		await settle()
 		check(root.get_visible_rect().encloses(editor.get_global_rect()), "Editor fits at %s" % resolution)
 		check(root.get_visible_rect().encloses(editor.inspector.get_global_rect()), "Inspector fits at %s" % resolution)
+	editor.save_and_start()
+	await settle()
+	check(menu.page == 14 and menu.workout_play_page.item.id == editor.current_id and not menu.workout_play_page.test.running(), "Save and start opens the workout, which waits for a trainer")
+	menu.show_workout_editor()
 	menu.bridge_action("B")
 	check(menu.page == 6, "Controller back returns to training")
 	menu.show_workout_editor()

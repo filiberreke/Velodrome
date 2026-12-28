@@ -27,6 +27,9 @@ func plan(way: int) -> void:
 			if not _trees.has(key): _trees[key] = []
 			_trees[key].append(Vector3(list[i], list[i + 2], list[i + 1]))
 		tasks.append_array([_land, _water])
+		if hills.south_s > 0.0: # No houses where the railway comes.
+			for x in range(-10, 136, 6):
+				for z in [-3.0, -14.0, -26.0]: keep_free(p2(_bridge_pose() * Vector3(x, 0, z)))
 	planned[way] = true
 	tasks.append(_ends.bind(way))
 	for section in route.roads[way].sections:
@@ -45,7 +48,7 @@ func plan(way: int) -> void:
 		yacht = frame(Flanders.BACK, yacht_s, YACHT_OUT)
 		yacht.origin.y = hills.roads[Flanders.BACK].y(yacht_s) - 1.1
 		sight(yacht.origin + Vector3.UP * 6.5, 135.0)
-		tasks.append_array([_nokere_village, _yacht])
+		tasks.append_array([_nokere_village, _yacht, _south_fork])
 	for i in 5: tasks.append(_farms.bind(way, i))
 
 func paint(key: String) -> Material:
@@ -115,7 +118,7 @@ func _barge(place: Transform3D, long: float, hull: Color) -> void:
 ## Shaped strip on both sides, from the edge of the road until the open land takes over.
 func _verges(road: int, a: float, b: float, mud := 0.2, paved := false) -> void:
 	var out := batch("plain" if paved else "land")
-	var count := maxi(1, ceili((b - a) / (4.0 if not paved else 7.0)))
+	var count := maxi(1, ceili((b - a) / (4.0 if not paved else 3.5)))
 	for side in [-1.0, 1.0]:
 		var before := []
 		for i in count + 1:
@@ -123,15 +126,16 @@ func _verges(road: int, a: float, b: float, mud := 0.2, paved := false) -> void:
 			var half := route.half_width(road, s)
 			var reach := hills.reach(road, s, side)
 			var row := []
-			for k in 9:
+			for k in 9 if not hills.in_wedge(road, s, side) else 0:
 				var away: float = half + [-0.06, 0.45, 1.3, 2.7, 4.4, 6.6, 9.4][k] if k < 7 else reach + [0.0, 4.0][k - 7]
 				if k < 7: away = minf(away, reach - 0.1 * (7 - k))
 				var p := route.at(road, s, side * away)
 				if k == 0: p.y -= 0.03
+				elif road == Flanders.SOUTH: p.y -= 0.02
 				if k == 8: p.y = hills.land(p2(p)) - 0.4
 				var trampled := mud * (1.0 - smoothstep(0.3, 3.2, away - half)) + 0.12 * mud
 				row.append([p, _uv(p), Color(1.0 - trampled, 1, 1) if not paved else Color("827d73").lerp(Color("726e66"), rng.randf())])
-			if i > 0:
+			if not before.is_empty() and not row.is_empty():
 				for k in 8: _patch(out, before[k], before[k + 1], row[k + 1], row[k])
 			before = row
 
@@ -564,12 +568,47 @@ func _gables(road: int, from: float, to: float, side: float, away: float) -> voi
 			walls.quad(front + x * e + eave, back + x * e + eave, back + ridge, front + ridge, x * e + Vector3.UP * 3.0, tint, cell(TILES if k % 3 else SLATE, Rect2(0.02, 0.02, 0.96, 0.8)))
 		walls.quad(back + x, back - x, back - x + eave, back + x + eave, -z, tint, skin)
 
+## Pavement, but not across the mouth of another road.
+func _kerb(road: int, a: float, b: float, side: float, width: float) -> void:
+	var from := a
+	var s := a
+	while s < b - 0.01:
+		var next := minf(s + 2.0, b)
+		if hills.in_wedge(road, (s + next) * 0.5, side):
+			if s > from: pavement(road, from, s, side, width)
+			from = next
+		s = next
+	if b > from: pavement(road, from, b, side, width)
+
+## The ground between two roads that part: grass, and gravel in the corner.
+func _wedge(end: int, paved := false) -> void:
+	var item: Dictionary = hills.wedges[end * 2]
+	var there: Dictionary = hills.wedges[end * 2 + 1]
+	var out := batch("plain" if paved else "land")
+	var before := []
+	var count := maxi(2, ceili((item.to - item.from) / 3.0))
+	for i in count + 1:
+		var s := lerpf(item.from, item.to, float(i) / count)
+		var other := hills.beside(item.road, s, item.other)
+		var a := route.at(item.road, s, item.side * (route.half_width(item.road, s) - 0.06))
+		var b := route.at(item.other, other, there.side * (route.half_width(item.other, other) - 0.06))
+		var row := []
+		if (b - a).dot(route.right(item.road, s) * item.side) > 0.1:
+			for k in 6:
+				var t := k / 5.0
+				var p := a.lerp(b, t) - Vector3.UP * (0.03 + 0.25 * sin(t * PI) * clampf(a.distance_to(b) / 20.0, 0.0, 1.0))
+				row.append([p, _uv(p), Color(1.0 - 0.7 * clampf(1.0 - a.distance_to(b) / 9.0, 0.0, 1.0), 1, 1) if not paved else Color("827d73").lerp(Color("726e66"), rng.randf())])
+		if not before.is_empty() and not row.is_empty():
+			for k in 5: _patch(out, before[k], before[k + 1], row[k + 1], row[k])
+		before = row
+	commit("Wedge %d" % end, 400.0)
+
 func _city(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0)
 	_verges(road, a, b, 0.0, true)
 	var square := road == Flanders.OUT and a > _square().x - 8.0 and b < _square().y + 8.0
 	for side in [-1.0, 1.0]:
-		pavement(road, a, b, side, 2.4)
+		_kerb(road, a, b, side, 2.4)
 		people(road, a, b, side, 0.55, 2 if square else 1, 0.95 if square else 0.7, false, 0.1)
 		if square and side < 0.0:
 			people(road, a, b, side, 1.9, 3, 0.7, false, 0.1)
@@ -777,6 +816,33 @@ func _ends(way: int) -> void:
 	railway(wall, [0.0], -150.0, 150.0, Color("c8a028") if way == Flanders.WAY_OUT else Color("2467a8"))
 	commit("Railway %d" % way, 1100.0)
 
+## Foot of the railway bridge over the road to the Ardennes, +z towards the riders.
+func _bridge_pose() -> Transform3D:
+	return frame(Flanders.SOUTH, Flanders.UNDER_M, 0.0, -Path.ROAD_Y).rotated_local(Vector3.UP, PI)
+
+## Straight on under the railway: the short cut to Villers Pratte that is on no map.
+func _south_fork() -> void:
+	var road := Flanders.SOUTH
+	var length := route.roads[road].length
+	ribbon(road, 0.5, Flanders.UNDER_M, -0.012)
+	_wedge(0, true)
+	_verges(road, 0.0, Flanders.UNDER_M - 1.0, 0.0, true)
+	for side in [-1.0, 1.0]:
+		_kerb(road, 2.0, Flanders.UNDER_M - 0.6, side, 2.0)
+		people(road, 4.0, Flanders.UNDER_M - 3.0, side, 0.55, 1, 0.8, false, 0.1)
+	_gables(road, 5.0, Flanders.UNDER_M - 4.0, 1.0, 7.4)
+	commit("South fork", 420.0)
+	tube(road, Flanders.UNDER_M, length + 40.0, 3.9, 4.1, true, length + BLACK_AFTER)
+	ribbon(road, Flanders.UNDER_M, length + BLACK_AFTER)
+	commit("South tunnel", 260.0)
+	var pose := _bridge_pose()
+	railway(pose, [0.0], -7.0, 132.0, Color("8e1628"), 100.0)
+	commit("South railway", 900.0)
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(0, 4.95, 0.3)), Vector2(8.4, 1.75), Color("8e1628"), [["VILLERS PRATTE", 1.0, 190, SAIRA], ["ARDENNEN", 0.32, 110, SAIRA, YELLOW]])
+	commit("South name", 420.0)
+	_gantry(Flanders.BACK, hills.south_s - 36.0, [Color("123a7c"), "↖  ROUBAIX", "VLAAMSE HELLINGEN"], [Color("8e1628"), "ARDENNEN  ↑", "VILLERS PRATTE  ·  VÉLODROME"])
+	_board(Flanders.BACK, hills.south_s - 150.0, 5.8, Vector2(2.7, 1.25), Color("8e1628"), [["VILLERS PRATTE", 0.80, 78, SAIRA], ["rechtdoor, onder de brug", 0.34, 50, SAIRA, YELLOW]])
+
 func _climb_arches(way: int) -> void:
 	for item in route.sectors:
 		if item.road != way: continue
@@ -794,6 +860,17 @@ func _board(road: int, s: float, lateral: float, size: Vector2, back: Color, lin
 	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(0, foot, 0)), size, back, lines)
 	for x in [-size.x * 0.4, size.x * 0.4]: batch("plain").bar(pose * Vector3(x, -0.8, -0.06), pose * Vector3(x, foot + size.y, -0.06), 0.09, Color("6b7376"))
 	commit("Board %d %d" % [road, int(s)], 220.0)
+
+## Two signs over the road: which way, and how far. All signs speak the language of the place: French in
+## Roubaix and the Ardennes (where Gent is Gand), Dutch in Flanders. The hint on screen is in the language of the player.
+func _gantry(road: int, s: float, left: Array, right: Array, view := 380.0) -> void:
+	var pose := frame(road, s, 0.0, -Path.ROAD_Y).rotated_local(Vector3.UP, PI)
+	var out := batch("plain")
+	for x in [-5.0, 5.0]: out.bar(pose * Vector3(x, -0.6, -0.05), pose * Vector3(x, 6.3, -0.05), 0.20, Color("6b7376"))
+	out.bar(pose * Vector3(-5.0, 6.1, -0.05), pose * Vector3(5.0, 6.1, -0.05), 0.18, Color("6b7376"))
+	for item in [[-2.5, left], [2.5, right]]:
+		_panel(pose * Transform3D(Basis.IDENTITY, Vector3(item[0], 4.7, 0)), Vector2(4.6, 1.3), item[1][0], [[item[1][1], 0.82, item[1][3] if item[1].size() > 3 else 118, SAIRA], [item[1][2], 0.30, 60, SAIRA]])
+	commit("Gantry", view)
 
 func _signs(way: int) -> void:
 	var blue := Color("123a7c")

@@ -70,8 +70,12 @@ func run() -> void:
 	menu.bridge_action("B")
 	check(menu.performance_page.listing.visible,"Returning from details opens the activities list")
 	menu.show_erg_history()
-	menu.erg_history_page._show_activity(stored)
-	check(menu.erg_history_page.detail_graph.samples.size() == 41,"History opens stored samples")
+	check(menu.page == 20 and menu.performance_page.erg_only and menu.performance_page.entries.all(func(entry): return entry.kind in ["erg_workout","ftp_test"]) and menu.performance_page.entries.any(func(entry): return entry.id == stored.id),"History is the ride list, limited to ERG and FTP")
+	menu.performance_page.go_back()
+	check(menu.page == 6,"Back from the history returns to ERG training")
+	menu.show_activity_history("rides")
+	check(not menu.performance_page.erg_only,"My Rides still shows every ride")
+	menu.show_erg_history()
 	await process_frame
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
@@ -87,6 +91,8 @@ func run() -> void:
 	page.begin()
 	hud.update_workout(page)
 	hud.stop_test.pressed.emit()
+	check(page.test.running() and page.paused and menu.erg_pause.visible,"HUD button pauses and asks before stopping")
+	menu.erg_pause.stop_button.pressed.emit()
 	check(not page.test.running() and not hud.visible and menu.menu_margin.visible,"HUD stop button ends workout and restores menu")
 	check(summary.visible and summary.actions == null and not summary.details.visible and summary.workouts.visible,"Stopping without measurements gives a result without invalid export or detail actions")
 	var ftp = menu.ftp_page

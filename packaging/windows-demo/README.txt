@@ -10,6 +10,8 @@ Bij de eerste start worden ontbrekende configuraties aangemaakt in config/:
   redirect_uri blijft http://localhost, zoals in het bestaande voorbeeld.
 Je kunt deze bestanden daarna aanpassen. Behoud de rider-ID's voor records.
 Strava is optioneel; zonder eigen gegevens is er geen account gekoppeld.
+Je uitnodigingscode of eigen Client ID en Client Secret vul je in het spel in
+bij Instellingen > Strava.
 De catalogus wordt gebruikt voor losse wedstrijden en omnium. De gekozen
 discipline bepaalt het aantal deelnemers in een wedstrijd.
 

@@ -10,8 +10,8 @@ const LIME := Color("cedc28")
 const DARK := Color("18191b")
 const SECTORS := {"crupelandt": ["1", "ESPACE CHARLES CRUPELANDT", 1], "arbre": ["4", "CARREFOUR DE L'ARBRE", 5], "arenberg": ["19", "TROUÉE D'ARENBERG", 5],
 	"kwaremont": ["11%", "OUDE KWAREMONT", 4], "paterberg": ["20%", "PATERBERG", 5], "koppenberg": ["22%", "KOPPENBERG", 5], "nokere": ["7%", "NOKEREBERG", 2], "tiegem": ["9%", "TIEGEMBERG", 2],
-	"redoute": ["19%", "CÔTE DE LA REDOUTE", 5], "rosier": ["9%", "COL DU ROSIER", 4], "rosier_top": ["9%", "COL DU ROSIER · 300 M", 3], "stockeu": ["18%", "CÔTE DE STOCKEU", 5], "faucons": ["12%", "ROCHE-AUX-FAUCONS", 4]}
-const LEGS := {"hell": "TOUR_LONG", "city": "TOUR_SHORT", "gent": "TOUR_LEG_GENT_NAME", "home": "TOUR_LEG_HOME_NAME", "ardennes": "TOUR_LEG_ARDENNES_NAME", "luik": "TOUR_LEG_LUIK_NAME", "doyenne": "TOUR_LEG_DOYENNE_NAME", "valley": "TOUR_LEG_VALLEY_NAME"}
+	"redoute": ["19%", "CÔTE DE LA REDOUTE", 5], "rosier": ["9%", "COL DU ROSIER", 4], "rosier_top": ["9%", "COL DU ROSIER · 300 M", 3], "stockeu": ["18%", "CÔTE DE STOCKEU", 5], "faucons": ["12%", "ROCHE-AUX-FAUCONS", 4], "ambleve": ["0%", "L'AMBLÈVE", 1]}
+const LEGS := {"hell": "TOUR_LONG", "city": "TOUR_SHORT", "gent": "TOUR_LEG_GENT_NAME", "home": "TOUR_LEG_HOME_NAME", "ardennes": "TOUR_LEG_ARDENNES_NAME", "luik": "TOUR_LEG_LUIK_NAME", "doyenne": "TOUR_LEG_DOYENNE_NAME", "valley": "TOUR_LEG_VALLEY_NAME", "flat": "TOUR_LEG_FLAT_NAME", "hills": "TOUR_LEG_HILLS_NAME"}
 const GOLD := Color("face16") ## The climbs of Flanders and the Ardennes.
 var tour: Node
 var map: Control
@@ -359,14 +359,16 @@ func _open_choice(road: int) -> bool:
 ## Heights of the road instead of a map: what matters here is what goes up.
 func _draw_profile() -> void:
 	var route: Path = tour.route
-	var length: float = route.total(tour.way)
+	var lap: bool = tour.place == "ardennes" and tour.way in [4, 6] # Around and around: up to the sign before the gate.
+	var length: float = route.progress_of(4, route.gate_s, tour.way) if lap else route.total(tour.way)
 	var level := func(s: float) -> float:
 		var spot: Dictionary = route.locate(clampf(s, 0.0, length - 0.01), tour.way)
 		return route.roads[spot.road].y(spot.s)
-	var goal: String = ("GENT" if tour.way == 0 else "ROUBAIX") if tour.place == "flanders" else ("GENT" if tour.way in [1, 3] else "VILLERS PRATTE")
+	var town: String = [tr("TOUR_TOWN_GENT"), "ROUBAIX", "VILLERS PRATTE"][tour.way] if tour.place == "flanders" else (tr("TOUR_TOWN_GENT") if tour.way in [1, 3] else "VILLERS PRATTE")
+	var goal: String = tr("TOUR_ROUND") % (tour.laps + 1) if town == "VILLERS PRATTE" and (tour.laps > 0 or lap) else tr("TOUR_MAP_TO") % town
 	_card(map, Rect2(Vector2.ZERO, map.size - Vector2(0, 8)), Color(MenuStyle.NAVY, 0.86))
-	_text(map, Vector2(18, 34), goal, 24, Color.WHITE)
-	_text(map, Vector2(map.size.x - 218, 34), "%.1f km" % (maxf(0.0, length - tour.progress) / 1000.0), 24, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 200)
+	_text(map, Vector2(18, 34), goal, 22, Color.WHITE)
+	_text(map, Vector2(map.size.x - 218, 34), "%.1f km" % ((maxf(0.0, length - tour.progress + (route.lap(tour.way) if lap and tour.progress > length else 0.0)) + (5344.0 if tour.place == "flanders" and tour.way == 2 else 0.0)) / 1000.0), 24, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 200)
 	var area := Rect2(18, 128, map.size.x - 36, map.size.y - 176)
 	if map_line.is_empty():
 		var low := INF
@@ -386,7 +388,7 @@ func _draw_profile() -> void:
 		var b: Vector2 = place.call(s1)
 		var steep: float = (level.call(s1) - level.call(s0)) / (s1 - s0) * 100.0
 		var color := Color("5f7fb0")
-		if steep > 2.0: color = GOLD.lerp(Color("d6202c"), smoothstep(5.0, 17.0, steep))
+		if steep > 3.5: color = GOLD.lerp(Color("d6202c"), smoothstep(5.0, 17.0, steep))
 		if s1 < tour.progress: color = color.darkened(0.45)
 		map.draw_colored_polygon(PackedVector2Array([a, b, Vector2(b.x, area.end.y + 6), Vector2(a.x, area.end.y + 6)]), color)
 		map.draw_line(a, b, Color.WHITE, 2.5, true)
@@ -407,8 +409,17 @@ func _draw_profile() -> void:
 		if item[2] > tour.progress:
 			next = item
 			break
-	if not next.is_empty(): _text(map, Vector2(18, map.size.y - 22), "%s  %s" % [SECTORS[next[0]][1], "%d m" % roundi(next[1] - tour.progress) if next[1] > tour.progress else "▲"], 18, GOLD, HORIZONTAL_ALIGNMENT_LEFT, map.size.x - 30.0)
-	if tour.bidons > 0: _text(map, Vector2(map.size.x - 168, map.size.y - 22), "%d× bidon" % tour.bidons, 20, MenuStyle.SKY, HORIZONTAL_ALIGNMENT_RIGHT, 150)
+	if not next.is_empty():
+		# The graph is the whole road ahead. What comes next is marked on it and announced quietly;
+		# only the climb you are on is written in gold.
+		var ahead: float = next[1] - tour.progress
+		var paint: Color = MenuStyle.SKY if ahead > 0.0 else GOLD
+		var peak := INF
+		for i in 9: peak = minf(peak, place.call(lerpf(next[1], next[2], i / 8.0)).y)
+		var mark := Vector2(place.call((next[1] + next[2]) * 0.5).x, peak - 8.0)
+		map.draw_colored_polygon(PackedVector2Array([mark, mark + Vector2(-8, -12), mark + Vector2(8, -12)]), paint)
+		_text(map, Vector2(18, map.size.y - 22), "%s  ·  %s" % [SECTORS[next[0]][1], tr("TOUR_SECTOR_AHEAD") % roundi(ahead) if ahead > 0.0 else tr("TOUR_SECTOR_LEFT") % roundi(next[2] - tour.progress)], 17, paint, HORIZONTAL_ALIGNMENT_LEFT, map.size.x - 30.0)
+	if tour.bidons > 0: _text(map, Vector2(map.size.x - 168, 110), "%d× bidon" % tour.bidons, 18, MenuStyle.SKY, HORIZONTAL_ALIGNMENT_RIGHT, 150)
 
 func _draw_dial() -> void:
 	var c := dial.size * 0.5

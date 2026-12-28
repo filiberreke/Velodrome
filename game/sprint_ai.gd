@@ -14,6 +14,15 @@ const PERIPHERAL_SIGHT_M := 1.8
 const LOOK_BACK_TURN_S := 0.25
 const LOOK_BACK_SIGHT_WEIGHT := 0.60
 
+## A duel opens at walking pace: both riders roll away and watch each other. Only a real attack changes that.
+const OPENING_SPEED_MPS := 5.0
+const OPENING_LEAD_MPS := 4.4
+const OPENING_CLIMB_MPS := 4.3
+const OPENING_ACCELERATION := 0.8
+const OPENING_ATTACK_POWER := 250.0 ## Watts above steady riding, judged from the visible acceleration.
+const OPENING_ATTACK_CLOSING_MPS := 1.5
+var opening := true
+
 const SURPLACE_CHANCE := 0.20
 var surplace_rng := RandomNumberGenerator.new()
 var surplace_offer_speed := -1.0
@@ -207,6 +216,8 @@ func _observe_attack(dt: float, clock: float, positions: Array[float], speeds: A
 		or (maxf(acceleration, opening_acceleration) > 0.25 and speeds[0] > 3.0 and closing_speed > -0.15) or gap > 3.5)
 	# A normal matched standing acceleration is not a tactical attack.
 	if clock < 4.0 and gap <= 3.5 and closing_speed < 0.7: threat = false
+	# Nor is coming back to the wheel, or passing calmly, during the opening lap.
+	if opening and speeds[0] < 9.0 and (closing_speed < OPENING_ATTACK_CLOSING_MPS or speeds[0] < 6.0) and MASS * speeds[0] * player_acceleration < OPENING_ATTACK_POWER: threat = false
 	if threat:
 		if attack_seen_at < 0.0: attack_seen_at = clock
 		# The wheel in front and a rearward glance both give direct sight of
@@ -249,6 +260,10 @@ func _reserve_passing_lane(leader_lane: float, own_lane: float) -> float:
 
 func _defend_wheel(dt: float, reacting: bool, gap: float, speeds: Array[float], draft: float, remaining: float, opponent_finished: bool) -> bool:
 	if gap < 0.0 and (speeds[0] < speeds[1] - 0.2 or (speeds[0] <= speeds[1] + 0.2 and player_acceleration <= 0.2) or not reacting):
+		wheel_chase_active = false
+		return false
+	# Never slow down together to a standstill behind a wheel: at walking pace the chase is over.
+	if opening and not reacting and gap <= 6.0 and speeds[0] < OPENING_LEAD_MPS:
 		wheel_chase_active = false
 		return false
 	# Commit to the pursuit until capture, rather than saving a final kick
@@ -467,6 +482,7 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var race_progress := clampf(1.0 - maxf(0.0, race_length_m - maxf(positions[0], positions[1])) / reference_m, 0.0, 1.0)
 	var gap := positions[0] - positions[1]
 	var opponent_finished := finished[0] >= 0.0
+	opening = race_progress < 1.0 / 3.0 and not opponent_finished
 	_update_look_back(dt, clock, positions, speeds, lanes, opponent_finished)
 	var reacting := _observe_attack(dt, clock, positions, speeds, opponent_finished)
 	if opponent_visible:
@@ -491,7 +507,7 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 	var seconds_to_attack := minf(estimate - launch_seconds, (race_length_m - (1.0 - long_attack_progress) * reference_m - positions[1]) / speed_estimate)
 	# Any profile can turn a lasting, unclosed lead into a long winning effort.
 	# Ignore momentary gaps, a closing opponent and an already depleted reserve.
-	var lasting_advantage := not surplace_intent and progress >= 0.20 and -gap > 8.0 and perceived_speeds[0] <= speeds[1] + 0.2 and wprime[1] >= 0.30 * wmax[1]
+	var lasting_advantage := not surplace_intent and progress >= 0.20 and -gap > (20.0 if opening and speeds[1] < 8.0 else 8.0) and perceived_speeds[0] <= speeds[1] + 0.2 and wprime[1] >= 0.30 * wmax[1]
 	advantage_seconds = advantage_seconds + dt if lasting_advantage else 0.0
 	if advantage_seconds >= 2.0 - 0.000001: seconds_to_attack = minf(seconds_to_attack, 0.0)
 	var banking_setup := false
@@ -512,7 +528,8 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 		surplace_intent = false
 		braking_accel = 0.0
 	early_positioning = not sprint_started[1] and has_rolled and clock >= 4.0 and race_progress < 1.0 / 3.0 and not reacting and not reaction_pending and not defend_wheel and not waiting_in_surplace and not surplace_exhausted
-	early_positioning_lane = maxf(lanes[1], minf(TRACK_LANE_POSITIONS[3], lanes[0] + 2.4))
+	# Climbing the banking right after the start would bring the bicycle to a halt.
+	early_positioning_lane = maxf(lanes[1], minf(TRACK_LANE_POSITIONS[3], lanes[0] + 2.4)) if speeds[1] >= OPENING_CLIMB_MPS else lanes[1]
 	var aero := clampf(1.0 - 0.69 * drafts[1], 0.31, 1.0)
 	var wanted := 0.0
 	if surplace_intent:
@@ -534,15 +551,17 @@ func step(dt: float, clock: float, positions: Array[float], speeds: Array[float]
 		sprint_kick_remaining = maxf(0.0, sprint_kick_remaining - dt)
 	elif early_positioning:
 		state = "SETUP"
-		var target_speed := minf(6.0, speeds[1] - 0.4) if gap < 1.0 else maxf(6.0, perceived_speeds[0])
-		wanted = minf(cp[1] * 0.6 if gap < 1.0 else cp[1] + 0.12 * (pmax[1] - cp[1]), _speed_power(target_speed, speeds[1], aero))
-		if speeds[1] < 3.0 or gap < -8.0: wanted = maxf(wanted, cp[1] * 0.9)
+		var target_speed := clampf(speeds[1] - 0.4, OPENING_LEAD_MPS, OPENING_SPEED_MPS) if gap < 1.0 else maxf(OPENING_SPEED_MPS, perceived_speeds[0])
+		wanted = minf(cp[1] * 0.6 if gap < 1.0 else cp[1] + 0.12 * (pmax[1] - cp[1]), _speed_power(target_speed, speeds[1], aero, OPENING_ACCELERATION if perceived_speeds[0] < 6.0 else 1.2))
+		if gap < -15.0: wanted = maxf(wanted, cp[1] * 0.35)
+		if speeds[1] < 3.0: wanted = maxf(wanted, minf(cp[1] * 0.9, _speed_power(4.0, speeds[1], aero, OPENING_ACCELERATION)))
 	elif banking_setup:
 		state = "SETUP"
 		wanted = minf(_speed_power(maxf(8.0, perceived_speeds[0] + 0.3), speeds[1], aero), cp[1] + 0.12 * (pmax[1] - cp[1]))
 	elif clock < 4.0 or not has_rolled:
 		state = "START"
-		wanted = maxf(cp[1] * 1.20, _speed_power(6.5, speeds[1], aero, 0.8))
+		var start_speed := clampf(perceived_speeds[0] + 0.4, 3.0, OPENING_SPEED_MPS)
+		wanted = minf(cp[1] * 0.9, _speed_power(start_speed, speeds[1], aero, OPENING_ACCELERATION))
 	elif surplace_exhausted:
 		state = "LEAD"
 		wanted = maxf(cp[1] * 0.95, _speed_power(5.5, speeds[1], aero, 0.8))

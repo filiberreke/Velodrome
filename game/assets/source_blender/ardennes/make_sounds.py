@@ -1,4 +1,5 @@
 """Sounds of the Ardennes, synthesised like ../roubaix_tour/make_sounds.py (no recordings).
+The bark is a real one: see make_bark.py.
 Run: python make_sounds.py   (needs numpy). wind and waterfall are seamless loops."""
 import os, sys
 import numpy as np
@@ -49,20 +50,10 @@ def boars():
     save("boars.wav", x, .7)
 
 
-def bark():
-    x = np.zeros(int(RATE * 1.5))
-    for at in (.0, .30, .85):
-        t = T(.19); f = 520 - 230 * (t / .19) + 90 * np.sin(np.pi * t / .19)
-        phase = 2 * np.pi * np.cumsum(f) / RATE
-        tone = sum(np.sin(phase * k) / k for k in (1, 2, 3, 4, 5)) + rng.normal(0, .55, t.size)
-        add(x, at, np.tanh(tone * 1.6) * np.clip(t / .012, 0, 1) * np.exp(-t * 15))
-    save("bark.wav", x, .75)
-
-
 def truck():
     t = T(1.9); on = ((t < .55) | ((t > .72) & (t < 1.75))).astype(float)
     on = np.convolve(on, np.hanning(600) / np.hanning(600).sum(), "same")
     save("truck.wav", np.tanh(sum(np.sin(2 * np.pi * f * t * k) / k for f in (185, 233, 277) for k in (1, 2, 3, 4, 5)) * .7) * on, .7)
 
 
-wind(); waterfall(); racer(); boars(); bark(); truck()
+wind(); waterfall(); racer(); boars(); truck()

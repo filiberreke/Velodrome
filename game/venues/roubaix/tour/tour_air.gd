@@ -5,7 +5,7 @@ const HELICOPTER := preload("res://assets/roubaix_tour/tv_helicopter.glb")
 const WET_CHANCE := 0.25
 const DRY := {"top": Color("77a9c2"), "horizon": Color("e4ede9"), "sun": 0.45}
 const SNOW := {"top": Color("8b98a6"), "horizon": Color("cbd4dc"), "sun": 0.17}
-const SNOW_CHANCE := 0.5 ## In the Ardennes; your first visit is always white.
+const SNOW_CHANCE := 0.25 ## In the Ardennes: one ride in four.
 const WET := {"top": Color("5d6d78"), "horizon": Color("b4bdc0"), "sun": 0.12}
 var game: Node3D
 var environment: Environment ## Sky, sun and road surface of the place you are in; null = indoors.
@@ -15,6 +15,7 @@ var chance := WET_CHANCE
 var wet := false
 var amount := 0.0 ## 0 = dry, 1 = pouring, or snowing.
 var snowing := false ## Only in the Ardennes.
+var snow_chance := SNOW_CHANCE
 var rain: CPUParticles3D
 var flakes: CPUParticles3D
 var helicopter: Node3D
@@ -116,8 +117,8 @@ func _make_snow() -> void:
 	flakes.top_level = true
 
 ## The weather of the hills: it is there as soon as you leave the tunnel.
-func enter_ardennes(first_visit: bool) -> void:
-	snowing = first_visit or randf() < SNOW_CHANCE
+func enter_ardennes() -> void:
+	snowing = randf() < snow_chance
 	if snowing:
 		wet = true
 		amount = 1.0

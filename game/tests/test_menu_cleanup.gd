@@ -55,7 +55,7 @@ func run_test() -> void:
 	await settle()
 	var instructions: Label = authorization.get_child(0).get_child(0)
 	var callback_input: LineEdit = authorization.get_child(0).get_child(1)
-	check(instructions.text.contains("config/strava_config.cfg"), "Authorization explains the configuration prerequisite")
+	check(instructions.text == "STRAVA_CONNECT_MANUAL", "Authorization explains how to paste the address")
 	check(not instructions.get_rect().intersects(callback_input.get_rect()), "Callback field cannot cover the authorization instructions")
 	check(authorization.size.y <= root.get_visible_rect().size.y, "Authorization dialog fits the screen")
 	authorization.free()
@@ -66,7 +66,7 @@ func run_test() -> void:
 func visible_back_buttons(menu: Control) -> int:
 	var count := 0
 	for child in menu.page_header.get_children():
-		if child is Button and child.is_visible_in_tree(): count += 1
+		if child is Button and child != menu.erg_help_button and child.is_visible_in_tree(): count += 1
 	return count
 
 func check_ftp_back_visibility(menu: Control) -> void:

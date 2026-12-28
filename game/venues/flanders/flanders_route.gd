@@ -5,10 +5,18 @@ const DATA := preload("res://assets/flanders/flanders.res")
 const OUT := 0 ## Roubaix - Oude Kwaremont - Paterberg - Koppenberg - Ghent.
 const BACK := 1 ## Ghent - Nokereberg - Tiegemberg - Roubaix.
 const CARS := 2 ## Vehicles drive on past the door of the track in Ghent.
+const SOUTH := 3 ## Straight on where the road out of Ghent bends left: under the railway to the Ardennes.
 const WAY_OUT := 0
 const WAY_BACK := 1
+const WAY_SOUTH := 2
+const UNDER_M := 46.0 ## From the turn-off to that bridge.
+const WEDGE_M := 34.0 ## Between two roads that part or meet there is no room for a verge.
+## How the land lies beside a road, only for the Ardennes; see ardennes_valleys.py.
+enum {OPEN, LEVEL, BANK, ROCK, VALE, HEATH, MEADOW}
 const Data := preload("res://venues/flanders/flanders_data.gd")
 var data: Data
+var south_s := 0.0 ## On BACK.
+var wedges: Array[Dictionary] = [] ## {road, side, from, to, other}
 
 ## The roads around Villers Pratte (venues/ardennes) are laid out in the same way.
 func map() -> Data: return DATA
@@ -45,6 +53,60 @@ func _diversion() -> void:
 	turn.sections = [{"key": "plaza", "from": 0.0, "to": turn.length, "half": 3.4, "crr": 0.0, "bank": 0.0}]
 	roads.append(turn)
 	cars = {"road": OUT, "s": leave, "to": CARS}
+	# Out of Ghent: at the end of the straight, before the bend to the left. You see it from afar.
+	south_s = span(BACK, "city").from + 243.0
+	var on := roads[BACK].along(south_s - 6.0)
+	var south := Road.new([[roads[BACK].at(south_s), 0], [roads[BACK].at(south_s) + on * (UNDER_M + 52.0), 0]])
+	south.heights = PackedFloat32Array([roads[BACK].y(south_s), roads[BACK].y(south_s)])
+	south.sections = [{"key": "city", "from": 0.0, "to": UNDER_M, "half": 3.6, "crr": 0.0, "bank": 0.0}, {"key": "tunnel", "from": UNDER_M, "to": south.length, "half": 3.0, "crr": 0.0, "bank": 0.0}]
+	roads.append(south)
+	ways[WAY_SOUTH] = [[BACK, 0.0, south_s], [SOUTH, 0.0, south.length]]
+	forks = [{"way": WAY_BACK, "s": south_s, "to": WAY_SOUTH, "ahead_left": "TOUR_GENT_FORK_LEFT", "ahead_right": "TOUR_GENT_FORK_RIGHT", "took_left": "TOUR_GENT_TOOK_ROUBAIX", "took_right": "TOUR_GENT_TOOK_ARDENNES"}]
+	_parting(SOUTH, BACK, south_s, 1.0, 17.0)
+
+## `road` leaves `other` on this side ...
+func _parting(road: int, other: int, s: float, side: float, gap := WEDGE_M) -> void:
+	var apart := 0.0
+	while _distance(road, apart, other) < gap: apart += 2.0
+	wedges.append({"road": road, "side": -side, "from": 0.0, "to": apart, "other": other})
+	wedges.append({"road": other, "side": side, "from": s, "to": beside(road, apart, other), "other": road})
+
+## ... or comes onto it from this side.
+func _joining(road: int, other: int, s: float, side: float) -> void:
+	var close := roads[road].length
+	while _distance(road, close, other) < WEDGE_M: close -= 2.0
+	wedges.append({"road": road, "side": -side, "from": close, "to": roads[road].length, "other": other})
+	wedges.append({"road": other, "side": side, "from": beside(road, close, other), "to": s, "other": road})
+
+## Where `other` ends on `road`, to the centimetre; or you hop when the two become one.
+func _meet(road: int, about: float, other: int) -> float:
+	var best := INF
+	var found := about
+	for i in range(-150, 151):
+		var gap := at(road, about + i * 0.01).distance_to(at(other, roads[other].length))
+		if gap < best:
+			best = gap
+			found = about + i * 0.01
+	return found
+
+func _distance(road: int, s: float, other: int) -> float:
+	var p := roads[road].at(s)
+	var best := INF
+	for i in range(0, roads[other].points.size(), 2): best = minf(best, roads[other].points[i].distance_squared_to(p))
+	return sqrt(best)
+
+## Station on `other` beside this one.
+func beside(road: int, s: float, other: int) -> float:
+	var p := roads[road].at(s)
+	var best := 0
+	for i in roads[other].points.size():
+		if roads[other].points[i].distance_squared_to(p) < roads[other].points[best].distance_squared_to(p): best = i
+	return best * STEP
+
+func in_wedge(road: int, s: float, side: float) -> bool:
+	for item in wedges:
+		if item.road == road and item.side == side and s >= item.from - 0.01 and s <= item.to + 0.01: return true
+	return false
 
 func span(road: int, key: String) -> Dictionary:
 	for item in roads[road].sections:
@@ -72,6 +134,7 @@ func bank(road: int, s: float) -> float:
 func reach(road: int, s: float, lateral: float) -> float:
 	if road == BACK and lateral < 0.0 and roads[road].section(s).key == "canal": return 4.6
 	if roads[road].section(s).key == "bridge": return 4.9
+	if road == SOUTH: return 7.0
 	return 14.0
 
 func level(road: int, s: float, lateral: float, p: Vector2) -> float:

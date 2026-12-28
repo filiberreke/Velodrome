@@ -83,11 +83,11 @@ static func lap_time(seconds: float) -> String:
 func _build_lap_table() -> void:
 	laps_panel = PanelContainer.new(); laps_panel.add_theme_stylebox_override("panel",style()); left_stack.add_child(laps_panel)
 	var box := VBoxContainer.new(); box.add_theme_constant_override("separation",7); laps_panel.add_child(box)
-	table_title = text("Vrije training · rondetijden",22); box.add_child(table_title)
+	table_title = text("TRACK_HUD_LAP_TIMES",22); box.add_child(table_title)
 	totals_label = text("",20); box.add_child(totals_label)
 	current_lap_label = text("",18); box.add_child(current_lap_label)
 	var header := HBoxContainer.new(); box.add_child(header)
-	table_column = text("Ronde",16); table_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL; header.add_child(table_column); header.add_child(text("Tijd",16))
+	table_column = text("TRACK_HUD_LAP",16); table_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL; header.add_child(table_column); header.add_child(text("TOUR_COLUMN_TIME",16))
 	lap_scroll = ScrollContainer.new(); lap_scroll.custom_minimum_size.y = 126; box.add_child(lap_scroll)
 	lap_rows = VBoxContainer.new(); lap_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lap_scroll.add_child(lap_rows)
 func _update_lap_table(scene) -> void:
@@ -97,8 +97,8 @@ func _update_lap_table(scene) -> void:
 	if not shown_segments.is_empty(): # Back in a stadium: laps again.
 		shown_segments = ""
 		shown_laps = -1
-		table_title.text = "Vrije training · rondetijden"
-		table_column.text = "Ronde"
+		table_title.text = "TRACK_HUD_LAP_TIMES"
+		table_column.text = "TRACK_HUD_LAP"
 	if shown_laps == session.laps.size(): return
 	shown_laps = session.laps.size()
 	for child in lap_rows.get_children(): lap_rows.remove_child(child); child.queue_free()
