@@ -212,11 +212,12 @@ func advance(dt: float, ride: Node) -> void:
 		if mover.away and not mover.node.visible: continue
 		var limit := INF
 		if not fork.is_empty(): limit = fork.s - (6.0 if mover == car else 24.0) # Wait and see where you go.
+		if mover == lead and not visit.is_empty() and mover.progress < ends.y + 5.5: limit = INF # Beside you he goes where you go: first back to the front.
 		if mover == second and mover.progress <= mover.wait_at + 0.5: mover.aim = 3.2 # Parked beside the road.
 		_chase(mover, ride.progress, pace, dt, 4.5, limit)
 		if mover.away: continue
-		if mover == lead and visit.is_empty(): mover.progress = maxf(mover.progress, ends.y + 4.0)
-		elif mover == car and not lead.away: mover.progress = maxf(mover.progress, lead.progress + 6.0)
+		if mover == lead and visit.is_empty(): _stay_ahead(mover, ends.y + 4.0, ride.speed)
+		elif mover == car: _stay_ahead(mover, ends.y + 11.0 if lead.away or not visit.is_empty() else maxf(ends.y + 11.0, lead.progress + 6.0), ride.speed) # Also while the motorbike is beside you.
 		elif mover == second and mover.progress > mover.wait_at + 0.5: mover.progress = minf(mover.progress, ends.x - 5.0)
 		if mover.progress > turn_off: mover.away = true
 	for mover: Mover in [car, lead, second]:
@@ -245,6 +246,12 @@ func advance(dt: float, ride: Node) -> void:
 		if not visit.is_empty() and absf(rider.progress - lead.progress) < 5.5: # Room for the motorbike.
 			rider.aim = maxf(rider.aim, lead.lateral + ELBOWS)
 			rider.lateral = maxf(rider.lateral, minf(lead.lateral + 1.25, rider.lateral + dt * 1.6))
+
+## However hard he brakes: never through the riders behind him.
+func _stay_ahead(mover: Mover, least: float, race_speed: float) -> void:
+	if mover.progress >= least: return
+	mover.progress = least
+	mover.speed = maxf(mover.speed, race_speed)
 
 ## Now and then the first motorbike moves over to the left, lets the riders come alongside,
 ## films you from the side for a while and rides on ahead again.
