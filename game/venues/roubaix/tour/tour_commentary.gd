@@ -110,6 +110,7 @@ func _watch_flanders() -> void:
 		if ride.way == 2: say("SHORT_CUT")
 		if key == "canal": say("CANAL")
 		if absf(ride.progress - ride.hills.yacht_s + 130.0) < 30.0: say("YACHT")
+		if ride.hills.bridge_rings(ride) and ride.hills.drawbridge.closing: say("DRAWBRIDGE")
 	if ride.climb > 17.0: say("STEEP")
 	if key == "city" and ride.way == 0: say("TOWERS")
 	if left < 170.0 and ride.way == 0: say("KUIPKE")

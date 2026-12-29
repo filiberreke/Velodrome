@@ -10,6 +10,8 @@ func _initialize() -> void:
 	data.size = Vector2(raw.size[0], raw.size[1])
 	data.water_y = raw.water_y
 	data.bridge = Vector3(raw.bridge[0], raw.bridge[1], raw.bridge[2])
+	for i in range(0, raw.canal.size(), 2): data.canal.append(Vector2(raw.canal[i], raw.canal[i + 1]))
+	data.canal_y = raw.canal_y
 	data.timed = PackedStringArray(raw.timed)
 	for i in raw.tree_road.size():
 		data.trees.append_array(PackedFloat32Array([raw.trees[i * 3], raw.trees[i * 3 + 1], raw.trees[i * 3 + 2], raw.tree_road[i], raw.tree_s[i]]))

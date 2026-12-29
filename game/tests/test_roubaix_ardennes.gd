@@ -246,6 +246,14 @@ func _test_to_ghent() -> void:
 	tour.lane_target = 0
 	check(await ride_until(func(): return tour.place == "gent"), "Over the Roche-aux-Faucons to Ghent")
 	check(tour.records.best("pc", "faucons") > 20.0, "The Roche-aux-Faucons is timed")
+	var camp: Dictionary = tour.wallonia.hills.span(Ardennes.BACK, "plateau")
+	var slope := 0.0
+	for step in int((camp.to - camp.from) / 5.0):
+		for side in [-1.0, 1.0]:
+			if tour.wallonia.ardennes.lie(Ardennes.BACK, camp.from + step * 5.0, side) == Ardennes.ROCK: continue
+			var low: float = tour.route.at(Ardennes.BACK, camp.from + step * 5.0, side * 6.0).y
+			slope = maxf(slope, absf(tour.route.at(Ardennes.BACK, camp.from + step * 5.0, side * 9.0).y - low))
+	check(slope < 0.4, "The tents above the drop stand on the ground (%.2f m)" % slope)
 	check(game.venue.id == "gent" and menu.venue_id == "gent", "Game and menu are in Ghent now")
 	check(await ride_until(func(): return not tour.outside, 40.0), "Onto the track of Ghent")
 	check(scene.session.laps[-1].leg == "doyenne", "The road counts as one lap")

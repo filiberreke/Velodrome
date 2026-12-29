@@ -16,6 +16,7 @@ enum {OPEN, LEVEL, BANK, ROCK, VALE, HEATH, MEADOW}
 const Data := preload("res://venues/flanders/flanders_data.gd")
 var data: Data
 var south_s := 0.0 ## On BACK.
+var drawbridge := {} ## Its section on BACK; the canal passes under the middle.
 var wedges: Array[Dictionary] = [] ## {road, side, from, to, other}
 
 ## The roads around Villers Pratte (venues/ardennes) are laid out in the same way.
@@ -44,6 +45,7 @@ func _init() -> void:
 func _connect() -> void: pass
 
 func _diversion() -> void:
+	drawbridge = span(BACK, "drawbridge")
 	# Cars keep left where the riders turn right... into the building.
 	var plaza := span(OUT, "plaza")
 	var leave: float = plaza.from + 34.0
@@ -133,7 +135,8 @@ func bank(road: int, s: float) -> float:
 ## How far the shaped strip beside the road reaches, before the open land takes over.
 func reach(road: int, s: float, lateral: float) -> float:
 	if road == BACK and lateral < 0.0 and roads[road].section(s).key == "canal": return 4.6
-	if roads[road].section(s).key == "bridge": return 4.9
+	if roads[road].section(s).key in ["bridge", "drawbridge"]: return 4.9
+	if road == BACK and s > drawbridge.get("from", INF) - 30.0 and s < drawbridge.get("to", -INF) + 30.0: return 7.0 # The ramps.
 	if road == SOUTH: return 7.0
 	return 14.0
 

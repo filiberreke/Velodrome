@@ -53,7 +53,9 @@ ROAD_BACK = dict(sections=[
     ("plaza", 3.6, 0, 0, [[110, 0]]),
     ("city", 4.0, 0, 0, [[380, 0]]),
     ("canal", 2.8, 0, 0, [[520, 0]]),
-    ("fields", 3.2, 0, 0.3, [[330, 0]]),
+    ("fields", 3.2, 0, 0, [[69, 0], [26, 4.5]]),
+    ("drawbridge", 3.2, 0, 0, [[40, 0]]),
+    ("fields", 3.2, 0, 0.3, [[26, -4.5], [169, 0]]),
     ("foot", 3.0, 0, 0, [[60, 2]]),
     ("nokere", 2.7, .007, 0.3, [[60, 4], [90, 6], [80, 7], [70, 6], [50, 5]]),
     ("plateau", 3.0, 0, 0, [[160, 0.3]]),
@@ -115,6 +117,33 @@ right = np.array([np.cos(a), np.sin(a)])
 ROAD_BACK.update(start=tuple(end + right * 17.0), heading=np.degrees(a) + 180.0, base=float(ROAD_OUT["y"][-1]))
 walk(ROAD_BACK)
 roads = [ROAD_OUT, ROAD_BACK]
+
+# --- the canal: out of a wood, past the back of the city, beside the towpath, under the drawbridge and away -------
+CANAL_HALF = 15.0  # to the edge of the water
+back = {s["key"]: s for s in ROAD_BACK["spans"]}
+
+
+def beside(s, points):
+    """[ahead, left] of a station on the road back, on the map."""
+    i = int(s / STEP)
+    c, n = np.cos(ROAD_BACK["angle"][i]), np.sin(ROAD_BACK["angle"][i])
+    p = np.array(points, float)
+    return np.c_[ROAD_BACK["x"][i] + p[:, 0] * n - p[:, 1] * c, ROAD_BACK["z"][i] - p[:, 0] * c - p[:, 1] * n]
+
+
+first, last = back["canal"]["from"], back["canal"]["to"]
+course = np.concatenate([
+    beside(first, [[-110, 520], [-125, 430], [-128, 340], [-120, 250], [-98, 165], [-55, 90], [0, 43]]),
+    np.concatenate([beside(s, [[0, 21.0 if s > first + 60 else 24.5]]) for s in np.arange(first + 50, last - 165, 45)]),
+    beside(last, [[-140, 21], [-95, 29], [-48, 45], [0, 64], [42, 77], [77, 76], [118, 66], [185, 37], [265, 0], [350, -42], [440, -78], [530, -112], [615, -158], [690, -222], [745, -300], [770, -385]])])
+t = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(course, axis=0).T))])
+fairway = gaussian_filter1d(np.c_[[np.interp(np.arange(0, t[-1], 1.0), t, course[:, k]) for k in (0, 1)]].T, 26, axis=0, mode="nearest")  # a point every metre
+canal_line = fairway[20:-20:5]
+turn = np.unwrap(np.arctan2(*np.diff(fairway[20:-20], axis=0).T))
+print("canal %.0f m, tightest bend %.0f m" % (len(canal_line) * 5, 1 / np.abs(np.diff(turn)).max()))
+canal_tree = cKDTree(fairway[20:-20])
+open_water = cKDTree(fairway[130:-130])  # both ends lie hidden in a wood
+canal_y = float(ROAD_BACK["y"][int((first + 100) / STEP)]) - 1.1
 for name, r in zip(("out", "back"), roads):
     print(name, "%.0f m" % (len(r["x"]) * STEP), "climb %.0f m" % np.clip(np.diff(r["y"]), 0, None).sum(), "height %.1f..%.1f" % (r["y"].min(), r["y"].max()), "x %.0f..%.0f z %.0f..%.0f" % (r["x"].min(), r["x"].max(), r["z"].min(), r["z"].max()))
 
@@ -169,14 +198,16 @@ def shape(xs, zs, ground, d, idx):
     return out
 
 
+# Low banks along the canal, also where it leaves the road.
+to_canal = canal_tree.query(np.c_[gx.ravel(), gz.ravel()])[0].reshape(gx.shape)
+land = land * smooth(22, 110, to_canal) + (canal_y + 0.75) * (1 - smooth(22, 110, to_canal))
 land = shape(gx, gz, land, near, who)
 # The canal beside the towpath and the river under the bridge.
 span = {(i, s["key"]): s for i, r in enumerate(roads) for s in r["spans"]}
-canal, bridge = span[(1, "canal")], span[(0, "bridge")]
-across = side(gx, gz, who)
-on_canal = (key[who] == 100 + ROAD_BACK["spans"].index(canal))
-bed = on_canal & (across < -7) & (across > -34)
-land = np.where(bed, py[who] - 3.6, land)
+bridge = span[(0, "bridge")]
+dry = smooth(CANAL_HALF + 0.5, CANAL_HALF + 8.0, to_canal)  # the game draws the banks themselves, see _water in flanders_world.gd
+bed = to_canal < CANAL_HALF + 7
+land = land * dry + (canal_y - 2.5) * (1 - dry)
 mid = int((bridge["from"] + bridge["to"]) / 2 / STEP)
 mx, mz, ma, my = (ROAD_OUT[k][mid] for k in ("x", "z", "angle", "y"))
 along = (gx - mx) * np.sin(ma) - (gz - mz) * np.cos(ma)
@@ -223,6 +254,9 @@ stripes = []
 turn = np.radians(21); R = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
 mid2 = np.array([W / 2, H / 2]); reach = (W + H) * .62
 split([mid2 + R @ (np.array(c) * reach) for c in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0)
+for end in (fairway[150], fairway[-150]):
+    outline = [end + r * np.array([np.cos(q), np.sin(q)]) for q, r in zip(np.arange(9) * 2 * np.pi / 9, (235, 205, 250, 215, 240, 210, 245, 220, 200))]
+    cv2.fillPoly(woods, [np.round((np.array(outline) - [x0, z0]) / PX * 8).astype(np.int32)], 255, cv2.LINE_AA, 3)
 shade = np.ones((H, W), np.float32)
 for poly, d, gap, depth in stripes:
     lo, hi = np.maximum(np.floor(poly.min(0)).astype(int), 0), np.minimum(np.ceil(poly.max(0)).astype(int), [W, H])
@@ -243,12 +277,14 @@ image = image * k + grass * (1 - k)
 wood = cv2.GaussianBlur(woods, (0, 0), 2.0).astype(np.float32)[..., None] / 255
 wood *= smooth(70, 90, np.where(d < 60, d, 99))[..., None]
 image = image * (1 - wood) + np.array([52, 72, 34], np.float32) * (1 + 2 * speck)[..., None] * wood
+k = smooth(26, 36, open_water.query(np.c_[pxs.ravel(), pzs.ravel()], distance_upper_bound=60)[0]).reshape(H, W)[..., None]
+image = image * k + grass * (1 + 0.6 * speck)[..., None] * (1 - k)  # grass on the banks, no field runs into the water
 cv2.imwrite(OUT + "/land.jpg", np.clip(image, 0, 255).astype(np.uint8)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 88])
 print("land.jpg", W, H)
 
 # --- woods as a bumpy green roof -----------------------------------------------------------------------------------
 mask = cv2.resize(wood[..., 0], (nx, nz), interpolation=cv2.INTER_AREA) > .5
-mask &= near > 85
+mask &= (near > 85) & (open_water.query(np.c_[gx.ravel(), gz.ravel()])[0].reshape(gx.shape) > 38)
 inner = cv2.erode(mask.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
 canopy = np.where(inner, land + 11 + noise(20, 9) * 2.0 + noise(10, 11) * 1.3, land - 0.5)
 
@@ -323,7 +359,7 @@ edge, who2 = edge[stay], who2[stay]
 print(len(edge), "trees in the fields")
 
 data = dict(x0=x0, z0=z0, nx=nx, nz=nz, grid=GRID, land=np.round(land, 2).ravel().tolist(), size=[W * PX, H * PX], water_y=water_y, bridge=[float(mx), float(mz), float(ma)],
-            canal=[canal["from"], canal["to"]], trees=np.round(edge, 1).ravel().tolist(), tree_road=prow[who2].tolist(), tree_s=np.round(ps[who2] * STEP).tolist(), roads=[])
+            canal=np.round(canal_line, 2).ravel().tolist(), canal_y=round(canal_y, 3), trees=np.round(edge, 1).ravel().tolist(), tree_road=prow[who2].tolist(), tree_s=np.round(ps[who2] * STEP).tolist(), roads=[])
 for r in roads:
     data["roads"].append(dict(x=np.round(r["x"], 3).tolist(), z=np.round(r["z"], 3).tolist(), y=np.round(r["y"], 3).tolist(), limit=np.round(r["limit"], 2).tolist(), sections=r["spans"]))
 data["timed"] = TIMED
@@ -333,6 +369,7 @@ if len(sys.argv) > 2:  # a map to look at
     view = cv2.resize(np.clip(image, 0, 255).astype(np.uint8)[..., ::-1], None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
     lit = cv2.resize((normals(land) @ np.array([-.5, .7, -.5]) / .995).astype(np.float32), (view.shape[1], view.shape[0]))
     view = np.clip(view * np.clip(lit, .3, 1.4)[..., None], 0, 255).astype(np.uint8)
+    cv2.polylines(view, [np.round((canal_line - [x0, z0]) / PX / 2 * 8).astype(np.int32)], False, (200, 150, 60), 7, cv2.LINE_AA, 3)
     for r in roads:
         pts = np.round(np.c_[r["x"] - x0, r["z"] - z0] / PX / 2 * 8).astype(np.int32)
         for s in r["spans"]:

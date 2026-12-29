@@ -13,54 +13,74 @@ OUT = sys.argv[1]
 YELLOW, INK, WHITE, NAVY, RED = (250, 206, 22), (24, 25, 27), (246, 244, 234), (18, 38, 104), (208, 30, 44)
 
 
-def lion(d, ox, oy, k, ink=INK, claw=RED):
-    """Rampant lion facing the pole, 100 x 120 units."""
-    P = lambda x, y: (ox + x * k, oy + y * k)
-
-    def limb(points, widths, colour=ink):
-        for (a, wa), (b, wb) in zip(zip(points, widths), zip(points[1:], widths[1:])):
-            for i in range(25):
-                t = i / 24
-                x, y, r = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, wa + (wb - wa) * t
-                d.ellipse([*P(x - r, y - r), *P(x + r, y + r)], fill=colour)
+def lion(d, ox, oy, k, ink=INK, claw=RED, field=YELLOW):
+    """The lion of the Flemish flag, facing the pole, in 100 x 120 units: a lion rampant, armed
+    and langued gules. Tongue and claws are red and large enough to be seen from the road: a lion
+    that is black all over is another flag, and we do not want that one."""
+    def curve(points, widths, colour):
+        """A stroke through all points (Catmull-Rom) whose width changes along the way."""
+        p = [points[0]] + list(points) + [points[-1]]
+        for i in range(len(points) - 1):
+            a, b, c, e = p[i:i + 4]
+            for j in range(41):
+                t = j / 40
+                x, y = (0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - e[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + e[n]) * t ** 3) for n in (0, 1))
+                r = widths[i] + (widths[i + 1] - widths[i]) * t
+                d.ellipse([ox + (x - r) * k, oy + (y - r) * k, ox + (x + r) * k, oy + (y + r) * k], fill=colour)
 
     def paw(x, y, angle):
-        for turn in (-0.55, 0.0, 0.55):
+        for turn in (-0.75, -0.05, 0.65):
             a = angle + turn
-            tip = (x + math.cos(a) * 9.5, y + math.sin(a) * 9.5)
-            side = (math.cos(a + 1.57) * 1.9, math.sin(a + 1.57) * 1.9)
-            base = (x + math.cos(a) * 3, y + math.sin(a) * 3)
-            d.polygon([P(*tip), P(base[0] + side[0], base[1] + side[1]), P(base[0] - side[0], base[1] - side[1])], fill=claw)
-            limb([(x, y), (x + math.cos(a) * 4.4, y + math.sin(a) * 4.4)], [3.4, 2.5])
+            q = lambda l, s: (x + math.cos(a) * l - math.sin(a) * s, y + math.sin(a) * l + math.cos(a) * s)
+            curve([q(5.0, 0), q(8.6, 0.2), q(12.0, 2.2)], [2.5, 1.9, 0.35], claw)
+            curve([(x, y), q(5.2, -0.2)], [3.3, 2.7], ink)
 
-    # tail: up behind the back, curling out with a tuft
-    limb([(63, 86), (76, 88), (84, 78), (82, 64), (75, 52), (77, 38), (86, 28)], [3.2, 2.8, 2.6, 2.6, 2.6, 2.6, 3.4])
-    for a in (-2.2, -1.5, -0.8, -0.1): limb([(86, 27), (86 + math.cos(a) * 12, 27 + math.sin(a) * 12)], [3.6, 0.5])
-    limb([(82, 66), (91, 60)], [2.4, 0.5]); limb([(76, 47), (68, 42)], [2.4, 0.5])
-    # hind legs
-    limb([(56, 84), (66, 95), (58, 104), (63, 113), (53, 115)], [10.5, 7.0, 4.2, 3.8, 3.4]); paw(53, 115, math.pi)
-    limb([(50, 82), (40, 90), (28, 90), (27, 101), (18, 103)], [9.5, 6.6, 4.4, 3.6, 3.4]); paw(18, 103, math.pi * 0.95)
-    # body
-    limb([(55, 84), (53, 68), (47, 52), (45, 40)], [11.0, 8.2, 11.5, 10.5])
-    # fore legs
-    limb([(42, 50), (30, 56), (20, 49), (12, 52)], [7.4, 5.0, 3.8, 3.4]); paw(12, 52, math.pi * 1.02)
-    limb([(40, 42), (28, 38), (21, 26), (12, 22)], [7.2, 4.8, 3.8, 3.4]); paw(12, 22, math.pi * 1.15)
-    # mane and head
-    for i in range(9):
-        a = -1.9 + i * 0.42
-        limb([(46, 28), (46 + math.cos(a) * 19, 28 + math.sin(a) * 19)], [8.0, 0.8])
-    limb([(46, 26), (40, 20)], [12.0, 9.0])
-    limb([(38, 18), (28, 18)], [7.4, 4.6])           # muzzle
-    limb([(37, 25), (29, 27)], [4.4, 2.2])           # jaw
-    d.polygon([P(33, 22.4), P(20, 25.5), P(24, 22.4), P(18, 21.0), P(33, 21.0)], fill=claw)
-    limb([(46, 10), (49, 3)], [3.4, 1.0]); limb([(39, 9), (39, 3)], [2.8, 0.8])
-    d.ellipse([*P(34.4, 13.6), *P(37.4, 16.6)], fill=YELLOW)
+    # Tail: up behind the back, with tufts.
+    curve([(60, 86), (72, 93), (84, 87), (86, 74), (78, 62), (74, 50), (79, 38), (87, 30)], [4.2, 3.3, 3.0, 3.0, 3.0, 2.9, 3.0, 3.6], ink)
+    for tuft in ([(86, 32), (78, 27), (76, 17)], [(87, 31), (84, 21), (87, 10)], [(87, 31), (92, 23), (98, 16)], [(86, 33), (93, 32), (99, 28)]): curve(tuft, [3.8, 3.3, 0.4], ink)
+    curve([(82, 67), (89, 63), (92, 56)], [2.8, 2.3, 0.4], ink)
+    curve([(75, 53), (68, 50), (65, 43)], [2.8, 2.2, 0.4], ink)
+    # The leg it stands on, and the one in the air.
+    curve([(57, 82), (67, 92), (61, 102), (64, 111), (56, 114)], [11.0, 8.2, 4.8, 4.0, 3.8], ink)
+    paw(55, 113.5, math.pi)
+    curve([(64, 100), (70, 103), (72, 109)], [3.0, 2.0, 0.3], ink)
+    curve([(52, 82), (41, 85), (31, 92), (29, 101), (22, 103)], [10.0, 8.0, 5.0, 3.9, 3.7], ink)
+    paw(21, 102.5, math.pi * 0.98)
+    curve([(33, 92), (36, 99), (34, 104)], [3.0, 1.8, 0.3], ink)
+    # Trunk.
+    curve([(56, 83), (55, 70), (50, 57), (46, 44), (46, 30)], [11.5, 8.6, 10.8, 12.4, 10.5], ink)
+    # Fore legs.
+    curve([(44, 55), (34, 62), (23, 60), (15, 64)], [8.6, 6.0, 4.3, 3.8], ink)
+    paw(14, 64, math.pi * 0.96)
+    curve([(33, 63), (32, 70), (27, 73)], [3.2, 2.0, 0.3], ink)
+    curve([(42, 45), (31, 47), (22, 41), (14, 38)], [8.4, 5.8, 4.3, 3.8], ink)
+    paw(13, 37.5, math.pi * 1.08)
+    curve([(30, 48), (26, 53), (20, 54)], [3.0, 1.8, 0.3], ink)
+    # Mane.
+    for lock in ([(48, 12), (52, 6), (60, 4)], [(51, 15), (59, 12), (67, 14)], [(53, 21), (62, 20), (70, 25)], [(54, 28), (63, 30), (69, 37)],
+                 [(54, 36), (62, 40), (66, 48)], [(54, 44), (60, 50), (62, 58)], [(38, 36), (34, 39), (29, 38)]):
+        curve(lock, [5.6, 3.9, 0.4], ink)
+    # Head: ear, skull, open mouth.
+    curve([(44, 12), (43, 6), (46, 1.5)], [4.0, 2.7, 0.5], ink)
+    curve([(46, 24), (42, 17)], [11.5, 9.6], ink)
+    curve([(41, 14.5), (34, 14.2), (29, 15.6)], [8.0, 6.7, 6.0], ink)
+    curve([(27.5, 12.0), (25.2, 12.6)], [2.8, 2.4], ink)  # nose
+    curve([(42, 28), (35, 32.0), (29.5, 32.2)], [6.0, 4.3, 3.2], ink)
+    curve([(31, 33), (29.5, 37), (31, 41)], [2.6, 1.8, 0.3], ink)  # beard
+    # Tongue.
+    curve([(36, 25.2), (30, 25.4), (22.5, 27.0), (16.5, 23.6), (12.5, 25.4)], [2.5, 2.7, 2.7, 2.2, 0.4], claw)
+    # Lines in the colour of the field, so that it does not become a blot.
+    curve([(36.6, 12.6), (37.4, 12.4)], [1.7, 1.7], field)
+    curve([(37.0, 12.7), (37.2, 12.7)], [0.75, 0.75], ink)
+    curve([(33.8, 9.6), (37.5, 8.2), (41.5, 9.4)], [0.3, 0.7, 0.3], field)
+    for line in ([(49, 26), (54, 33), (54, 42)], [(44, 34), (49, 41), (48, 49)], [(40, 52), (47, 55), (51, 62)], [(47, 79), (52, 86), (51, 93)]):
+        curve(line, [0.35, 0.75, 0.3], field)
 
 
 def flag():
-    big = Image.new("RGB", (1536, 1024), YELLOW)
-    lion(ImageDraw.Draw(big), 330, 52, 7.7)
-    big.resize((384, 256), Image.LANCZOS).save(os.path.join(OUT, "flag_flanders.png"))
+    big = Image.new("RGB", (3072, 2048), YELLOW)
+    lion(ImageDraw.Draw(big), 1536 - 54 * 16.0, 1024 - 60.5 * 16.0, 16.0)
+    big.resize((768, 512), Image.LANCZOS).save(os.path.join(OUT, "flag_flanders.png"))
 
 
 def arches():
@@ -83,7 +103,9 @@ def arches():
     d.rectangle([0, y + 226, 2047, y + 255], fill=YELLOW)
     y = 6 * 256
     d.rectangle([0, y, 2047, y + 255], fill=INK)
-    lion(d, 60, y + 10, 1.95, YELLOW); lion(d, 1790, y + 10, 1.95, YELLOW)
+    side = Image.new("RGB", (222 * 4, 240 * 4), YELLOW)
+    lion(ImageDraw.Draw(side), (111 - 54 * 1.85) * 4, (120 - 60.5 * 1.85) * 4, 1.85 * 4)
+    for x in (32, 1794): atlas.paste(side.resize((222, 240), Image.LANCZOS), (x, y + 8))
     d.text((1024, y + 128), "WELKOM IN VLAANDEREN", font=fit(d, "WELKOM IN VLAANDEREN", SAIRA, 176, 1440), fill=YELLOW, anchor="mm")
     for i, (back, ink) in enumerate([(YELLOW, INK), (INK, YELLOW), (NAVY, (30, 54, 132)), (RED, (150, 18, 30))]):
         pave(d, [i * 512, 7 * 256, i * 512 + 511, 2047], back, ink, 60 + i, 34)

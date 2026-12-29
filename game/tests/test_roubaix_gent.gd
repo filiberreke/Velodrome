@@ -127,8 +127,18 @@ func run() -> void:
 	var pad: Vector3 = tour.hills.yacht * (tour.hills.HELIPAD as Vector3)
 	seen["pad"] = INF
 	seen["berth"] = INF
+	var bridge: Node3D = tour.hills.drawbridge
+	seen["open"] = 0.0
+	seen["scraped"] = 0
+	seen["danger"] = 0
+	var watch_bridge := func() -> void:
+		seen.open = maxf(seen.open, bridge.lifted)
+		if bridge.boat.position.distance_to(bridge.position) < 10.0 and bridge.lifted < 1.0: seen.scraped += 1
+		for progress in [tour.progress] + tour.convoy.everyone().filter(func(m): return not m.away and m.node.visible).map(func(m): return m.progress):
+			if absf(progress - bridge.middle) < 23.0 and (bridge.lifted > 0.0 or bridge.barred > 0.4): seen.danger += 1
 	check(await ride_until(func():
 		if tour.place != "flanders": return true
+		watch_bridge.call()
 		seen.pad = minf(seen.pad, tour.air.helicopter.position.distance_to(pad))
 		var bike: Vector3 = tour.hills.yacht.affine_inverse() * tour.route.at(1, tour.progress, tour.lateral)
 		if absf(bike.z) < 60.0: seen.berth = minf(seen.berth, absf(bike.x) - 8.5)
@@ -136,6 +146,13 @@ func run() -> void:
 	check(seen.pad < 0.4, "The helicopter lands on the yacht (%.2f m)" % seen.pad)
 	check(tour.air.helicopter.position.distance_to(pad) > 25.0, "And takes off again")
 	check(seen.berth > 8.0 and seen.berth < 14.0, "The yacht lies in the canal, not on the towpath (%.1f m)" % seen.berth)
+	# Where the towpath ends: a drawbridge that the yacht can pass, closed whenever somebody rides over it.
+	check(await ride_until(func():
+		watch_bridge.call()
+		return tour.progress > bridge.middle + 60.0 or tour.place != "flanders", 60.0), "Over the drawbridge")
+	check(seen.open == 1.0 and seen.scraped == 0, "It stood open for the sailing boat (%.2f, %d)" % [seen.open, seen.scraped])
+	check(seen.danger == 0, "And lay flat in time for everybody (%d)" % seen.danger)
+	check(await ride_until(func(): return bridge.lifted >= 1.0, 60.0) and tour.progress < bridge.middle + 420.0, "Behind the race it opens again")
 	check(await ride_until(func(): return tour.place == "roubaix"), "Two more climbs and under the railway again")
 	check(tour.records.best("pc", "nokere") > 10.0 and tour.records.best("pc", "tiegem") > 10.0, "Both climbs are timed")
 	check(game.venue.id == "roubaix" and tour.world_venue == game.arena and tour.streets.done == tour.streets.tasks.size(), "Roubaix stands again, streets and all")

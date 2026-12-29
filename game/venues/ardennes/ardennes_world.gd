@@ -302,7 +302,7 @@ func _stretch(road: int, a: float, b: float, key: String) -> void:
 		"river": _river_road(road, a, b)
 		"foot": _foot(road, a, b)
 		"redoute": _redoute(road, a, b)
-		"plateau": _plateau(road, a, b)
+		"plateau": _camp(road, a, b) if road == Ardennes.BACK else _plateau(road, a, b)
 		"descent": _descent(road, a, b)
 		"woods": _woods(road, a, b, 0.10)
 		"rosier": _rosier(road, a, b)
@@ -509,8 +509,65 @@ func _riverside(road: int, a: float, b: float) -> void:
 	for side in [-1.0, 1.0]: people(road, a, b, side, 0.9, 1, 0.12)
 	_guard(road, a, b)
 
+## Above the Roche-aux-Faucons there is no room for camper vans: a strip of grass, and then
+## the drop. Small tents fit, behind the people and before the rail.
+func _camp(road: int, a: float, b: float) -> void:
+	ribbon(road, a, b)
+	_verges(road, a, b, 0.5)
+	for side in [-1.0, 1.0]:
+		people(road, a, b, side, 0.7, 2, 0.6)
+		var s := a + rng.randf_range(1.5, 3.0)
+		while s < b - 1.5:
+			var away := route.half_width(road, s) + rng.randf_range(4.1, 4.5)
+			var spot := frame(road, s, side * away)
+			var lie := ardennes.lie(road, s, side)
+			var step := rng.randf_range(3.9, 5.6)
+			s += step
+			if lie in [Ardennes.ROCK, Ardennes.BANK] or ardennes.in_wedge(road, s, side) or not is_free(p2(spot.origin), 6.2) or rng.randf() < 0.12: continue
+			var z: Vector3 = route.right(road, s) * -side
+			_tent(Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z).rotated(Vector3.UP, rng.randf_range(-0.35, 0.35)), spot.origin))
+	_guard(road, a, b, 6.2)
+
+## A dome of eight panels, or the ridge tent of somebody's grandfather. The door is on +z.
+func _tent(place: Transform3D) -> void:
+	var out := batch("plain")
+	var colours: Array = [[Color("e8772e"), Color("f1b13b")], [Color("2f7d5b"), Color("9cc36b")], [Color("2f6fb0"), Color("d9e2e6")], [Color("c23b3b"), Color("e9d9c4")], [Color("7a5aa6"), Color("c9b7dc")], [Color("e3c332"), Color("5d6a72")]][rng.randi_range(0, 5)]
+	var dark := Color("2a2d30")
+	if rng.randf() < 0.65:
+		var ring := func(k: int, step: int) -> Vector3:
+			var turn := TAU * (k + 0.5) / 8.0
+			var up: float = [0.0, 0.52, 0.95, 1.18][step]
+			var wide: float = [1.0, 0.93, 0.60, 0.0][step]
+			return place * Vector3(sin(turn) * 1.22 * wide, up - 0.06, cos(turn) * 1.32 * wide)
+		for k in 8:
+			var facing: Vector3 = place.basis * Vector3(sin(TAU * (k + 1) / 8.0), 0.6, cos(TAU * (k + 1) / 8.0))
+			for step in 2: out.quad(ring.call(k, step), ring.call(k + 1, step), ring.call(k + 1, step + 1), ring.call(k, step + 1), facing, colours[k % 2])
+			out.triangle(ring.call(k, 2), ring.call(k + 1, 2), ring.call(k, 3), facing + Vector3.UP, colours[k % 2].lightened(0.12))
+		# The door, half open.
+		out.quad(place * Vector3(-0.36, 0.0, 1.30), place * Vector3(0.36, 0.0, 1.30), place * Vector3(0.26, 0.62, 1.20), place * Vector3(-0.26, 0.62, 1.20), place.basis.z, dark)
+		out.quad(place * Vector3(0.30, 0.0, 1.32), place * Vector3(0.62, 0.0, 1.27), place * Vector3(0.50, 0.55, 1.18), place * Vector3(0.24, 0.62, 1.22), place.basis.z, colours[1].lightened(0.1))
+	else:
+		for x in [-1.0, 1.0]:
+			out.quad(place * Vector3(x * 1.02, -0.05, 1.25), place * Vector3(x * 1.02, -0.05, -1.25), place * Vector3(0, 1.26, -1.25), place * Vector3(0, 1.26, 1.25), place.basis * Vector3(x, 0.7, 0), colours[0].darkened(0.0 if x > 0.0 else 0.06))
+			out.triangle(place * Vector3(x * 1.0, -0.05, 1.2), place * Vector3(x * 0.22, -0.05, 1.2), place * Vector3(0, 1.22, 1.2), place.basis.z, colours[1])
+			for z in [-1.0, 1.0]: out.bar(place * Vector3(x * 0.55, 0.62, z * 1.25), place * Vector3(x * 1.25, -0.05, z * 1.7), 0.02, Color("e9e4d2"))
+		out.triangle(place * Vector3(-0.24, -0.05, 1.19), place * Vector3(0.24, -0.05, 1.19), place * Vector3(0, 1.2, 1.19), place.basis.z, dark)
+		out.triangle(place * Vector3(-1.0, -0.05, -1.24), place * Vector3(1.0, -0.05, -1.24), place * Vector3(0, 1.25, -1.24), -place.basis.z, colours[0].darkened(0.15))
+		for z in [-1.26, 1.26]: out.bar(place * Vector3(0, -0.1, z), place * Vector3(0, 1.34, z), 0.04, Color("9a7b4f"))
+	# What stays outside: a cool box, a folding chair, or boots drying on a stick.
+	match rng.randi_range(0, 3):
+		0: out.block(place * Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.55, -0.02, 0.9)), Vector3(0.5, 0.34, 0.32), Color("3f86c4"))
+		1:
+			var seat := place * Transform3D(Basis(Vector3.UP, 0.5), Vector3(1.6, 0, 0.8))
+			for x in [-0.24, 0.24]:
+				out.bar(seat * Vector3(x, 0, 0.2), seat * Vector3(x, 0.85, -0.28), 0.035, Color("c4c8c6"))
+				out.bar(seat * Vector3(x, 0, -0.22), seat * Vector3(x, 0.44, 0.2), 0.035, Color("c4c8c6"))
+			for face in [1.0, -1.0]:
+				out.quad(seat * Vector3(-0.24, 0.42, 0.2), seat * Vector3(0.24, 0.42, 0.2), seat * Vector3(0.24, 0.40, -0.12), seat * Vector3(-0.24, 0.40, -0.12), Vector3.UP * face, colours[1])
+				out.quad(seat * Vector3(-0.24, 0.44, -0.10), seat * Vector3(0.24, 0.44, -0.10), seat * Vector3(0.24, 0.84, -0.27), seat * Vector3(-0.24, 0.84, -0.27), seat.basis.z * face, colours[1])
+
 ## Where the land falls away: posts with a rail.
-func _guard(road: int, a: float, b: float) -> void:
+func _guard(road: int, a: float, b: float, away := 1.75) -> void:
 	var out := batch("plain")
 	var wood := Color("6f5a43")
 	for side in [-1.0, 1.0]:
@@ -518,8 +575,8 @@ func _guard(road: int, a: float, b: float) -> void:
 		while s < b - 0.1:
 			var e := minf(s + 3.0, b)
 			if ardennes.lie(road, s, side) == Ardennes.VALE and ardennes.lie(road, e, side) == Ardennes.VALE and not ardennes.in_wedge(road, s, side):
-				var u := route.at(road, s, side * (route.half_width(road, s) + 1.75))
-				var w := route.at(road, e, side * (route.half_width(road, e) + 1.75))
+				var u := route.at(road, s, side * (route.half_width(road, s) + away))
+				var w := route.at(road, e, side * (route.half_width(road, e) + away))
 				out.block(Transform3D(Basis(route.right(road, s), Vector3.UP, route.direction(road, s)), u - Vector3.UP * 0.3), Vector3(0.16, 1.02, 0.16), wood)
 				out.bar(u + Vector3.UP * 0.56, w + Vector3.UP * 0.56, 0.13, wood.lightened(0.10))
 			s = e

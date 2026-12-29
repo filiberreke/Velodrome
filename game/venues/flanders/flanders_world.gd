@@ -14,6 +14,7 @@ const YACHT_OUT := -21.4 ## Middle of the canal, left of the towpath.
 const HELIPAD := Vector3(0, 9.3, -49.0) ## On the yacht, see build_landmarks.py.
 var yacht_s := INF
 var yacht: Transform3D
+var drawbridge: Node3D
 var planned := {}
 var _trees := {} ## Trees of the fields, by road and stretch.
 
@@ -27,6 +28,10 @@ func plan(way: int) -> void:
 			if not _trees.has(key): _trees[key] = []
 			_trees[key].append(Vector3(list[i], list[i + 2], list[i + 1]))
 		tasks.append_array([_land, _water])
+		for p in hills.data.canal: # The canal flows here.
+			for shift in [Vector2.ZERO, Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9)]: keep_free(p + shift)
+		for s in range(int(hills.drawbridge.from) - 1, int(hills.drawbridge.to) + 2, 2): # Nobody on the bridge.
+			for side in [-1.0, 1.0]: keep_free(p2(route.at(Flanders.BACK, s, side * 5.0)))
 		if hills.south_s > 0.0: # No houses where the railway comes.
 			for x in range(-10, 136, 6):
 				for z in [-3.0, -14.0, -26.0]: keep_free(p2(_bridge_pose() * Vector3(x, 0, z)))
@@ -48,7 +53,7 @@ func plan(way: int) -> void:
 		yacht = frame(Flanders.BACK, yacht_s, YACHT_OUT)
 		yacht.origin.y = hills.roads[Flanders.BACK].y(yacht_s) - 1.1
 		sight(yacht.origin + Vector3.UP * 6.5, 135.0)
-		tasks.append_array([_nokere_village, _yacht, _south_fork])
+		tasks.append_array([_nokere_village, _yacht, _drawbridge, _south_fork])
 	for i in 5: tasks.append(_farms.bind(way, i))
 
 func paint(key: String) -> Material:
@@ -89,16 +94,44 @@ func _water() -> void:
 		return Vector3(p.x, hills.data.water_y, p.y)
 	for k in 54: out.quad(at.call(k, -1.0), at.call(k, 1.0), at.call(k + 1, 1.0), at.call(k + 1, -1.0), Vector3.UP)
 	commit("River", 1200.0)
-	var canal := hills.span(Flanders.BACK, "canal")
-	out = batch("water")
-	var s: float = canal.from - 30.0
-	while s < canal.to + 30.0:
-		var p := [route.at(1, s, -6.0), route.at(1, s + 15.0, -6.0), route.at(1, s + 15.0, -36.0), route.at(1, s, -36.0)]
-		var y := hills.roads[1].y(s) - 1.1
-		for i in 4: p[i].y = y
-		out.quad(p[0], p[1], p[2], p[3], Vector3.UP)
-		s += 15.0
-	commit("Canal", 1200.0)
+	for from in range(1, hills.data.canal.size() - 2, 40): _canal(from, mini(from + 40, hills.data.canal.size() - 2))
+
+## A piece of the canal with its banks; the height map is too coarse for an even waterline.
+func _canal(from: int, to: int) -> void:
+	var course := hills.data.canal
+	var road: PackedVector2Array = hills.roads[Flanders.BACK].points
+	var water := batch("water")
+	var land := batch("land")
+	var before := []
+	for i in range(from, to + 1):
+		var wide: Vector2 = (course[i + 1] - course[i - 1]).normalized().orthogonal()
+		var near := 1000
+		for k in range(1000, 2700, 8): if road[k].distance_squared_to(course[i]) < road[near].distance_squared_to(course[i]): near = k
+		# Beside the towpath the bank stops at its verge; the ramps of the bridge lie over the banks.
+		var gap := road[near].distance_to(course[i])
+		var beside := near * hills.STEP < float(hills.drawbridge.from) - 75.0
+		var row := []
+		for side: float in [-1.0, 1.0]:
+			var toward := (road[near] - course[i]).normalized().dot(wide * side)
+			var widest := (gap - 4.6) / toward if beside and toward > 0.5 else INF
+			for k in 5:
+				var away := minf([13.8, 15.4, 18.0, 22.0, 27.0][k], widest)
+				var p := course[i] + wide * side * away
+				var y: float = hills.data.canal_y + (remap(away, 13.8, 15.4, -1.0, 0.05) if away < 15.4 else remap(away, 15.4, 18.0, 0.05, 0.62) if away < 18.0 else 0.62 + 0.025 * (away - 18.0))
+				if away > 26.0: y = minf(hills.land(p), hills.data.canal_y + 1.6) - 0.15
+				if not beside and gap < 50.0:
+					var nearest := INF
+					for m in range(near - 60, near + 61, 3): nearest = minf(nearest, road[m].distance_to(p))
+					y -= 3.0 * smoothstep(5.1, 4.0, nearest)
+				var at := Vector3(p.x, y, p.y)
+				row.append([at, _uv(at), Color.WHITE])
+			var edge: Vector2 = course[i] + wide * side * 18.5
+			row.append(Vector3(edge.x, hills.data.canal_y, edge.y))
+		if not before.is_empty():
+			for k in [0, 1, 2, 3, 6, 7, 8, 9]: _patch(land, before[k], before[k + 1], row[k + 1], row[k])
+			water.quad(before[5], before[11], row[11], row[5], Vector3.UP)
+		before = row
+	commit("Canal %d" % from, 1200.0)
 
 ## Barge with a wheelhouse.
 func _barge(place: Transform3D, long: float, hull: Color) -> void:
@@ -177,10 +210,11 @@ func _stretch(road: int, a: float, b: float, key: String) -> void:
 		"nokere": _climb(road, a, b, key, 0.75, 1.0)
 		"tiegem": _hollow(road, a, b, 0.6)
 		"bridge": _bridge(road, a, b)
+		"drawbridge": pass # See _drawbridge: part of the road goes up.
 		"city": _city(road, a, b)
 		"plaza": _plaza(road, a, b)
 		"canal": _towpath(road, a, b)
-	if key not in ["city", "plaza"]: _field_trees(road, a, b)
+	if key not in ["city", "plaza", "drawbridge"]: _field_trees(road, a, b)
 	commit("%s %d %d" % [key, road, int(a)])
 
 func _border(road: int, a: float, b: float) -> void:
@@ -198,7 +232,7 @@ func _open_road(road: int, a: float, b: float, crowd_per_m: float) -> void:
 	ribbon(road, a, b)
 	_verges(road, a, b, 0.5)
 	for side in [-1.0, 1.0]: people(road, a, b, side, 0.7, 1, crowd_per_m)
-	if int(a / CHUNK) % 3 == 1: _rows(road, a, b, "poplar", 9.0, 9.0, [1.0 if int(a / CHUNK) % 2 else -1.0], true)
+	if int(a / CHUNK) % 3 == 1 and not (road == Flanders.BACK and absf(a - float(hills.drawbridge.from)) < 110.0): _rows(road, a, b, "poplar", 9.0, 9.0, [1.0 if int(a / CHUNK) % 2 else -1.0], true)
 
 func _foot(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b)
@@ -267,6 +301,13 @@ func _plateau(road: int, a: float, b: float) -> void:
 		var s := a + 6.0 + i * 11.0
 		var p := route.at(road, s, 13.0)
 		if not is_free(p2(p), 11.0) or rng.randf() < 0.2: continue
+		var lowest := INF
+		var highest := -INF
+		for corner in [Vector2(-2, 9.6), Vector2(2, 9.6), Vector2(-2, 17.0), Vector2(2, 17.0)]:
+			var y := route.at(road, clampf(s + corner.x, 0.0, route.roads[road].length), corner.y).y
+			lowest = minf(lowest, y)
+			highest = maxf(highest, y)
+		if highest - lowest > 0.9: continue # Too steep to sleep here.
 		var pose := frame(road, s, 13.0).rotated_local(Vector3.UP, PI * 0.5 + rng.randf_range(-0.12, 0.12))
 		pose.origin = p - Vector3.UP * 0.1
 		var stripe: Color = [Color("2467a8"), Color("b3342c"), Color("4b8a4e"), Color("d6a221")][rng.randi_range(0, 3)]
@@ -327,7 +368,7 @@ func _towpath(road: int, a: float, b: float) -> void:
 	people(road, a, b, -1.0, 0.8, 1, 0.12)
 	_rows(road, a, b, "poplar", 11.0, 6.4, [1.0], true)
 	var s := lerpf(a, b, 0.5)
-	if int(a / CHUNK) % 2 == 0 and absf(s - yacht_s) > 92.0: # Nothing else fits beside the yacht.
+	if int(a / CHUNK) % 2 == 0 and absf(s - yacht_s) > 92.0 and s < yacht_s + 92.0: # Nothing else fits beside the yacht, and before the bridge the way is clear.
 		var pose := frame(road, s, -11.0)
 		pose.origin.y = hills.roads[road].y(s) - 1.5
 		_barge(pose, rng.randf_range(20.0, 32.0), [Color("2b3d50"), Color("33483a"), Color("4a2e2a")][rng.randi_range(0, 2)])
@@ -381,7 +422,21 @@ func _yacht() -> void:
 		ropes.bar(middle, post.origin + Vector3.UP * 0.35, 0.07, Color("cfc4a0"))
 	commit("Mooring lines", 160.0)
 
-func animate(_dt: float, _ride: Node) -> void: pass
+## Where the towpath ends the road crosses the canal. The yacht has to come through as well,
+## so the bridge opens; see flanders_drawbridge.gd.
+func _drawbridge() -> void:
+	var at := (float(hills.drawbridge.from) + float(hills.drawbridge.to)) * 0.5
+	drawbridge = preload("res://venues/flanders/flanders_drawbridge.gd").new()
+	ribbon(Flanders.BACK, hills.drawbridge.from, at - drawbridge.HINGE + 0.01)
+	ribbon(Flanders.BACK, at + drawbridge.HINGE - 0.01, hills.drawbridge.to)
+	add_child(drawbridge)
+	drawbridge.build(self, at)
+	sight(frame(Flanders.BACK, at, 0.0).origin + Vector3.UP * 6.0, 150.0)
+
+func animate(dt: float, ride: Node) -> void:
+	if ride.way == Flanders.WAY_BACK and is_instance_valid(drawbridge): drawbridge.animate(dt, ride)
+
+func bridge_rings(ride: Node) -> bool: return ride.way == Flanders.WAY_BACK and is_instance_valid(drawbridge) and drawbridge.ringing()
 
 # --- houses ----------------------------------------------------------------------------
 

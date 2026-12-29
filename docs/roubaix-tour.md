@@ -52,6 +52,12 @@ Standaard kijk je vooruit. Buiten de piste kijk je zolang je de knop vasthoudt d
 - **Het yacht van de GO:** in het kanaal, 850 m na het vertrek uit Gent (terug naar Roubaix). 118 m lang, met spandoek van
   Tour d'Ambiance en de twee pizzavrienden aan de reling. De helikopter van EuroMax landt op het helideck achteraan
   terwijl jij komt aanrijden, en stijgt weer op als je voorbij bent.
+- **De Ronde van Vlaanderen Brug:** waar het jaagpad ophoudt, 1185 m na het vertrek uit Gent, rijd je met een dubbele ophaalbrug over
+  het kanaal. Vanop het jaagpad zie je ze openstaan voor een zeilboot. Ze zakt ruim voor de eerste wagen er is, hoe snel je
+  ook rijdt, dus je hoeft nooit te wachten. Achter de koers gaat ze weer open. Tussen de twee kleppen is er 19 m: genoeg
+  voor het yacht. Het kanaal zelf komt uit een bos ten oosten van de stad en verdwijnt 800 m voorbij de brug in een ander bos.
+- **Vlaamse vlaggen:** zelf getekend volgens de officiële vlag: een zwarte leeuw met rode tong en rode klauwen, nooit een volledig zwarte. Tong en
+  klauwen zijn groot genoeg getekend om ze vanop de fiets te zien (`lion()` in `flanders/make_art.py`).
 
 ## De truitjes
 Zodra je de piste verlaat, krijg je met een flits een wollen retrotrui van Vélodrome en een leren valhelm. Na de
@@ -172,7 +178,8 @@ Het logo van Wielerprono is nagetekend van de hoofding van wielerprono.be (`make
 De Ardennen hebben geen kale vlaktes meer. Naast elke weg ligt nu bos, een steile berm, rots of een vallei met een smal
 riviertje met watervalletjes en rotsblokken. Af en toe komt er een kajakker voorbij, behalve in de sneeuw. EuroMax meldt hem
 pas als hij echt in beeld is. Alleen de Hoge Venen en een paar weiden zijn open, met bos eromheen. Vlak bij de weg staan
-twee of drie rijen echte bomen; alles daarachter is heel eenvoudig, zodat het vlot blijft. Het kanaal met het yacht bij Gent is niet veranderd.
+twee of drie rijen echte bomen; alles daarachter is heel eenvoudig, zodat het vlot blijft. Boven op
+de Roche-aux-Faucons staan kleine tentjes op de strook tussen het publiek en de afgrond; voor mobilhomes is daar geen plaats.
 
 ## Taal van de borden
 Borden langs en boven de weg staan in de taal van de plaats, zoals in het echt: Frans in Roubaix, in de Ardennen en in het
