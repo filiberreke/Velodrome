@@ -36,6 +36,10 @@ SEAT_Z = 0.43
 def pose_joints(spec):
     """Return joint dict in Blender coordinates; origin = floor (under seat centre / between feet)."""
     sex = spec["sex"]; dm = body_dims(sex); pose = spec["pose"]
+    if spec.get("bulk"):   # thick clothes: wider trunk and sleeves
+        k = spec["bulk"]
+        for part in ("r_pel", "r_belly", "r_chest", "r_uch"): dm[part] = tuple(r * k for r in dm[part])
+        for part in ("r_sh", "r_ua", "r_elb", "r_fa", "r_wr"): dm[part] *= 1.0 + (k - 1.0) * 1.7
     seated = pose.startswith("seat_")
     J = dict(dm=dm, seated=seated)
     if seated:
@@ -96,6 +100,13 @@ def pose_joints(spec):
     elif pose == "stand_talk":
         relaxed(1)
         wr[-1] = D(-0.24, 0.32, hz + 0.16); hint[-1] = D(-0.5, -0.3, -0.8); hdir[-1] = _n(D(-0.3, 1, 0.1))
+    elif pose in ("stand_umbrella", "stand_umbrella_phone"):
+        relaxed(1)
+        if pose == "stand_umbrella_phone":
+            wr[1] = D(0.10, 0.29, hz + 0.33); hint[1] = D(0.6, -0.3, -0.7); hdir[1] = _n(D(-0.1, 0.25, 1))
+            props.append(("phone", D(0.10, 0.345, hz + 0.41)))
+        wr[-1] = D(-0.20, 0.17, hz + 0.36); hint[-1] = D(-0.5, -0.4, -0.9); hdir[-1] = _n(D(0.08, 0.12, 1))
+        props.append(("umbrella", -1))
     elif pose == "stand_hips":
         for s in (1, -1):
             wr[s] = D(s * 0.22, 0.0, hz + 0.05); hint[s] = D(s * 1, -0.5, 0.1); hdir[s] = _n(D(-s * 0.2, 0.4, -1))
@@ -200,7 +211,7 @@ def body_region(c, B, spec, J):
     d, t, n = best
     base = n.split(".")[0]
     top, bottom = spec.get("top", "tshirt"), spec.get("bottom", "jeans")
-    long_sleeve = top in ("longsleeve", "hoodie", "blazer", "jacket")
+    long_sleeve = top in ("longsleeve", "hoodie", "blazer", "jacket", "coat")
     if base == "hand": return SKIN
     if base == "forearm":
         if long_sleeve: return TOP2 if t > 0.86 else TOP
@@ -210,8 +221,10 @@ def body_region(c, B, spec, J):
         if top == "tank": return SKIN
         return TOP2 if (top == "polo" and 0.40 < t < 0.50) else (TOP if t < 0.50 else SKIN)
     if base == "neck":
+        if top == "coat": return TOP if t < 0.7 else SKIN
         if top in ("hoodie", "blazer", "jacket") and t < 0.35: return TOP
         return SKIN if t > 0.45 else TOP
+    if top == "coat" and (base == "pelvis" or (base == "thigh" and t < 0.25)): return TOP   # nothing shows at the waist
     if base in ("thigh",):
         if bottom == "shorts": return BOTTOM if t < 0.62 else SKIN
         if bottom == "skirt": return BOTTOM if t < 0.55 else SKIN
@@ -363,12 +376,74 @@ def self_hair(hd, spec):
                shape=lambda co: Vector((co.x, co.y, co.z * (1.0 if co.z > 0 else 0.25))))
         if lod == 0:
             sphere(hd.mb, hd.fp(0, 1.16, -0.05), (0.08 * R,) * 3, ACCENT, "head", (6, 4))
+    if spec.get("hat") == "beanie":   # knitted, turned-up edge and a bobble
+        up = hd.M @ _n(Vector((0, 1, -0.30)))
+        M = look_matrix(hd.C, up)
+        segs = L(lod, 20, 10, 6)
+        lathe(hd.mb, M, [(k * R, z * R) for k, z in L(lod, ((1.13, 0.42), (1.13, 0.66), (1.02, 0.94), (0.76, 1.20), (0.40, 1.36), (0.0, 1.40)),
+              ((1.13, 0.42), (1.02, 0.94), (0.60, 1.30), (0.0, 1.40)))], ACCENT, "head", segs)
+        lathe(hd.mb, M, [(k * R, z * R) for k, z in L(lod, ((1.08, 0.10), (1.17, 0.10), (1.21, 0.27), (1.18, 0.45), (1.10, 0.47)),
+              ((1.06, 0.10), (1.20, 0.16), (1.18, 0.46), (1.08, 0.48)))], ACCENT2, "head", segs)
+        sphere(hd.mb, hd.C + up * (1.50 * R), (0.29 * R,) * 3, spec.get("bobble", WHITE), "head", L(lod, (9, 6), (6, 4), (4, 3)))
+    elif spec.get("hat") == "hood":   # hood up: open at the face, wide at the neck
+        shell(hd, [((0, 0.30, -1), -0.40), ((0, 1, 0), -0.86)], (1.17, 1.16, 1.17), TOP, thick=0.022 if lod == 0 else 0.0)
+        if lod == 0:
+            rim = hd.M @ _n(Vector((0, -0.30, 1)))
+            torus(hd.mb, hd.C + rim * (0.40 * R), rim, 1.07 * R, 0.055 * R, TOP2, "head", 22, 5)
     if spec.get("beard"):
         shell(hd, [((0, -1, -0.35), 0.07), ((0, 0, 1), -0.25)], (1.04, 1.04, 1.06), HAIR)
+
+def scarf(mb, J, lod, long=False):
+    dm = J["dm"]
+    torus(mb, J["UCHEST"].lerp(J["NECK_T"], 0.25), _n(J["NECK_T"] - J["UCHEST"]), dm["r_neck"] + 0.03, 0.03, ACCENT, "neck", L(lod, 14, 8, 6), L(lod, 6, 4, 3))
+    if not long: return
+    fwdh = _n(Vector((J["face"].x, J["face"].y, 0)))   # in winter with the ends hanging down
+    for x, drop in ((0.035, 0.26), (-0.03, 0.20)):
+        a = J["UCHEST"].lerp(J["NECK_T"], 0.12) + fwdh * (dm["r_uch"][1] + 0.022) + Vector((x, 0, 0))
+        b = a - J["td"] * drop + fwdh * 0.022
+        sphere(mb, (a + b) / 2, (0.034, 0.013, drop / 2 + 0.02), ACCENT, "chest", L(lod, (10, 6), (6, 4)), M=look_matrix(Vector(), a - b).to_3x3(), shape=superellipse(0.5))
+
+def lathe(mb, M, profile, tag, bone, segs=16, depth=1.0):
+    """Turned shape around the z axis of M; profile = (radius, height) from bottom to top, depth flattens it."""
+    verts, faces = [], []
+    for r, z in profile:
+        for j in range(segs):
+            a = 2 * math.pi * j / segs
+            verts.append(M @ Vector((r * math.cos(a), r * depth * math.sin(a), z)))
+    for i in range(len(profile) - 1):
+        for j in range(segs):
+            k = (j + 1) % segs
+            faces.append([i * segs + j, i * segs + k, (i + 1) * segs + k, (i + 1) * segs + j])
+    mb.add(verts, faces, tag, bone)
+
+def umbrella(mb, top, axis, radius, panels, bone, lod=0):
+    """Eight panels with a scalloped edge, seen from both sides; `panels` = the two regions that take turns."""
+    M = look_matrix(top, axis)
+    rings = [(0.0, 0.0), (0.45, -0.035), (0.80, -0.115), (1.0, -0.205)] if lod == 0 else [(0.0, 0.0), (0.62, -0.065), (1.0, -0.205)]
+    steps = 3 if lod == 0 else 1
+    for k in range(8):
+        for face in (1, -1):
+            verts, faces = [], []
+            for i, (r, z) in enumerate(rings):
+                for j in range(steps + 1):
+                    a = 2 * math.pi * (k + j / steps) / 8
+                    # The cloth hangs a little between the ribs, and its edge is cut in curves.
+                    sag = math.sin(math.pi * j / steps) if steps > 1 else 0.0
+                    rr = radius * r * (1.0 - 0.075 * sag * r)
+                    verts.append(M @ Vector((rr * math.cos(a), rr * math.sin(a), z * radius / 0.5 + 0.014 * sag * r - (0.004 if face < 0 else 0.0))))
+            n = steps + 1
+            for i in range(len(rings) - 1):
+                for j in range(steps):
+                    q = [i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1]
+                    if i == 0: q = [0, n + j, n + j + 1]
+                    faces.append(q if face > 0 else q[::-1])
+            mb.add(verts, faces, panels[k % 2], bone, smooth=False)
 
 # ------------------------------------------------------------------ whole person
 def build_person(spec, lod=0, with_weights=False):
     J = pose_joints(spec); dm = J["dm"]; B = bone_segments(J)
+    if spec.get("top") == "coat" and lod > 0:   # without subdivision legs come out thicker than the coat over them
+        for part in ("r_hip", "r_thigh", "r_knee", "r_calf", "r_shin"): dm[part] *= 0.84
     mb = MB()
     # --- body via skin modifier
     pts, rad, edges = [], [], []
@@ -406,22 +481,23 @@ def build_person(spec, lod=0, with_weights=False):
     # --- head, face, hair
     Head(mb, J, lod).build(spec)
     # --- hands (mittens) and shoes
-    hs = dm["hand"]
+    hs = dm["hand"] * (1.16 if spec.get("gloves") else 1.0)
+    hand_tag = spec["gloves"] if spec.get("gloves") else SKIN
     for s in (1, -1):
         n = SIDE[s]; wr, hd = J[f"wr{s}"], J[f"hdir{s}"]
         Mh = look_matrix(Vector(), hd, Vector((0, 0, 1)) if abs(hd.z) < 0.9 else Vector((0, -1, 0))).to_3x3()
-        sphere(mb, wr + hd * 0.055 * hs, (0.042 * hs, 0.034 * hs, 0.064 * hs), SKIN, f"hand.{n}", L(lod, (10, 7), (6, 4), (5, 3)), M=Mh,
+        sphere(mb, wr + hd * 0.055 * hs, (0.042 * hs, 0.034 * hs, 0.064 * hs), hand_tag, f"hand.{n}", L(lod, (10, 7), (6, 4), (5, 3)), M=Mh,
                shape=superellipse(0.85))
         if lod == 0:
             side_v = (Mh @ Vector((1, 0, 0))) * (-s)
-            sphere(mb, wr + hd * 0.035 * hs + side_v * 0.035 * hs, (0.018 * hs, 0.018 * hs, 0.032 * hs), SKIN, f"hand.{n}", (6, 4), M=Mh)
+            sphere(mb, wr + hd * 0.035 * hs + side_v * 0.035 * hs, (0.018 * hs, 0.018 * hs, 0.032 * hs), hand_tag, f"hand.{n}", (6, 4), M=Mh)
         ank, toe = J[f"ank{s}"], J[f"toe{s}"]
         fwd = _n(Vector((toe.x - ank.x, toe.y - ank.y, 0)))
         Ms = Matrix((fwd.cross(Vector((0, 0, 1))), fwd, Vector((0, 0, 1)))).transposed()
         sole_z = 0.012
         c = Vector((ank.x, ank.y, 0)) + fwd * 0.045 + Vector((0, 0, sole_z + 0.045))
         sz = 0.92 if spec["sex"] == "f" else 1.0
-        sphere(mb, c, (0.052 * sz, 0.125 * sz, 0.05), SHOE, f"foot.{n}", L(lod, (12, 8), (7, 4), (5, 3)), M=Ms, shape=superellipse(0.72))
+        sphere(mb, c, (0.052 * sz, 0.125 * sz, 0.05), spec.get("boots", SHOE), f"foot.{n}", L(lod, (12, 8), (7, 4), (5, 3)), M=Ms, shape=superellipse(0.72))
         if lod == 0:
             sphere(mb, Vector((c.x, c.y, sole_z + 0.008)), (0.055 * sz, 0.128 * sz, 0.013), WHITE, f"foot.{n}", (12, 4), M=Ms,
                    shape=superellipse(0.6))
@@ -440,9 +516,33 @@ def build_person(spec, lod=0, with_weights=False):
             for s in (1, -1):
                 a = J["UCHEST"] + fwdh * (dm["r_uch"][1] + 0.005) + Vector((s * 0.045, 0, -0.01))
                 tube(mb, [a, a + Vector((0, 0, -0.13)) + fwdh * 0.01], 0.006, WHITE, "chest", 6)
-    if "scarf" in acc:
-        torus(mb, J["UCHEST"].lerp(J["NECK_T"], 0.25), neck_axis, dm["r_neck"] + 0.03, 0.03, ACCENT, "neck", L(lod, 14, 8, 6), L(lod, 6, 4, 3))
-        fwdh = _n(Vector((J["face"].x, J["face"].y, 0)))
+    if "scarf" in acc: scarf(mb, J, lod, bool(spec.get("hat")))
+    if top == "coat":   # from the waist down over the hips, with a zip and a collar
+        long = spec.get("hem", 0.30); waist = J["BELLY"]
+        flare = 0.03 if spec["sex"] == "f" else 0.0
+        rb, rp = dm["r_belly"], dm["r_pel"]
+        body = lambda z: J["hip1"].y + (waist.y - J["hip1"].y) * max(0.0, min(1.0, (z - J["hip1"].z) / (waist.z - J["hip1"].z)))
+        hips = J["PELV"].z - 0.02; hem = J["PELV"].z - long
+        rings = [(rp[0] + 0.012 + flare + long * 0.09, hem), (rp[0] + 0.030 + flare * 0.5, hips), (rb[0] * 0.65 + rp[0] * 0.35, waist.z + 0.01)]
+        if long < 0.2: rings = [(rp[0] + 0.014, hem), (rp[0] + 0.032, hem + 0.035), (rp[0] + 0.026, hips + 0.03), (rb[0] * 0.65 + rp[0] * 0.35, waist.z + 0.01)]
+        if lod > 0: rings = [(r + 0.02, z) for r, z in rings]
+        segs = L(lod, 18, 10, 6)
+        first = len(mb.v)
+        lathe(mb, Matrix(), rings, TOP, "pelvis", segs, depth=0.86)
+        lathe(mb, Matrix(), [(rings[0][0] * 0.45, hem + 0.05), (rings[0][0], hem)], TOP2, "pelvis", segs, depth=0.86)   # lining
+        for v in mb.v[first:]: v.y += body(v.z)   # along with whoever leans forward
+        torus(mb, J["UCHEST"].lerp(J["NECK_T"], 0.40), neck_axis, dm["r_neck"] + 0.022, 0.026, TOP, "neck", L(lod, 14, 8, 6), L(lod, 6, 4, 3))
+        if lod == 0:
+            fwdh = _n(Vector((J["face"].x, J["face"].y, 0)))
+            front = [J["UCHEST"] + fwdh * (dm["r_uch"][1] + 0.004), J["CHEST"] + fwdh * (dm["r_chest"][1] + 0.006)]
+            front += [Vector((0, body(z), z)) + fwdh * (r * 0.86 + 0.002) for r, z in rings[::-1]]
+            tube(mb, front, 0.0065, TOP2, "chest", 5, joints=False)
+    if spec.get("boots"):   # up to halfway the calf
+        for s in (1, -1):
+            ank, knee = J[f"ank{s}"], J[f"knee{s}"]
+            up = _n(knee - ank)
+            w = dm["r_calf"] * (1.0 if lod == 0 else 1.32)
+            lathe(mb, look_matrix(ank, up), [(w * 0.98, -0.03), (w * 0.94, 0.06), (w * 1.12, 0.19), (w * 1.16, 0.215), (w * 0.9, 0.215)], spec["boots"], f"shin.{SIDE[s]}", L(lod, 12, 7, 5))
     if "lanyard" in acc:
         fwdh = _n(Vector((J["face"].x, J["face"].y, 0)))
         front = J["CHEST"] + fwdh * (dm["r_chest"][1] + 0.012)
@@ -471,6 +571,16 @@ def build_person(spec, lod=0, with_weights=False):
             cyl(mb, c - Vector((0, 0, 0.06)), c + Vector((0, 0, 0.065)), 0.033, WHITE, f"hand.{SIDE[s]}", L(lod, 10, 6), r2=0.04)
             if lod == 0:
                 cyl(mb, c - Vector((0, 0, 0.01)), c + Vector((0, 0, 0.03)), 0.0375, ACCENT, f"hand.{SIDE[s]}", 10, r2=0.039)
+        elif kind == "umbrella":
+            s = prop[1]; wr, hd = J[f"wr{s}"], J[f"hdir{s}"]
+            grip = wr + hd * 0.055 * hs
+            first = len(mb.f)
+            top_at = Vector((J["HEAD_C"].x * 0.4 + grip.x * 0.6, J["HEAD_C"].y * 0.5 + grip.y * 0.5, J["HEAD_C"].z + 0.42))
+            stick = _n(top_at - grip)
+            tube(mb, [grip - stick * 0.13, top_at + stick * 0.045], 0.0085, METAL if lod == 0 else DARK, f"hand.{SIDE[s]}", L(lod, 7, 4), joints=False)
+            tube(mb, [grip - stick * 0.15, grip - stick * 0.06], 0.015, DARK, f"hand.{SIDE[s]}", L(lod, 7, 4), joints=False)
+            umbrella(mb, top_at, stick, 0.50, spec.get("panels", (ACCENT, ACCENT)), f"hand.{SIDE[s]}", lod)
+            mb.umbrella = range(first, len(mb.f))
         elif kind == "finger":
             s = prop[1]; wr, hd = J[f"wr{s}"], J[f"hdir{s}"]
             tube(mb, [wr + hd * 0.09, wr + hd * 0.16], 0.012, SKIN, f"hand.{SIDE[s]}", 8)

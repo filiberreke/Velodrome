@@ -148,14 +148,13 @@ test('power snapshots combine saved durations across installations and honor the
     durationSeconds, averagePowerMilliwatts, recordedAtMs, rideId:derive('power-record', String(averagePowerMilliwatts)),
   })
   const save = (store, efforts, resetAtMs = 0) => store.stageConfiguration(did,
-    op.riderPowerRecords.$build({efforts, resetAtMs}), store.configuration(did,field).basis, randomUUID())
+    op.riderPowerRecords.$build({efforts, resetAtMs}), randomUUID())
   save(first,[effort(5,400125)])
   save(second,[effort(5,350000),effort(30,300000)])
   await sync(first,space,deadline)
   await sync(second,space,deadline)
   await sync(first,space,deadline)
   assert.deepEqual(first.configuration(did,field).value.efforts.map(row => row.averagePowerMilliwatts), [400125,300000])
-  assert.equal(first.configuration(did,field).conflict,null)
   assert.equal(first.configuration(other,field).value,null)
   assert.equal(first.configuration(did,field).basis.length,2)
   save(first,first.configuration(did,field).value.efforts)
@@ -169,6 +168,104 @@ test('power snapshots combine saved durations across installations and honor the
   save(first,[effort(5,320000,300)],200)
   await sync(first,space,deadline)
   assert.equal(first.configuration(did,field).value.efforts[0].averagePowerMilliwatts,320000)
+})
+
+const raceField = 'settings:racePreferences'
+const preferences = (venueId, aiDifficultyPermille = 700, keirinDernyPermille = 800) =>
+  op.racePreferences.$build({venueId, aiDifficultyPermille, keirinDernyPermille})
+
+test('track and difficulty choices replace observed cloud values without a conflict', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  first.stageConfiguration(did, preferences('velodrome'), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  first.stageConfiguration(did, preferences('gent', 850, 900), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  const chosen = preferences('roubaix', 750, 950)
+  second.stageConfiguration(did, chosen, randomUUID())
+  assert.equal(second.heads(did, raceField).length, 1)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  for (const store of [first, second]) {
+    assert.deepEqual(store.configuration(did, raceField).value, chosen)
+    assert.equal(store.conflicts(did), 0)
+    assert.equal(store.pending(did).length, 0)
+    assert.equal(store.configuration(other, raceField).value, null)
+  }
+  const count = space.operations.size
+  second.stageConfiguration(did, chosen, randomUUID())
+  await sync(second, space, deadline)
+  assert.equal(space.operations.size, count, 'Unchanged menu choices do not create repeated writes')
+})
+
+test('existing offline preference conflicts converge to the latest save after restart and retry', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-preferences-'))
+  const database = path.join(directory, 'db.sqlite')
+  let first = new Store(database)
+  const second = new Store(':memory:')
+  t.after(async () => { first.db.close(); second.db.close(); await rm(directory, {recursive:true, force:true}) })
+  const space = new TestSpace()
+  const record = (store, value, createdAt, lamport) => op.main.$build({
+    id:randomUUID(), installation:store.installation, sequence:1, lamport, parents:[], createdAt,
+    change:op.configuration.$build({value}),
+  })
+  // The older save can have a higher logical clock after unrelated account edits.
+  const older = record(first, preferences('velodrome'), '2026-01-01T10:00:00Z', 20)
+  const chosen = preferences('roubaix', 900, 1000)
+  const newer = record(second, chosen, '2026-01-01T11:00:00Z', 2)
+  first.ingest(did, [older], true)
+  second.ingest(did, [newer], true)
+  // A former "keep locally" choice must no longer disable preference sharing.
+  first.set(did + ':' + raceField + ':local', JSON.stringify(preferences('gent')))
+  first.db.prepare('INSERT INTO conflicts VALUES (?,?,?)').run(did, raceField, JSON.stringify([older, newer]))
+  first.db.close()
+  first = new Store(database)
+  assert.equal(first.conflicts(did), 0, 'Legacy conflict counters are cleared on opening the database')
+  space.lostResponse = true
+  await assert.rejects(sync(first, space, deadline), /crash after remote write/)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  for (const store of [first, second]) {
+    assert.deepEqual(store.configuration(did, raceField).value, chosen)
+    assert.equal(store.conflicts(did), 0)
+    assert.equal(store.pending(did).length, 0)
+  }
+  assert.equal(space.operations.size, 2, 'An ambiguous upload is not duplicated')
+  const next = preferences('gent', 650, 850)
+  first.stageConfiguration(did, next, randomUUID())
+  assert.deepEqual(first.heads(did, raceField)[0].parents.sort(), [older.id, newer.id].sort())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  assert.deepEqual(second.configuration(did, raceField).value, next)
+})
+
+test('simultaneous preference saves have the same automatic winner on every installation', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  const records = [first, second].map((store, i) => op.main.$build({
+    id:randomUUID(), installation:store.installation, sequence:1, lamport:1, parents:[],
+    createdAt:'2026-01-01T10:00:00Z',
+    change:op.configuration.$build({value:preferences(i ? 'roubaix' : 'gent')}),
+  }))
+  first.ingest(did, [records[0]], true)
+  second.ingest(did, [records[1]], true)
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  const winner = first.configuration(did, raceField).value
+  assert.deepEqual(second.configuration(did, raceField).value, winner)
+  first.stageConfiguration(did, winner, randomUUID())
+  assert.equal(first.configuration(did, raceField).basis.length, 1, 'A save consolidates all competing versions')
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  assert.deepEqual(second.configuration(did, raceField).value, winner)
+  assert.equal(second.conflicts(did), 0)
 })
 
 test('offline changes survive restart and an ambiguous write without duplication', async t => {
@@ -234,82 +331,47 @@ test('an offline omnium survives restart and reaches another laptop without manu
   assert.equal(space.operations.size,1,'Retries do not duplicate the original checkpoint')
 })
 
-test('independent groups sync while a conflicting language waits for a decision', async () => {
-  // Use two separate stores as the two installations.
-  const a = new Store(':memory:')
+const saved = (store, change, createdAt, lamport = 1) => op.main.$build({
+  id:randomUUID(), installation:store.installation, sequence:1, lamport, parents:[], createdAt, change,
+})
+
+test('the last saved language wins on every installation without a decision', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'velodrome-language-'))
+  const database = path.join(directory, 'db.sqlite')
+  let a = new Store(database)
   const b = new Store(':memory:')
-  try {
-    const space = new TestSpace()
-    add(a, locale('en'))
-    add(b, locale('nl'))
-    add(b, completedRide)
-    await sync(a, space, deadline)
-    await sync(b, space, deadline)
-    await sync(a, space, deadline)
-    const { conflict } = b.language(did)
-    assert.deepEqual([conflict.local, conflict.space], ['nl', 'en'])
-    assert.equal(b.pending(did).length, 1)
-    assert.equal(space.operations.size, 2)
-    assert.equal(a.projection(did).ride.length, 1)
-    for (const kind of fileKinds) assert.deepEqual(Buffer.from(a.transfer(did, kind).bytes), files[kind].bytes)
-    assert.equal(b.resolveLanguage(did, 'outdated-version', 'share', randomUUID()), false)
-    assert.equal(b.resolveLanguage(did, conflict.version, 'share', randomUUID()), true)
-    assert.equal(b.pending(did).at(-1).parents.length, 2)
-    await sync(b, space, deadline)
-    await sync(a, space, deadline)
-    assert.equal(b.conflicts(did), 0)
-    assert.equal(a.language(did).locale, 'nl')
-  } finally { a.db.close(); b.db.close() }
-})
-
-test('keep on this device survives restart and can later be shared explicitly', async (t) => {
-  const temp = await mkdtemp(path.join(os.tmpdir(), 'velodrome-language-'))
-  const database = path.join(temp, 'db.sqlite')
-  const remote = new Store(':memory:')
+  t.after(async () => { a.db.close(); b.db.close(); await rm(directory, {recursive:true, force:true}) })
   const space = new TestSpace()
-  let local = new Store(database)
-  t.after(async () => {
-    local.db.close()
-    remote.db.close()
-    await rm(temp, { recursive: true, force: true })
-  })
-  local.stageLanguage(did, 'nl', randomUUID())
-  remote.stageLanguage(did, 'en', randomUUID())
-  await sync(remote, space, deadline)
-  await sync(local, space, deadline)
-  assert.equal(local.resolveLanguage(did, local.language(did).conflict.version, 'local', randomUUID()), true)
-  local.db.close()
-  local = new Store(database)
-  assert.deepEqual(local.language(did), { locale: 'nl', localOnly: true })
-  assert.equal(local.pending(did).length, 0)
-  local.stageLanguage(did, 'nl', randomUUID())
-  await sync(local, space, deadline)
-  assert.equal(space.operations.size, 1)
-  assert.equal(local.language(other).locale, undefined)
-  local.stageLanguage(did, 'nl', randomUUID(), true)
-  await sync(local, space, deadline)
-  await sync(remote, space, deadline)
-  assert.equal(remote.language(did).locale, 'nl')
-  assert.equal(space.operations.size, 2)
-})
-
-test('use the Space version keeps a local recovery copy and cancels upload', async () => {
-  const local = new Store(':memory:')
-  const remote = new Store(':memory:')
-  const space = new TestSpace()
-  try {
-    local.stageLanguage(did, 'nl', randomUUID())
-    remote.stageLanguage(did, 'en', randomUUID())
-    await sync(remote, space, deadline)
-    await sync(local, space, deadline)
-    assert.equal(local.resolveLanguage(did, local.language(did).conflict.version, 'space', randomUUID()), true)
-    assert.equal(local.setting('language:backup:' + did), 'nl')
-    assert.equal(local.language(did).locale, 'en')
-    assert.equal(local.language(did).conflict, undefined)
-    await sync(local, space, deadline)
-    assert.equal(space.operations.size, 1)
-    assert.equal(local.pending(did).length, 0)
-  } finally { local.db.close(); remote.db.close() }
+  // The older save can have a higher logical clock after unrelated account edits.
+  a.ingest(did, [saved(a, locale('en'), '2026-01-01T10:00:00Z', 20)], true)
+  b.ingest(did, [saved(b, locale('nl'), '2026-01-01T11:00:00Z')], true)
+  // A former "keep on this device" choice no longer keeps the language back.
+  a.set('language:local:' + did, 'en')
+  a.db.prepare('INSERT INTO conflicts VALUES (?,?,?)').run(did, 'language', '[]')
+  a.db.close()
+  a = new Store(database)
+  assert.equal(a.conflicts(did), 0, 'Old conflict counters are cleared on opening the database')
+  add(b, completedRide)
+  await sync(a, space, deadline)
+  await sync(b, space, deadline)
+  await sync(a, space, deadline)
+  for (const store of [a, b]) {
+    assert.equal(store.language(did), 'nl')
+    assert.equal(store.conflicts(did), 0)
+    assert.equal(store.pending(did).length, 0)
+    assert.equal(store.projection(did).ride.length, 1)
+  }
+  for (const kind of fileKinds) assert.deepEqual(Buffer.from(a.transfer(did, kind).bytes), files[kind].bytes)
+  a.stageLanguage(did, 'en', randomUUID())
+  assert.equal(a.pending(did).at(-1).parents.length, 2, 'A new choice replaces every version received so far')
+  await sync(a, space, deadline)
+  await sync(b, space, deadline)
+  assert.equal(b.language(did), 'en')
+  const count = space.operations.size
+  b.stageLanguage(did, 'en', randomUUID())
+  await sync(b, space, deadline)
+  assert.equal(space.operations.size, count, 'The same language is not written again')
+  assert.equal(b.language(other), undefined)
 })
 
 test('tombstones win over offline creation, survive cursor reset and stay in the original DID', async () => {
@@ -358,34 +420,40 @@ test('missing ancestors, illegal causality and reused identities are handled tra
   } finally { store.db.close(); author.db.close() }
 })
 
-test('portable settings detect concurrent edits from the last observed version', async () => {
+test('concurrent edits of any setting converge to the last save', async t => {
   const local = new Store(':memory:')
   const remote = new Store(':memory:')
-  try {
-    const field = 'settings:riderPhysiology'
-    const space = new TestSpace()
-    const physiology = watts => op.riderPhysiology.$build({
-      weightGrams: 75500, ftpMilliwatts: watts * 1000, maxHeartRateBpm: 191, ftpSource: 'manual',
-    })
-    local.stageConfiguration(did, physiology(200), [], randomUUID())
-    await sync(local, space, deadline)
-    await sync(remote, space, deadline)
-    const basis = local.configuration(did, field).basis
-    local.stageConfiguration(did, physiology(210), basis, randomUUID())
-    remote.stageConfiguration(did, physiology(220), basis, randomUUID())
-    remote.stageConfiguration(did, op.presentation.$build({ alwaysShowIntro: true }), [], randomUUID())
-    await sync(remote, space, deadline)
-    await sync(local, space, deadline)
-    const conflict = local.configuration(did, field).conflict
-    assert.deepEqual([conflict.local.ftpMilliwatts, conflict.space.ftpMilliwatts], [210000, 220000])
-    assert.equal(local.configuration(did, 'settings:presentation').value.alwaysShowIntro, true)
-    assert.equal(local.pending(did).length, 1)
-    assert.equal(local.resolveConfiguration(did, field, 'stale', 'space', randomUUID()), false)
-    assert.equal(local.resolveConfiguration(did, field, conflict.version, 'space', randomUUID()), true)
-    assert.equal(local.configuration(did, field).value.ftpMilliwatts, 220000)
-    assert.equal(local.pending(did).length, 0)
-    assert.equal(local.configuration(other, field).value, null)
-  } finally { local.db.close(); remote.db.close() }
+  t.after(() => { local.db.close(); remote.db.close() })
+  const space = new TestSpace()
+  const setting = value => op.configuration.$build({value})
+  const side = (aiRiderId, strength) => ({opponent:'ai', aiRiderId, aiStrengthPermille:strength, replayStrengthPermille:800})
+  const pursuit = rider => op.pursuitPreferences.$build({individual:side(rider,1000), teamThree:side('belgium',800),
+    teamFour:side('',800), teamSize:3, individualDistanceMm:4000000, teamDistanceMm:1000000})
+  const madison = (advancedUnlocked, lastAttempts) =>
+    op.madisonProgress.$build({progress:{advancedUnlocked, lastAttempts, lastSuccesses:1}})
+  let sequence = 0
+  const record = (store, value, createdAt, lamport) => ({...saved(store, setting(value), createdAt, lamport), sequence:++sequence})
+  local.ingest(did, [record(local, pursuit('rider_07'), '2026-01-02T10:00:00Z', 1),
+    record(local, madison(false, 5), '2026-01-02T10:00:00Z', 2)], true)
+  remote.ingest(did, [record(remote, pursuit('demo_rider_01'), '2026-01-01T10:00:00Z', 8),
+    record(remote, madison(true, 3), '2026-01-01T10:00:00Z', 9)], true)
+  // Former choices for one device must not disable sharing.
+  local.set(did + ':settings:pursuitPreferences:local', JSON.stringify(pursuit('old')))
+  await sync(local, space, deadline)
+  await sync(remote, space, deadline)
+  await sync(local, space, deadline)
+  for (const store of [local, remote]) {
+    assert.deepEqual(store.configuration(did, 'settings:pursuitPreferences').value, pursuit('rider_07'))
+    assert.deepEqual(store.configuration(did, 'settings:madisonProgress').value, madison(true, 5), 'An unlock is never lost')
+    assert.equal(store.pending(did).length, 0)
+    assert.equal(store.conflicts(did), 0)
+  }
+  remote.stageConfiguration(did, pursuit('rider_09'), randomUUID())
+  assert.equal(remote.configuration(did, 'settings:pursuitPreferences').basis.length, 1)
+  await sync(remote, space, deadline)
+  await sync(local, space, deadline)
+  assert.deepEqual(local.configuration(did, 'settings:pursuitPreferences').value, pursuit('rider_09'))
+  assert.equal(local.configuration(other, 'settings:pursuitPreferences').value, null)
 })
 
 test('catalogue deltas sync per rider, retry offline and preserve deletion/reset without uploading defaults', async t => {
@@ -400,7 +468,7 @@ test('catalogue deltas sync per rider, retry offline and preserve deletion/reset
   assert.equal(first.pending(did).length, 0, 'No operation for an unchanged catalogue')
   const change = delta('rider_01', [{key:'name',text:'Renamed rider'}])
   const request = randomUUID()
-  first.stageConfiguration(did, change, [], request)
+  first.stageConfiguration(did, change, request)
   first.db.close(); first = new Store(filename)
   space.offline = true
   await assert.rejects(sync(first, space, deadline), /offline/)
@@ -413,22 +481,20 @@ test('catalogue deltas sync per rider, retry offline and preserve deletion/reset
   assert.deepEqual(second.configuration(did,field('rider_01')).value,change)
   assert.equal(second.configuration(other,field('rider_01')).value,null)
   assert.equal(JSON.stringify([...space.operations.values()]).includes('rider_02'),false,'Unchanged riders absent')
-  first.stageConfiguration(did,delta('rider_01',[{key:'name',text:'First device'}]),first.configuration(did,field('rider_01')).basis,randomUUID())
-  second.stageConfiguration(did,delta('rider_02',[{key:'cp_factor',number:1100000}]),[],randomUUID())
+  first.stageConfiguration(did,delta('rider_01',[{key:'name',text:'First device'}]), randomUUID())
+  second.stageConfiguration(did,delta('rider_02',[{key:'cp_factor',number:1100000}]), randomUUID())
   await sync(second,space,deadline); await sync(first,space,deadline); await sync(second,space,deadline)
-  assert.equal(first.configuration(did,field('rider_01')).conflict,null)
   assert.equal(first.configuration(did,field('rider_02')).value.values[0].number,1100000)
-  const basis = first.configuration(did,field('rider_01')).basis
-  first.stageConfiguration(did,delta('rider_01',[{key:'name',text:'Concurrent A'}]),basis,randomUUID())
-  second.stageConfiguration(did,delta('rider_01',[{key:'name',text:'Concurrent B'}]),basis,randomUUID())
+  first.stageConfiguration(did,delta('rider_01',[{key:'name',text:'Concurrent A'}]), randomUUID())
+  second.stageConfiguration(did,delta('rider_01',[{key:'name',text:'Concurrent B'}]), randomUUID())
   await sync(second,space,deadline); await sync(first,space,deadline)
-  const conflict = first.configuration(did,field('rider_01')).conflict
-  assert(conflict)
-  assert.equal(first.resolveConfiguration(did,field('rider_01'),conflict.version,'space',randomUUID()),true)
-  first.stageConfiguration(did,delta('rider_01'),first.configuration(did,field('rider_01')).basis,randomUUID())
-  first.stageConfiguration(did,delta('rider_02',[],'deleted'),first.configuration(did,field('rider_02')).basis,randomUUID())
+  await sync(second,space,deadline)
+  assert.deepEqual(first.configuration(did,field('rider_01')).value,second.configuration(did,field('rider_01')).value)
+  assert.equal(first.pending(did).length + second.pending(did).length,0,'Concurrent rider edits do not hold back any upload')
+  first.stageConfiguration(did,delta('rider_01'), randomUUID())
+  first.stageConfiguration(did,delta('rider_02',[],'deleted'), randomUUID())
   const custom = delta('ai_201_abc',[{key:'name',text:'Custom rider'},{key:'profile',text:'tt'},{key:'country',text:'belgium'}],'custom')
-  first.stageConfiguration(did,custom,[],randomUUID())
+  first.stageConfiguration(did,custom, randomUUID())
   await sync(first,space,deadline); await sync(second,space,deadline)
   assert.deepEqual(second.configuration(did,field('rider_01')).value.values,[])
   assert.equal(second.configuration(did,field('rider_02')).value.kind,'deleted')
@@ -440,5 +506,44 @@ test('catalogue deltas sync per rider, retry offline and preserve deletion/reset
     delta('rider_01',[{key:'cp_factor',number:1000000000}]),
     delta('rider_01',[{key:'name',text:'A'},{key:'name',text:'B'}]),
     delta('ai_incomplete',[],'custom'),
-  ]) assert.throws(() => first.stageConfiguration(did,invalid,[],randomUUID()), /InvalidConfiguration/)
+  ]) assert.throws(() => first.stageConfiguration(did,invalid, randomUUID()), /InvalidConfiguration/)
+})
+
+
+test('private sprint checkpoints retain divergent offline results and isolate accounts', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  const origin = '0fc64b496f028018f56ef2413ea8f541'
+  const id = derive('legacy', 'race.sprintTournament', origin)
+  const field = 'sprint:' + id
+  const hashEvent = n => n.toString(16).padStart(64, '0')
+  const state = (events, clock, status = 'active') => {
+    const journal = events.map(hashEvent)
+    const entrants = Object.fromEntries(Array.from({length: 8}, (_, i) => ['r' + i, {name: 'Rider ' + i}]))
+    return op.sprintProgress.$build({ id, version: 1, journal, stateJson: JSON.stringify({
+      id: origin, clock, journal, entrants, player: 'r0', status, phase: 'knockout'
+    }) })
+  }
+  first.stageSprint(did, state([1, 2], 0), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  first.stageSprint(did, state([1, 2, 3], 90, 'paused'), randomUUID())
+  second.stageSprint(did, state([1, 2, 4], 85), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  first.stageSprint(did, state([1, 2, 3, 5], 165), randomUUID())
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  for (const store of [first, second]) {
+    const heads = store.heads(did, field)
+    assert.equal(heads.length, 2)
+    assert.deepEqual(new Set(heads.map(row => row.change.journal.at(-1))), new Set([hashEvent(4), hashEvent(5)]))
+    assert.equal(store.heads(other, field).length, 0)
+    assert.equal(store.published(other).length, 0)
+    assert.equal(store.published(did).filter(row => row.change.id === id).length, 2)
+    assert.throws(() => store.stageSprint(did, {...state([1, 2], 0), stateJson: '{}'}, randomUUID()), /InvalidSprint/)
+  }
 })

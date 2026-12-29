@@ -7,7 +7,8 @@ class FakeTrainer extends "res://trainer_control.gd":
 	func tick(enabled: bool, _grade: float, _aero: float, now: float, target: int = 0, _push_grade: float = 0.0, _push_seconds: float = 0.0) -> void:
 		last_response = now
 		owned = enabled
-		state = {"mode":"ERG" if enabled else "RELEASED","desired_mode":"ERG","confirmed_target_w":target if confirm else -1,"revision":2,"applied_revision":2,"release_confirmed":not enabled,"udp_owned":enabled}
+		var mode := "ERG" if target > 0 else "SIM"
+		state = {"mode":mode if enabled else "RELEASED","desired_mode":mode,"simulation_supported":true,"confirmed_target_w":target if confirm else -1,"revision":2,"applied_revision":2,"release_confirmed":not enabled,"udp_owned":enabled}
 		phase = "ACTIVE" if enabled else "IDLE"
 class Page extends "res://workout_training.gd":
 	var clock := 100.0
@@ -101,6 +102,7 @@ func run_test() -> void:
 	page.load_workout({"id":"test","name":"Transitions","blocks":blocks})
 	page.ftp_input.value = 250
 	page.telemetry_ok = true
+	page.measured = 200.0 # Standing still would pause the workout.
 	page.last_sample = page.clock
 	page.signal_state.receive(true,page.clock)
 	page.begin()
@@ -111,7 +113,7 @@ func run_test() -> void:
 		page.signal_state.receive(true,page.clock)
 		page._process(1)
 		if i == 0: check(page.test.target(0) == 188,"Ramp targets interpolate as a fraction of chosen FTP")
-		if i == 2: check(page.test.phase == "FREE" and not page.trainer.owned,"FreeRide releases trainer")
+		if i == 2: check(page.test.phase == "FREE" and page.trainer.state.mode == "SIM","FreeRide switches the trainer to road resistance")
 		if i == 4: check(page.test.phase == "ERG" and page.trainer.owned,"ERG resumes after FreeRide confirmation")
 	check(page.test.phase == "RESULT" and page.test.reason == TranslationServer.translate("WORKOUT_COMPLETE") and not page.trainer.owned,"Finishing workout releases trainer")
 	page.load_workout({"id":"test","name":"No proof","blocks":[blocks[2]]})

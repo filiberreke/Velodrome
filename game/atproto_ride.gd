@@ -7,7 +7,7 @@ const Formats := preload("res://omnium/omnium_formats.gd")
 const KINDS := {"race":"race", "derny":"derny", "madison":"madison", "free_ride":"freeRide",
 	"take_lap":"takeLap", "flying_start":"flyingStart", "ftp_test":"ftpTest", "erg_workout":"ergWorkout"}
 const DISCIPLINES := ["scratch", "points", "elimination", "keirin", "individualPursuit",
-	"teamPursuit", "madison", "timeTrial", "tempo", "flyingLap"]
+	"teamPursuit", "madison", "timeTrial", "tempo", "flyingLap", "omnium", "h2hSprint", "flying200"]
 const MEASUREMENTS := {
 	"avg_power_w":["averagePowerMilliwatts",1000], "max_power_w":["maxPowerMilliwatts",1000],
 	"avg_game_speed_kmh":["averageSpeedMmPerSecond",1000.0/3.6], "max_game_speed_kmh":["maxSpeedMmPerSecond",1000.0/3.6],
@@ -52,7 +52,7 @@ static func eligible(entry: Dictionary) -> bool:
 		and entry.get("final", true)
 		and float(entry.get("started_unix", 0)) > 0 and KINDS.has(entry.get("kind"))
 		and (entry.kind != "race" or (not entry.get("partial", false) and entry.get("result_final", false)
-			and mode >= 0 and mode < DISCIPLINES.size())))
+			and mode >= 0 and mode != 10 and mode < DISCIPLINES.size())))
 
 static func venue(entry: Dictionary) -> Dictionary:
 	var id := str(entry.get("venue_id", ""))
@@ -111,6 +111,8 @@ static func encode(entry: Dictionary) -> Dictionary:
 	if entry.has("lap_timer_offset_s"): data.lapTimerOffsetMs = roundi(float(entry.lap_timer_offset_s) * 1000)
 	var omnium := str(entry.get("omnium_id", ""))
 	if not omnium.is_empty(): data.omniumId = stable_id(["legacy","race.omnium",omnium])
+	var sprint := str(entry.get("sprint_tournament_id", ""))
+	if not sprint.is_empty(): data.sprintTournamentId = stable_id(["legacy", "race.sprintTournament", sprint])
 	if entry.kind == "race":
 		var category := {"discipline":DISCIPLINES[int(entry.race_mode)], "powerSource":source, "omniumStage":not omnium.is_empty()}
 		_scale(entry, category, {"difficulty":["difficultyPermille",10],"event_distance_m":["eventDistanceMm",1000],
@@ -162,6 +164,7 @@ static func decode(data: Dictionary) -> Dictionary:
 	if data.has("withGps") and track.has("venueId"):
 		entry.location = preload("res://venues/venue_catalog.gd").location(str(track.venueId))
 	if data.has("omniumId"): entry.omnium_id = data.omniumId
+	if data.has("sprintTournamentId"): entry.sprint_tournament_sync_id = data.sprintTournamentId
 	if data.has("analysisReferences"):
 		entry.analysis_references = {}
 		_unscale(data.analysisReferences, entry.analysis_references, {

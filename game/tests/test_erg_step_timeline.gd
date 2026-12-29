@@ -29,9 +29,10 @@ func run_test() -> void:
 	check(is_equal_approx(session.average_watts(0), 150) and session.step_passed(0), "Ramp compares time-weighted actual and target")
 	check(session.average_watts(1) == 128 and not session.step_passed(1), "Eight seconds at target cannot mask low average power")
 	check(session.average_watts(2) == 160 and session.step_passed(2), "Missing readings are excluded from the measured average")
-	session.advance(10, 140)
-	session.advance(10, 139)
-	check(session.step_passed(3) and not session.step_passed(4), "Meter and step use the inclusive target minus 20 W boundary")
+	session.advance(10, 150)
+	session.advance(10, 149)
+	session.advance(10, 171)
+	check(session.step_passed(3) and session.step_verdict(4) == -1 and session.step_verdict(5) == 1, "On target means within 10 W or 5 %, too hard is off target as well")
 
 	var panel := preload("res://erg_step_timeline.gd").new()
 	root.add_child(panel)

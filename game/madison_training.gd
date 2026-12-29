@@ -32,6 +32,7 @@ func _ready() -> void:
 func begin() -> void:
 	if difficulty.selected == 1 and not progress.advanced_unlocked: return
 	super.begin()
+func _apply_choices() -> void: pass
 func _refresh() -> void:
 	if start_button == null: return
 	var locked: bool = not progress.advanced_unlocked
@@ -43,6 +44,7 @@ func _refresh() -> void:
 	for node in [difficulty,count,unlock_label]: node.visible = not running and not has_result
 	detail.visible = not running and not has_result
 	start_button.visible = not running; stop_button.hide()
+	_refresh_start()
 	result_graph.custom_minimum_size.y = 140
 	result_graph.visible = has_result
 	results_scroll.visible = has_result and not selected_activity.get("exchanges",[]).is_empty()
@@ -71,7 +73,7 @@ func _table_cell(text: String, heading: bool = false) -> void:
 	if heading: cell.add_theme_color_override("font_color",preload("res://menu_theme.gd").BLUE)
 	results_table.add_child(cell)
 
-func _display_exchange(stored: Dictionary) -> Dictionary:
+static func _display_exchange(stored: Dictionary) -> Dictionary:
 	var exchange: Dictionary = stored.duplicate()
 	if exchange.has("player_role"):
 		exchange["role"] = "Uitgaand" if exchange.player_role == "giver" else "Inkomend"

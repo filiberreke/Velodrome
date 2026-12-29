@@ -3,6 +3,10 @@
 Python stdlib emits exact UV-v1 layouts. Render the SVGs to PNG using sharp:
 node render_national_kits.cjs
 No photographs, human skin tones, lighting or model silhouettes are baked in.
+
+Direction of the lettering on the riders: around the torso and the helmet u runs to the LEFT
+when you look at the cloth, on the sleeves and the shorts to the right. So the atlas holds
+the torso and the helmet mirrored (see `mirrored`); draw them here as you want to see them.
 """
 from pathlib import Path
 import json
@@ -124,6 +128,17 @@ class Cell:
     def label(self,u,v,label,size,color,rotate=0): return text(self.xat(u),self.yat(v),label,size,color,rotate)
 
 
+def mirrored(name,c,content):
+    """The drawing seen in a mirror, front (u=.5) and back (u=0 and 1) on their own place."""
+    split=round(c.xat(1))  # whole pixels: a half covered one shows as a line down the back
+    left,right=c.x-22,c.x+c.w+22
+    return (f'<defs><g id="{name}_art">{content}</g>'
+            f'<clipPath id="{name}_a">'+rect(left,c.y-22,split-left,c.h+44,'#fff')+'</clipPath>'
+            f'<clipPath id="{name}_b">'+rect(split,c.y-22,right-split,c.h+44,'#fff')+'</clipPath></defs>'
+            f'<g clip-path="url(#{name}_b)"><use href="#{name}_art" transform="translate({2*c.xat(1):.3f} 0) scale(-1 1)"/></g>'
+            f'<g clip-path="url(#{name}_a)"><use href="#{name}_art" transform="translate({2*c.xat(.5):.3f} 0) scale(-1 1)"/></g>')
+
+
 def art(country,title,shirt,shorts,sleeves):
     b=['<defs>']; masks=[]
     for name in REGIONS:
@@ -134,6 +149,7 @@ def art(country,title,shirt,shorts,sleeves):
     b += ['<mask id="coverage">'+rect(0,0,1024,1024,'#fff')+''.join(masks)+'</mask></defs><g mask="url(#coverage)">',rect(0,0,1024,1024,shorts)]
     for name in REGIONS:
         c=Cell(name); b += [f'<g clip-path="url(#{name})">']
+        start=len(b)
         cloth=shirt
         if country=='portugal' and name.startswith('sleeve'): cloth='#ed2939' if name.endswith('L') else '#009d79'
         b += [rect(c.x-8,c.y-8,c.w+16,c.h+16,shorts if name.startswith('shorts') else cloth)]
@@ -156,7 +172,7 @@ def art(country,title,shirt,shorts,sleeves):
                     b += [c.box(u-.11,.20,u+.11,1.02,'#cf2c3f'),c.box(u-.055,.20,u+.055,1.02,'#fff')]
                     if front: b += [flag(c.xat(u+.13),c.yat(.90),31,18,country)]
                 if country=='portugal':
-                    b += [flag(c.xat(u-.20),c.yat(.86),24,15,country),flag(c.xat(u-.035),c.yat(.31),22,14,country)]
+                    b += [flag(c.xat(u-.22),c.yat(.86),24,15,country),flag(c.xat(u-.035),c.yat(.31),22,14,country)]
                 if country=='denmark' and front: b += [flag(c.xat(u+.20),c.yat(.87),30,20,country)]
                 if country=='germany': b += [crest(c.xat(u+.19),c.yat(.85),24,country,'#222')]
                 if country=='italy': b += [crest(c.xat(u+.18),c.yat(.91),22,country,'#fff')]
@@ -181,7 +197,7 @@ def art(country,title,shirt,shorts,sleeves):
                             b += ['<polygon fill="'+color+'" points="'+' '.join(f'{c.xat(a):.2f},{c.yat(v):.2f}' for a,v in pts)+'"/>']
                     else: b += [flag(c.xat(u-.05),c.yat(.96),34,19,country)]
             for side in (.25,.75,1.25):
-                if country=='portugal': b += [c.box(side-.045,.20,side+.045,.80,'#ed2939'),c.label(side,.45,'PORTUGAL',12,'#fff',90)]
+                if country=='portugal': b += [c.box(side-.045,.20,side+.045,.80,'#ed2939'),c.label(side,.45,'PORTUGAL',12,'#fff',90 if side==.75 else -90)]
                 if country=='france':
                     b += [c.box(side-.045,.20,side+.045,.70,'#fff'),c.box(side-.010,.20,side+.018,.70,'#ed2939')]
                 if country=='united_states': b += [c.box(side-.04,.20,side+.04,.63,'#cf2c3f')]
@@ -222,12 +238,13 @@ def art(country,title,shirt,shorts,sleeves):
             ink='#ffd23a' if country=='australia' else '#f4f6fa'
             for u in (outer,outer+1):
                 if country=='new_zealand': b += [fern(c.xat(u-.18),c.yat(.80),c.circ*.36,c.h*.50,'#eef0f3')]
-                elif country!='united_states': b += [c.label(u,.52,label,24 if len(label)<8 else 18,ink,90 if name.endswith('L') else -90)]
+                elif country!='united_states': b += [c.label(u,.52,label,24 if len(label)<8 else 18,ink,-90 if name.endswith('L') else 90)]  # upright on the thigh of a rider in the saddle
                 if country in ('denmark','italy','france'): b += [flag(c.xat(u-.08),c.yat(.12),25,17,country)]
             if country in ('germany','great_britain'):
                 colors=['#111318','#d82c36','#f3cb31'] if country=='germany' else ['#fff','#d82c36','#fff']
                 for i,color in enumerate(colors): b += [c.box(-.10,.025+i*.018,1.60,.043+i*.018,color)]
             if country=='netherlands': b += [c.box(outer-.11,.05,outer-.06,.16,shirt)]
+        if name=='torso': b[start:]=[mirrored(name,c,''.join(b[start:]))]
         b += ['</g>']
     return ''.join(b)+'</g>'
 
@@ -235,7 +252,7 @@ def art(country,title,shirt,shorts,sleeves):
 def helmet(country):
     # Spherical helmet UV: back seam at u=0/1, face at u=.5; top V=1.
     c=Cell('torso'); c.x,c.y,c.w,c.h=.02*1024,.02*1024,.96*1024,.96*1024; c.circ=c.w/1.5
-    bits=[rect(0,0,1024,1024,'#f7f8fb' if country!='united_states' else '#14284e')]
+    ground=rect(0,0,1024,1024,'#f7f8fb' if country!='united_states' else '#14284e'); bits=[]
     for u in (0,.5,1,1.5):
         if country=='united_states': bits += [c.box(u-.055,0,u+.055,1,'#fff'),c.box(u-.024,0,u+.024,1,'#d52b40')]
         if country=='great_britain':
@@ -243,7 +260,7 @@ def helmet(country):
             else: bits += [c.label(u,.77,'GBR',31,'#172b53')]
         if country in ('france','netherlands') and u in (0,1): bits += [flag(c.xat(u-.05),c.yat(.77),c.circ*.10,c.h*.10,country)]
         if country=='new_zealand' and u in (0,1): bits += [fern(c.xat(u-.07),c.yat(.83),c.circ*.14,c.h*.19,'#17191e')]
-    return ''.join(bits)
+    return ground+(mirrored('helmet',c,''.join(bits)) if bits else '')
 
 
 def svg(content):

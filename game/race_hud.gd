@@ -18,6 +18,12 @@ var slipstream_bar: ProgressBar
 var slipstream_label: Label
 var slipstream_heading: HBoxContainer
 var left_stack: VBoxContainer
+## Naam van de lopende wedstrijd (sprint-omnium), onder het logo.
+var event_panel: PanelContainer
+var event_head: Label
+var event_name: Label
+var event_shift := 0.0
+const EVENT_SHIFT := 62.0
 var map_panel: Control
 var heart_label: Label
 var cadence_label: Label
@@ -157,6 +163,7 @@ func _ready() -> void:
 	left_stack.add_theme_constant_override("separation", 16)
 	add_child(left_stack)
 	_build_power()
+	_build_event_title()
 	row_normal = style(Color.TRANSPARENT, Color.TRANSPARENT)
 	row_normal.set_content_margin_all(8)
 	row_player = style(MenuStyle.TRACK_GOLD, MenuStyle.NAVY)
@@ -184,6 +191,8 @@ func _ready() -> void:
 	_build_power_meter()
 	signals = preload("res://race_signals.gd").new()
 	add_child(signals)
+	resized.connect(_layout_signals)
+	call_deferred("_layout_signals")
 	madison_exchange = preload("res://madison_hud.gd").new()
 	add_child(madison_exchange)
 	madison_exchange.hide()
@@ -194,6 +203,40 @@ func _ready() -> void:
 	tree_exiting.connect(func():
 		visible = false
 		_place_toolbar())
+
+func _build_event_title() -> void:
+	event_panel = panel(self, Control.PRESET_TOP_LEFT, 24, 98, 384, 156)
+	var skin := style(Color(MenuStyle.NAVY, 0.88), MenuStyle.TRACK_GOLD)
+	skin.content_margin_left = 14.0
+	skin.content_margin_right = 14.0
+	skin.content_margin_top = 5.0
+	skin.content_margin_bottom = 5.0
+	skin.set_corner_radius_all(12)
+	event_panel.add_theme_stylebox_override("panel", skin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	event_panel.add_child(column)
+	event_head = text("", 13, MUTED)
+	column.add_child(event_head)
+	event_name = text("", 20, ACCENT)
+	event_name.clip_text = true
+	event_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	column.add_child(event_name)
+	event_panel.hide()
+
+## Zet de naam van de lopende wedstrijd in beeld en schuift de linkerkolom er net onder.
+func _update_event_title(event: Dictionary) -> void:
+	var shown := not event.is_empty()
+	event_panel.visible = shown
+	if shown:
+		event_head.text = str(event.get("head", ""))
+		event_name.text = str(event.get("name", ""))
+		event_panel.tooltip_text = event_name.text
+	var shift := EVENT_SHIFT if shown else 0.0
+	if shift == event_shift: return
+	left_stack.offset_top += shift - event_shift
+	left_stack.offset_bottom += shift - event_shift
+	event_shift = shift
 
 func _build_power_meter() -> void:
 	power_meter = preload("res://power_meter.gd").new()
@@ -512,7 +555,10 @@ func _update_eliminated(data: Dictionary) -> void:
 	eliminated_scroll.custom_minimum_size.y = minf(360.0, out.size() * 30.0)
 	eliminated_panel.offset_bottom = RIGHT_TOP + 182.0 + minf(528.0, 100.0 + out.size() * 30.0)
 	while eliminated_rows.get_child_count() < out.size():
-		eliminated_rows.add_child(text("", 19))
+		var line := text("", 19)
+		# Zelfde grijze lijn als in de omniumstand: deze plaats staat vast.
+		line.draw.connect(func() -> void: line.draw_rect(Rect2(Vector2(-6, -1), line.size + Vector2(12, 2)), StandingsPanel.OUT_BAND))
+		eliminated_rows.add_child(line)
 	for i in range(eliminated_rows.get_child_count()):
 		var row: Label = eliminated_rows.get_child(i)
 		row.visible = i < out.size()
@@ -520,7 +566,7 @@ func _update_eliminated(data: Dictionary) -> void:
 		var index: int = out.size() - 1 - i
 		var id: int = int(out[index])
 		row.text = "%d.  %s" % [data.names.size() - index, data.names[id]]
-		row.add_theme_color_override("font_color", ACCENT if id == 0 else INK)
+		row.add_theme_color_override("font_color", ACCENT if id == 0 else StandingsPanel.OUT_TEXT)
 
 func _build_team_laps() -> void:
 	team_laps_panel = panel(left_stack, Control.PRESET_TOP_LEFT, 0, 0, 0, 0)
@@ -730,10 +776,13 @@ func _update_solo(data: Dictionary) -> void:
 	var crossings: Array = data.get("solo_crossings", [])
 	var count := roundi(float(data.get("solo_distance_m", 500)) / (lap_length_m * .5))
 	var completed: int = mini(crossings.size(), count)
+	# Past elke halve ronde op een eigen rij (zoals de 1 km), dan blijft elke tijd op zijn vaste rij staan:
+	# ronde 1 bovenaan en de tijden worden ingevuld. Anders schuift de nieuwste tijd bovenaan.
+	var fixed_rows := count <= solo_rows.size()
 	for i in range(solo_rows.size()):
 		var row: Dictionary = solo_rows[i]
 		row.row.visible = i < count
-		var split_index: int = completed - 1 - i if i < completed else i
+		var split_index: int = i if fixed_rows else (completed - 1 - i if i < completed else i)
 		row.distance.text = "%d m" % roundi((split_index + 1) * lap_length_m * .5)
 		var segment: float = float(crossings[split_index]) - (float(crossings[split_index - 1]) if split_index > 0 else 0.0) if split_index < completed else 0.0
 		row.elapsed.text = "%.3f" % segment if split_index < completed else "—"
@@ -1013,11 +1062,24 @@ func update_madison_exchange(state: Dictionary) -> void:
 	if madison_exchange.visible:
 		status_panel.hide()
 
+func _layout_signals() -> void:
+	if signals == null or left_stack == null: return
+	var left := left_stack.get_rect().end.x+16.0
+	var right := size.x-16.0
+	for card in [map_panel,points_panel,eliminated_panel]:
+		if card != null and card.visible: right = minf(right,card.get_rect().position.x-16.0)
+	var top := power_meter.get_rect().end.y+16.0
+	var bottom := size.y-24.0
+	if bottom_bar.visible: bottom = minf(bottom,bottom_bar.get_rect().position.y-16.0)
+	signals.set_free_view(Rect2(Vector2(left,top),Vector2(maxf(1.0,right-left),maxf(1.0,bottom-top))))
+
 func update_race(data: Dictionary) -> void:
+	_layout_signals()
 	_update_energy(data)
 	_update_pursuit_bar(data)
 	_update_team_laps(data)
 	_update_solo(data)
+	_update_event_title(data.get("event", {}))
 	slipstream_heading.visible = bool(data.get("draft_enabled", true))
 	slipstream_bar.visible = bool(data.get("draft_enabled", true))
 	var team: bool = bool(data.get("team_mode", false))
@@ -1063,7 +1125,8 @@ func update_race(data: Dictionary) -> void:
 	gap_caption.text = String(TranslationServer.translate("RACE_HUD_TO_LAST")) if bool(data.get("elimination", false)) else (String(TranslationServer.translate("HUD_PELOTON")) if not str(data.get("peloton_gap", "")).is_empty() else String(TranslationServer.translate("HUD_LEAD_POSITION")))
 	status_label.text = data.get("notice", "")
 	status_panel.visible = not madison_exchange.visible and not status_label.text.is_empty() and signals.countdown_label.text.is_empty()
-	map.set_eliminated_riders(data.get("eliminated", []) if bool(data.get("elimination", false)) else [])
+	# In de afvalling verdwijnt het bolletje van wie niet meer rijdt: afgevallen of in de finale over de streep.
+	map.set_eliminated_riders(data.get("off_track", data.get("eliminated", [])) if bool(data.get("elimination", false)) else [])
 	map.set_progress(data["distances"])
 	map.set_race_leader(data.get("race_positions", []) if bool(data.get("points_race", false)) else [])
 	map.set_colors(data["colours"])
@@ -1113,6 +1176,13 @@ const HUD_CORNER_TOP := 8.0
 const RIGHT_TOP := 14.0
 ## Set by training HUDs that want the exit button in the corner.
 var exit_in_corner := false
+## Room of the Record button in the race row, including the space next to it.
+const RECORD_SLOT := 132.0
+
+## Record only has a place once video capture is on (settings, issue #125).
+func record_shown() -> bool:
+	if not is_inside_tree(): return false
+	return get_tree().get_nodes_in_group(&"hud_toolbar").any(func(item): return item.has_meta(&"hud_optional") and item.visible)
 
 func _place_toolbar() -> void:
 	if not is_inside_tree(): return
@@ -1120,6 +1190,7 @@ func _place_toolbar() -> void:
 	var workout_hud: Control
 	var radio_hud: Control
 	var corner := false
+	var record := record_shown()
 	for hud in get_tree().get_nodes_in_group(&"race_hud_layouts"):
 		if hud is Control and hud.is_visible_in_tree():
 			active = true
@@ -1165,6 +1236,7 @@ func _place_toolbar() -> void:
 			var x: Array = control.get_meta(&"hud_x", [home[4], home[5]])
 			# Without the exit button at its end, the row moves right to the card margin.
 			var shift := 44.0 if corner and control.has_meta(&"hud_x") else 0.0
+			if not record and control.has_meta(&"hud_x") and not control.has_meta(&"hud_optional"): shift += RECORD_SLOT
 			control.offset_left = float(x[0]) + shift
 			control.offset_right = float(x[1]) + shift
 		if workout_hud != null and control.has_meta(&"workout_row"):

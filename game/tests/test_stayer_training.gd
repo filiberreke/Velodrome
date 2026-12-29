@@ -38,6 +38,10 @@ func _visual_checks() -> void:
 	check(pacer.bib.visible and pacer.piping.visible and pacer.jersey.get_surface_override_material(0) == null, "Plain black kit with bib by default")
 	check(pacer.set_country_kit("italy") and pacer.jersey.get_surface_override_material(0) is ShaderMaterial, "Short-sleeved kit (coverage alpha) uses the coverage shader")
 	check(not pacer.bib.visible and not pacer.piping.visible, "National kit hides bib and piping")
+	var drawn: Image = (load("res://assets/riders/national_kits/italy/skinsuit.png") as Texture2D).get_image()
+	var worn: Image = pacer._turned_kit("italy").get_image()
+	if drawn.is_compressed(): drawn.decompress()
+	check(range(180, 256).all(func(x: int) -> bool: return worn.get_pixel(x, 95).is_equal_approx(drawn.get_pixel(435 - x, 95))), "The lettering on the chest of a kit is turned over for the pacer")
 	check(pacer.set_country_kit("belgium") and pacer.jersey.get_surface_override_material(0) is StandardMaterial3D, "Opaque kit atlas applies as a texture")
 	check(not pacer.set_country_kit("atlantis") and pacer.country_kit == "belgium", "Unknown kit is refused and keeps the current kit")
 	pacer.bib_over_kit = true
@@ -49,7 +53,7 @@ func _visual_checks() -> void:
 	var jacket := pacer.jersey.get_surface_override_material(0) as StandardMaterial3D
 	check(jacket != null and jacket.albedo_texture.resource_path == StayerVisual.JACKET_PATH and not pacer.bib.visible and not pacer.piping.visible, "Jacket replaces the kit, without bib")
 	pacer.set_jacket(false)
-	check((pacer.jersey.get_surface_override_material(0) as StandardMaterial3D).albedo_texture.resource_path.ends_with("belgium/skinsuit.png"), "Taking the jacket off shows the national kit again")
+	check((pacer.jersey.get_surface_override_material(0) as StandardMaterial3D).albedo_texture.resource_name.ends_with("belgium/skinsuit.png"), "Taking the jacket off shows the national kit again")
 	pacer.bib_over_kit = true
 	check(pacer.set_country_kit("") and pacer.jersey.get_surface_override_material(0) == null and pacer.piping.visible, "Empty kit restores the plain kit")
 	var start_angle := pacer.roller_angle

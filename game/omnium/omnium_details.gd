@@ -148,7 +148,19 @@ func race_card(parent: Node, spec: Array, discipline_index: int) -> void:
 		elif discipline_index == 2: card.pressed.connect(menu.start_omnium_elimination)
 		else: card.pressed.connect(menu.start_omnium_points)
 	ignore_children(content)
+	if done: add_highlight_icon(card, active, discipline_index, {}, menu)
 	if done: page.activity_actions(parent, active, discipline_index)
+
+## Tv-icoon rechtsboven op een gereden onderdeel; klikken zendt de opgenomen beslissende momenten uit op EuroMax.
+func add_highlight_icon(card: Control, tournament: Dictionary, discipline_index: int, archive: Dictionary, owner_menu) -> void:
+	var key := "%s_%s" % [tournament.id, Formats.DISCIPLINES[discipline_index]]
+	if not preload("res://omnium/omnium_highlight_player.gd").available(key): return
+	var icon := preload("res://sprint_tournament/sprint_tv_icon.gd").new()
+	icon.tooltip_text = "OMNIUM_HL_TOOLTIP"
+	icon.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	icon.offset_left = -44; icon.offset_right = -18; icon.offset_top = 10; icon.offset_bottom = 30
+	icon.pressed.connect(func(): owner_menu.play_omnium_highlights(key, archive))
+	card.add_child(icon)
 
 func ignore_children(node: Control) -> void:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE

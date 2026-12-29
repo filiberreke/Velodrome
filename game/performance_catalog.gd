@@ -6,7 +6,7 @@ const MODES := {
 	0:"RACE_MENU_SCRATCH_RACE", 1:"RACE_MENU_POINTS_RACE", 2:"RACE_MENU_ELIMINATION_RACE",
 	3:"MENU_KEIRIN", 4:"RACE_MENU_INDIVIDUAL_PURSUIT", 5:"RACE_MENU_TEAM_PURSUIT",
 	6:"RACE_MENU_MADISON", 7:"RACE_MENU_TIME_TRIAL", 8:"RACE_MENU_TEMPO_RACE",
-	9:"FLYING_LAP_TITLE", 10:"MENU_OMNIUM"
+	9:"FLYING_LAP_TITLE", 10:"MENU_OMNIUM", 11:"SPRINT_TITLE", 12:"FLYING_200_TITLE"
 }
 const TRAINING := {
 	"derny":"PERFORMANCE_DERNY", "madison":"PERFORMANCE_MADISON_TRAINING",
@@ -17,11 +17,17 @@ const TRAINING := {
 const OMNIUM_MODES := {"scratch":0, "points":1, "elimination":2, "tempo":8}
 const SOURCES := {"physical":"PERFORMANCE_PHYSICAL", "manual":"PERFORMANCE_MANUAL",
 	"mixed":"PERFORMANCE_MIXED", "unknown":"PERFORMANCE_UNKNOWN"}
-const METRICS := {"finish_seconds":"RECORDS_PAGE_FINISH_TIME", "rank":"PERFORMANCE_RANK", "points":"PERFORMANCE_POINTS"}
+const METRICS := {"finish_seconds":"RECORDS_PAGE_FINISH_TIME", "rank":"PERFORMANCE_RANK", "points":"PERFORMANCE_POINTS",
+	"speed_kmh":"PERFORMANCE_BEST_DERNY", "lap_seconds":"RIDES_FASTEST_LAP"}
+## Trainings with a record, beside the race modes.
+const DERNY_RECORD := 100
+const STAYER_RECORD := 101
+const FREE_LAP_RECORD := 102
 const RULES := {
 	0:["rank"], 1:["rank", "points"], 2:["rank"], 3:["rank"], 4:["finish_seconds"],
 	5:["finish_seconds"], 6:["rank", "points"], 7:["finish_seconds"],
-	8:["rank", "points"], 9:["finish_seconds"], 10:["rank", "points"]
+	8:["rank", "points"], 9:["finish_seconds"], 10:["rank", "points"], 11:["rank"], 12:["finish_seconds"],
+	DERNY_RECORD:["speed_kmh"], STAYER_RECORD:["speed_kmh"], FREE_LAP_RECORD:["lap_seconds"]
 }
 
 static func source(entry: Dictionary) -> String:
@@ -56,6 +62,8 @@ static func variant(entry: Dictionary) -> String:
 		parts.append(TranslationServer.translate("FLYING_LAP_LEADOUT" if entry.leadout else "FLYING_LAP_SOLO"))
 	elif entry.has("start_type"):
 		parts.append(TranslationServer.translate("RACE_MENU_FLYING_START" if entry.start_type == "flying" else "RACE_MENU_STANDING_START"))
+	if entry.get("kind") == "derny":
+		parts.append(TranslationServer.translate("DERNY_HEAVY_MOTORBIKE") if entry.get("motor") == "stayer" else "Derny")
 	if mode == 5 and entry.has("team_size"):
 		parts.append(TranslationServer.translate("PERFORMANCE_TEAM_SIZE") % int(entry.team_size))
 	if entry.has("opponent_kind"):
@@ -75,9 +83,14 @@ static func category(entry: Dictionary) -> String:
 	return JSON.stringify(values)
 
 static func record_value(metric: String, value: float) -> String:
-	if metric != "finish_seconds": return str(int(value))
+	if metric == "speed_kmh": return TranslationServer.translate("PERFORMANCE_KMH_WHOLE") % int(value)
+	if metric not in ["finish_seconds", "lap_seconds"]: return str(int(value))
 	var centiseconds := roundi(value * 100.0)
 	return "%02d:%02d.%02d" % [centiseconds / 6000, (centiseconds / 100) % 60, centiseconds % 100]
+
+static func clock(seconds: float) -> String:
+	var total := roundi(seconds)
+	return "%d:%02d:%02d" % [total / 3600, total / 60 % 60, total % 60] if total >= 3600 else "%d:%02d" % [total / 60, total % 60]
 
 static func legacy_time(entry: Dictionary, mode: int, origin: String) -> Dictionary:
 	var id := str(entry.get("id", JSON.stringify(entry).sha256_text()))

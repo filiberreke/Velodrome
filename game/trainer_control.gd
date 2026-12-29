@@ -19,6 +19,10 @@ var enabled_before := false
 var owned := false
 var may_resume := false
 var aero_supported := false
+var road_cassette := false ## Wide gears for the climbs outside the stadium; the scene sets this every frame.
+var last_road_cassette := false
+const STALL_S := 3.0 ## The bridge drops a silent game after five seconds.
+var last_tick := -100.0
 var last_status := -100.0
 var last_heartbeat := -100.0
 var last_change := -100.0
@@ -69,6 +73,18 @@ class RouteGradeFilter extends RefCounted:
 		value = DIRECT_SHARE * fast + (1.0 - DIRECT_SHARE) * slow
 		return value
 
+## Some trainers only accept steps of 5 W or start at 50 W. Ask for the nearest
+## power they do accept; the bridge refuses anything else.
+func supported_power(watts: int) -> int:
+	var limits: Variant = state.get("power_range")
+	if watts <= 0 or not limits is Dictionary: return watts
+	var low := int(limits.get("min_w", 0))
+	var step := maxi(1, int(limits.get("increment_w", 1)))
+	var highest := low + (int(limits.get("max_w", 1300)) - low) / step * step
+	var nearest := clampi(low + roundi(float(watts - low) / step) * step, low, maxi(low, highest))
+	while nearest <= 0: nearest += step
+	return nearest
+
 static func route_grade(previous: Vector3, current: Vector3) -> float:
 	# Bank angle itself is not road grade. Use rise / horizontal travelled path.
 	var horizontal := Vector2(current.x - previous.x, current.z - previous.z).length()
@@ -117,7 +133,23 @@ func _block(reason: String, release_owned: bool = false, now: float = 0.0) -> vo
 	phase = "BLOCKED"
 	if release_owned: release(now)
 
+## The game itself stood still, for instance while it built another stadium. By now the bridge
+## may have let go of the trainer. Ask how things stand instead of claiming the old session.
+func _start_over() -> void:
+	requests.clear() # Late answers say nothing about the present.
+	pending = {}
+	state = {}
+	owned = false
+	allow_released_session = true
+	phase = "PROBE"
+	last_status = -100.0
+	last_grade = INF
+	last_push_grade = 0.0
+	last_aero = INF
+	last_target = -1
+
 func release(now: float) -> void:
+	road_cassette = false
 	var command: Dictionary = pending.get("packet", {})
 	var acquiring: bool = command.get("command", "") == "set_grade" or (command.get("command", "") == "set_target_power" and int(command.get("watts", 0)) > 0)
 	if not owned and not acquiring: return
@@ -225,7 +257,7 @@ func handle_response(packet: Dictionary, now: float) -> void:
 			elif state.get("mode") == "SIM" or (state.get("mode") == "RELEASED" and state.get("release_confirmed", false)):
 				phase = "READY"
 			else:
-				_block("Bestaande trainersessie blijft behouden")
+				_block("TRAINER_SESSION_KEPT")
 		elif not state.get("simulation_supported", false):
 			_block("simulation_unsupported")
 		elif state.get("udp_owned", false):
@@ -240,12 +272,12 @@ func handle_response(packet: Dictionary, now: float) -> void:
 		elif state.get("mode") == "SIM" and state.get("desired_mode") == "SIM":
 			phase = "READY"
 		else:
-			_block("Bestaande ERG/andere regelmodus blijft behouden")
+			_block("TRAINER_MODE_KEPT")
 	elif command in ["heartbeat", "status"] and owned and phase != "SWITCHING":
 		if not state.get("udp_owned", false) or (state.get("desired_mode") == "SIM" and state.get("desired_sim_backend") != "simulation") or state.get("desired_mode") not in ["SIM", "ERG"]:
 			owned = false
 			may_resume = false
-			_block("Trainerbediening overgenomen")
+			_block("TRAINER_TAKEN_OVER")
 
 func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int = 0, push_grade: float = 0.0, push_seconds: float = 0.0) -> void:
 	requested_erg = clampi(erg_watts, 0, 1300)
@@ -266,11 +298,14 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 	if not enabled and enabled_before:
 		release(now)
 		armed = false
+	if enabled and enabled_before and not erg_only and phase in ["PROBE", "READY", "ACTIVE"] and last_tick >= 0.0 and now - last_tick > STALL_S:
+		_start_over()
+	last_tick = now
 	enabled_before = enabled
 	_receive(now)
 	if not pending.is_empty() and now >= float(pending.get("expires_at", INF)):
 		# Do not retry a short force pulse after its intended lifetime.
-		_block("Aflossingscommando verlopen", true, now)
+		_block("TRAINER_PUSH_EXPIRED", true, now)
 		return
 	if not pending.is_empty() and now >= float(pending.retry_at):
 		if pending.packet.has("push_duration_ms"):
@@ -300,6 +335,8 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 	var push_edge := (push_grade > 0.0) != (last_push_grade > 0.0)
 	if now - last_change < 0.2 and not push_edge: return
 	var target_mode := "ERG" if requested_erg > 0 else "SIM"
+	# An ERG-only trainer has no road mode; its page releases the trainer instead.
+	if erg_only and target_mode == "SIM" and not state.get("simulation_supported", false): return
 	if state.get("desired_mode", "SIM") != target_mode:
 		# Switch modes only within our own session; never take over another controller.
 		if not owned and state.get("udp_owned", false): return
@@ -308,15 +345,19 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 		last_change = now
 		return
 	if target_mode == "ERG":
-		if requested_erg != last_target:
-			_request("set_target_power", {"watts": requested_erg, "ramp_w_per_s": 300.0}, now, true)
+		var erg_target := supported_power(requested_erg)
+		if erg_target != last_target:
+			_request("set_target_power", {"watts": erg_target, "ramp_w_per_s": 300.0}, now, true)
 			last_change = now
 		return
 	grade = snappedf(clampf(grade, -20.0, 20.0), 0.01)
 	aero = snappedf(clampf(aero, 0.0, 1.0), 0.01)
-	if not push_edge and absf(push_grade - last_push_grade) < PUSH_GRADE_DEADBAND and absf(grade - last_grade) < 0.05 and (not aero_supported or absf(aero - last_aero) < 0.02): return
+	var road_supported: bool = state.get("road_cassette_supported", false) == true
+	var cassette_edge := road_supported and road_cassette != last_road_cassette
+	if not push_edge and not cassette_edge and absf(push_grade - last_push_grade) < PUSH_GRADE_DEADBAND and absf(grade - last_grade) < 0.05 and (not aero_supported or absf(aero - last_aero) < 0.02): return
 	var params := {"grade_pct": grade, "ramp_pct_per_s": clampf(grade_rate, 0.1, 100.0)}
 	if aero_supported: params["aero_scale"] = aero
+	if road_supported: params["cassette"] = "road" if road_cassette else "track"
 	if push_grade > 0.0:
 		params["push_grade_pct"] = push_grade
 		params["push_duration_ms"] = push_ms
@@ -324,6 +365,7 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 	last_grade = grade
 	last_push_grade = push_grade
 	last_aero = aero
+	last_road_cassette = road_cassette
 	last_change = now
 
 func close() -> void:

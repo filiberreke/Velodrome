@@ -4,8 +4,11 @@ signal changed
 signal saved(group: String)
 const Encoder := preload("res://video/video_encoder.gd")
 const ConfigPaths := preload("res://config_paths.gd")
+const Storage := preload("res://player_storage.gd")
 const LIMIT_MS := 60000
 const SETTINGS := "video_capture.cfg"
+## Off until the player turns video capture on in the settings: no Record button, no shortcut.
+var enabled := false
 var folder := ""
 var height := 720
 var fps := 30
@@ -35,12 +38,18 @@ var automatic := false
 func _ready() -> void:
 	set_process(false)
 	var cfg := ConfigFile.new()
-	ConfigPaths.load_user(cfg, SETTINGS)
+	# Like the display settings these belong to the computer, not to one player: the folder,
+	# the size and the frame rate depend on it. Older versions kept them per player.
+	if cfg.load(settings_path()) != OK: ConfigPaths.load_user(cfg, SETTINGS)
+	enabled = bool(cfg.get_value("video", "enabled", false))
 	folder = str(cfg.get_value("video", "folder", default_folder()))
 	height = 1080 if cfg.get_value("video", "height", 720) == 1080 else 720
 	fps = 25 if cfg.get_value("video", "fps", 30) == 25 else 30
 	hud = bool(cfg.get_value("video", "hud", true))
 	sound = bool(cfg.get_value("video", "sound", true))
+
+static func settings_path() -> String:
+	return Storage.shared_path("config").path_join(SETTINGS)
 
 static func default_folder() -> String:
 	var movies := OS.get_system_dir(OS.SYSTEM_DIR_MOVIES)
@@ -49,13 +58,15 @@ static func default_folder() -> String:
 
 func save_preferences() -> Error:
 	var cfg := ConfigFile.new()
+	cfg.set_value("video", "enabled", enabled)
 	cfg.set_value("video", "folder", folder)
 	cfg.set_value("video", "height", height)
 	cfg.set_value("video", "fps", fps)
 	cfg.set_value("video", "hud", hud)
 	cfg.set_value("video", "sound", sound)
-	var path := ConfigPaths.user_path(SETTINGS)
-	var error := cfg.save(path + ".tmp")
+	var path := settings_path()
+	var error := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	if error == OK: error = cfg.save(path + ".tmp")
 	if error == OK: error = DirAccess.rename_absolute(path + ".tmp", path)
 	return error
 

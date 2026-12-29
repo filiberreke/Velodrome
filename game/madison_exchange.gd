@@ -114,7 +114,7 @@ func envelope(t: float) -> float:
 	var x: float = clampf(t / peak_t if t <= peak_t else (1.0 - t) / (1.0 - peak_t), 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
 
-func cancel(reason: String = "Aflossing afgebroken") -> void:
+func cancel(reason: String = String(TranslationServer.translate("MADISON_CANCELLED"))) -> void:
 	if active and phase in [Phase.APPROACH, Phase.GRAB, Phase.SLING]:
 		failure_reason = reason
 		last_result = reason
@@ -242,7 +242,7 @@ func step(game, dt: float, sling_phase: float = -1.0) -> void:
 				if gap < -2.5 or gap > approach_distance + 3.0: cancel(position_reason if not position_valid else speed_reason if not speed_valid else String(TranslationServer.translate("MADISON_MISSED_GRAB")))
 			Phase.GRAB, Phase.SLING:
 				if not position_valid:
-					cancel("Handcontact verloren — " + position_reason)
+					cancel(String(TranslationServer.translate("MADISON_CONTACT_LOST")) + position_reason)
 				elif game.speeds[giver]*3.6 > giver_max_kmh:
 					cancel(speed_guidance(game).reason)
 				elif physical_span > max_reach + 0.05:

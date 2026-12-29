@@ -67,7 +67,9 @@
             "madison",
             "timeTrial",
             "tempo",
-            "flyingLap"
+            "flyingLap",
+            "flying200",
+            "h2hSprint"
           ]
         },
         "rank": {

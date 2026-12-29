@@ -5,13 +5,15 @@ signal rider_added(id: String)
 
 const PROFILE_IDS := ["", "tt", "sprinter", "attacker"]
 const CatalogStore := preload("res://rider_catalog_store.gd")
+const TimeRecords := preload("res://rider_time_records.gd")
+const Qualification := preload("res://sprint_tournament/sprint_qualification.gd")
+const Simulation := preload("res://sprint_tournament/qualification_simulation.gd")
+## Changing one of these changes the rider's base times and calculated records.
+const BASE_TIME_KEYS := ["profile", "cp_factor", "max_power_factor", "w_prime_factor"]
 const STAT_LABELS := {
 	"cp_factor": "RIDER_DATABASE_CP_FACTOR",
 	"max_power_factor": "RIDER_DATABASE_SPRINT_FACTOR",
 	"w_prime_factor": "RIDER_DATABASE_RESERVE_FACTOR",
-	"record_250m_s": "RIDER_DATABASE_RECORD_250",
-	"record_1000m_s": "RIDER_DATABASE_RECORD_1000",
-	"record_4000m_s": "RIDER_DATABASE_RECORD_4000",
 	"best_5s_w": "RIDER_DATABASE_BEST_5",
 	"best_15s_w": "RIDER_DATABASE_BEST_15",
 	"best_60s_w": "RIDER_DATABASE_BEST_60",
@@ -25,6 +27,10 @@ var saved_stats: Dictionary
 var id_label: Label
 var base_power: Label
 var creating := false
+var saving := false
+## Tests switch this off: calculating needs the full game simulation.
+var recalculate_times := true
+var records_label: Label
 var delete_button: Button
 var delete_dialog: ConfirmationDialog
 
@@ -81,6 +87,10 @@ func _build_training_fields() -> void:
 		input.get_line_edit().accessibility_name = tr(STAT_LABELS[key])
 		_add_field(key, STAT_LABELS[key], input)
 		if factor: input.value_changed.connect(func(_value: float): _update_base_power())
+	records_label = Label.new()
+	records_label.add_theme_color_override("font_color", Style.MUTED)
+	records_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	form.add_child(records_label)
 
 func begin_rider(entry: Dictionary) -> void:
 	baseline = store.config
@@ -105,6 +115,8 @@ func begin_rider(entry: Dictionary) -> void:
 		var default := 1.0 if key in Catalog.FACTORS else 0.0
 		input.set_value_no_signal(rider_entry.get(key, rider_entry.records.get(key, default)))
 		saved_stats[key] = input.value
+	var timed := TimeRecords.lines(TimeRecords.known(rider_entry))
+	records_label.text = tr("RIDER_DATABASE_RECORDS_PENDING") if timed.is_empty() else tr("RIDER_DATABASE_RECORDS_CALCULATED") + "\n" + "\n".join(timed)
 	id_label.visible = not creating
 	delete_button.visible = not creating
 	if not creating: id_label.text = tr("RIDER_DATABASE_FIXED_ID") % entry.id
@@ -139,6 +151,7 @@ func _update_base_power() -> void:
 	base_power.text = tr("RIDER_DATABASE_POWER_VALUES") % [roundi(cp), roundi(peak), roundi(reserve)]
 
 func save() -> void:
+	if saving: return
 	var issue := _validation()
 	if not issue.is_empty():
 		status.text = issue
@@ -165,13 +178,50 @@ func save() -> void:
 		if not result.error.is_empty():
 			status.text = result.error
 		else:
+			await _refresh_base_times(result.id)
 			rider_added.emit(result.id)
 		return
 	issue = store.save_rider(baseline, rider_entry.slot, rider_entry.id, changes)
 	if not issue.is_empty():
 		status.text = issue
 		return
+	for key in BASE_TIME_KEYS:
+		if changes.has(key):
+			await _refresh_base_times(rider_entry.id)
+			break
 	closed.emit()
+
+## Recalculates the base times of a saved rider (flying and standing start, every venue)
+## and stores the resulting records in the profile. A failure is not fatal: the base times
+## are measured again when a tournament needs them.
+func _refresh_base_times(id: String) -> void:
+	if not recalculate_times: return
+	var rider := {}
+	for entry in Catalog.entries(store.config):
+		if entry.id == id:
+			rider = entry
+			break
+	if rider.is_empty(): return
+	# Same extra fields as a tournament entrant; they do not affect the stored time.
+	rider.form = 1.0
+	rider.reserve = 0.65
+	saving = true
+	var simulator := Simulation.new()
+	game.add_child(simulator)
+	var times := Qualification.new()
+	times.load_times()
+	var complete: bool = await times.refresh_rider(rider, simulator.measure, _show_base_time_progress)
+	var records := TimeRecords.calculate(rider, simulator.measure)
+	simulator.queue_free()
+	saving = false
+	if not complete:
+		push_warning("Base times incomplete for " + id)
+	if not records.is_empty() and not store.save_rider(store.config, rider.slot, id, records).is_empty():
+		push_warning("Records could not be stored for " + id)
+
+func _show_base_time_progress(done: int, total: int) -> void:
+	status.text = tr("RIDER_DATABASE_BASE_TIMES") % [done + 1, total]
+	await get_tree().process_frame
 
 func _request_delete() -> void:
 	if creating: return
@@ -185,6 +235,7 @@ func _cancel_delete() -> void:
 	delete_button.grab_focus()
 
 func cancel() -> void:
+	if saving: return
 	if delete_dialog.visible: _cancel_delete()
 	else: super.cancel()
 

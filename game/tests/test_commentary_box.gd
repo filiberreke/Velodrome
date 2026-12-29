@@ -45,7 +45,7 @@ func run() -> void:
 			triangle_count += arrays[Mesh.ARRAY_INDEX].size() / 3
 	check(mesh_count <= 16, "Mesh batching regressed")
 	check(surfaces <= 44, "Draw surface budget exceeded")
-	check(triangle_count > 100000 and triangle_count < 500000, "Detailed model triangle budget exceeded")
+	check(triangle_count > 60000 and triangle_count < 130000, "Broadcast suite triangle budget exceeded")
 	check(mouths.size() == 2, "Both mouths need actual deforming geometry")
 	check(suite.voices.size() == 2, "Independent mouth animation players missing")
 	for voice in range(suite.voices.size()):

@@ -39,7 +39,7 @@ func run() -> void:
 		check(intro.subtitle.tr(intro.subtitle.text) == "Welkom bij Velodrome!" and intro.caption_panel.visible, "Short welcome missing")
 		check(intro.suite.voices[0].is_playing() and not intro.suite.voices[1].is_playing(), "Welcome mouth cue incorrect")
 		intro.elapsed = 3.0; intro.advance(0.0)
-		check(intro.subtitle.text.contains("wedstrijd:") and intro.suite.voices[1].is_playing(), "Continuation missing")
+		check(intro.subtitle.text == intro.welcome_for_mode(game.race_mode) and intro.suite.voices[1].is_playing(), "Continuation missing")
 		check(intro.sample(3.0).position.distance_to(intro.sample(2.2).position) > 0.5, "Camera waited for second sentence")
 		check(intro.light_show.running and intro.light_show.spots.size() == 6, "Moving spotlights missing")
 		if choice > 0:

@@ -3,17 +3,19 @@ extends RefCounted
 const Catalog := preload("res://performance_catalog.gd")
 const Scores := preload("res://omnium/omnium_scoring.gd")
 const Venues := preload("res://venues/venue_catalog.gd")
+const Report := preload("res://piste_report.gd")
 var store
 var pursuit := preload("res://performance_records.gd").new()
 var flying := preload("res://flying_lap_records.gd").new()
+var flying_200 = preload("res://flying_lap_records.gd").for_two_hundred()
 
 func _init(activities) -> void:
 	store = activities
 
 func candidates(omniums: Array = [], only_mode: int = -1) -> Array:
 	var entries: Array = store.all().filter(func(entry): return entry.get("kind") == "race" and (only_mode < 0 or int(entry.get("race_mode", -1)) == only_mode))
-	if only_mode == 9:
-		entries.append_array(_legacy_flying())
+	if only_mode in [9, 12]:
+		entries.append_array(_legacy_flying(only_mode))
 		return entries
 	pursuit.import_saved()
 	for entry in pursuit._read():
@@ -27,7 +29,9 @@ func candidates(omniums: Array = [], only_mode: int = -1) -> Array:
 		var legacy := Catalog.legacy_time(entry, 7, "time_trial")
 		legacy.start_type = str(entry.get("start_type", "standing"))
 		entries.append(legacy)
-	entries.append_array(_legacy_flying())
+	entries.append_array(_legacy_flying(9))
+	entries.append_array(_legacy_flying(12))
+	entries.append_array(_trainings())
 	var by_id := {}
 	for entry in entries: by_id[entry.id] = entry
 	for tournament in omniums:
@@ -35,15 +39,27 @@ func candidates(omniums: Array = [], only_mode: int = -1) -> Array:
 		if not overall.is_empty(): entries.append(overall)
 	return entries
 
-func _legacy_flying() -> Array:
+## The fastest step behind the motor and the fastest free lap of every measured training.
+func _trainings() -> Array:
+	var entries := []
+	for ride in store.all():
+		var figure := Report.achievement(ride)
+		if figure.is_empty(): continue
+		var entry: Dictionary = ride.duplicate()
+		entry.race_mode = Catalog.FREE_LAP_RECORD if ride.kind == "free_ride" else Catalog.STAYER_RECORD if ride.get("motor") == "stayer" else Catalog.DERNY_RECORD
+		entry.result = {figure.metric:figure.value}
+		entries.append(entry)
+	return entries
+
+func _legacy_flying(mode: int) -> Array:
 	var entries := []
 	for id in Venues.available_ids():
-		for leadout in [false, true]:
-			var best: float = flying.best(id, leadout)
+		for leadout in ([false, true] if mode == 9 else [false]):
+			var best: float = (flying if mode == 9 else flying_200).best(id, leadout)
 			if best <= 0: continue
-			var entry := {"id":"legacy_flying_%s_%s" % [id, leadout], "kind":"race",
-				"race_mode":9, "venue_id":id, "start_type":"flying", "leadout":leadout,
-				"event_distance_m":roundi(Venues.resolved(id).lap_length_m), "geometry_version":1,
+			var entry := {"id":("legacy_flying_%s_%s" if mode == 9 else "legacy_flying_200_%s_%s") % [id, leadout], "kind":"race",
+				"race_mode":mode, "venue_id":id, "start_type":"flying", "leadout":leadout,
+				"event_distance_m":roundi(Venues.resolved(id).lap_length_m) if mode == 9 else 200, "geometry_version":1,
 				"result":{"finish_seconds":best}, "legacy_record":true}
 			entries.append(entry)
 	return entries
@@ -83,7 +99,7 @@ func reset_category(category: String, entries: Array) -> bool:
 
 static func _better(entry: Dictionary, value: float, previous: Dictionary, metric: String) -> bool:
 	if value != float(previous.value):
-		return value > float(previous.value) if metric == "points" else value < float(previous.value)
+		return value > float(previous.value) if metric in ["points", "speed_kmh"] else value < float(previous.value)
 	var stamp := float(entry.get("ended_unix", entry.get("started_unix", 0)))
 	var previous_stamp := float(previous.entry.get("ended_unix", previous.entry.get("started_unix", 0)))
 	return str(entry.id) < str(previous.entry.id) if stamp == previous_stamp else stamp < previous_stamp

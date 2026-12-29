@@ -3,6 +3,13 @@ extends CenterContainer
 const Storage := preload("res://player_storage.gd")
 const Backup := preload("res://player_backup.gd")
 const Style := preload("res://menu_theme.gd")
+const LoadingScreen := preload("res://loading_screen.gd")
+const LOGIN_MARK := '<path d="M14 4h5v16h-5M4 12h11M11 8l4 4-4 4"/>'
+const SWITCH_MARK := '<path d="M20.5 10A8.5 8.5 0 0 0 5 7L3 9.5M3 4v5.5h5.5M3.5 14A8.5 8.5 0 0 0 19 17l2-2.5M21 20v-5.5h-5.5"/>'
+const HELP_MARK := '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4 2.7c-.8.4-1.2 1-1.2 1.9M12 17v.1"/>'
+const KEY_MARK := '<circle cx="8" cy="16" r="4.5"/><path d="m11.2 12.8 9.3-9.3M16 8l3 3"/>'
+const WARNING_MARK := '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/>'
+const WARNING := Color("b05224")
 var sync_client: Node
 var profiles := {}
 var local_mode: CheckBox
@@ -12,7 +19,9 @@ var online_options: VBoxContainer
 var names: OptionButton
 var new_name: LineEdit
 var handle: LineEdit
-var account_card: PanelContainer
+var account_card: Button
+var permission_box: PanelContainer
+var permission_seen := false
 var account_label: Label
 var account_handle: Label
 var avatar: TextureRect
@@ -24,13 +33,22 @@ var profile_loading := false
 var profile_request := 0
 var switching_account := false
 var sign_in: Button
+var account_actions: HBoxContainer
+var switch_user: Button
 var reauthorize: Button
+var sign_in_actions: HBoxContainer
+var cancel_switch: Button
 var continue_button: Button
 var notice: Label
 var choices: VBoxContainer
+var panel: PanelContainer
+var help_panel: PanelContainer
+var help: VBoxContainer
+var help_button: Button
 var loading_label: Label
 var progress: Control
 var opening_game := false
+var loading: CanvasLayer
 var browser_pending := false
 var sending_request := false
 var renewal_notice := false
@@ -54,8 +72,9 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 20)
 	add_child(column)
 	column.add_child(Style.logo())
-	var panel := PanelContainer.new()
+	panel = PanelContainer.new()
 	panel.custom_minimum_size.x = 620
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	panel.add_theme_stylebox_override("panel", Style.logo_card(Style.PAPER, Style.NAVY, 3, Style.LOGO_BLUE, 24, 8, 28))
 	column.add_child(panel)
 	var content := VBoxContainer.new()
@@ -75,6 +94,11 @@ func _ready() -> void:
 	var group := ButtonGroup.new()
 	local_mode = _radio(modes, group, "PLAYER_LOCAL_ACCOUNT")
 	online_mode = _radio(modes, group, "PLAYER_ATPROTO_ACCOUNT")
+	help_button = _button(choices, "PLAYER_HELP_LINK", _show_help.bind(true))
+	help_button.icon = Style.icon(HELP_MARK, Style.LOGO_BLUE)
+	help_button.flat = true
+	help_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: help_button.add_theme_color_override(state, Style.LOGO_BLUE)
 	local_options = VBoxContainer.new()
 	local_options.add_theme_constant_override("separation", 10)
 	choices.add_child(local_options)
@@ -100,14 +124,21 @@ func _ready() -> void:
 	online_options.add_theme_constant_override("separation", 10)
 	choices.add_child(online_options)
 	_build_account_card()
+	_build_permission_box()
 
 	handle = LineEdit.new()
 	handle.placeholder_text = "SYNC_HANDLE"
 	handle.max_length = 254
 	handle.text_submitted.connect(func(_value: String): _sign_in())
 	online_options.add_child(handle)
-	sign_in = _button(online_options, "SYNC_SIGN_IN", _sign_in)
-	reauthorize = _button(online_options, "SYNC_REAUTHORIZE", _reauthorize)
+	sign_in_actions = _pair_row()
+	cancel_switch = _half(sign_in_actions, "PLAYER_CANCEL", "", _switch_account.bind(false))
+	sign_in = _half(sign_in_actions, "SYNC_SIGN_IN", "", _sign_in)
+	account_actions = _pair_row()
+	switch_user = _half(account_actions, "PLAYER_SWITCH_USER", SWITCH_MARK, _switch_account.bind(true))
+	switch_user.tooltip_text = "PLAYER_SWITCH_ATPROTO"
+	reauthorize = _half(account_actions, "PLAYER_REAUTHENTICATE", KEY_MARK, _reauthorize)
+	reauthorize.tooltip_text = "SYNC_REAUTHORIZE"
 	local_rides_dialog = preload("res://local_ride_transfer_dialog.gd").new()
 	add_child(local_rides_dialog)
 	local_rides = _button(online_options, "SYNC_LOCAL_RIDES", local_rides_dialog.open_for_current_account)
@@ -124,6 +155,15 @@ func _ready() -> void:
 	content.add_child(loading_label)
 	progress = preload("res://loading_track.gd").new()
 	content.add_child(progress)
+	help_panel = PanelContainer.new()
+	help_panel.custom_minimum_size.x = 1280
+	help_panel.add_theme_stylebox_override("panel", Style.logo_card(Style.PAPER, Style.NAVY, 3, Style.LOGO_BLUE, 24, 8, 28))
+	help_panel.hide()
+	column.add_child(help_panel)
+	help = preload("res://account_help.gd").new()
+	help_panel.add_child(help)
+	help.back_requested.connect(_show_help.bind(false))
+	help.chosen.connect(_choose_from_help)
 	var preferences := ConfigFile.new()
 	preferences.load(Storage.shared_path(Storage.REGISTRY))
 	_load_profiles(str(preferences.get_value("startup", "local_id", Storage.LEGACY)))
@@ -136,6 +176,24 @@ func _ready() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Style.NAVY)
+
+## The help takes the place of the choices, so there is room for both accounts side by side.
+func _show_help(active: bool) -> void:
+	if active: help.refresh()
+	panel.visible = not active
+	help_panel.visible = active
+	(help.back_button if active else help_button).grab_focus()
+
+func _choose_from_help(online: bool) -> void:
+	_show_help(false)
+	(online_mode if online else local_mode).button_pressed = true
+	_mode_changed()
+	(handle if online and handle.visible else continue_button).grab_focus()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not help_panel.visible or not event.is_action_pressed("ui_cancel"): return
+	get_viewport().set_input_as_handled()
+	_show_help(false)
 
 func _show_notice(message: String) -> void:
 	notice.text = message
@@ -155,6 +213,25 @@ func _button(box: Container, key: String, action: Callable) -> Button:
 	button.custom_minimum_size.y = 44
 	button.pressed.connect(action)
 	box.add_child(button)
+	return button
+
+## Two buttons side by side, each half of the width.
+func _pair_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	online_options.add_child(row)
+	return row
+
+func _half(row: HBoxContainer, key: String, mark: String, action: Callable) -> Button:
+	var button := _button(row, key, action)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_stretch_ratio = 1.0
+	# The caption must not make one half wider than the other.
+	button.custom_minimum_size.x = 1.0
+	button.clip_text = true
+	if not mark.is_empty():
+		button.icon = Style.icon(mark)
+		button.add_theme_constant_override("h_separation", 10)
 	return button
 
 func _load_profiles(selected: String = "") -> void:
@@ -241,7 +318,8 @@ func _refresh() -> void:
 				if image != null: avatar.texture = ImageTexture.create_from_image(image)
 			if online: _load_public_profile(current)
 	var nickname: String = sync_client.account_handle(current)
-	account_card.visible = not current.is_empty()
+	if current.is_empty(): switching_account = false
+	account_card.visible = not current.is_empty() and not switching_account
 	var title := display_name
 	if title.is_empty() and not nickname.is_empty(): title = "@" + nickname
 	if title.is_empty(): title = rider_name
@@ -249,15 +327,27 @@ func _refresh() -> void:
 	account_label.text = title
 	account_handle.text = "@" + nickname if not nickname.is_empty() and not display_name.is_empty() else ""
 	account_handle.visible = not account_handle.text.is_empty()
+	# While a renewal is under way or has failed, the notice below the buttons says so.
+	permission_box.visible = online and account_card.visible and sync_client.permission_needed() \
+		and sync_client.reauth_message().is_empty()
+	if permission_box.visible: permission_seen = true
 	handle.visible = current.is_empty() or switching_account
-	sign_in.text = "SYNC_SIGN_IN" if handle.visible else "PLAYER_SWITCH_ATPROTO"
+	sign_in_actions.visible = handle.visible
+	cancel_switch.visible = switching_account
+	cancel_switch.disabled = sending_request
 	sign_in.disabled = sync_client.port == 0 or browser_pending or sending_request or sync_client.reauthorizing()
-	reauthorize.visible = not current.is_empty() and not switching_account
-	reauthorize.disabled = sync_client.port == 0 or browser_pending or sending_request or sync_client.reauthorizing()
+	account_actions.visible = not current.is_empty() and not switching_account
+	switch_user.disabled = sign_in.disabled
+	reauthorize.visible = account_actions.visible
+	reauthorize.disabled = sign_in.disabled
 	local_rides.visible = not current.is_empty() and not switching_account
 	local_rides.disabled = sending_request or browser_pending or sync_client.reauthorizing()
-	continue_button.visible = not online or not current.is_empty()
+	# While signing in as someone else, this button would still open the previous account.
+	continue_button.visible = not online or account_card.visible
 	continue_button.disabled = sending_request or (online and (current.is_empty() or browser_pending or sync_client.reauthorizing()))
+	continue_button.text = "PLAYER_LOG_IN" if online else "PLAYER_CONTINUE"
+	account_card.disabled = continue_button.disabled
+	account_card.mouse_default_cursor_shape = Control.CURSOR_ARROW if account_card.disabled else Control.CURSOR_POINTING_HAND
 	if online and not sync_client.platform_available:
 		_show_progress("SYNC_SERVICE_MISSING" if current.is_empty() else "SYNC_CACHED_PROFILE", false)
 	elif online and sync_client.port == 0:
@@ -272,11 +362,44 @@ func _refresh() -> void:
 		renewal_notice = false
 		_show_notice("")
 
+## Says before the game opens that sync has stopped, and which button gets it going again.
+func _build_permission_box() -> void:
+	permission_box = PanelContainer.new()
+	permission_box.add_theme_stylebox_override("panel", Style.panel(Style.GOLD, WARNING, 14, 14))
+	permission_box.hide()
+	online_options.add_child(permission_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	permission_box.add_child(row)
+	var mark := TextureRect.new()
+	mark.texture = Style.icon(WARNING_MARK, WARNING, 32)
+	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(mark)
+	var text := Label.new()
+	text.text = "PLAYER_PERMISSION_EXPIRED"
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+
 func _build_account_card() -> void:
-	account_card = PanelContainer.new()
-	account_card.add_theme_stylebox_override("panel", Style.panel(Style.ICE, Style.LINE, 14, 14))
+	# The whole tile logs in with this account, exactly like the button below it.
+	account_card = Button.new()
+	account_card.custom_minimum_size.y = 96
+	account_card.tooltip_text = "PLAYER_LOG_IN"
+	account_card.pressed.connect(_continue)
+	account_card.add_theme_stylebox_override("normal", Style.panel(Style.ICE, Style.LINE, 14, 14))
+	account_card.add_theme_stylebox_override("disabled", Style.panel(Style.ICE, Style.LINE, 14, 14))
+	for state in ["hover", "pressed"]:
+		var lit := Style.panel(Style.PAPER if state == "hover" else Style.PALE, Style.LOGO_BLUE, 14, 14)
+		lit.set_border_width_all(3)
+		account_card.add_theme_stylebox_override(state, lit)
+	account_card.add_theme_stylebox_override("focus", Style.focus_ring(14))
 	online_options.add_child(account_card)
 	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 16
+	row.offset_right = -20
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 14)
 	account_card.add_child(row)
 	fallback_avatar = Style.icon('<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>')
@@ -285,8 +408,10 @@ func _build_account_card() -> void:
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	avatar.texture = fallback_avatar
+	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(avatar)
 	var labels := VBoxContainer.new()
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	labels.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(labels)
@@ -300,6 +425,11 @@ func _build_account_card() -> void:
 	account_handle.add_theme_color_override("font_color", Style.MUTED)
 	account_handle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	labels.add_child(account_handle)
+	var enter := TextureRect.new()
+	enter.texture = Style.icon(LOGIN_MARK, Style.LOGO_BLUE, 32)
+	enter.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	enter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(enter)
 
 func _download(url: String, limit: int) -> PackedByteArray:
 	var req := HTTPRequest.new()
@@ -364,13 +494,14 @@ func _reauthorize() -> void:
 	await sync_client.reauthorize()
 	_refresh()
 
+func _switch_account(active: bool) -> void:
+	switching_account = active
+	_show_notice("")
+	_refresh()
+	(handle if active else switch_user).grab_focus()
+
 func _sign_in() -> void:
 	if sign_in.disabled: return
-	if not handle.visible:
-		switching_account = true
-		_refresh()
-		handle.grab_focus()
-		return
 	var target := handle.text.strip_edges().trim_prefix("@").to_lower()
 	if target.is_empty():
 		handle.grab_focus()
@@ -405,37 +536,42 @@ func _sign_in_failed() -> void:
 	_show_notice("SYNC_SIGN_IN_FAILED")
 	_refresh()
 
-func _loading_stage(message: String) -> void:
-	_show_progress(message, true)
-	# Paint the stage before synchronous profile work or scene initialization.
-	await get_tree().process_frame
-	await get_tree().process_frame
-
 func _open_failed(message: String) -> void:
 	Storage.clear_selection()
 	opening_game = false
-	choices.show()
+	loading.queue_free()
 	_refresh()
 	_show_notice(message)
+
+func _load_in_background(path: String) -> Resource:
+	if ResourceLoader.load_threaded_request(path) != OK: return null
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	return ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED else null
 
 func _continue() -> void:
 	if opening_game or continue_button.disabled: return
 	var kind := "atproto" if online_mode.button_pressed else "local"
 	var id: String = sync_client.did() if kind == "atproto" else str(names.get_selected_metadata())
 	opening_game = true
-	choices.hide()
-	await _loading_stage("PLAYER_LOADING_GAME")
+	loading = LoadingScreen.new()
+	get_tree().root.add_child(loading)
+	await loading.stage("PLAYER_LOADING_GAME")
 	const GAME := "res://game_window.tscn"
-	if ResourceLoader.load_threaded_request(GAME, "PackedScene") != OK:
+	var scene := await _load_in_background(GAME) as PackedScene
+	if scene == null:
 		_open_failed("PLAYER_GAME_LOAD_FAILED")
 		return
-	while ResourceLoader.load_threaded_get_status(GAME) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await get_tree().process_frame
-	if ResourceLoader.load_threaded_get_status(GAME) != ResourceLoader.THREAD_LOAD_LOADED:
-		_open_failed("PLAYER_GAME_LOAD_FAILED")
+	# The game opens in this velodrome. Read it here too, while the main thread is free.
+	var venue: Resource = preload("res://venues/venue_catalog.gd").default_venue()
+	var builders: Array[Resource] = []
+	for path in [venue.arena_path, venue.infield_path, venue.spectator_details_path]:
+		builders.append(await _load_in_background(path))
+	# A quick player can log in before the check is back. Show the notice once; the next try goes on.
+	if kind == "atproto" and sync_client.permission_needed() and not permission_seen:
+		_open_failed("")
 		return
-	var scene := ResourceLoader.load_threaded_get(GAME) as PackedScene
-	await _loading_stage("PLAYER_LOADING_DATA")
+	await loading.stage("PLAYER_LOADING_DATA")
 	if kind == "atproto" and sync_client.did() != id:
 		_open_failed("SYNC_SIGN_IN_FAILED")
 		return
@@ -452,8 +588,8 @@ func _continue() -> void:
 	uploads.load_player_profile()
 	preload("res://display_settings.gd").restore_language()
 	sync_client.enter_player_profile()
-	await _loading_stage("PLAYER_LOADING_ARENA")
-	if get_tree().change_scene_to_packed(scene) != OK:
+	await loading.stage("PLAYER_LOADING_ARENA")
+	if loading.open(scene) == null:
 		sync_client.enter_profile_selection()
 		uploads.suspend_player_profile()
 		_open_failed("PLAYER_GAME_LOAD_FAILED")

@@ -14,6 +14,8 @@ SITE = Path(__file__).resolve().parents[2] / "website"
 IMG_DIR = SITE / "assets" / "img"
 DOMAIN = "https://velodrome.wielerpraat.be"
 LANGS = ["nl", "en"]
+# Pages that exist only in the generator; the other published pages are edited by hand.
+GENERATED = ("account", "account_help", "timeline", "community", "privacy")
 
 @cache
 def img_dims(path):
@@ -86,7 +88,7 @@ def render(lang, key, mode, root):
     bell = (data_uri(IMG_DIR / "piste-o.svg", "image/svg+xml") if mode == "bundle" else root + "assets/img/piste-o.svg")
     nav_links = []
     for p in PAGES:
-        if p in ("account_help", "timeline", "community"):
+        if p in ("account_help", "timeline", "community", "privacy"):
             continue
         current = ' aria-current="page"' if p == key else ""
         nav_links.append(f'<a href="{L(p)}"{current}>{ui["nav"][p]}</a>')
@@ -100,6 +102,7 @@ def render(lang, key, mode, root):
     footer = f'''<footer class="foot"><div class="wrap">
   <img src="{bell}" alt="" width="32" height="32">
   <p>{ui["footer"]}</p>
+  <a href="{L("privacy")}">{ui["privacy"]}</a>
   <a href="{REPO}">{ui["source"]}</a>
 </div></footer>'''
     return title, desc, header + body + footer
@@ -280,19 +283,19 @@ def build_preview(output):
 
 
 def build_accounts(site):
-    """Update only account pages and their navigation in the maintained site.
+    """Update only GENERATED pages and the menu and footer links in the maintained site.
 
     Existing published pages include editorial updates beyond content.py. Avoid
     regenerating those bodies when adding the account feature.
     """
     build_rider_kits(site)
     for lang in LANGS:
-        for key in ("account", "account_help", "timeline", "community"):
+        for key in GENERATED:
             directory = site / lang / SLUG[lang][key]
             directory.mkdir(parents=True, exist_ok=True)
             (directory / "index.html").write_text(site_page(lang, key), encoding="utf-8")
         for existing in (site / lang).rglob("*.html"):
-            if existing.parent.name in {SLUG[lang][key] for key in ("account", "account_help", "timeline", "community")}:
+            if existing.parent.name in {SLUG[lang][key] for key in GENERATED}:
                 continue
             content = existing.read_text(encoding="utf-8")
             depth = len(existing.parent.relative_to(site).parts)
@@ -302,6 +305,10 @@ def build_accounts(site):
                 nav = match.group(0)
                 return nav if link in nav else nav.replace("</nav>", link + "</nav>")
             content = re.sub(r'<nav class="nav"[^>]*>.*?</nav>', add_account, content, flags=re.S)
+            privacy = "../" * depth + lang + "/" + SLUG[lang]["privacy"] + "/"
+            source = f'  <a href="{REPO}">{UI[lang]["source"]}</a>'
+            if f'<a href="{privacy}">' not in content:
+                content = content.replace(source, f'  <a href="{privacy}">{UI[lang]["privacy"]}</a>\n{source}')
             existing.write_text(content, encoding="utf-8")
     callback = site / "auth" / "callback"
     callback.mkdir(parents=True, exist_ok=True)
@@ -309,7 +316,7 @@ def build_accounts(site):
     sitemap_path = site / "sitemap.xml"
     sitemap = sitemap_path.read_text(encoding="utf-8")
     for lang in LANGS:
-        for key in ("account_help", "community"):
+        for key in ("account_help", "community", "privacy"):
             url = f"{DOMAIN}/{lang}/{SLUG[lang][key]}/"
             if f"<loc>{url}</loc>" not in sitemap:
                 sitemap = sitemap.replace("</urlset>", f"  <url><loc>{url}</loc></url>\n</urlset>")
@@ -320,7 +327,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     output = parser.add_mutually_exclusive_group(required=True)
     output.add_argument("--in-place", action="store_true", help="Genereer de HTML in website/.")
-    output.add_argument("--account-only", action="store_true", help="Werk alleen profielpagina’s en menulinks bij; behoud bestaande pagina-inhoud.")
+    output.add_argument("--account-only", action="store_true", help="Werk alleen profiel- en privacypagina’s en de links in menu en voettekst bij; behoud bestaande pagina-inhoud.")
     output.add_argument("--output", type=Path, help="Schrijf site/ en preview.html naar deze map.")
     args = parser.parse_args()
     if args.account_only:

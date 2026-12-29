@@ -1,6 +1,6 @@
 extends RefCounted
 ## Continue the same race physics in short CPU batches while results are visible.
-const MODES := [0, 1, 2, 3, 8] # Scratch, points, elimination, keirin, tempo.
+const MODES := [0, 1, 2, 3, 8, 11] # Scratch, points, elimination, keirin, tempo, sprint.
 const STEP := 1.0 / 60.0
 const FRAME_BUDGET_US := 10000
 const ELIMINATION_FRAME_BUDGET_US := 40000
@@ -38,6 +38,8 @@ func _run(game: Node, token: int) -> void:
 		while Time.get_ticks_usec() < frame_end and not game._all_riders_finished() and game.clock < deadline:
 			game.clock += STEP
 			game._update_race(STEP)
+			# De omnium-opname loopt door: wie binnen of afgevallen is, rolt ook hier uit.
+			if game.omnium_race.enabled(): game._update_coasting(STEP)
 		game._refresh_fullscreen_results()
 		await game.get_tree().process_frame
 	if token != generation: return

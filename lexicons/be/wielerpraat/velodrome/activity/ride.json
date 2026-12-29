@@ -159,6 +159,12 @@
             "minimum": 0,
             "maximum": 604800000
           },
+          "sprintTournamentId": {
+            "type": "string",
+            "format": "record-key",
+            "minLength": 66,
+            "maxLength": 66
+          },
           "omniumId": {
             "type": "string",
             "format": "record-key",

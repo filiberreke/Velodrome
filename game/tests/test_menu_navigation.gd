@@ -64,10 +64,10 @@ func run_test() -> void:
 	await settle()
 	var derny = menu.derny_page
 	check(root.gui_get_focus_owner() == derny.derny_motor_button, "Derny opens at the motor choice")
-	await expect_move(derny.derny_motor_button, KEY_RIGHT, derny.derny_motor_button, "Unavailable heavy motor is skipped")
-	await expect_move(derny.derny_motor_button, KEY_DOWN, derny.start_speed.get_line_edit(), "Derny: down reaches speed")
+	await expect_move(derny.derny_motor_button, KEY_RIGHT, derny.heavy_motor_button, "Derny: right reaches the heavy motor")
+	await expect_move(derny.heavy_motor_button, KEY_RIGHT, derny.start_speed.get_line_edit(), "Heavy motor: right reaches the first setting")
 	var speed: float = derny.start_speed.value
-	await expect_move(derny.start_speed.get_line_edit(), KEY_DOWN, derny.start_button, "Speed: down navigates to start")
+	await expect_move(derny.start_speed.get_line_edit(), KEY_DOWN, derny.pace_choice, "Speed: down navigates to the pace")
 	check(derny.start_speed.value == speed, "Down navigates without changing speed")
 	derny.start_speed.get_line_edit().grab_focus()
 	await capture("45-derny-toetsenbordfocus")

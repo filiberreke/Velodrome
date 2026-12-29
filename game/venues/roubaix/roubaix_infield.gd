@@ -198,7 +198,7 @@ func _spectator_zone(zone: Node3D, crowd: RefCounted, density: float) -> void:
 			var variant: String = Crowd.STANDING[rng.randi_range(0, Crowd.STANDING.size() - 1)]
 			var facing := Basis(Vector3.UP, PI + rng.randf_range(-0.42, 0.42))
 			Crowd.add_to_group(people, variant, Transform3D(facing, p), crowd.random_look(rng))
-	crowd.emit_group(self, people, zone.name + "Crowd", [[1, 0.0, 0.0]])
+	crowd.emit_cells(self, people, zone.name + "Crowd", [[1, 0.0, 45.0], [Crowd.FAR_LOD, 45.0, 0.0]], 12.0)
 
 func _work_station(zone: Node3D, p: Vector3) -> void:
 	box("WorkTable", p + Vector3.UP * 0.89, Vector3(1.92, 0.10, 0.81), mat("d9d6c8"), zone)

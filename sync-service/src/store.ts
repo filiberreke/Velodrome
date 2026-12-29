@@ -2,7 +2,7 @@ import { currentDatetimeString, lexToJson } from '@atproto/lex'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { group, hash, op, uuid, validateOperation, validateCatalogDelta, type Change, type Operation, type FileKind, type ride } from './model.js'
+import { group, hash, op, uuid, validateOperation, validateCatalogDelta, sprintState, type Change, type Operation, type FileKind, type ride } from './model.js'
 
 type Head = { rev: string, state: Uint8Array }
 type Group = ReturnType<typeof group>
@@ -12,7 +12,6 @@ type Configuration = Extract<Change, { $type: typeof op.configuration.$type }>['
 type RideEntries = { record: ride.Main, fit: Uint8Array, samples: Uint8Array }
 type Projection = { language: Operation[], ride: Operation[], deleted: boolean }
 type Language = 'en' | 'nl'
-export type LanguageChoice = 'local' | 'share' | 'space'
 export type RideConsentMode = 'new' | 'all' | 'manual'
 type RideConsent = {mode: 'new', token: string} | {mode: 'all' | 'manual' | 'unset'}
 type RideJob = {automatic: number, consent: string | null}
@@ -44,6 +43,15 @@ function mergePowerRecords(values: (Configuration | null | undefined)[]): PowerR
     resetAtMs, efforts: [...efforts.values()].sort((a,b) => a.durationSeconds - b.durationSeconds),
   }
 }
+
+// The last save wins, so concurrent changes to a setting need no user decision.
+// Only causal heads compete; a save that observed another always supersedes it.
+// Equal timestamps retain the stable Lamport/id order used by heads().
+function latest(heads: Operation[]): Operation | undefined {
+  return heads.reduce<Operation | undefined>((best, row) =>
+    !best || Date.parse(row.createdAt) > Date.parse(best.createdAt) ? row : best, undefined)
+}
+const isSetting = (field: string) => field === 'language' || field.startsWith('settings:')
 
 function localeOf(operation?: Operation): Language | undefined {
   const change = operation?.change
@@ -86,6 +94,8 @@ export class Store {
     }
     this.db.prepare("INSERT OR IGNORE INTO local VALUES ('installation', ?)").run(randomUUID())
     this.installation = this.setting('installation')!
+    // Conflict rows are a derived projection; older releases also counted settings and language.
+    this.db.exec("DELETE FROM conflicts WHERE field='language' OR field LIKE 'settings:%'")
     // Signing in now enables personal sync, including existing account-owned rides.
     // Migrate former opt-in choices once; retain the legacy IPC API for older clients.
     if (this.setting('automaticPersonalSync') !== '2') {
@@ -156,76 +166,33 @@ export class Store {
     return (this.db.prepare('SELECT count(*) AS count FROM conflicts WHERE did=?').get(did) as { count: number }).count
   }
 
-  language(did: string) {
-    const heads = this.heads(did, 'language')
-    const localOnly = this.setting('language:local:' + did)
-    if (localOnly) return { locale: localOnly, localOnly: true }
-    const local = localeOf(heads.find(row => row.installation === this.installation))
-    const space = localeOf(heads.find(row => row.installation !== this.installation && localeOf(row) !== local))
-    if (!local || !space) return { locale: localeOf(heads[0]), localOnly: false }
-    const version = hash(heads.map(row => row.id).sort().join(','))
-    if (this.setting('language:accepted:' + did) === version) return { locale: space, localOnly: false }
-    return { locale: local, localOnly: false, conflict: { version, local, space } }
+  language(did: string): Language | undefined {
+    return localeOf(latest(this.heads(did, 'language')))
   }
 
-  stageLanguage(did: string, value: Language, requestId: string, share = false): void {
+  stageLanguage(did: string, value: Language, requestId: string): void {
     this.transaction(() => {
       if (this.setting('language:request:' + did) === requestId) return
       this.set('language:request:' + did, requestId)
-      const state = this.language(did)
-      if (state.localOnly && !share) {
-        this.set('language:local:' + did, value)
-        return
-      }
-      if (!share && !state.conflict && state.locale === value) return
-      this.set('language:local:' + did, '')
-      this.set('language:accepted:' + did, '')
-      const parents = state.conflict ? this.heads(did, 'language').filter(row => row.installation === this.installation) : undefined
-      this.appendChange(did, op.language.$build({ locale: value }), requestId, parents)
+      if (this.language(did) === value && this.heads(did, 'language').length === 1) return
+      this.appendChange(did, op.language.$build({ locale: value }), requestId)
     })
   }
 
-  resolveLanguage(did: string, version: string, choice: LanguageChoice, requestId: string): boolean {
-    return this.transaction(() => {
-      const conflict = this.language(did).conflict
-      if (!conflict || conflict.version !== version) return false
-      if (choice === 'share') {
-        this.appendChange(did, op.language.$build({ locale: conflict.local }), requestId)
-        return true
-      }
-      // Retain identities for a later acknowledgement after an ambiguous write.
-      for (const row of this.pending(did)) {
-        if (group(row.change) === 'language') this.db.prepare('UPDATE operations SET pending=-1 WHERE did=? AND id=?').run(did, row.id)
-      }
-      this.rebuild(did)
-      if (choice === 'local') this.set('language:local:' + did, conflict.local)
-      else {
-        this.set('language:backup:' + did, conflict.local)
-        const remaining = this.heads(did, 'language')
-        this.set('language:accepted:' + did, hash(remaining.map(row => row.id).sort().join(',')))
-      }
-      return true
-    })
-  }
-
-  configuration(did: string, field: string) {
+  configuration(did: string, field: string): { value: Configuration | null, basis: string[] } {
     const heads = this.heads(did, field)
     const basis = heads.map(row => row.id).sort()
     const valueOf = (row?: Operation) => row?.change.$type === op.configuration.$type ? row.change.value : null
     if (field === powerField) {
-      return {value: heads.length ? mergePowerRecords(heads.map(valueOf)) : null, basis, conflict:null, localOnly:false}
+      return {value: heads.length ? mergePowerRecords(heads.map(valueOf)) : null, basis}
     }
-    const override = this.setting(did + ':' + field + ':local')
-    if (override) return { value: JSON.parse(override) as Configuration, localOnly: true, basis }
-    const local = heads.find(row => row.installation === this.installation)
-    const winner = heads.find(row => row.id !== local?.id &&
-      !isDeepStrictEqual(valueOf(row), valueOf(local)))
-    const version = hash(basis.join(','))
-    const accepted = this.setting(did + ':' + field + ':accepted') === version
-    const conflict = local && winner && !accepted ?
-      { version, local: valueOf(local), space: valueOf(winner),
-        spaceBasis: heads.filter(row => row.installation !== this.installation).map(row => row.id) } : null
-    return { value: valueOf(accepted ? winner ?? heads[0] : local ?? heads[0]), basis, conflict, localOnly: false }
+    const value = valueOf(latest(heads))
+    // An unlocked exercise stays unlocked, whichever device saved last.
+    if (value?.$type === op.madisonProgress.$type && !value.progress.advancedUnlocked && heads.some(row => {
+      const other = valueOf(row)
+      return other?.$type === op.madisonProgress.$type && other.progress.advancedUnlocked
+    })) return {value: {...value, progress: {...value.progress, advancedUnlocked: true}}, basis}
+    return {value, basis}
   }
 
   configurationFields(did: string) {
@@ -234,50 +201,15 @@ export class Store {
     return Object.fromEntries(rows.map(({ field }) => [field, this.configuration(did, field)]))
   }
 
-  stageConfiguration(did: string, value: Configuration, basis: string[], id: string): void {
+  stageConfiguration(did: string, value: Configuration, id: string): void {
     if (value.$type === op.catalogRiderDelta.$type) validateCatalogDelta(value)
     this.transaction(() => {
       const field = group(op.configuration.$build({ value }))
       const state = this.configuration(did, field)
-      const power = field === powerField
-      if (power) {
-        value = mergePowerRecords([state.value, value])
-        basis = state.basis
-      }
-      if (state.localOnly) {
-        this.set(did + ':' + field + ':local', JSON.stringify(value))
-        return
-      }
-      if (!state.conflict && isDeepStrictEqual(state.value, value) && (!power || basis.length <= 1)) return
-      const change = op.configuration.$build({ value })
-      const query = this.db.prepare('SELECT body FROM operations WHERE did=? AND id=? AND pending>=0')
-      const parents = basis.flatMap(key => {
-        const row = query.get(did, key) as Row | undefined
-        if (!row) return []
-        const parent = JSON.parse(row.body) as Operation
-        return group(parent.change) === field ? [parent] : []
-      })
-      this.appendChange(did, change, id, parents)
-    })
-  }
-
-  resolveConfiguration(did: string, field: string, version: string, choice: LanguageChoice, id: string) {
-    return this.transaction(() => {
-      const conflict = this.configuration(did, field).conflict
-      if (!conflict?.local || conflict.version !== version) return false
-      if (choice === 'share') {
-        this.appendChange(did, op.configuration.$build({ value: conflict.local }), id)
-        return true
-      }
-      for (const row of this.pending(did)) {
-        if (group(row.change) === field) this.db.prepare('UPDATE operations SET pending=-1 WHERE did=? AND id=?').run(did, row.id)
-      }
-      this.rebuild(did)
-      const key = did + ':' + field
-      this.set(key + ':backup', JSON.stringify(conflict.local))
-      if (choice === 'local') this.set(key + ':local', JSON.stringify(conflict.local))
-      else this.set(key + ':accepted', hash(this.heads(did, field).map(row => row.id).sort().join(',')))
-      return true
+      if (field === powerField) value = mergePowerRecords([state.value, value])
+      if (state.basis.length <= 1 && isDeepStrictEqual(state.value, value)) return
+      // A new save replaces every version received so far, including older concurrent ones.
+      this.appendChange(did, op.configuration.$build({ value }), id)
     })
   }
 
@@ -345,6 +277,27 @@ export class Store {
     })
   }
 
+  stageSprint(did: string, change: ReturnType<typeof op.sprintProgress.$build>, requestId: string): void {
+    this.transaction(() => {
+      sprintState(change)
+      const heads = this.heads(did, group(change))
+      const supersedes = (next: op.SprintProgress, previous: op.SprintProgress) => {
+        if (!previous.journal.every((event, i) => event === next.journal[i])) return false
+        const a = sprintState(next)
+        const b = sprintState(previous)
+        if (b.status === 'stopped' || b.status === 'completed') {
+          return a.status === b.status && next.journal.length === previous.journal.length && a.clock >= b.clock
+        }
+        if (a.status === 'stopped' && a.clock < b.clock) return false
+        return next.journal.length > previous.journal.length || a.clock >= b.clock
+      }
+      if (heads.some(row => row.change.$type === op.sprintProgress.$type &&
+        (isDeepStrictEqual(row.change, change) || !supersedes(change, row.change) && supersedes(row.change, change)))) return
+      const parents = heads.filter(row => row.change.$type === op.sprintProgress.$type && supersedes(change, row.change))
+      this.appendChange(did, change, requestId, parents)
+    })
+  }
+
   stageOmnium(did: string, change: Extract<Change, { $type: typeof op.omniumProgress.$type }>, requestId: string): void {
     this.transaction(() => this.appendOmnium(did, change, requestId))
   }
@@ -378,7 +331,7 @@ export class Store {
 
   published(did: string): Operation[] {
     return (this.db.prepare(`SELECT o.body FROM heads h JOIN operations o ON h.did=o.did AND h.id=o.id
-      WHERE h.did=? AND (h.field LIKE 'ride:%' OR h.field LIKE 'omnium:%') AND o.pending=0
+      WHERE h.did=? AND (h.field LIKE 'ride:%' OR h.field LIKE 'omnium:%' OR h.field LIKE 'sprint:%') AND o.pending=0
       ORDER BY o.lamport DESC, o.id DESC`).all(did) as Row[]).map(row => JSON.parse(row.body) as Operation)
   }
 
@@ -452,7 +405,7 @@ export class Store {
     for (const [field, fieldHeads] of heads) {
       const candidates = [...fieldHeads.values()]
       for (const row of candidates) this.db.prepare('INSERT INTO heads VALUES (?,?,?)').run(did, field, row.id)
-      if (new Set(candidates.map(row => JSON.stringify(row.change))).size > 1) {
+      if (!isSetting(field) && new Set(candidates.map(row => JSON.stringify(row.change))).size > 1) {
         this.db.prepare('INSERT INTO conflicts VALUES (?,?,?)').run(did, field, JSON.stringify(candidates))
       }
     }
@@ -489,3 +442,4 @@ export class Store {
     this.db.prepare('DELETE FROM transfers WHERE did=?').run(did)
   }
 }
+

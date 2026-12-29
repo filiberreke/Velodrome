@@ -1,6 +1,7 @@
 extends SceneTree
 ## Complete the Gent omnium and exercise the shared lap counter on every venue.
 const Venues := preload("res://venues/venue_catalog.gd")
+const APPROACH_M := preload("res://race_lap_cues.gd").APPROACH_M
 const Fixture := preload("res://tests/test_multiple_venue_selection.gd")
 var failures := 0
 func check(value: bool, message: String) -> void:
@@ -125,17 +126,18 @@ func check_flying_lap_display(game: Node3D, venue_id: String, variant: int) -> v
 	check_lap_faces(game, 0)
 
 func check_lap_approach(game: Node3D, line: float, remaining: int) -> void:
-	game.distances[0] = line - 10.01
+	game.distances[0] = line - APPROACH_M - 0.01
 	game._update_hud()
 	check_lap_faces(game, remaining + 1)
-	game.distances[0] = line - 10.0
+	game.distances[0] = line - APPROACH_M
 	game._update_hud()
 	check_lap_faces(game, remaining)
-	game.distances[0] = line - 9.99
+	game.distances[0] = line - APPROACH_M + 0.01
 	game._update_hud()
 	check_lap_faces(game, remaining)
 
 func check_lap_faces(game: Node3D, remaining: int) -> void:
+	game._update_lap_display()
 	check(game.arena.infield.lap_display != null, "The venue has a lap counter")
 	if game.arena.infield.lap_display == null: return
 	var faces := 0
@@ -227,16 +229,22 @@ func advance_jury(game: Node3D, jury: RefCounted, before: Array[float], after: A
 func check_other_lap_display(game: Node3D) -> void:
 	if game.start_state == "NEUTRAL": game._finish_neutral_start()
 	game.distances.fill(0.0)
-	var leader := 0 if game.rider_count == 1 else 1
-	game.distances[leader] = game.LAP - .01
+	var leader := 0 if game.rider_count == 1 or game.race_mode in [4, 5, 7] else 1
+	_display_progress(game, leader, game.LAP - APPROACH_M - 0.01)
 	game._update_hud()
 	check_lap_faces(game, game.race_laps)
-	game.distances[leader] = game.LAP
+	_display_progress(game, leader, game.LAP)
 	game._update_hud()
 	check_lap_faces(game, game.race_laps - 1)
-	game.distances[leader] = game._race_length()
+	_display_progress(game, leader, game._race_length())
 	game._update_hud()
 	check_lap_faces(game, 0)
-	game.distances[leader] += game.LAP
+	_display_progress(game, leader, game._race_length() + game.LAP)
 	game._update_hud()
 	check_lap_faces(game, 0) # Never count below zero after the finish.
+
+func _display_progress(game: Node3D, rider: int, distance: float) -> void:
+	if game.race_mode == 5:
+		game.team_race.progress[0] = distance
+	else:
+		game.distances[rider] = distance

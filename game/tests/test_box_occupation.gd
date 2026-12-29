@@ -52,14 +52,14 @@ func run_test() -> void:
 		var live_bike := source.find_child("Bike",true,false) as MeshInstance3D
 		var parts: Array = Box._bike_parts[variant]
 		var exterior: Node3D = box.get_node("Geometry/ExteriorEquipment")
-		var wheel_top := 0.0
+		var equipment_top := 0.0
 		for n in exterior.get_children():
 			if n is MeshInstance3D:
 				var batch: Array = n.mesh.surface_get_arrays(0)
 				# Check rendered triangles, not unreferenced vertices left in a batch.
 				for vertex_index in batch[Mesh.ARRAY_INDEX]:
-					wheel_top=maxf(wheel_top,batch[Mesh.ARRAY_VERTEX][vertex_index].y)
-		check(wheel_top>2.8,"Original rear wheels are present above the box")
+					equipment_top=maxf(equipment_top,batch[Mesh.ARRAY_VERTEX][vertex_index].y)
+		check(equipment_top>0.5 and equipment_top<2.0,"No equipment sticks out above the box")
 		check(parts.size()==live_bike.mesh.get_surface_count(),variant+": preserve every original bike surface")
 		for i in range(parts.size()):
 			var original: Array = live_bike.mesh.surface_get_arrays(i)

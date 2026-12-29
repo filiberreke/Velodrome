@@ -299,7 +299,7 @@ func rebuild() -> void:
 	_box(Vector3(0.72,0.56,-0.65),Vector3(0.35,0.07,0.64),_mat("4a5b77"))
 	_box(Vector3(0.72,0.605,-0.65),Vector3(0.31,0.025,0.59),navy)
 	_box(Vector3(0.60,0.13,-0.58),Vector3(0.55,0.22,0.45),_mat("303c49"))
-	# Shelf top at 1.50 m, distinct from wheel rack above wall.
+	# Shelf top at 1.50 m.
 	_box(Vector3(0,1.47,-0.92),Vector3(2.28,0.06,0.52),silver)
 	for x in [-0.94,0.94]:
 		_rod(Vector3(x,1.22,-1.16),Vector3(x,1.44,-0.72),0.012,silver)
@@ -313,11 +313,12 @@ func rebuild() -> void:
 		_ball(hp,Vector3(0.30,0.23,0.36),_mat("e8e9e3" if i==0 else "18212d"))
 		for k in range(3):
 			_box(hp+Vector3(-0.075+k*0.075,0.111,0),Vector3(0.025,0.012,0.17),_mat("26313b"))
-	# Three stable per-race wheel-rack arrangements; all stay inside the cabin footprint.
-	if include_equipment:
+	# Spare wheels only on a low rack in front, in one of three boxes. Nothing on or
+	# above the back wall: that blocked the EuroMax broadcast cameras.
+	if include_equipment and wheel_style == 2:
 		_draw_target = _exterior
-		var wheel_y := 2.48 if wheel_style == 0 else (1.92 if wheel_style == 1 else 0.53)
-		var wheel_z := -1.10 if wheel_style < 2 else 1.68
+		var wheel_y := 0.53
+		var wheel_z := 1.68
 		var rack_half := 1.14
 		for x in [-rack_half, rack_half]:
 			_rod(Vector3(x, wheel_y - 0.38, wheel_z), Vector3(x, wheel_y + 0.14, wheel_z), 0.019, silver)

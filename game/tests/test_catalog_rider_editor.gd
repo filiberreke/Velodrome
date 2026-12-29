@@ -68,7 +68,8 @@ func run() -> void:
 	editor.fields.category.item_selected.emit(editor.fields.category.selected)
 	assert(editor.preview.rider.female)
 	editor.fields.cp_factor.value = 1.15
-	editor.fields.record_1000m_s.value = 65.07
+	editor.fields.best_15s_w.value = 1065
+	editor.recalculate_times = false
 	editor.fields.arm_mass.value = 0.35
 	editor.fields.skin_color_slider.value = 7
 	editor._select("bike_frame_color_mode", "#1d65b0")
@@ -87,7 +88,7 @@ func run() -> void:
 	assert(updated.name == "Bewerkte AI-renner" and updated.category == "women")
 	assert(updated.jersey.skin_color == editor.SKIN_COLORS[7])
 	assert(updated.jersey.bike_frame_color == "#1d65b0" and is_equal_approx(updated.morphs.ArmMass, 0.35))
-	assert(is_equal_approx(updated.cp_factor, 1.15) and is_equal_approx(updated.records.record_1000m_s, 65.07))
+	assert(is_equal_approx(updated.cp_factor, 1.15) and is_equal_approx(updated.records.best_15s_w, 1065))
 	assert(game.available_startlist_riders().any(func(rider: Dictionary): return rider == updated))
 	var restarted := Store.new()
 	restarted.ensure_loaded()
@@ -95,7 +96,7 @@ func run() -> void:
 	assert(restarted.source_path == Store.USER_PATH and reloaded.id == updated.id and reloaded.name == updated.name)
 	assert(reloaded.jersey == updated.jersey)
 	assert(is_equal_approx(reloaded.cp_factor, updated.cp_factor))
-	assert(is_equal_approx(reloaded.records.record_1000m_s, updated.records.record_1000m_s))
+	assert(is_equal_approx(reloaded.records.best_15s_w, updated.records.best_15s_w))
 
 	var first_save := FileAccess.get_file_as_bytes(Store.USER_PATH)
 	game._ride_action("A")

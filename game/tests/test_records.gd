@@ -95,7 +95,7 @@ func run_test() -> void:
 	root.add_child(game); game.set_physics_process(false)
 	await process_frame; await process_frame
 	var menu = game.setup_panel
-	check(menu.cards.size() == 10 and menu.gallery_grid.find_child("records", true, false) == null, "Records are separate from the race gallery")
+	check(menu.cards.size() == 11 and menu.gallery_grid.find_child("records", true, false) == null, "Records are separate from the race gallery")
 	for card in menu.cards:
 		var rect: Rect2 = card.get_global_rect()
 		check(rect.end.x <= 1920.1 and rect.end.y <= 1080.1, "All race tiles stay within screen")

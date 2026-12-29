@@ -207,6 +207,20 @@ for (const useTemporaryNamespace of [false, true]) {
       assert.throws(() => schema.validate(jsonToLex({...record, subject: {uri: record.subject.uri}})))
       assert.throws(() => schema.validate(jsonToLex({...record, subject: {cid}})))
     })
+    await t.test('sprint results and public details have a distinct discipline', () => {
+      for (const suffix of ['race.result', 'game.personalRecord']) {
+        const sample = fixtures.records.find(row => row.record.$type === prefix + suffix)
+        const record = structuredClone(sample.record)
+        record.category.discipline = 'h2hSprint'
+        record.category.participants = 2
+        schemas.get(prefix + suffix).validate(jsonToLex(record))
+      }
+      const schema = schemas.get(prefix + 'public.rideDetails')
+      const cid = fixtures.records.find(row => row.record.$type.endsWith('.activity.file')).record.file.blob.ref.$link
+      schema.validate(jsonToLex({$type:prefix+'public.rideDetails',subject:{
+        uri:'at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/space.for-my.activity/3mfixture',cid,
+      },race:{discipline:'h2hSprint',rank:1,participants:2}}))
+    })
     const space = schemas.get(fixtures.space.spaceType)
     assert.equal(space.type, 'space')
     space.keySchema.validate(fixtures.space.skey)

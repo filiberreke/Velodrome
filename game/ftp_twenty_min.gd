@@ -27,7 +27,7 @@ func running() -> bool:
 func sample(now: float, power: float, _cadence: float = -1.0) -> void:
 	if not running(): return
 	if not is_finite(now) or not is_finite(power) or power < 0.0:
-		stop("Ongeldige vermogensmeting")
+		stop(String(TranslationServer.translate("FTP_INVALID_POWER_READING")))
 		return
 	if now < start_at or (last_at >= 0.0 and now <= last_at): return
 	_advance(now)

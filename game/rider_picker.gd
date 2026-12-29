@@ -118,9 +118,9 @@ func show_records(entry: Dictionary) -> void:
 	dialog.borderless = true
 	dialog.title = entry.name + " · " + country_name(entry.country)
 	var details := String(TranslationServer.translate("RIDER_LISTED_RECORDS"))
-	for distance in [250, 1000, 4000]:
-		var seconds := float(entry.records.get("record_%dm_s" % distance, 0.0))
-		details += "\n%d m: %s" % [distance, "%d s" % roundi(seconds) if seconds > 0 else String(TranslationServer.translate("RIDER_NO_RECORD_YET"))]
+	var TimeRecords := preload("res://rider_time_records.gd")
+	var timed: PackedStringArray = TimeRecords.lines(TimeRecords.known(entry))
+	details += "\n" + ("\n".join(timed) if not timed.is_empty() else String(TranslationServer.translate("RIDER_NO_RECORD_YET")))
 	for duration in [5,15,60]:
 		var watts := float(entry.records.get("best_%ds_w" % duration, 0.0))
 		details += "\n%d s: %s" % [duration, "%d W" % roundi(watts) if watts > 0 else String(TranslationServer.translate("RIDER_NO_RECORD_YET"))]

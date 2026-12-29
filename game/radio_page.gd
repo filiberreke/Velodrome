@@ -55,6 +55,11 @@ var mine_rows: VBoxContainer
 var mine_count: Label
 var shows_grid: GridContainer
 var first_open := true
+## Covers the page with the loading track while it opens for the first time.
+var loading: Control
+const LOADING_MIN_MSEC := 350
+const COVERS_MAX_MSEC := 4000
+const FEEDS_MAX_MSEC := 25000
 # Scrolling page with a large player on top; a slim bar takes over once it leaves the view.
 var scroll: ScrollContainer
 var content: VBoxContainer
@@ -123,6 +128,7 @@ func _ready() -> void:
 	_build_shows(content)
 	_build_latest(content)
 	_build_popup(body)
+	_build_loading(body)
 	_build_player()
 	scroll.get_v_scroll_bar().value_changed.connect(func(_value): _update_layout())
 	scroll.resized.connect(_resized)
@@ -271,6 +277,24 @@ func _build_settings() -> void:
 	feed_picker.item_selected.connect(func(_index): _update_remove())
 	remove_button = _button(feeds_row, "RADIO_REMOVE_FEED", _remove_feed)
 	settings.hide()
+
+func _build_loading(parent: Control) -> void:
+	loading = PanelContainer.new()
+	loading.name = "RadioLoading"
+	loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cover := Style.panel(Style.IVORY, Color.TRANSPARENT, 18, 0)
+	cover.set_expand_margin_all(4)
+	loading.add_theme_stylebox_override("panel", cover)
+	loading.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(loading)
+	var center := CenterContainer.new()
+	loading.add_child(center)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 16)
+	center.add_child(column)
+	_label(column, "RADIO_OPENING", 22).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(preload("res://loading_track.gd").new())
+	loading.hide()
 
 func _build_favourites(parent: Container) -> void:
 	var section := _card(parent, Style.LOGO_BLUE, Style.TRACK_GOLD, 4, 16)
@@ -600,9 +624,39 @@ func _style_slider(slider: HSlider, fill: Color, thickness: int, grabber: int) -
 
 func _visibility() -> void:
 	# Leaving the page no longer stops playback: the radio bar takes over.
-	if is_visible_in_tree() and (first_open or radio.media_feed_dirty):
+	if not is_visible_in_tree(): return
+	if first_open:
 		first_open = false
+		_open_first_time()
+	elif radio.media_feed_dirty:
 		radio.refresh()
+
+## Laying out the page, its covers and the feeds take a while: the rider on the track shows
+## that something is happening. The header stays usable, so the player can always go back.
+func _open_first_time() -> void:
+	loading.show()
+	scroll.hide()
+	for i in 2: await get_tree().process_frame
+	# Without saved podcasts there is nothing to show until the feeds arrive, or their error.
+	var empty: bool = radio.library.is_empty()
+	radio.refresh()
+	for entry in _all_shows(): radio.art.texture(str(entry.art))
+	# One section per frame, so the rider hardly notices the layout.
+	var sections := content.get_children().filter(func(section): return section.visible)
+	for section in sections: section.hide()
+	scroll.show()
+	for section in sections:
+		section.show()
+		await get_tree().process_frame
+	var began := Time.get_ticks_msec()
+	while true:
+		await get_tree().process_frame
+		var waited := Time.get_ticks_msec() - began
+		if waited < LOADING_MIN_MSEC: continue
+		if empty and radio.refreshing and waited < FEEDS_MAX_MSEC: continue
+		if radio.art.decoding() and waited < COVERS_MAX_MSEC: continue
+		break
+	loading.hide()
 
 func _add_feed() -> void:
 	if radio.add_feed(feed_input.text):

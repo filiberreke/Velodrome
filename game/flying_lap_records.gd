@@ -3,6 +3,11 @@ extends RefCounted
 const Venues := preload("res://venues/venue_catalog.gd")
 var path := "user://flying_lap_records.cfg"
 
+static func for_two_hundred() -> RefCounted:
+	var records := new()
+	records.path = "user://flying_200_records.cfg"
+	return records
+
 func best(venue_id: String, with_leadout: bool) -> float:
 	var records := ConfigFile.new()
 	records.load(path)

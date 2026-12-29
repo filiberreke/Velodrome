@@ -116,7 +116,7 @@ keys,en,nl
 "MAIN_NAME_YOUR_RIDE","Name your ride","Geef je rit een naam"
 "MAIN_SAVE_RIDE","Save ride","Rit opslaan"
 "MAIN_RACE_AGAIN","Race again","Wedstrijd opnieuw rijden"
-"MAIN_EXPORT_TO_STRAVA","Export to Strava","Export naar Strava"
+"MAIN_EXPORT_TO_STRAVA","Upload to Strava","Uploaden naar Strava"
 "MAIN_CONTINUE_OMNIUM","Continue omnium","Ga verder met omnium"
 "MAIN_THE_FULL_RESULTS_ARE_STILL_BEING_CALCULATED","The full results are still being calculated.","De volledige uitslag wordt nog berekend."
 "MAIN_ALL_RIDERS_FINISHED","All riders finished","Alle renners gefinisht"
@@ -128,22 +128,22 @@ keys,en,nl
 "MAIN_TIME_TRIAL_NOT_YET_COMPLETED","Time trial not yet completed.","Tijdrit nog niet voltooid."
 "MAIN_RESULTS_ARE_NOT_YET_FINAL","Results are not yet final.","Uitslag nog niet definitief."
 "MAIN_PHOTO_FINISH_JURY_DECISION","PHOTO FINISH · JURY DECISION","FOTOFINISH · JURYBESLISSING"
-"WORKOUT_EDITOR_NEW_WORKOUT","New workout","Nieuwe workout"
+"WORKOUT_EDITOR_NEW_WORKOUT","New workout","Nieuwe training"
 "WORKOUT_EDITOR_SAVE","Save","Opslaan"
-"WORKOUT_EDITOR_DELETE_WORKOUT","Delete workout","Workout verwijderen"
-"WORKOUT_EDITOR_DELETE_WORKOUT_2","Delete workout?","Workout verwijderen?"
+"WORKOUT_EDITOR_DELETE_WORKOUT","Delete workout","Training verwijderen"
+"WORKOUT_EDITOR_DELETE_WORKOUT_2","Delete workout?","Training verwijderen?"
 "WORKOUT_EDITOR_DELETE","Delete","Verwijderen"
 "WORKOUT_EDITOR_CANCEL","Cancel","Annuleren"
 "WORKOUT_EDITOR_NEW_TRAINING_SESSION","New training session","Nieuwe training"
 "WORKOUT_EDITOR_CLICK_A_BLOCK_TO_EDIT_ITS_DETAILS_ON_THE_RIGHT","Click a block to edit its details on the right.","Klik op een blok om de details rechts te bewerken."
-"WORKOUT_EDITOR_LEFT","← Left","← Links"
+"WORKOUT_EDITOR_LEFT","← Earlier","← Naar voren"
 "WORKOUT_EDITOR_DUPLICATE","Duplicate","Dupliceren"
 "WORKOUT_EDITOR_SELECTED_BLOCK","SELECTED BLOCK","GESELECTEERD BLOK"
 "WORKOUT_EDITOR_ERG_TRAINING","← ERG training","← ERG-training"
-"WORKOUT_EDITOR_WORKOUT_NOT_FOUND","Workout not found","Workout niet gevonden"
-"WORKOUT_EDITOR_WORKOUT_OPENED","Workout opened","Workout geopend"
-"WORKOUT_EDITOR_WORKOUT_SAVED","Workout saved","Workout opgeslagen"
-"WORKOUT_EDITOR_WORKOUT_DELETED","Workout deleted","Workout verwijderd"
+"WORKOUT_EDITOR_WORKOUT_NOT_FOUND","Workout not found","Training niet gevonden"
+"WORKOUT_EDITOR_WORKOUT_OPENED","Workout opened","Training geopend"
+"WORKOUT_EDITOR_WORKOUT_SAVED","Workout saved","Training opgeslagen"
+"WORKOUT_EDITOR_WORKOUT_DELETED","Workout deleted","Training verwijderd"
 "WORKOUT_EDITOR_WARM_UP","Warm-up","Opwarming"
 "WORKOUT_EDITOR_RECOVERY","Recovery","Herstel"
 "WORKOUT_EDITOR_CONSTANT_POWER","Constant power","Constant vermogen"
@@ -155,21 +155,17 @@ keys,en,nl
 "WORKOUT_EDITOR_ENDING_POWER_FTP","Ending power (% FTP)","Eindvermogen (% FTP)"
 "WORKOUT_EDITOR_TEXT_MESSAGE","Text message","Tekstbericht"
 "WORKOUT_EDITOR_INSTRUCTION_FOR_THE_RIDER","Instruction for the rider","Instructie voor de renner"
-"WORKOUT_EDITOR_AFTER_SECONDS","After seconds","Na seconden"
+"WORKOUT_EDITOR_AFTER_SECONDS","After","Na"
 "WORKOUT_EDITOR_SAVE_MESSAGE","Save message","Bericht bewaren"
-"WORKOUT_EDITOR_IMPORT_WORKOUT","Import workout","Importeer workout"
-"WORKOUT_EDITOR_EXPORT_WORKOUT","Export workout","Exporteer workout"
+"WORKOUT_EDITOR_IMPORT_WORKOUT","Import workout","Training importeren"
+"WORKOUT_EDITOR_EXPORT_WORKOUT","Export workout","Training exporteren"
 "WORKOUT_EDITOR_IMPORT","Import","Importeren"
 "WORKOUT_EDITOR_EXPORT","Export","Exporteren"
 "WORKOUT_EDITOR_FAILED_TO_OPEN","Failed to open","Openen mislukt"
-"WORKOUT_EDITOR_ZWO_IMPORTED","ZWO imported","ZWO geïmporteerd"
+"WORKOUT_EDITOR_ZWO_IMPORTED","ZWO imported and saved","ZWO geïmporteerd en opgeslagen"
 "WORKOUT_EDITOR_FAILED_TO_SAVE","Failed to save","Opslaan mislukt"
-"TRAINING_HISTORY_DATE_TIME","DATE / TIME ↓","DATUM / TIJD ↓"
 "TRAINING_HISTORY_TRACK_TRAINING","← Track training","← Pistetraining"
 "TRAINING_HISTORY_DATE_UNKNOWN","Date unknown","Datum onbekend"
-"TRAINING_HISTORY_TRAINING_SAVED","Training saved","Training bewaard"
-"TRAINING_HISTORY_START_D_KM_H_BEST_D_KM_H","Start %d km/h · best %d km/h","Start %d km/u · beste %d km/u"
-"TRAINING_HISTORY_1F_KM_H_PEAK_0F_W","%.1f km/h · peak %.0f W","%.1f km/u · piek %.0f W"
 "TRAINING_HISTORY_DERNY_TRAINING","Derny training","Dernytraining"
 "OMNIUM_OMNIUM_PAGE_RIDER_SOURCE","← Rider source","← Deelnemersbron"
 "OMNIUM_OMNIUM_PAGE_GAME_SETTINGS","← Game settings","← Speelinstellingen"
@@ -242,9 +238,7 @@ keys,en,nl
 "STRAVA_CLIENT_NETWORK_REQUEST_FAILED_D","Network request failed (%d)","Netwerkverzoek mislukt (%d)"
 "STRAVA_CLIENT_AN_UPLOAD_IS_ALREADY_IN_PROGRESS","An upload is already in progress.","Een upload is al bezig."
 "STRAVA_CLIENT_FIT_FILE_MISSING_EXPORT_THE_RIDE_FIRST","FIT file missing. Export the ride first.","FIT-bestand ontbreekt. Exporteer eerst de rit."
-"STRAVA_CLIENT_ENTER_CLIENT_ID_AND_CLIENT_SECRET_IN_CONFIG_STRAVA_CONFIG_CFG_FIRST","Enter client_id and client_secret in config/strava_config.cfg first.","Vul eerst client_id en client_secret in config/strava_config.cfg in."
 "STRAVA_CLIENT_WAIT_FOR_THE_CURRENT_STRAVA_REQUEST_TO_FINISH","Wait for the current Strava request to finish.","Wacht tot de huidige Strava-aanvraag is afgerond."
-"STRAVA_CLIENT_STRAVA_CLIENT_ID_IS_MISSING_OR_INVALID_ENTER_THE_NUMERIC_CLIENT_ID_IN_","Strava Client ID is missing or invalid. Enter the numeric client_id in config/strava_config.cfg.","Strava Client ID ontbreekt of is ongeldig. Vul het numerieke client_id in config/strava_config.cfg in."
 "STRAVA_CLIENT_CANNOT_OPEN_STRAVA_IN_THE_BROWSER_CHECK_YOUR_DEFAULT_BROWSER","Cannot open Strava in the browser. Check your default browser.","Kan Strava niet openen in de browser. Controleer je standaardbrowser."
 "STRAVA_CLIENT_CONNECT_STRAVA","Connect Strava","Strava koppelen"
 "STRAVA_CLIENT_CONNECT_AND_UPLOAD","Connect and upload","Koppel en upload"
@@ -267,13 +261,95 @@ keys,en,nl
 "STRAVA_CLIENT_STRAVA_ACTIVITY_POSTED_ID","Strava activity posted! ID: ","Strava-activiteit geplaatst! ID: "
 "STRAVA_CLIENT_STRAVA_COULD_NOT_PROCESS_THE_RIDE","Strava could not process the ride: ","Strava kon de rit niet verwerken: "
 "STRAVA_CLIENT_STRAVA_IS_STILL_PROCESSING_CHECK_YOUR_ACTIVITY_LIST_LATER","Strava is still processing. Check your activity list later.","Strava verwerkt nog. Controleer je activiteitenlijst later."
+"STRAVA_CLIENT_CONNECT","Connect","Koppelen"
+"STRAVA_CLIENT_OLD_CALLBACK","This address belongs to an earlier attempt. Choose Open Strava again.","Dit adres hoort bij een eerdere poging. Kies Strava opnieuw openen."
+"STRAVA_CONNECT_AUTOMATIC","Give permission to Strava in your browser. Vélodrome then continues by itself.
+
+Does nothing happen? Copy the full address from your browser's address bar and paste it here.","Geef in je browser toestemming aan Strava. Vélodrome gaat daarna vanzelf verder.
+
+Gebeurt er niets? Kopieer dan het volledige adres uit de adresbalk van je browser en plak het hier."
+"STRAVA_CONNECT_MANUAL","Give permission to Strava in your browser. Then copy the full address from the address bar and paste it here.
+
+Your browser may say that the page cannot be reached. That is normal here.","Geef in je browser toestemming aan Strava. Kopieer daarna het volledige adres uit de adresbalk en plak het hier.
+
+Je browser kan melden dat de pagina niet bereikbaar is. Dat is hier normaal."
+"STRAVA_CONNECT_OPEN_AGAIN","Open Strava again","Strava opnieuw openen"
+"STRAVA_BROWSER_DONE","Permission received","Toestemming ontvangen"
+"STRAVA_BROWSER_RETURN","You can close this tab and return to Vélodrome.","Je kan dit tabblad sluiten en terugkeren naar Vélodrome."
+"STRAVA_BROWSER_FAILED","Not connected","Niet gekoppeld"
+"STRAVA_BROWSER_WRONG_REQUEST","This page does not belong to the current connection attempt. Start again in Vélodrome.","Deze pagina hoort niet bij de huidige koppeling. Begin opnieuw in Vélodrome."
+"STRAVA_ERROR_APP_REJECTED","Strava does not recognise your Client ID or Client Secret. Check both under Settings → Strava.","Strava herkent je Client ID of Client Secret niet. Controleer ze bij Instellingen → Strava."
+"STRAVA_ERROR_CODE_EXPIRED","The permission has expired or was already used. Connect again.","De toestemming is verlopen of al gebruikt. Koppel opnieuw."
+"STRAVA_ERROR_RECONNECT","The Strava connection is no longer valid. Reconnect under Settings → Strava.","De koppeling met Strava is niet meer geldig. Koppel opnieuw bij Instellingen → Strava."
+"STRAVA_ERROR_CAPACITY","Your Strava app has reached its maximum number of athletes. See the guide under Settings → Strava.","Je Strava-app zit aan het maximale aantal sporters. Zie de uitleg bij Instellingen → Strava."
+"STRAVA_ERROR_NETWORK","Strava cannot be reached. Check your internet connection and try again.","Strava is niet bereikbaar. Controleer je internetverbinding en probeer opnieuw."
+"STRAVA_APP_INTRO","Only needed without an invitation code. You create such an app on strava.com. Strava requires a subscription for this.","Alleen nodig als je geen uitnodigingscode hebt. Zo'n app maak je aan op strava.com. Strava vraagt daarvoor een abonnement."
+"STRAVA_APP_CLIENT_ID","Client ID","Client ID"
+"STRAVA_APP_CLIENT_SECRET","Client Secret","Client Secret"
+"STRAVA_APP_SHOW","Show","Tonen"
+"STRAVA_APP_HIDE","Hide","Verbergen"
+"STRAVA_APP_SAVE","Save app details","App-gegevens bewaren"
+"STRAVA_APP_GUIDE","Step-by-step guide","Uitleg stap voor stap"
+"STRAVA_APP_BOTH_REQUIRED","Enter both the Client ID and the Client Secret.","Vul zowel de Client ID als het Client Secret in."
+"STRAVA_APP_ID_INVALID","The Client ID contains digits only. You find it at strava.com/settings/api.","De Client ID bestaat alleen uit cijfers. Je vindt hem op strava.com/settings/api."
+"STRAVA_APP_SECRET_INVALID","This Client Secret is incomplete or contains other characters than letters and digits. Copy it again from Strava.","Dit Client Secret is onvolledig of bevat andere tekens dan letters en cijfers. Kopieer het opnieuw bij Strava."
+"STRAVA_APP_SAVE_FAILED","The app details could not be saved. Try again.","De app-gegevens konden niet bewaard worden. Probeer opnieuw."
+"STRAVA_APP_SAVED","App details saved on this computer.","App-gegevens bewaard op deze computer."
+"STRAVA_APP_SAVED_CONNECT","App details saved on this computer. Now connect your account.","App-gegevens bewaard op deze computer. Koppel nu je account."
+"STRAVA_APP_REMOVED","The saved app details have been removed.","De bewaarde app-gegevens zijn verwijderd."
+"STRAVA_ACCOUNT_HEADING","Your Strava account","Je Strava-account"
+"STRAVA_INVITE_CODE","Invitation code","Uitnodigingscode"
+"STRAVA_INVITE_HINT","For now, a limited number of players can connect through Vélodrome. You get a code from the makers. No code? Then export your ride as a .FIT file and add it on strava.com yourself.
+Connecting goes through the WielerPraat server, which does not store your Strava data. More: velodrome.wielerpraat.be/en/privacy","Voorlopig kan een beperkt aantal spelers via Vélodrome koppelen. Je krijgt een code van de makers. Geen code? Exporteer je rit dan als .FIT-bestand en zet hem zelf op strava.com.
+Het koppelen loopt via de server van WielerPraat. Die bewaart je Strava-gegevens niet. Meer: velodrome.wielerpraat.be/nl/privacy"
+"STRAVA_INVITE_REQUIRED","Enter your invitation code under Settings → Strava, then connect your account.","Vul je uitnodigingscode in bij Instellingen → Strava en koppel daarna je account."
+"STRAVA_INVITE_INVALID","This invitation code is not valid. Check the code or ask for a new one.","Deze uitnodigingscode is niet geldig. Controleer de code of vraag een nieuwe."
+"STRAVA_SERVICE_UNAVAILABLE","Connecting through Vélodrome is not possible right now. Check your internet connection or try again later.","Koppelen via Vélodrome lukt nu niet. Controleer je internetverbinding of probeer het later opnieuw."
+"STRAVA_SERVICE_FULL","All Strava places for Vélodrome are taken for now. You can still export your ride as a .FIT file.","Alle Strava-plaatsen van Vélodrome zijn voorlopig bezet. Je kan je rit wel als .FIT-bestand exporteren."
+"STRAVA_OWN_APP","Use my own Strava app","Mijn eigen Strava-app gebruiken"
+"STRAVA_GUIDE_BACK","Back to Strava settings","Terug naar Strava-instellingen"
+"STRAVA_GUIDE_OPEN_API","Open Strava API settings","Strava API-instellingen openen"
+"STRAVA_GUIDE_STEP_APP_TITLE","1. Create your Strava app","1. Maak je Strava-app aan"
+"STRAVA_GUIDE_STEP_APP","Open the Strava API settings with the button above and log in. Strava requires a subscription to create an app. Enter:
+• Application Name: a name of your choice, without ""Strava""
+• Category: whatever fits best
+• Club: leave empty
+• Website: https://velodrome.wielerpraat.be
+• Authorization Callback Domain: localhost
+(without http:// and without a port number)
+If Strava asks for an icon, any image will do.","Open met de knop hierboven de Strava API-instellingen en meld je aan. Strava vraagt een abonnement om een app aan te maken. Vul in:
+• Application Name: een naam naar keuze, zonder ""Strava""
+• Category: wat het best past
+• Club: leeg laten
+• Website: https://velodrome.wielerpraat.be
+• Authorization Callback Domain: localhost
+(zonder http:// en zonder poortnummer)
+Vraagt Strava een icoon, dan is elke afbeelding goed."
+"STRAVA_GUIDE_STEP_DETAILS_TITLE","2. Copy Client ID and Client Secret","2. Neem Client ID en Client Secret over"
+"STRAVA_GUIDE_STEP_DETAILS","Both are on the same Strava page, under My API Application. Enter them in Vélodrome and choose Save app details. You do not need the Access Token and Refresh Token shown there.","Ze staan op dezelfde Strava-pagina, onder My API Application. Vul ze in Vélodrome in en kies App-gegevens bewaren. De Access Token en Refresh Token die daar ook staan, heb je niet nodig."
+"STRAVA_GUIDE_STEP_CONNECT_TITLE","3. Connect your account","3. Koppel je account"
+"STRAVA_GUIDE_STEP_CONNECT","Choose Connect your Strava account. Your browser opens Strava: leave all boxes ticked and give permission. Vélodrome then continues by itself.","Kies Koppel je Strava-account. Je browser opent Strava: laat alle vakjes aangevinkt en geef toestemming. Vélodrome gaat daarna vanzelf verder."
+"STRAVA_GUIDE_DIFFERENCE_TITLE","App or account?","App of account?"
+"STRAVA_GUIDE_DIFFERENCE","The Client ID and Client Secret identify the app, not you. As an athlete you only log in on strava.com, in your browser. Never enter your Strava password in Vélodrome.
+Keep the Client Secret to yourself. Vélodrome saves it encrypted on this computer and does not synchronise it.","Client ID en Client Secret horen bij de app, niet bij jou als sporter. Aanmelden als sporter doe je alleen op strava.com, in je browser. Vul je Strava-wachtwoord nooit in Vélodrome in.
+Hou het Client Secret voor jezelf. Vélodrome bewaart het versleuteld op deze computer en synchroniseert het niet."
+"STRAVA_GUIDE_PROBLEMS_TITLE","Common problems","Veelvoorkomende problemen"
+"STRAVA_GUIDE_PROBLEMS","• Browser shows ""client_id invalid"", or Vélodrome says that Strava does not recognise your details: copy the Client ID and Client Secret again.
+• Browser shows ""redirect_uri invalid"": set Authorization Callback Domain to localhost at Strava.
+• Permission denied or a box unticked: connect again and leave everything ticked. Otherwise Vélodrome cannot upload rides.
+• ""Limit of connected athletes exceeded"": a new app works only for your own account. In the Strava API settings you can raise this to 10 athletes. Beyond that, Strava has to review the app.
+• Nothing happens after giving permission: paste the full address from your browser into the connect window.","• Browser toont ""client_id invalid"", of Vélodrome meldt dat Strava je gegevens niet herkent: neem Client ID en Client Secret opnieuw over.
+• Browser toont ""redirect_uri invalid"": zet Authorization Callback Domain bij Strava op localhost.
+• Toestemming geweigerd of een vakje uitgevinkt: koppel opnieuw en laat alles aangevinkt. Anders kan Vélodrome geen ritten uploaden.
+• ""Limit of connected athletes exceeded"": een nieuwe app werkt alleen voor je eigen account. In de Strava API-instellingen kan je dat verhogen tot 10 sporters. Voor meer moet Strava de app beoordelen.
+• Er gebeurt niets na je toestemming: plak het volledige adres uit je browser in het koppelvenster."
 "WORKOUT_LIBRARY_ADD_AT_LEAST_ONE_BLOCK","Add at least one block.","Voeg minstens één blok toe."
-"WORKOUT_LIBRARY_INVALID_WORKOUT","Invalid workout.","Ongeldige workout."
-"WORKOUT_LIBRARY_WORKOUT_COULD_NOT_BE_SAVED","Workout could not be saved.","Workout kon niet worden opgeslagen."
-"WORKOUT_LIBRARY_UNTITLED_WORKOUT","Untitled workout","Naamloze workout"
+"WORKOUT_LIBRARY_INVALID_WORKOUT","Invalid workout.","Ongeldige training."
+"WORKOUT_LIBRARY_WORKOUT_COULD_NOT_BE_SAVED","Workout could not be saved.","Training kon niet worden opgeslagen."
+"WORKOUT_LIBRARY_UNTITLED_WORKOUT","Untitled workout","Naamloze training"
 "WORKOUT_LIBRARY_FAILED_TO_SAVE","Failed to save.","Opslaan mislukt."
-"WORKOUT_LIBRARY_WORKOUT_NOT_FOUND","Workout not found.","Workout niet gevonden."
-"WORKOUT_LIBRARY_WORKOUT_COULD_NOT_BE_DELETED","Workout could not be deleted.","Workout kon niet worden verwijderd."
+"WORKOUT_LIBRARY_WORKOUT_NOT_FOUND","Workout not found.","Training niet gevonden."
+"WORKOUT_LIBRARY_WORKOUT_COULD_NOT_BE_DELETED","Workout could not be deleted.","Training kon niet worden verwijderd."
 "OMNIUM_OMNIUM_RESULT_PAGE_OMNIUM_POINTS_RACE_RESULTS","Omnium · Points race · Results","Omnium · Puntenkoers · Uitslag"
 "OMNIUM_OMNIUM_RESULT_PAGE_OMNIUM_S_RESULTS","Omnium · %s · Results","Omnium · %s · Uitslag"
 "OMNIUM_OMNIUM_RESULT_PAGE_OFFICIAL_RACE_RESULTS_D_RIDERS","OFFICIAL RACE RESULTS · %d riders","OFFICIËLE WEDSTRIJDRESULTATEN · %d deelnemers"
@@ -283,7 +359,7 @@ keys,en,nl
 "PISTE_EXERCISE_PAGE_CONSTANT_PELOTON_PACE","Constant peloton pace","Constant pelotontempo"
 "PISTE_EXERCISE_PAGE_TIME_LIMIT","Time limit","Tijdslimiet"
 "PISTE_EXERCISE_PAGE_START_TRAINING","Start training","Start training"
-"PISTE_EXERCISE_PAGE_SAVE_TO_STRAVA","Save to Strava","Opslaan op Strava"
+"PISTE_EXERCISE_PAGE_SAVE_TO_STRAVA","Upload to Strava","Uploaden naar Strava"
 "PISTE_EXERCISE_PAGE_TRY_AGAIN","Try again","Opnieuw proberen"
 "PISTE_EXERCISE_PAGE_SAVED_BEFORE_COMPLETION","Saved before completion","Tussentijds bewaard"
 "PISTE_EXERCISE_PAGE_EVERY_TRAINING_SESSION_IS_SAVED_LOCALLY_YOU_CAN_UPLOAD_TO_STRAVA_AFTER","Every training session is saved locally. You can upload to Strava afterwards.","Iedere training wordt lokaal bewaard. Na afloop kun je naar Strava uploaden."
@@ -403,7 +479,7 @@ Bridge-apparaten instellen"
 "MENU_CHOOSE_YOUR_DISCIPLINE_AND_RACE_TO_WIN","Choose your discipline and race to win.","Kies je discipline en ga voor de winst."
 "MENU_TOURNAMENTS","Tournaments","Toernooien"
 "MENU_MULTIPLE_RACES_ONE_SET_OF_STANDINGS","Multiple races, one set of standings.","Meerdere wedstrijden, één klassement."
-"MENU_POWER_BASED_WORKOUTS_AND_FTP_TESTS","Power-based workouts and FTP tests.","Workouts op vermogen en FTP-tests."
+"MENU_POWER_BASED_WORKOUTS_AND_FTP_TESTS","Power-based workouts and FTP tests.","Trainingen op vermogen en FTP-tests."
 "MENU_TRACK_TRAINING","Track training","Pistetraining"
 "MENU_FREE_RIDING_DERNY_AND_SPECIFIC_TRACK_SESSIONS","Free riding, derny and specific track sessions.","Vrij rijden, derny en specifieke pistesessies."
 "MENU_CONFIGURATION","Service Course","Service Course"
@@ -524,7 +600,7 @@ Bridge-apparaten instellen"
 "MENU_RECORDS_AND_ACHIEVEMENTS_COMING_SOON","Records and achievements · Coming soon","Records en prestaties · Binnenkort"
 "MENU_MY_RIDES","My Activities","Mijn activiteiten"
 "MENU_ALL_SAVED_ACTIVITIES","All saved activities","Alle opgeslagen activiteiten"
-"MENU_CUSTOM_WORKOUTS","Custom workouts","Eigen workouts"
+"MENU_CUSTOM_WORKOUTS","Custom workouts","Eigen trainingen"
 "MENU_DURATION","Duration","Tijdsduur"
 "MENU_ALL_DURATIONS","All durations","Alle tijdsduren"
 "MENU_UNDER_30_MIN","Under 30 min","Korter dan 30 min"
@@ -533,8 +609,8 @@ Bridge-apparaten instellen"
 "MENU_INTENSITY","Intensity","Intensiteit"
 "MENU_ALL_INTENSITIES","All intensities","Alle intensiteiten"
 "MENU_FREE_RIDING_ONLY","Free riding only","Alleen vrij rijden"
-"MENU_AVERAGE_PLANNED_TARGET_POWER_AS_A_PERCENTAGE_OF_FTP_WEIGHTED_BY_DURATI","Average planned target power as a percentage of FTP, weighted by duration. Free-ride blocks are excluded.","Gemiddeld gepland doelvermogen als percentage van FTP, gewogen naar tijd. Blokken vrij rijden tellen niet mee."
-"MENU_NO_CUSTOM_WORKOUTS_YET_CREATE_A_WORKOUT_IN_THE_EDITOR_OR_IMPORT_A_ZWO_","No custom workouts yet. Create a workout in the editor or import a .zwo file.","Nog geen eigen workouts. Maak een workout in de editor of importeer een .zwo-bestand."
+"MENU_AVERAGE_PLANNED_TARGET_POWER_AS_A_PERCENTAGE_OF_FTP_WEIGHTED_BY_DURATI","Expected effort, calculated as in the analysis after the ride. Longer free-riding steps are not counted.","Verwachte zwaarte, berekend zoals in de analyse na de rit. Langere blokken vrij rijden tellen niet mee."
+"MENU_NO_CUSTOM_WORKOUTS_YET_CREATE_A_WORKOUT_IN_THE_EDITOR_OR_IMPORT_A_ZWO_","No custom workouts yet. Create a workout in the editor or import a .zwo file.","Nog geen eigen trainingen. Maak een training in de editor of importeer een .zwo-bestand."
 "MENU_FREE_RIDING_LAP_TIMES_AND_FOUR_COLOURED_PACERS","Free riding, lap times and four coloured pacers.","Vrij rondfietsen, rondetijden en vier gekleurde pacers."
 "MENU_FOLLOW_THE_PACER_AND_INCREASE_THE_PACE_TOGETHER","Follow the pacer and increase the pace together.","Volg de gangmaker en verhoog samen het tempo."
 "MENU_USE_THE_BANKING_AND_IMPROVE_YOUR_SPEED_AT_THE_LINE","Use the banking and improve your speed at the line.","Gebruik de hoogte en verbeter je snelheid op de lijn."
@@ -546,22 +622,21 @@ Bridge-apparaten instellen"
 "MENU_WELCOME_TO_VELODROME","Welcome to Velodrome","Welkom in Velodrome"
 "MENU_OMNIUM","Omnium","Omnium"
 "MENU_HISTORY_ERG_TRAINING","History · ERG training","Historiek · ERG-training"
-"MENU_FTP_RAMP_TEST","FTP ramp test","FTP-ramp test"
+"MENU_FTP_RAMP_TEST","FTP ramp test","FTP-ramptest"
 "MENU_DETERMINE_YOUR_FTP_AND_SAVE_IT_IN_YOUR_PROFILE","Determine your FTP and save it in your profile.","Bepaal je FTP en bewaar die in je profiel."
 "MENU_STANDARD_VELODROME_TEST","STANDARD VELODROME TEST","VASTE TEST VAN VELODROME"
-"MENU_20_MINUTE_FTP_TEST","20-minute FTP test","20’ FTP-test"
+"MENU_20_MINUTE_FTP_TEST","20-minute FTP test","FTP-test 20 minuten"
 "MENU_5_MINUTES_OF_WARM_UP_20_MINUTES_OF_SELF_PACED_POWER_FTP_95_OF_AVERAGE_","5 minutes of warm-up, 20 minutes of self-paced power · FTP = 95% of average power.","5 minuten opwarming, 20 minuten vrij vermogen · FTP = 95% gemiddeld."
 "MENU_STANDARD_TEST","STANDARD TEST","VASTE TEST"
-"MENU_CREATE_A_CUSTOM_WORKOUT_OR_EDIT_AN_EXISTING_ONE","Create a custom workout or edit an existing one.","Maak een eigen workout of bewerk een bestaande."
+"MENU_CREATE_A_CUSTOM_WORKOUT_OR_EDIT_AN_EXISTING_ONE","Create a custom workout or edit an existing one.","Maak een eigen training of bewerk een bestaande."
 "MENU_EDITOR","EDITOR","EDITOR"
 "MENU_HISTORY","History","Historiek"
 "MENU_ALL_COMPLETED_ERG_SESSIONS_AND_FTP_TESTS","All completed ERG sessions and FTP tests.","Alle gereden ERG-trainingen en FTP-tests."
 "MENU_RESULTS","RESULTS","RESULTATEN"
 "MENU_FREE_RIDING","free riding","vrij rijden"
-"MENU_AVG_D_FTP","avg. %d%% FTP","gem. %d%% FTP"
 "MENU_D_S_D_MINUTES_S","%d %s · %d minutes · %s","%d %s · %d minuten · %s"
-"MENU_NO_CUSTOM_WORKOUTS_MATCH_THESE_FILTERS_CHOOSE_ANOTHER_DURATION_OR_INTE","No custom workouts match these filters. Choose another duration or intensity.","Geen eigen workouts met deze filters. Kies een andere tijdsduur of intensiteit."
-"MENU_FTP_RAMP_TEST_2","FTP Ramp Test","FTP Ramp Test"
+"MENU_NO_CUSTOM_WORKOUTS_MATCH_THESE_FILTERS_CHOOSE_ANOTHER_DURATION_OR_INTE","No custom workouts match these filters. Choose another duration or intensity.","Geen eigen trainingen met deze filters. Kies een andere tijdsduur of intensiteit."
+"MENU_FTP_RAMP_TEST_2","FTP ramp test","FTP-ramptest"
 "MENU_RIDERS_INCLUDING_YOU","Riders · including you","Deelnemers · inclusief jou"
 "MENU_LAPS_250_METRES_PER_LAP","Laps · 250 metres per lap","Ronden · 250 meter per ronde"
 "MENU_DERNY_PACE_70_45_KM_H_100_50_KM_H","Derny pace · 70% = 45 km/h, 100% = 50 km/h","Dernytempo · 70% = 45 km/u, 100% = 50 km/u"
@@ -631,19 +706,6 @@ Menus and results remain sharp.
 Configure shortcuts on the Keyboard tab.","Een lagere 3D-resolutie verbetert de prestaties.
 Menu’s en uitslagen blijven scherp.
 Stel je sneltoetsen in op het tabblad Toetsenbord."
-"SETTINGS_1_COPY_CONFIG_STRAVA_CONFIG_EXAMPLE_CFG_TO_CONFIG_STRAVA_CONFIG_CFG_2_","1. Copy config/strava_config.example.cfg to config/strava_config.cfg.
-2. Enter client_id and client_secret from strava.com/settings/api.
-3. Use redirect_uri = http://localhost and callback domain localhost.
-4. Select Connect your Strava account below and grant permission.
-5. Upload your activity to Strava after a race or track training session.
-
-Your training sessions and results also remain available locally.","1. Kopieer config/strava_config.example.cfg naar config/strava_config.cfg.
-2. Vul client_id en client_secret in via strava.com/settings/api.
-3. Gebruik redirect_uri = http://localhost en callbackdomein localhost.
-4. Kies hieronder Koppel je Strava-account en geef toestemming.
-5. Upload na een wedstrijd of pistetraining je activiteit naar Strava.
-
-Je trainingen en resultaten blijven ook lokaal beschikbaar."
 "SETTINGS_KEYBOARD","Keyboard","Toetsenbord"
 "SETTINGS_CLOSE","Close","Sluiten"
 "SETTINGS_HELMET","Helmet","Helm"
@@ -657,36 +719,10 @@ Bewaar om je keuze in de wedstrijd te gebruiken."
 "SETTINGS_FRONT","Front","Voorkant"
 "SETTINGS_TAB_LEFT_RIGHT_CONTROLLER_B_Z_TO_CLOSE_KEYBOARD","Tab: left/right · Controller: B/Z to close · Keyboard: ","Tab: links/rechts · Controller: B/Z sluiten · Toetsenbord: "
 "SETTINGS_TO_CLOSE"," to close"," sluiten"
-"HISTORY_TRACK_TRAINING","TRACK TRAINING","PISTETRAINING"
 "HISTORY_DURATION","DURATION","DUUR"
-"HISTORY_RESULT","RESULT","RESULTAAT"
-"HISTORY_SAVED_BEFORE_COMPLETION","
-Saved before completion","
-Tussentijds bewaard"
-"HISTORY_D_SAVED_TRACK_TRAINING_SESSION_S_NEWEST_FIRST","%d saved track training session%s · newest first","%d opgeslagen pistetraining%s · nieuwste eerst"
-"HISTORY_YOUR_TRACK_TRAINING_SESSIONS_APPEAR_HERE_COMPLETE_A_TRACK_TRAINING_SES","Your track training sessions appear here
-
-Complete a track training session, then view its results and graph here.","Je pistetrainingen verschijnen hier
-
-Rijd een pistetraining en bekijk daarna de resultaten en grafiek in dit overzicht."
 "WORKOUT_BUILDING_BLOCKS","BUILDING BLOCKS","BOUWSTENEN"
 "WORKOUT_POWER","POWER","VERMOGEN"
 "WORKOUT_POWER_STEPS","POWER STEPS","VERMOGENSSTAPPEN"
-"TRAINING_DURATION_FREE_WITHOUT_A_TIME_LIMIT_PACERS_30_35_40_45_KM_H_RECORDING_T","Duration
-Free, without a time limit
-
-Pacers
-30 · 35 · 40 · 45 km/h
-
-Recording
-Time, distance, lap times and power","Duur
-Vrij, zonder tijdslimiet
-
-Pacers
-30 · 35 · 40 · 45 km/u
-
-Registratie
-Tijd, afstand, rondetijden en vermogen"
 "TRAINING_START_30_KM_H_AT_THE_BOTTOM_OF_THE_TRACK_PREPARATION_ONE_LAP_GOAL_HIGH","Start
 30 km/h at the bottom of the track
 
@@ -706,30 +742,7 @@ Hoogste snelheid op de startlijn"
 "RECORDS_OLD_RIDE_PLAYER_NAME_WAS_NOT_SAVED_THE_DATE_IS_THE_ORIGINAL_SAVE_TIME_","
 Old ride: player name was not saved; the date is the original save time (UTC).","
 Oude rit: spelernaam was niet opgeslagen; de datum is het toenmalige opslagmoment (UTC)."
-"STRAVA_1_COPY_CONFIG_STRAVA_CONFIG_EXAMPLE_CFG_TO_CONFIG_STRAVA_CONFIG_CFG_AN","1. Copy config/strava_config.example.cfg
-   to config/strava_config.cfg and enter your details.
-   Client ID and Client Secret: strava.com/settings/api
-   redirect_uri: http://localhost · callback domain: localhost
-2. Grant permission to upload activities to Strava.
-3. Copy the full localhost URL from your browser.
-4. Paste it below and select Connect and upload.
-
-An unreachable localhost page is normal
-with this manual connection process.","1. Kopieer config/strava_config.example.cfg
-   naar config/strava_config.cfg en vul je gegevens in.
-   Client ID en Client Secret: strava.com/settings/api
-   redirect_uri: http://localhost · callbackdomein: localhost
-2. Geef Strava toestemming om activiteiten te uploaden.
-3. Kopieer de volledige localhost-URL uit je browser.
-4. Plak die hieronder en kies Koppel en upload.
-
-Een onbereikbare localhost-pagina is normaal
-bij deze handmatige koppeling."
-"TRAINING_RIDE_FREELY_ON_THE_TRACK_FOR_AS_LONG_AS_YOU_LIKE_TIME_DISTANCE_AND_EVE","Ride freely on the track for as long as you like. Time, distance and every lap time are recorded.
-Four independent pacers ride at 30, 35, 40 and 45 km/h, wearing blue, green, orange and red jerseys. Join their slipstream whenever you like.
-Left/right or paddles: riding line. Cameras and looking behind work as in races.","Rijd vrij op de piste, zolang je wilt. Tijd, afstand en iedere rondetijd worden bijgehouden.
-Vier onafhankelijke pacers rijden op 30, 35, 40 en 45 km/u, met blauwe, groene, oranje en rode truien. Sluit aan in hun slipstream wanneer je wilt.
-Links/rechts of de paddles: rijlijn. Camera's en achteruitkijken werken zoals in wedstrijden."
+"TRAINING_RIDE_FREELY_ON_THE_TRACK_FOR_AS_LONG_AS_YOU_LIKE_TIME_DISTANCE_AND_EVE","Ride freely on the track for as long as you like. Time, distance and every lap time are recorded.","Rijd vrij op de piste, zolang je wilt. Tijd, afstand en iedere rondetijd worden bijgehouden."
 "TRAINING_ONE_PREPARATION_LAP_FROM_THE_RED_PURSUIT_LINE_EACH_ATTEMPT_STARTS_AT_3","One preparation lap from the red pursuit line. Each attempt starts at 30 km/h at the bottom of the track. Use the banking and choose when to descend.
 Compare your speed at the line with your average and maximum power. The best completed attempts are listed below, sorted by highest speed.","Eén voorbereidingsronde vanaf de rode achtervolgingslijn. Iedere poging begint op 30 km/u onderaan de piste. Gebruik de hoogte en kies wanneer je afdaalt.
 Vergelijk je snelheid op de lijn met je gemiddelde en maximale vermogen. De beste voltooide pogingen staan hieronder, gesorteerd op hoogste snelheid."
@@ -897,7 +910,7 @@ LAATSTE RONDE
 "COMMON_AUTO","Auto","Auto"
 "COMMON_ON","On","Aan"
 "COMMON_OFF","Off","Uit"
-"RACE_DERNY_1F_KM_H_LEAVES_AFTER_3_LAPS","DERNY · %.1f km/h · leaves after 3 laps","DERNY · %.1f km/u · uitsturen na 3 ronden"
+"RACE_DERNY_1F_KM_H_LEAVES_AFTER_3_LAPS","DERNY · %.1f km/h · leaves in %d m","DERNY · %.1f km/u · uitsturen over %d m"
 "RACE_DERNY_OUT_UNPACED_RACE","DERNY OUT · UNPACED RACE","DERNY UIT · VRIJE WEDSTRIJD"
 "RESULT_PURSUIT_D_KM","PURSUIT · %d km","ACHTERVOLGING · %d km"
 "RESULT_KEIRIN_RESULTS","Keirin · Results","Keirin · Uitslag"
@@ -966,26 +979,16 @@ FIT GPS opgeslagen in Downloads"
 "DERNY_ACTUAL_POWER","Actual power","Geleverd vermogen"
 "DERNY_CONTROLS","CONTROLS","BEDIENING"
 "DERNY_TOO_CLOSE_SPEED_LIMITED","Too close - speed limited","Te dicht - snelheid begrensd"
-"DERNY_CHOOSE_YOUR_STARTING_SPEED_YOU_ARE_AUTOMATICALLY_PACED_DURING_THE_LEAD","Choose your starting speed. You are automatically paced during the lead-in lap. The selected speed is a lap average, increasing by 1 km/h every minute.
-The derny rides at constant power: slower uphill, faster downhill. It starts at the bottom and moves one line higher for every additional 5 km/h. You follow automatically.
-While drafting, the game prevents accidental overtaking; deliberately steer two lines sideways to pass.
-Request pace: → faster (+1 km/h), ← slower (−1 km/h), on trainer and simulator. Once you request a change, automatic acceleration stops and you control the pace for the rest of the session.
-Falling more than 15 metres behind for 5 seconds ends the session.
-Every session is saved locally. You can upload to Strava afterwards.","Kies je startsnelheid. Tijdens de aanloopronde word je automatisch meegenomen. De gekozen snelheid is een rondegemiddelde, elke minuut +1 km/u.
-De derny rijdt met vast vermogen: trager bergop, sneller bergaf. Hij begint onderaan en gaat bij elke extra 5 km/u één rijlijn hoger. Jij volgt automatisch.
-In het wiel remt het spel onbedoeld inhalen af; stuur bewust twee rijlijnen opzij om te passeren.
-Tempo vragen: → sneller (+1 km/u), ← trager (−1 km/u), op trainer en simulator. Zodra je sneller of trager vraagt, stopt het automatisch versnellen en bepaal je zelf het tempo voor de rest van de training.
-Meer dan 15 meter achterstand gedurende 5 seconden beëindigt de training.
-Elke training wordt lokaal bewaard. Na afloop kun je naar Strava uploaden."
-"DERNY_UP_TO_60_AERODYNAMIC_BENEFIT_0_65_KM_H","Up to 60% aerodynamic benefit
-0–65 km/h","Tot 60% aerovoordeel
-0–65 km/u"
+"DERNY_CHOOSE_YOUR_STARTING_SPEED_YOU_ARE_AUTOMATICALLY_PACED_DURING_THE_LEAD","Follow the motor and stay in its slipstream. You choose the starting speed and how the pace goes on after the lead-in lap.","Volg de motor en blijf in zijn zog. Je kiest de startsnelheid en hoe het tempo na de aanloopronde verdergaat."
+"DERNY_UP_TO_60_AERODYNAMIC_BENEFIT_0_65_KM_H","Up to 60% less wind
+Start at 10–60 km/h","Tot 60% aerovoordeel
+Start op 10–60 km/u"
 "DERNY_SELECTED_PACER_UP_TO_60_AERODYNAMIC_BENEFIT_WHILE_DRAFTING_DEPENDING_O","Selected pacer. Up to 60% aerodynamic benefit while drafting, depending on distance and lateral position.","Geselecteerde gangmaker. Tot 60% aerovoordeel in het wiel, afhankelijk van afstand en zijwaartse positie."
 "DERNY_NOT_YET_AVAILABLE_THIS_MOTORBIKE_WILL_OFFER_MORE_AERODYNAMIC_SHELTER_T","Not yet available. This motorbike will offer more aerodynamic shelter than the current derny.","Nog niet beschikbaar. Deze motor zal meer aerodynamische beschutting bieden dan de huidige derny."
 "DERNY_HEAVY_MOTORBIKE","Heavy motorbike","Zware motor"
-"DERNY_STAYER_UP_TO_75_AERODYNAMIC_BENEFIT_0_80_KM_H","Up to 75% aerodynamic benefit
-0–80 km/h","Tot 75% aerovoordeel
-0–80 km/u"
+"DERNY_STAYER_UP_TO_75_AERODYNAMIC_BENEFIT_0_80_KM_H","Up to 75% less wind
+Start at 10–80 km/h","Tot 75% aerovoordeel
+Start op 10–80 km/u"
 "DERNY_STAYER_SELECTED_PACER_UP_TO_75_AERODYNAMIC_BENEFIT_BEHIND_THE_ROLLER","Heavy stayer motorbike with roller. Up to 75% aerodynamic benefit right behind the roller, depending on distance and lateral position.","Zware stayermotor met rol. Tot 75% aerovoordeel vlak achter de rol, afhankelijk van afstand en zijwaartse positie."
 "DERNY_START_STAYER_TRAINING","Start stayer training","Start stayertraining"
 "TRAINING_HISTORY_STAYER_TRAINING","Stayer training","Stayertraining"
@@ -993,15 +996,12 @@ Elke training wordt lokaal bewaard. Na afloop kun je naar Strava uploaden."
 Coming soon","Meer aerovoordeel
 Binnenkort"
 "DERNY_START_DERNY_TRAINING","Start derny training","Start dernytraining"
-"DERNY_SAVED_TRAINING_SESSIONS","← Saved training sessions","← Opgeslagen trainingen"
-"DERNY_STARTING_SPEED_FOR_NEXT_SESSION","Starting speed for next session","Startsnelheid volgende training"
 "DERNY_S_D_02D_2F_KM_STARTING_SPEED_D_KM_H_HIGHEST_COMPLETED_STEP_D_KM_H_S","%s · %d:%02d · %.2f km
 Starting speed: %d km/h · highest completed step: %d km/h
 %s","%s · %d:%02d · %.2f km
 Startsnelheid: %d km/u · hoogste voltooide stap: %d km/u
 %s"
 "DERNY_TRAINING_SAVED_BEFORE_COMPLETION","Training saved before completion","Tussentijds bewaarde training"
-"DERNY_YOU_CAN_DO_A_PC_TEST_RIDE_WITHOUT_A_TRAINER","You can do a PC test ride without a trainer.","Zonder trainer kun je een PC-proefrit maken."
 "ERG_COMPLETED_ERG_SESSIONS_AND_FTP_TESTS","COMPLETED ERG SESSIONS AND FTP TESTS","GEREDEN ERG-TRAININGEN EN FTP-TESTS"
 "ERG_OVERVIEW","← Overview","← Overzicht"
 "ERG_NO_RECORDED_ERG_SESSIONS_OR_FTP_TESTS_YET_AFTER_A_RIDE_THE_MEASURED_VA","No recorded ERG sessions or FTP tests yet.
@@ -1015,15 +1015,17 @@ Na een rit verschijnen hier de gemeten waarden en de trainingsgrafiek."
 "FTP_SAFETY_LIMIT_OF_1300_W_REACHED","Safety limit of 1300 W reached","Veiligheidslimiet van 1300 W bereikt"
 "FTP_INVALID_POWER_READING","Invalid power reading","Ongeldige vermogensmeting"
 "FTP_TARGET_POWER_CAN_NO_LONGER_BE_SUSTAINED","Target power can no longer be sustained","Doelvermogen niet meer vol te houden"
-"FTP_20_MINUTE_FTP","20-minute FTP","FTP 20 minuten"
+"FTP_20_MINUTE_FTP","20-minute FTP test","FTP-test 20 minuten"
 "FTP_TRAINING_SAVED_LOCALLY","Training saved locally.","Training lokaal opgeslagen."
 "FTP_WARM_UP_FOR_5_MINUTES_AT_YOUR_OWN_POWER_WITHOUT_AN_ERG_TARGET_THEN_100","Warm up for 5 minutes at your own power, without an ERG target.
 Then 100 W, increasing by 20 W every minute. Stay seated and pedal steadily.
 Stop when you can no longer continue. FTP = 75% of your best measured 60 seconds.
-A real trainer with fresh power readings is required.","5 minuten vrij opwarmen op je eigen vermogen, zonder ERG-doel.
+A real trainer with fresh power readings is required.
+During the test: Z or Esc to stop, hold B to look behind, ↑/↓ for the camera.","5 minuten vrij opwarmen op je eigen vermogen, zonder ERG-doel.
 Daarna 100 W, elke minuut +20 W. Blijf zitten en trap gelijkmatig.
 Stop zodra je niet meer kunt. FTP = 75% van je beste gemeten 60 seconden.
-Een echte trainer met verse vermogensmetingen is vereist."
+Een echte trainer met verse vermogensmetingen is vereist.
+Tijdens de test: Z of Esc om te stoppen, B ingedrukt om achterom te kijken, ↑/↓ voor de camera."
 "FTP_SUGGESTED_POWER_AROUND_80_120_W_OR_LOWER_IF_MORE_COMFORTABLE_THIS_IS_O","Suggested power: around 80–120 W, or lower if more comfortable.
 This is only a guide: choose a gentle, comfortable power.","Richtvermogen: ongeveer 80–120 W, of lager als dat prettiger is.
 Dit is een vrijblijvende indicatie: kies een rustig, comfortabel vermogen."
@@ -1059,14 +1061,16 @@ ERG release not yet confirmed. The bridge also monitors the lease.","
 ERG-vrijgave nog niet bevestigd. Bridge bewaakt ook de lease."
 "FTP_UPDATE_THE_BRIDGE_FOR_THE_FTP_TEST","Update the bridge for the FTP test.","Werk de bridge bij voor de FTP-test."
 "FTP_TRAINER_READY","Trainer ready.","Trainer gereed."
-"FTP_WAIT_FOR_FRESH_TRAINER_DATA","Wait for fresh trainer data.","Wacht op verse trainergegevens."
+"FTP_WAIT_FOR_FRESH_TRAINER_DATA","No data from your trainer yet. Check the connection.","Nog geen gegevens van je trainer. Controleer de verbinding."
 "FTP_FIRST_WARM_UP_FREELY_FOR_5_MINUTES_THEN_RIDE_FOR_20_MINUTES_AT_THE_HIG","First warm up freely for 5 minutes. Then ride for 20 minutes at the highest power you can sustain evenly.
 Choose your own gear and power; ERG remains off.
 FTP = 95% of the average measured power over the full 20 minutes.
-A real trainer with fresh power readings is required. If the signal is lost, the last power is held for up to 10 seconds. The test then pauses; a pause longer than 1 minute ends it. If stopped early, your existing FTP is retained.","Eerst 5 minuten vrij opwarmen. Rijd daarna 20 minuten op het hoogste vermogen dat je gelijkmatig kunt volhouden.
+A real trainer with fresh power readings is required. If the signal is lost, the last power is held for up to 10 seconds. The test then pauses; a pause longer than 1 minute ends it. If stopped early, your existing FTP is retained.
+During the test: Z or Esc to stop, hold B to look behind, ↑/↓ for the camera.","Eerst 5 minuten vrij opwarmen. Rijd daarna 20 minuten op het hoogste vermogen dat je gelijkmatig kunt volhouden.
 Je kiest zelf je versnelling en vermogen; ERG blijft uit.
 FTP = 95% van het gemiddelde gemeten vermogen over de volledige 20 minuten.
-Een echte trainer met verse vermogensmetingen is vereist. Bij signaalverlies wordt het laatste vermogen maximaal 10 seconden behouden. Daarna pauzeert de test; bij een pauze langer dan 1 minuut stopt hij. Bij voortijdig stoppen blijft je bestaande FTP behouden."
+Een echte trainer met verse vermogensmetingen is vereist. Bij signaalverlies wordt het laatste vermogen maximaal 10 seconden behouden. Daarna pauzeert de test; bij een pauze langer dan 1 minuut stopt hij. Bij voortijdig stoppen blijft je bestaande FTP behouden.
+Tijdens de test: Z of Esc om te stoppen, B ingedrukt om achterom te kijken, ↑/↓ voor de camera."
 "FTP_FREE_WARM_UP_02D_02D_REMAINING_THEN_20_MINUTES_SELF_PACED_POWER_GUIDE_","Free warm-up · %02d:%02d remaining
 Then 20 minutes self-paced power · guide %.0f W","Vrije opwarming · nog %02d:%02d
 Daarna 20 minuten vrij vermogen · richtlijn %.0f W"
@@ -1211,15 +1215,15 @@ Nog geen voltooide prestatie."
 "RIDER_SPRINT_POWER","Sprint power","Sprintvermogen"
 "WORKOUT_FTP_FOR_THIS_WORKOUT_W","FTP for this workout (W)","FTP voor deze training (W)"
 "WORKOUT_DEFAULTS_TO_YOUR_PLAYER_FTP_CHANGES_HERE_APPLY_ONLY_TO_THIS_WORKOUT","Defaults to your player FTP. Changes here apply only to this workout.","Standaard je spelers-FTP. Een wijziging hier geldt alleen voor deze training."
-"WORKOUT_START_WORKOUT","Start workout","Start workout"
+"WORKOUT_START_WORKOUT","Start workout","Start training"
 "WORKOUT_EDIT","Edit","Bewerken"
 "WORKOUT_STOP_RELEASE_ERG","Stop · release ERG","Stop · ERG vrijgeven"
 "WORKOUT_D_BLOCKS_D_MINUTES_YOUR_PROFILE_FTP_IS_USED_BY_DEFAULT_YOU_CAN_OVERRID","%d blocks · %d minutes
 Your profile FTP is used by default. You can override it below for this workout only.","%d blokken · %d minuten
 Je profiel-FTP wordt als standaard gebruikt. Je kunt hieronder alleen voor deze training afwijken."
-"WORKOUT_WAIT_FOR_FRESH_POWER_READINGS","Wait for fresh power readings.","Wacht op verse vermogensmetingen."
+"WORKOUT_WAIT_FOR_FRESH_POWER_READINGS","No data from your trainer yet. Check the connection.","Nog geen gegevens van je trainer. Controleer de verbinding."
 "WORKOUT_WAIT_FOR_THE_PREVIOUS_TRAINER_SESSION_TO_BE_RELEASED","Wait for the previous trainer session to be released.","Wacht op vrijgave van de vorige trainersessie."
-"WORKOUT_THIS_FTP_PRODUCES_A_TARGET_ABOVE_1300_W_ADJUST_THE_WORKOUT_OR_YOUR_FTP","This FTP produces a target above 1300 W. Adjust the workout or your FTP.","Deze FTP levert een doel boven 1300 W op. Pas de workout of je FTP aan."
+"WORKOUT_THIS_FTP_PRODUCES_A_TARGET_ABOVE_1300_W_ADJUST_THE_WORKOUT_OR_YOUR_FTP","This FTP produces a target above 1300 W. Adjust the workout or your FTP.","Deze FTP levert een doel boven 1300 W op. Pas de training of je FTP aan."
 "WORKOUT_RELEASE_FOR_FREE_RIDING_NOT_CONFIRMED","Release for free riding not confirmed","Vrijgave voor vrij rijden niet bevestigd"
 "WORKOUT_D_02D_D_02D_S_0F_W_MEASURED_S","%d:%02d / %d:%02d
 %s · %.0f W measured
@@ -1227,7 +1231,7 @@ Je profiel-FTP wordt als standaard gebruikt. Je kunt hieronder alleen voor deze 
 %s · %.0f W gemeten
 %s"
 "WORKOUT_FREE_RIDING","Free riding","Vrij rijden"
-"WORKOUT_COMPLETE","Workout complete","Workout voltooid"
+"WORKOUT_COMPLETE","Workout complete","Training voltooid"
 "WORKOUT_LIVE_PROFILE","Workout profile","Trainingsprofiel"
 "WORKOUT_PLANNED_POWER","Target power","Doelvermogen"
 "WORKOUT_TARGET_WATTS","Target %d W","Doel %d W"
@@ -1235,7 +1239,7 @@ Je profiel-FTP wordt als standaard gebruikt. Je kunt hieronder alleen voor deze 
 "WORKOUT_RESULT_SUMMARY","Workout summary","Trainingsoverzicht"
 "WORKOUT_AVG_CADENCE","Avg. cadence","Gem. cadans"
 "WORKOUT_VIEW_ACTIVITY_DETAILS","View details","Bekijk details"
-"WORKOUT_BROWSE_ERG","Browse ERG workouts","Bekijk andere ERG-workouts"
+"WORKOUT_BROWSE_ERG","Browse ERG workouts","Bekijk andere ERG-trainingen"
 "WORKOUT_DOWNLOAD_FIT","Download .FIT","Download .FIT"
 "WORKOUT_NO_RECORDED_DATA","No ride data was recorded.","Er zijn geen ritgegevens opgenomen."
 "WORKOUT_TRAINER_RELEASED","
@@ -1264,7 +1268,7 @@ Trainer wordt vrijgegeven."
 "RACE_TEAM_PURSUIT_TILE","Team
 pursuit","Ploegen
 achtervolging"
-"MENU_WORKOUT_EDITOR","Workout editor","Workout-editor"
+"MENU_WORKOUT_EDITOR","Workout editor","Trainingseditor"
 "RIDER_SELECT","Select","Selecteer"
 "RIDER_PROFILE_RECORDS","Profile & records","Profiel & records"
 "RIDER_CHANGE","Change rider","Wissel renner"
@@ -1286,7 +1290,7 @@ Hoogte op de piste: %.1f m"
 %.1f / %s m gewonnen
 Nog %d:%02d"
 "TRACK_HUD_CURRENT_LAP","Lap %d · %s","Ronde %d · %s"
-"RESULT_EXPORT_FIT","Export .FIT","Exporteer .FIT"
+"RESULT_EXPORT_FIT","Download .FIT","Download .FIT"
 "RESULT_FINISH_PHOTO","FINISH PHOTO  •  %s  •  %.2f s","FINISHFOTO  •  %s  •  %.2f s"
 "RESULT_TIME_TRIAL","TIME TRIAL · %d m","TIJDRIT · %d m"
 "RACE_ELIMINATED_RIDER","ELIMINATED · %s","AFGEVALLEN · %s"
@@ -1348,7 +1352,7 @@ Nog %d:%02d"
 "DERNY_RESTART_WITH_TRAINER","Trainer connected · restart with the trainer","Trainer verbonden · start opnieuw met trainer"
 "DERNY_CONTROL_UNAVAILABLE","Trainer control unavailable","Trainerbediening niet beschikbaar"
 "WORKOUT_INTENSITY_FREE_RIDE_HINT","Free riding has no fixed power target.","Vrij rijden heeft geen vast doelvermogen."
-"WORKOUT_INTENSITY_DESCRIPTION","%d of 5 · average target power %d%% FTP","%d van 5 · gemiddeld doelvermogen %d%% FTP"
+"WORKOUT_INTENSITY_DESCRIPTION","%d of 5 · normalised power %d%% FTP","%d van 5 · genormaliseerd vermogen %d%% FTP"
 "WORKOUT_INVALID_ZWO_BLOCK","Invalid duration or power value in ","Ongeldige duur of vermogenswaarde in "
 "WORKOUT_ZWO_OPEN_FAILED","Could not open XML","XML kan niet geopend worden"
 "WORKOUT_ZWO_NO_BLOCKS","No supported workout blocks found","Geen ondersteunde trainingsblokken gevonden"
@@ -1492,7 +1496,18 @@ RONDE %s   •   SPLIT %s"
 "ARENA_LAPS_GAINED","   •   LAPS GAINED %d","   •   RONDEWINSTEN %d"
 "ARENA_STILL_RACING","STILL RACING","ONDERWEG"
 "INTRO_WELCOME","Welcome to Velodrome!","Welkom bij Velodrome!"
-"INTRO_NEXT_RACE","Welcome to the next race: %s!","Welkom bij de volgende wedstrijd: %s!"
+"DISCIPLINE_TV_SCRATCH","The scratch: first across the finish line wins. It is that simple, on paper.","De scratch: wie als eerste over de finish komt, wint. Zo simpel is het, op papier."
+"DISCIPLINE_TV_TEMPO","Time for the tempo race. Lap after lap there is a point to be taken, so there is nowhere to hide.","Tijd voor de temporace. Ronde na ronde valt er een punt te rapen, dus verstoppen kan niet."
+"DISCIPLINE_TV_ELIMINATION","The elimination race! Time and again the last rider has to go. Riding at the front costs energy, riding at the back costs you the race.","De afvalling! Telkens moet de laatste renner eruit. Vooraan rijden kost krachten, achteraan rijden kost je de wedstrijd."
+"DISCIPLINE_TV_POINTS","The points race: collect points in the intermediate sprints, and gaining a lap can turn everything upside down.","De puntenkoers: punten sprokkelen in de tussensprints, en een ronde voorsprong kan alles op zijn kop zetten."
+"DISCIPLINE_TV_KEIRIN","The keirin: first the pace picks up behind the derny, then the sprint breaks loose.","De keirin: eerst wordt het tempo verhoogd achter de derny, daarna barst de sprint los."
+"DISCIPLINE_TV_PURSUIT","The pursuit: each on one side of the track, and the clock does not lie.","De achtervolging: elk aan een kant van de piste, en de klok liegt niet."
+"DISCIPLINE_TV_TEAM_PURSUIT","The team pursuit: take your turns, suffer together and never let a gap open.","De ploegenachtervolging: samen draaien, samen afzien en geen gaatje laten."
+"DISCIPLINE_TV_MADISON","The madison: will you go for the intermediate sprints together, or go all out for a lap gain? You and your partner race flat out for the win!","De ploegkoers: ga je samen voor de tussensprints of mikken jullie voluit op een winstronde? Samen met je ploegmaat ga je vol voor winst!"
+"DISCIPLINE_TV_TIME_TRIAL","The time trial: alone against the clock, from a standing start to the finish.","De tijdrit: alleen tegen de klok, van stilstand tot finish."
+"DISCIPLINE_TV_FLYING_LAP","The flying lap: one lap, flat out.","De baanronde: één ronde alles geven."
+"DISCIPLINE_TV_SPRINT","The sprint: a tactical battle of wits or pure speed doing the talking, but always thrilling!","De sprint: een tactisch steekspel of de pure snelheid die spreekt, maar altijd spannend!"
+"DISCIPLINE_TV_FLYING_200","The flying two hundred metres: build up speed, then give it everything to the line.","De vliegende tweehonderd meter: vaart maken en dan alles geven tot de streep."
 "COUNTRY_DENMARK","Denmark","Denemarken"
 "COUNTRY_ITALY","Italy","Italië"
 "COUNTRY_GREAT_BRITAIN","Great Britain","Groot-Brittannië"
@@ -1788,6 +1803,10 @@ ACTIVITY_UPLOAD_QUEUED,Queued for Strava upload…,Klaar voor upload naar Strava
 "FLYING_LAP_HAND_SLING","Hand-sling","Handwissel"
 "FLYING_LAP_EXCHANGE_SCORE","Hand-sling %d/100","Handwissel %d/100"
 VIDEO_SETTINGS,Video capture,Video-opnames
+VIDEO_ENABLE,Enable video capture,Video-opnames inschakelen
+VIDEO_DISABLE,Disable video capture,Video-opnames uitschakelen
+VIDEO_DISABLED_HINT,Record short clips of your races and training. The Record button then appears in the HUD.,Neem korte fragmenten op van je wedstrijden en trainingen. De knop Opnemen verschijnt dan in de HUD.
+VIDEO_ENABLED_HINT,Video capture is on. You will find the Record button in the HUD of races and training.,Video-opnames staan aan. De knop Opnemen vind je in de HUD van wedstrijden en trainingen.
 VIDEO_ACTION,Start/stop video capture,Video-opname starten/stoppen
 VIDEO_RIDE_MAPPING,Zwift Ride button,Zwift Ride-knop
 VIDEO_FOLDER,Save location,Opslaglocatie
@@ -1830,6 +1849,21 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "HUD_PURSUIT_FRONT","FRONT","KOP"
 "HUD_PURSUIT_CHASER","CHASING","ACHTERVOLGER"
 "SYNC_TAB","Account & sync","Account & synchronisatie"
+"SYNC_SECTION_ACCOUNT","Account","Account"
+"SYNC_SECTION_SYNC","Synchronization","Synchronisatie"
+"SYNC_SECTION_DATA","Which data to synchronize","Welke gegevens synchroniseren"
+"SYNC_SECTION_STATUS","Status","Status"
+"SYNC_AUTOMATIC_HINT","Runs in the background while you play with this account.","Loopt op de achtergrond zolang je met dit account speelt."
+"SYNC_ON","On","Aan"
+"SYNC_OFF","Off","Uit"
+"SYNC_NEEDS_PERMISSION","Permission needed","Machtiging nodig"
+"SYNC_DATA_RIDES","Rides","Ritten"
+"SYNC_DATA_RIDER","Rider, power records and game settings","Renner, vermogensrecords en spelinstellingen"
+"SYNC_DATA_TOURNAMENTS","Omniums and sprint tournaments","Omniums en sprinttornooien"
+"SYNC_DATA_RADIO","Vélodrome Radio","Vélodrome Radio"
+"SYNC_LOCAL_RIDES_HINT","Copy the rides of a local profile on this computer to this account.","Kopieer de ritten van een lokaal profiel op deze computer naar dit account."
+"SYNC_LAST_RUN_LABEL","Last sync","Laatste synchronisatie"
+"SYNC_PENDING_LABEL","Pending changes","Wachtende wijzigingen"
 "SYNC_HANDLE","ATProto handle, e.g. name.example","ATProto-handle, bv. naam.voorbeeld"
 "SYNC_SIGN_IN","Sign in with browser","Aanmelden via browser"
 "SYNC_SIGN_OUT","Sign out","Afmelden"
@@ -1864,16 +1898,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "SYNC_NEVER","Never","Nog nooit"
 "SYNC_PENDING","Pending changes · %d","Wachtende wijzigingen · %d"
 "SYNC_WORKING","Synchronizing…","Bezig met synchroniseren…"
-"SYNC_CONFLICT","The language differs on this device and in your Personal Space.","De taal op dit apparaat verschilt van die in je privéruimte."
-"SYNC_CONFLICT_OPEN","Resolve language conflict","Taalconflict oplossen"
-"SYNC_CONFLICT_TITLE","Language sync conflict","Conflict bij taalsynchronisatie"
-"SYNC_CONFLICT_VALUES","This device: %s\nPersonal Space: %s","Dit apparaat: %s\nPrivéruimte: %s"
-"SYNC_CONFLICT_LOCAL","Keep on this device","Alleen lokaal behouden"
-"SYNC_CONFLICT_SHARE","Also save to Personal Space","Ook naar privéruimte schrijven"
-"SYNC_CONFLICT_SPACE","Use Personal Space version","Versie uit privéruimte gebruiken"
 "SYNC_CONFLICT_LATER","Decide later","Later beslissen"
-"SYNC_CONFLICT_RETRY","The choice could not be confirmed. Try again after sync.","De keuze kon niet worden bevestigd. Probeer opnieuw na de synchronisatie."
-"SYNC_LANGUAGE_LOCAL","Language is kept on this device only.","De taal wordt alleen op dit apparaat bewaard."
 "SYNC_TEST_RIDE","ATProto synthetic test ride","Synthetische ATProto-proefrit"
 "SYNC_OFFLINE","Offline. Changes are saved for the next sync.","Offline. Wijzigingen blijven bewaard voor de volgende synchronisatie."
 "SYNC_PROVIDER","This provider does not support the required ATProto features.","Deze provider ondersteunt de vereiste ATProto-functies niet."
@@ -1890,16 +1915,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "SYNC_MEASURED_FAILED","Could not queue this ride.","Kon deze rit niet in de wachtrij zetten."
 "SYNC_CONFIGURATION_ENABLE","Synchronize my rider, power records and game settings","Synchroniseer mijn renner, vermogensrecords en spelinstellingen"
 "SYNC_CONFIGURATION_ENABLED","Rider, power records and game settings sync is enabled","Synchronisatie van renner, vermogensrecords en spelinstellingen ingeschakeld"
-"SYNC_CONFIGURATION_CONFLICT","The same settings were edited on multiple devices.","Dezelfde instellingen zijn op meerdere toestellen gewijzigd."
 "SYNC_CONFIGURATION_REJECTED","A sync item could not be accepted. The local data is still available.","Een item kon niet worden gesynchroniseerd. De lokale gegevens zijn nog beschikbaar."
-"SYNC_CONFIGURATION_VALUES","%s\n\nThis device\n%s\n\nPrivate Space\n%s","%s\n\nDit toestel\n%s\n\nPrivéruimte\n%s"
-"SYNC_FIELD_RIDERPROFILE","Rider name","Naam renner"
-"SYNC_FIELD_RIDERPHYSIOLOGY","Rider physiology","Fysiologie renner"
-"SYNC_FIELD_RIDERAPPEARANCE","Rider appearance","Uiterlijk renner"
-"SYNC_FIELD_PRESENTATION","Race introduction","Wedstrijdintro"
-"SYNC_FIELD_RACEPREFERENCES","Track and race preferences","Baan- en wedstrijdvoorkeuren"
-"SYNC_FIELD_PURSUITPREFERENCES","Pursuit preferences","Achtervolgingsvoorkeuren"
-"SYNC_FIELD_MADISONPROGRESS","Madison progression","Madison-voortgang"
 "SYNC_OMNIUM_SEND","Synchronize this Omnium privately","Synchroniseer dit omnium privé"
 "SYNC_OMNIUM_RESUME","Continue Omnium on this device","Omnium voortzetten op dit toestel"
 "SYNC_OMNIUM_VIEW","View synchronized Omnium","Bekijk gesynchroniseerd omnium"
@@ -1915,9 +1931,40 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "PLAYER_LOCAL_ACCOUNT","Local account","Lokaal account"
 "PLAYER_ATPROTO_ACCOUNT","ATProto account","ATProto-account"
 "PLAYER_EXISTING_LOCAL","Existing local player","Bestaande lokale speler"
+"PLAYER_HELP_LINK","Local or ATProto: which one suits you?","Lokaal of ATProto: wat past bij jou?"
+"PLAYER_HELP_TITLE","Local or ATProto?","Lokaal of ATProto?"
+"PLAYER_HELP_INTRO","Both give you the full game, without limits. The difference is where your data is kept.","Met allebei speel je het volledige spel, zonder beperkingen. Het verschil is waar je gegevens staan."
+"PLAYER_HELP_LOCAL_FOR","Perfect if you play on one computer","Perfect als je op één computer speelt"
+"PLAYER_HELP_LOCAL_TEXT","You start right away: no registration, no password.
+Everything works: races, training, tournaments, Vélodrome Radio and Strava.
+Your rider, rides, records and podcast progress stay on this computer.
+With a backup you can move your profile to another computer.","Je begint meteen: geen registratie, geen wachtwoord.
+Alles werkt: wedstrijden, trainingen, toernooien, Vélodrome Radio en Strava.
+Je renner, ritten, records en waar je zat in je podcasts blijven op deze computer.
+Met een reservekopie zet je je profiel op een andere computer."
+"PLAYER_HELP_ATPROTO_FOR","Handy if you play on several computers","Handig als je op meerdere computers speelt"
+"PLAYER_HELP_ATPROTO_TEXT","Your rider, trainer rides, records and tournaments are ready on every computer where you log in.
+Start a podcast in Vélodrome Radio and continue listening on WielerPraat later, or the other way round.
+On Bluesky? Then you already have an ATProto account.
+Your game data is kept in your own private space, not in public.
+No internet for a while? Keep playing, it synchronizes later.","Je renner, trainerritten, records en toernooien staan klaar op elke computer waarop je inlogt.
+Begin een podcast in Vélodrome Radio en luister later verder op WielerPraat, of omgekeerd.
+Zit je op Bluesky? Dan heb je al een ATProto-account.
+Je spelgegevens staan in je eigen privéruimte en zijn niet openbaar.
+Even geen internet? Je speelt verder en synchroniseert later."
+"PLAYER_HELP_CHOOSE_LOCAL","Use a local account","Lokaal account gebruiken"
+"PLAYER_HELP_CHOOSE_ATPROTO","Use ATProto","ATProto gebruiken"
+"PLAYER_HELP_CREATE_ACCOUNT","Create an account ↗","Account aanmaken ↗"
+"PLAYER_HELP_LATER","You can switch later","Overstappen kan later nog"
+"PLAYER_HELP_LATER_TEXT","Feel free to start with a local account. “Import local rides” copies your trainer rides to an ATProto account later. You set up your rider and settings again there.","Begin gerust lokaal. Met “Lokale ritten overnemen” kopieer je je trainerritten later naar een ATProto-account. Je renner en instellingen stel je daar opnieuw in."
 "PLAYER_NEW_NAME","New profile name","Naam nieuw profiel"
 "PLAYER_CREATE_LOCAL","Create a local player","Nieuwe lokale speler maken"
 "PLAYER_CONTINUE","Continue","Doorgaan"
+"PLAYER_LOG_IN","Log in","Inloggen"
+"PLAYER_SWITCH_USER","Switch user","Wissel gebruiker"
+"PLAYER_REAUTHENTICATE","Authenticate again","Authenticeer opnieuw"
+"PLAYER_PERMISSION_EXPIRED","Your ATProto permission is no longer valid, so your rides and settings are not syncing. Choose Authenticate again. You can still play in the meantime.","Je ATProto-machtiging is niet meer geldig. Je ritten en instellingen worden daarom niet gesynchroniseerd. Kies Authenticeer opnieuw. Spelen kan intussen gewoon."
+"PLAYER_CANCEL","Cancel","Annuleren"
 "PLAYER_SWITCH_ATPROTO","Sign in as another user","Aanmelden als andere gebruiker"
 "PLAYER_CREATE_FAILED","Could not open or create the profile.","Kon het profiel niet openen of aanmaken."
 "PLAYER_LOCAL_SYNC_NOTE","Choose an ATProto account when starting the game to use private sync.","Kies bij het opstarten een ATProto-account om privésync te gebruiken."
@@ -1939,7 +1986,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "PLAYER_SERVICE_RETRY","Sync service unavailable. Retrying…","Synchronisatieservice niet bereikbaar. Opnieuw proberen…"
 "PLAYER_LOADING_GAME","Loading Vélodrome…","Vélodrome laden…"
 "PLAYER_LOADING_DATA","Opening your profile and activities…","Je profiel en activiteiten openen…"
-"PLAYER_LOADING_ARENA","Preparing the velodrome and main menu…","De piste en het hoofdmenu voorbereiden…"
+"PLAYER_LOADING_ARENA","Preparing the track and main menu…","Preparing the track and main menu…"
 "PLAYER_GAME_LOAD_FAILED","Could not load Vélodrome. Please try again.","Vélodrome kon niet laden. Probeer opnieuw."
 "PLAYER_PROFILE_LOADING","Loading profile…","Profiel laden…"
 "PLAYER_PROFILE_UNAVAILABLE","Profile name unavailable","Profielnaam niet beschikbaar"
@@ -2015,6 +2062,7 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "RADIO_MOVE_UP","Move up","Naar boven"
 "RADIO_REMAINING","%s left","nog %s"
 "RADIO_EPISODE_COUNT","%d episodes","%d afleveringen"
+"RADIO_OPENING","Opening Vélodrome Radio…","Vélodrome Radio openen…"
 "RADIO_LOADING_SHOW","Loading this podcast's episodes…","Afleveringen van deze podcast laden…"
 "SYNC_LOCAL_RIDES","Import local rides","Lokale ritten overnemen"
 "SYNC_LOCAL_RIDES_CONFIRM","Copy and sync privately","Kopiëren en privé synchroniseren"
@@ -2024,3 +2072,864 @@ VIDEO_RACE_STOPPED,Race ended,Wedstrijd beëindigd
 "SYNC_CATALOG_ENABLE","Synchronize my rider catalogue changes","Afwijkingen in mijn rennerscatalogus synchroniseren"
 "SYNC_CATALOG_ENABLED","Rider catalogue changes sync is enabled","Synchronisatie van catalogusafwijkingen ingeschakeld"
 "SYNC_FIELD_CATALOG_RIDER","Rider catalogue changes","Afwijkingen in rennerscatalogus"
+SPRINT_TITLE,Sprint,Sprint
+SPRINT_HINT,Two riders. Three laps. One winner.,Twee renners. Drie ronden. Eén winnaar.
+SPRINT_DETAIL,Start side by side with one opponent and race three laps. Use the slipstream and choose your moment: first across the finish wins.,Start naast één tegenstander en rijd drie ronden. Gebruik de slipstream en kies je moment: de eerste over de finish wint.
+SPRINT_RESULTS,Sprint results,Sprintuitslag
+TOURNAMENT_BEST_LIST,Best,Beste
+FLYING_200_TITLE,Flying 200 m,Vliegende 200 m
+FLYING_200_HINT,Individual timed sprint,Individuele sprint tegen de klok
+FLYING_200_DETAIL,Build speed during the run-up and race the final 200 metres against the clock.,Versnel tijdens de aanloop en rijd de laatste 200 meter tegen de klok.
+SPRINT_TOURNAMENT,Sprint Tournament,Sprinttornooi
+SPRINT_RIDERS,Riders,Deelnemers
+SPRINT_QUALIFICATION,Qualification,Kwalificatie
+SPRINT_FORMAT,Race format,Wedstrijdformaat
+SPRINT_WORLDS,World Championships,WK
+SPRINT_SHORT,Short tournament,Kort tornooi
+SPRINT_CUSTOM,Custom,Aangepast
+SPRINT_HEAT_RANGE,%d–%d heats if you reach the final,%d–%d manches als je de finale bereikt
+SPRINT_ADVANCED,Advanced settings,Geavanceerde instellingen
+SPRINT_ONE_HEAT,One heat,Eén manche
+SPRINT_BEST_OF_THREE,Best of three,Best of drie
+SPRINT_AI,AI race handling,AI-afhandeling
+SPRINT_HYBRID,Hybrid,Hybride
+SPRINT_FAST,Fast,Snel
+SPRINT_REALISTIC,Realistic,Realistisch
+SPRINT_CATEGORY,Category,Categorie
+SPRINT_SELECTION,Selection,Selectie
+SPRINT_BEST,Best,Beste
+SPRINT_RANDOM,Random,Willekeurig
+SPRINT_GENERATE,Generate start list,Stel startlijst samen
+SPRINT_START_QUALIFICATION,Start qualification,Start kwalificatie
+SPRINT_PREVIOUS,Previous tournament,Vorig tornooi
+SPRINT_ARCHIVE_COMPLETED,Completed,Afgerond
+SPRINT_ARCHIVE_STOPPED,Stopped,Gestopt
+SPRINT_RESUME,Resume tournament,Hervat tornooi
+SPRINT_STOP,Stop tournament,Stop tornooi
+SPRINT_ARCHIVE,Archive tournament,Archiveer tornooi
+SPRINT_STOP_CONFIRM,Stop and archive this tournament? You can no longer resume it.,Dit tornooi stoppen en archiveren? Je kunt het daarna niet meer hervatten.
+SPRINT_ARCHIVE_CONFIRM,Archive this tournament and finish the cooldown?,Dit tornooi archiveren en de cooling-down afsluiten?
+SPRINT_NOT_ENOUGH_RIDERS,There are too few unique riders for this selection.,Er zijn te weinig unieke renners voor deze startlijst.
+SPRINT_REPLACE,Replace,Vervang
+SPRINT_REMOVE,Remove,Verwijder
+SPRINT_ADD,Add rider,Voeg renner toe
+SPRINT_START_NEXT,Start next heat,Start volgende manche
+SPRINT_FINISH_REMAINING,Finish remaining heats,Werk overige manches af
+SPRINT_WATCH,Watch live,Kijk live
+SPRINT_SKIP,Skip,Skip
+SPRINT_CAMERA,Switch camera,Wissel camera
+SPRINT_OVERVIEW,Tournament overview,Tornooioverzicht
+SPRINT_SAVE_EXIT,Save and exit,Opslaan en verlaten
+SPRINT_END_COOLDOWN,Finish cooldown,Sluit cooling-down af
+SPRINT_COOLDOWN,Cooldown,Cooling-down
+SPRINT_RECOVERY,Roller recovery,Recuperatie op de rollen
+SPRINT_RECOMMENDED_RECOVERY,Recommended recovery remaining %s,Aanbevolen resterend herstel %s
+SPRINT_FINAL_RANK,Final placing %d,Eindplaats %d
+SPRINT_HEAT,Heat,Manche
+SPRINT_BYE,Bye,Vrijgesteld
+SPRINT_PREPARING_QUALIFICATION,Preparing qualification times…,Kwalificatietijden voorbereiden…
+SPRINT_FINISHING_AI,Finishing the AI heat…,AI-manche afwerken…
+SPRINT_REPLAY,REPLAY,HERHALING
+SPRINT_LIVE,LIVE,LIVE
+SPRINT_RETRY,Retry,Opnieuw proberen
+SPRINT_SAVE_FAILED,Could not save tournament progress.,De tornooivoortgang kon niet worden opgeslagen.
+SPRINT_SIMULATION_FAILED,The race did not finish. Retry the heat.,De wedstrijd raakte niet klaar. Probeer de manche opnieuw.
+SPRINT_QUALIFICATION_FAILED,Could not calculate a qualification time.,Een kwalificatietijd kon niet worden berekend.
+SPRINT_LEAVE_LIVE,Leave now? The current attempt restarts from the last saved result.,Nu verlaten? De lopende poging herstart vanaf de laatst opgeslagen uitslag.
+SPRINT_CLASSIFICATION,Final classification,Eindklassement
+SPRINT_ROUND_SIXTEENTH,Round of 32,1/16 finale
+SPRINT_ROUND_EIGHTH,Round of 16,1/8 finale
+SPRINT_ROUND_QUARTER,Quarter-final,Kwartfinale
+SPRINT_ROUND_SEMI,Semi-final,Halve finale
+SPRINT_ROUND_BRONZE,Bronze final,Kleine finale
+SPRINT_ROUND_GOLD,Gold final,Grote finale
+SPRINT_METHOD_CALCULATED,Calculated,Berekend
+SPRINT_METHOD_SIMULATED,Simulated,Gesimuleerd
+SPRINT_METHOD_LIVE,Live,Live
+SPRINT_METHOD_OWN,Your ride,Eigen rit
+SPRINT_SYNC_CHECKPOINT,Downloaded checkpoint · %s · %d heats,Gesynchroniseerde stand · %s · %d manches
+SPRINT_SYNC_DIVERGED,Different results exist,Er zijn verschillende uitslagen
+SPRINT_LOCAL_CHECKPOINT,Retained local checkpoint · %d heats,Bewaarde lokale stand · %d manches
+SPRINT_SYNC_CHOOSE,Use this checkpoint? Your current results remain available as a separate version.,Deze stand gebruiken? Je huidige uitslagen blijven bewaard als aparte versie.
+SPRINT_VENUE,Track,Piste
+SPRINT_START_LIST,Start list,Startlijst
+SPRINT_MEDAL_GOLD,Gold,Goud
+SPRINT_MEDAL_SILVER,Silver,Zilver
+SPRINT_MEDAL_BRONZE,Bronze,Brons
+SPRINT_TILE_FIELD,"8, 16 or 28 riders","8, 16 of 28 renners"
+SPRINT_TILE_DESCRIPTION,Set a qualifying time and sprint your way to the final.,Zet een kwalificatietijd neer en sprint duel na duel naar de finale.
+SPRINT_TILE_NEW,New sprint tournament,Nieuw sprinttornooi
+SPRINT_TILE_H2H,Head-to-head sprints,H2H-sprints
+SPRINT_TILE_BRACKET_EXAMPLE,8-rider bracket,Boom voor 8 renners
+SPRINT_TILE_QUARTERS,Quarter-finals,Kwartfinales
+SPRINT_TILE_SEMIS,Semi-finals,Halve finales
+SPRINT_TILE_SEMI_ONE,Semi-final 1,Halve finale 1
+SPRINT_TILE_SEMI_TWO,Semi-final 2,Halve finale 2
+SPRINT_QUALIFICATION_RESULTS,Qualification results,Kwalificatie-uitslag
+SPRINT_QUALIFICATION_YOURS,Your seed %d · %.3f s,Jouw kwalificatieplaats %d · %.3f s
+SPRINT_BRACKET_TITLE,Tournament bracket,Tornooiboom
+SPRINT_BRACKET_WINNER,Winner %s,Winnaar %s
+SPRINT_BRACKET_LOSER,Loser %s,Verliezer %s
+SPRINT_BACK_TO_ROLLERS,Back to the rollers,Naar de rollenbank
+"EUROMAX_NEWS","EUROMAX NEWS","EUROMAX NIEUWS"
+"EUROMAX_NEWS_BEFORE","{round}, heat {n}: {a} ({ca}) vs {b} ({cb})","{round}, manche {n}: {a} ({ca}) tegen {b} ({cb})"
+"EUROMAX_NEWS_SEEDS","Qualification: {a} seed {ra}, {b} seed {rb}","Kwalificatie: {a} als {ra}e, {b} als {rb}e"
+"EUROMAX_NEWS_SERIES_SCORE","Series score: {a} {sa}–{sb} {b}","Stand in de reeks: {a} {sa}–{sb} {b}"
+"EUROMAX_NEWS_MUST_WIN","{loser} must win heat {next} to keep the series alive","{loser} moet manche {next} winnen om de reeks open te houden"
+"EUROMAX_NEWS_FASTEST","Fastest in qualification: {fastest}, {fastest_t} s","Snelste in de kwalificatie: {fastest}, {fastest_t} s"
+"EUROMAX_NEWS_LAPS","{laps} laps per heat on this track","{laps} ronden per manche op deze piste"
+"EUROMAX_NEWS_STATION","EuroMax Cycling: the sprint, live from the Vélodrome","EuroMax Cycling: de sprint live vanuit het Vélodrome"
+"EUROMAX_NEWS_RADIO","Vélodrome Radio, powered by WielerPraat","Vélodrome Radio, powered by WielerPraat"
+"EUROMAX_NEWS_WINNER","{winner} wins the sprint tournament","{winner} wint het sprinttornooi"
+"EUROMAX_SCORE_LABEL","SERIES SCORE","STAND REEKS"
+"EUROMAX_LAP","LAP {n} / {m}","RONDE {n} / {m}"
+"EUROMAX_SPEED_UNIT","km/h","km/u"
+"EUROMAX_GAP","LEAD","VOORSPRONG"
+"EUROMAX_QUALIFICATION","{code} · qualification {t} s · #{r}","{code} · kwalificatie {t} s · {r}e"
+"EUROMAX_CAMERA","CAMERA","CAMERA"
+"EUROMAX_CAMERA_INSIDE","INFIELD","BINNENKANT PISTE"
+"EUROMAX_UP_NEXT","NEXT HEAT","VOLGENDE MANCHE"
+"EUROMAX_FINAL_STANDINGS","FINAL STANDINGS","EINDUITSLAG"
+"SPRINT_BAR_REMAINING","REMAINING RECOVERY","RESTEREND HERSTEL"
+"SPRINT_BAR_ROUND","ROUND","RONDE"
+"SPRINT_BAR_SCORE","SCORE","STAND"
+"SPRINT_BAR_FINAL_RANK","FINAL PLACING","EINDPLAATS"
+"SPRINT_BAR_EVENT","EVENT","TORNOOI"
+"SPRINT_BAR_POWER","POWER","VERMOGEN"
+"SPRINT_BAR_CADENCE","CADENCE","TRAPFREQ."
+"SPRINT_BAR_HEART","HEART RATE","HARTSLAG"
+"EUROMAX_STUDIO_BEFORE","We are getting ready for the next heat, and there is a lot at stake!","We maken ons klaar voor de volgende manche, en er staat heel wat op het spel!"
+"EUROMAX_STUDIO_FIRST","The first heat is done. Let's see whether we get a turnaround in the next one.","De eerste manche zit erop, benieuwd of we de volgende manche nog een ommekeer zien."
+"EUROMAX_STUDIO_OPENING","Welcome to the sprint tournament on EuroMax Cycling! First the qualification against the clock, then duel after duel until only one is left.","Welkom bij het sprinttornooi op EuroMax Cycling! Eerst de kwalificatie tegen de klok, daarna duel na duel tot er één overblijft."
+"EUROMAX_STUDIO_FIRST_WON","A great win, but let's wait and see what the next heat brings!","Mooie overwinning, maar afwachten wat de volgende manche geeft!"
+"EUROMAX_STUDIO_FIRST_LOST","The first heat got away, but everything is still open in the next one.","De eerste manche ging verloren, maar in de volgende ligt alles nog open."
+"EUROMAX_STUDIO_SINGLE","We know the winners. On to the next round!","We kennen de winnaars, op naar de volgende ronde!"
+"EUROMAX_STUDIO_SECOND","The second heat is done. We still get a third and deciding heat in this battle.","De tweede manche zit erop, we krijgen straks nog een derde en beslissende manche in deze strijd."
+"EUROMAX_STUDIO_SWEEP","A clear 2-0 victory. We are getting ready for the next round.","Een duidelijke 2-0 overwinning, we maken ons klaar voor de volgende ronde."
+"EUROMAX_STUDIO_THIRD","So we do get a winner in this thrilling battle! On to the next round.","We krijgen dan toch een winnaar in deze spannende strijd! Op naar de volgende ronde."
+"EUROMAX_STUDIO_FINAL","We know the winner of this tournament, after a wonderful battle! We hope to see you again next time on EuroMax Cycling!","We kennen de winnaar van dit tornooi, na een prachtige strijd! We zien jullie graag een volgende keer terug op EuroMax Cycling!"
+"EUROMAX_STUDIO_REPLAY","Meanwhile, we look back at a replay of your race.","We kijken ondertussen nog even terug naar een herhaling van jouw wedstrijd."
+"EUROMAX_STUDIO_NEXT_ROUND","Whenever you are ready, you can start the next round.","Wanneer je klaar bent kan je de volgende ronde starten."
+"EUROMAX_BANTER_TIM_1","What a battle! Saar, can you describe the atmosphere trackside?","Wat een strijd! Saar, kan je de sfeer op de piste beschrijven?"
+"EUROMAX_BANTER_TIM_2","Saar, can you tell us what you saw down there?","Saar, kan jij vertellen wat je beneden zag?"
+"EUROMAX_BANTER_TIM_3","Saar, can you tell us if the crowd enjoyed that as much as we did?","Saar, kan je vertellen of het publiek even hard genoten heeft als wij?"
+"EUROMAX_BANTER_EMILE_1","We go over to the mixed zone. Saar, are you there?","We schakelen over naar de mixed zone. Saar, ben je daar?"
+"EUROMAX_BANTER_EMILE_2","Saar, can you tell us how the crowd is taking this?","Saar, kan je vertellen hoe het publiek dit beleeft?"
+"EUROMAX_BANTER_EMILE_3","Saar, you're right by the track. Can you give us a taste of the mood?","Saar, jij staat vlak bij de piste. Kan je ons de sfeer laten proeven?"
+"EUROMAX_BANTER_EMILE_THANKS","Thanks for your report, Saar!","Dankjewel voor de bijdrage, Saar!"
+"EUROMAX_BANTER_SAAR_1","The crowd here is loving every minute!","Het publiek geniet hier met volle teugen!"
+"EUROMAX_BANTER_SAAR_2","You can feel the tension down here!","Je kan de spanning hier voelen!"
+"EUROMAX_BANTER_SAAR_3","The whole velodrome was chanting the riders' names as if they were Lotte Kopecky! The atmosphere is incredible!","De hele velodroom scandeerde de namen van de renners alsof het Lotte Kopecky was! De sfeer is ongelooflijk!"
+"EUROMAX_BANTER_SAAR_4","Even the mechanics stopped working to watch this one!","Zelfs de mecaniciens stopten met werken om dit te zien!"
+"EUROMAX_BANTER_SAAR_YES_TIM","Of course, Tim!","Zeker, Tim!"
+"EUROMAX_BANTER_SAAR_YES_EMILE","Of course, Emile!","Zeker, Emile!"
+"EUROMAX_BRACKET_LAST","Last match","Afgelopen wedstrijd"
+"EUROMAX_BRACKET_NEXT","Next match","Volgende wedstrijd"
+"SPRINT_REPLAY_TOOLTIP","Rebroadcast this match on EuroMax","Zend deze wedstrijd opnieuw uit op EuroMax"
+"SPRINT_CLEANUP","Clean up old tournaments","Oude tornooien opruimen"
+"SPRINT_CLEANUP_HELP","Pick tournaments to free up space. Deleting replays keeps the tournament in the list. After a finished tournament only the final's replay is kept automatically.","Kies tornooien om ruimte vrij te maken. Herhalingen wissen laat het tornooi in de lijst staan. Na een afgewerkt tornooi blijft automatisch enkel de herhaling van de finale bewaard."
+"SPRINT_CLEANUP_ALL","Select all","Alles selecteren"
+"SPRINT_CLEANUP_REPLAYS","Delete replays","Herhalingen wissen"
+"SPRINT_CLEANUP_REPLAYS_CONFIRM","Delete all replays of the selected tournaments, including the final?","Alle herhalingen van de geselecteerde tornooien wissen, ook die van de finale?"
+"SPRINT_CLEANUP_DELETE","Delete tournament","Tornooi verwijderen"
+"SPRINT_CLEANUP_DELETE_CONFIRM","Delete the selected tournaments and their replays? This cannot be undone.","De geselecteerde tornooien en hun herhalingen verwijderen? Dit kan niet ongedaan gemaakt worden."
+"SPRINT_CLEANUP_ORPHANS","Loose replays without a tournament (%d, %s)","Losse herhalingen zonder tornooi (%d, %s)"
+"SPRINT_CLEANUP_EMPTY","Nothing to clean up.","Niets om op te ruimen."
+"SPRINT_CLEANUP_REPLAY_COUNT","%d replays (%s)","%d herhalingen (%s)"
+"SPRINT_RESULTS_CAPTION","FINISHED TOURNAMENTS","AFGERONDE TORNOOIEN"
+"SPRINT_RESULTS_TITLE","Results","Uitslagen"
+"SPRINT_RESULTS_NONE","No finished tournaments yet.","Nog geen afgeronde tornooien."
+"SPRINT_RESULTS_COUNT","%d finished","%d afgerond"
+"SPRINT_NEW_ACTION","Set up a new tournament →","Nieuw tornooi instellen →"
+"SPRINT_CURRENT_CAPTION","CURRENT TOURNAMENT","HUIDIG TORNOOI"
+"SPRINT_CURRENT_TITLE","Current tournament","Huidig tornooi"
+"SPRINT_PHASE_QUALIFICATION","Qualification still to ride","Kwalificatie nog te rijden"
+"SPRINT_PHASE_COOLDOWN","Cooling down","Cooling-down"
+"SPRINT_NEXT_UP","Next: %s · %s %d","Volgende: %s · %s %d"
+"SPRINT_NEW_TITLE","New sprint tournament","Nieuw sprinttornooi"
+"SPRINT_BYE_NOTE","with byes","met vrijlotingen"
+"SPRINT_WORLDS_DETAIL","Best of three from the quarter-finals","Best van drie vanaf de kwartfinales"
+"SPRINT_SHORT_DETAIL","One heat per round","Eén manche per ronde"
+"SPRINT_BEST_OF_THREE_DETAIL","Best of three every round","Best van drie in elke ronde"
+"SPRINT_CUSTOM_DETAIL","Choose per round","Kies per ronde"
+"SPRINT_BEST_DETAIL","The strongest riders","De sterkste renners"
+"SPRINT_RANDOM_DETAIL","A random field","Een willekeurig deelnemersveld"
+"SPRINT_HYBRID_DETAIL","Watch the heats that matter","Kijk de manches die ertoe doen"
+"SPRINT_FAST_DETAIL","Calculated, no waiting","Berekend, zonder wachten"
+"SPRINT_REALISTIC_DETAIL","Every heat simulated","Elke manche gesimuleerd"
+"SPRINT_STRAVA_QUEUED","Strava: uploading your tournament session…","Strava: je tornooisessie wordt geüpload…"
+"SPRINT_STRAVA_NODATA","No power data in this session, nothing sent to Strava","Geen vermogensdata in deze sessie, niets naar Strava gestuurd"
+"EUROMAX_RESULT","RESULT","UITSLAG"
+"OMNIUM_HL_TOOLTIP","Watch the decisive moments on EuroMax Cycling","Bekijk de beslissende momenten op EuroMax Cycling"
+"OMNIUM_HL_NEXT","Next","Volgende"
+"OMNIUM_HL_BACK","Back to the omnium","Terug naar het omnium"
+"OMNIUM_HL_LAST_LAP","Last lap","Laatste ronde"
+"OMNIUM_HL_FINAL_LAPS","Last {n} laps","Laatste {n} ronden"
+"OMNIUM_HL_SPRINT","Sprint · lap {n}","Tussensprint · ronde {n}"
+"OMNIUM_HL_LAP_GAIN","{name} laps the field","{name} neemt een ronde"
+"OMNIUM_HL_ELIMINATION","Elimination {n}","Afvalling {n}"
+"OMNIUM_TV_OPENING","Welcome to the omnium on EuroMax Cycling! Four events, one ranking.","Welkom bij het omnium op EuroMax Cycling! Vier onderdelen, één klassement."
+"OMNIUM_TV_BEFORE_POINTS","This is the grand finale of the omnium: all points from the previous events count.","Dit is het slotstuk van het omnium: alle punten van de vorige onderdelen tellen mee."
+"OMNIUM_TV_RESULT_WON","Victory! There is no better way to finish this event.","Winst! Beter kan je dit onderdeel niet afsluiten."
+"OMNIUM_TV_RESULT_TOP_THREE","In the top three, and that brings valuable points for the ranking.","Bij de eerste drie, dat levert dure punten op voor het klassement."
+"OMNIUM_TV_RESULT_MIDDLE","A solid result, but there was more to be had.","Een degelijke uitslag, maar er viel meer te rapen."
+"OMNIUM_TV_RESULT_BACK","That was a disappointment. But you do not win an omnium in one event, and you do not lose it in one either.","Dat viel tegen. Maar een omnium win je niet in één onderdeel, en je verliest het er ook niet in."
+"EUROMAX_ELIMINATION_KOPECKY","No podium in the elimination race, that must be a disappointment, but not everyone can win everything like Lotte Kopecky!","Niet op het podium in de afvalling, dat moet een teleurstelling zijn, maar niet iedereen kan alles winnen zoals Lotte Kopecky!"
+"OMNIUM_TV_STANDING_LEADER","You are in the lead! From now on everyone is watching your wheel.","Je staat aan de leiding! Vanaf nu kijkt iedereen naar jouw wiel."
+"OMNIUM_TV_STANDING_CLOSE","The top is still within reach. The next event can make the difference.","De top is nog binnen bereik. Het volgende onderdeel kan het verschil maken."
+"OMNIUM_TV_STANDING_FAR","The gap is big, but the points race can still turn the ranking completely upside down.","De achterstand is groot, maar in de puntenkoers kan het klassement nog helemaal op zijn kop gezet worden."
+"OMNIUM_TV_HIGHLIGHTS","Let's take another look at the decisive moments.","We bekijken de beslissende momenten nog eens."
+"OMNIUM_TV_REST","Take your time to recover. The next event starts whenever you are ready.","Neem rustig de tijd om te herstellen. Het volgende onderdeel start wanneer jij er klaar voor bent."
+"OMNIUM_TV_FINAL_WON","What a finish! After four events you are right at the top: the omnium is yours!","Wat een slot! Na vier onderdelen sta jij helemaal bovenaan: het omnium is voor jou!"
+"OMNIUM_TV_FINAL_PODIUM","A place on the omnium podium! You do not earn that with one good day, but with four strong events.","Een plaats op het podium van het omnium! Dat verdien je niet met één goede dag, maar met vier sterke onderdelen."
+"OMNIUM_TV_FINAL_OTHER","The omnium is over, and we know the winner.","Het omnium zit erop, en we kennen de winnaar."
+"OMNIUM_TV_GOODBYE","Thank you for watching, and see you next time on EuroMax Cycling!","Bedankt om te kijken, en tot de volgende keer op EuroMax Cycling!"
+"EUROMAX_ORDER","Order","Stand"
+"SPRINT_OMNIUM","Sprint omnium","Sprint-omnium"
+"SPRINT_OMNIUM_KILO","Kilometre time trial","Kilometer tijdrit"
+"SPRINT_OMNIUM_LAP","Flying lap","Baanronde"
+"SPRINT_OMNIUM_LAP_200","Flying 200 m","Vliegende 200 m"
+"SPRINT_OMNIUM_ELIMINATION","Short elimination","Verkorte afvalling"
+"SPRINT_OMNIUM_KEIRIN","Keirin tournament","Keirintornooi"
+"SPRINT_OMNIUM_SPRINT","Sprint duels","Sprintduels"
+"SPRINT_OMNIUM_SHORT_KILO","Kilo","Kilo"
+"SPRINT_OMNIUM_SHORT_LAP","Lap","Ronde"
+"SPRINT_OMNIUM_SHORT_ELIMINATION","Elim.","Afval"
+"SPRINT_OMNIUM_SHORT_KEIRIN","Keirin","Keirin"
+"SPRINT_OMNIUM_SHORT_SPRINT","Sprint","Sprint"
+"SPRINT_OMNIUM_TOTAL","Total","Totaal"
+"SPRINT_OMNIUM_ROUND_HEAT","Heat {n}","Reeks {n}"
+"SPRINT_OMNIUM_ROUND_SEMI","Semi-final {n}","Halve finale {n}"
+"SPRINT_OMNIUM_ROUND_FINAL","Final","Finale"
+"SPRINT_OMNIUM_ROUND_B_FINAL","Places 7–12","Plaats 7–12"
+"SPRINT_OMNIUM_ROUND_C_FINAL","Places 13–18","Plaats 13–18"
+"SPRINT_OMNIUM_PLACES","Places %d–%d","Plaats %d–%d"
+"SPRINT_OMNIUM_TILE_CAPTION","FIVE DISCIPLINES · ONE SPRINT TITLE","VIJF DISCIPLINES · ÉÉN SPRINTTITEL"
+"SPRINT_OMNIUM_TILE_DESCRIPTION","Kilometre, flying lap, elimination, keirin and sprint, with six-day points.","Kilometer, baanronde, afvalling, keirin en sprint, met de punten van de zesdaagse."
+"OMNIUM_TILE_NEW","New omnium","Nieuw omnium samenstellen"
+"SPRINT_OMNIUM_TILE_NEW","New sprint omnium","Nieuw sprint-omnium"
+"SPRINT_OMNIUM_TILE_PROGRESS","Event %d of 5 · %s","Onderdeel %d van 5 · %s"
+"SPRINT_OMNIUM_RESULTS_CAPTION","FINISHED SPRINT OMNIUMS","AFGERONDE SPRINT-OMNIUMS"
+"SPRINT_OMNIUM_RESULTS_NONE","No finished sprint omniums yet.","Nog geen afgeronde sprint-omniums."
+"SPRINT_OMNIUM_CURRENT_CAPTION","CURRENT SPRINT OMNIUM","HUIDIG SPRINT-OMNIUM"
+"SPRINT_OMNIUM_CURRENT_TITLE","To the rollers","Naar de rollen"
+"SPRINT_OMNIUM_FIELD","12 or 18 riders","12 of 18 renners"
+"SPRINT_OMNIUM_COUNT_12","Keirin: 2 heats and a final","Keirin: 2 reeksen en een finale"
+"SPRINT_OMNIUM_COUNT_18","Keirin: 3 heats, 2 semi-finals and a final","Keirin: 3 reeksen, 2 halve finales en een finale"
+"SPRINT_OMNIUM_PROGRAMME","Programme","Programma"
+"SPRINT_OMNIUM_START","Start sprint omnium","Start sprint-omnium"
+"SPRINT_OMNIUM_DETAIL_KILO","1000 m, standing start","1000 m, staande start"
+"SPRINT_OMNIUM_DETAIL_LAP","%d m, flying start","%d m, vliegende start"
+"SPRINT_OMNIUM_DETAIL_ELIMINATION","%d laps, one rider out every lap","%d ronden, elke ronde een afvaller"
+"SPRINT_OMNIUM_DETAIL_ELIMINATION_HALF","%d laps, one rider out every half lap","%d ronden, elke halve ronde een afvaller"
+"SPRINT_OMNIUM_DETAIL_KEIRIN","%d m behind the derny, heats of six ranked on time","%d m achter de derny, reeksen van zes met klassement op tijd"
+"SPRINT_OMNIUM_DETAIL_SPRINT","Duels by overall ranking: 1–2, 3–4, …","Duels volgens klassement: 1–2, 3–4, …"
+"SPRINT_OMNIUM_POINTS_LINE","Points: %s","Punten: %s"
+"SPRINT_OMNIUM_POINTS_SOURCE","Points as in the Rotterdam Sprint Cup. On equal points, the best place in the latest event decides.","Punten zoals in de Rotterdam Sprint Cup. Bij gelijke punten telt de beste plaats in het laatste onderdeel."
+"SPRINT_OMNIUM_AI_HYBRID","Favourites and finals on TV","Favorieten en finales op tv"
+"SPRINT_OMNIUM_AI_FAST","Nothing on TV by default, straight on","Niets vanzelf op tv, meteen verder"
+"SPRINT_OMNIUM_AI_REALISTIC","Every race on TV","Elke wedstrijd op tv"
+"SPRINT_OMNIUM_BAR_EVENT","EVENT","ONDERDEEL"
+"SPRINT_OMNIUM_BAR_STANDING","YOUR RANKING","JOUW KLASSEMENT"
+"SPRINT_OMNIUM_BAR_STANDING_VALUE","#%d · %d pts","%de · %d ptn"
+"SPRINT_OMNIUM_BAR_NEXT","NEXT ON TRACK","VOLGENDE OP DE PISTE"
+"SPRINT_OMNIUM_BAR_ON_TRACK","ON TRACK","NU OP DE PISTE"
+"SPRINT_OMNIUM_BAR_YOU","You","Jij"
+"SPRINT_OMNIUM_START_OWN","Start: %s","Start: %s"
+"SPRINT_OMNIUM_TO_OWN","Skip to my race","Doorspoelen naar mijn wedstrijd"
+"SPRINT_OMNIUM_TO_END","Finish the remaining races","Resterende wedstrijden afwerken"
+"SPRINT_OMNIUM_STANDING","Overall ranking","Klassement"
+"SPRINT_OMNIUM_RESULT_OF","Result: %s","Uitslag: %s"
+"SPRINT_OMNIUM_PROVISIONAL","Provisional: %s","Tussenstand: %s"
+"SPRINT_OMNIUM_STARTLIST","Start list: %s","Startlijst: %s"
+"SPRINT_OMNIUM_POINTS_SHORT","pts","ptn"
+"SPRINT_OMNIUM_OUT","out","eruit"
+"SPRINT_OMNIUM_NOT_RIDDEN","still to ride","nog te rijden"
+"SPRINT_OMNIUM_BEST","BEST TIME","BESTE TIJD"
+"SPRINT_OMNIUM_SPEED","SPEED","SNELHEID"
+"SPRINT_OMNIUM_TO_GO","TO GO","TE GAAN"
+"SPRINT_OMNIUM_RUN_UP","RUN-UP","AANLOOP"
+"SPRINT_OMNIUM_PLACE_NOW","PLACE","PLAATS"
+"SPRINT_OMNIUM_CUT_START","The start","De start"
+"SPRINT_OMNIUM_CUT_LAST","Last {n}","Laatste {n}"
+"SPRINT_OMNIUM_CUT_DERNY","Derny off the track","Derny van de baan"
+"SPRINT_OMNIUM_CUT_OUT","{n} is out","{n} eruit"
+"SPRINT_OMNIUM_REPLAY_TOOLTIP","Watch this race again on EuroMax Cycling","Bekijk deze wedstrijd opnieuw op EuroMax Cycling"
+"SPRINT_OMNIUM_DERNY_NOTICE","Derny %.1f km/h · free sprint in %d m","Derny %.1f km/u · vrije sprint over %d m"
+"SPRINT_OMNIUM_LEAVE_OWN","Save the sprint omnium and leave? The current race starts again when you come back.","Sprint-omnium bewaren en verlaten? De lopende wedstrijd begint opnieuw als je terugkomt."
+"SPRINT_OMNIUM_TV_INTRO_KILO","Welcome to the sprint omnium on EuroMax Cycling! Five events and only one winner. We open with the kilometre time trial.","Welkom bij het sprint-omnium op EuroMax Cycling! Vijf onderdelen en maar één winnaar. We openen met een kilometer tijdrit."
+"SPRINT_OMNIUM_TV_LEADER_LAST","The leader of the ranking starts last.","De leider in het klassement vertrekt als laatste."
+"SPRINT_OMNIUM_TV_BEFORE_RIDE","The last starter is ready. The time to beat is on the board, so now it is all or nothing.","De laatste starter staat klaar. De te kloppen tijd staat op het bord, nu is het alles of niets."
+"SPRINT_OMNIUM_TV_BEFORE_HEAT_1","This keirin heat is ready behind the derny. Every time counts for the overall ranking.","Deze reeks van de keirin staat klaar achter de derny. Elke tijd telt mee voor het totaalklassement."
+"SPRINT_OMNIUM_TV_BEFORE_HEAT_2","Time for a new keirin heat. Winning the heat is nice, but the clock decides the ranking.","Tijd voor een nieuwe reeks in de keirin. De reeks winnen is mooi, maar de klok bepaalt het klassement."
+"SPRINT_OMNIUM_TV_BEFORE_SEMI","Semi-final {n} of the keirin: only the first three reach the final.","Halve finale {n} van de keirin: enkel de eerste drie halen de finale."
+"SPRINT_OMNIUM_TV_BEFORE_B_FINAL","First, the race for seventh place in the keirin.","Eerst de strijd om de zevende plaats in de keirin."
+"SPRINT_OMNIUM_TV_BEFORE_C_FINAL","First, the race for thirteenth place in the keirin.","Eerst de strijd om de dertiende plaats in de keirin."
+"SPRINT_OMNIUM_TV_BEFORE_FINAL","This is it, the keirin final! Six riders, one derny and ten points for the winner.","Dit is ze dan, de finale van de keirin! Zes renners, één derny en tien punten voor de winnaar."
+"SPRINT_OMNIUM_TV_BEFORE_SPRINT_1","Two riders fighting for a better place. This duel decides it!","Twee renners die vechten voor een betere plaats. Dit duel beslist!"
+"SPRINT_OMNIUM_TV_BEFORE_SPRINT_2","A duel on a knife edge. The last chance to move up!","Een duel op het scherpst van de snee. De laatste kans om je nog te verbeteren!"
+"SPRINT_OMNIUM_TV_BEFORE_SPRINT_FINAL","The last race of the evening! Numbers one and two of the ranking face each other, with ten points at stake.","De laatste wedstrijd van de avond! De nummers één en twee van het klassement tegen elkaar, met tien punten op het spel."
+"SPRINT_OMNIUM_TV_AFTER_OWN_FIRST","The first benchmark is on the board, now we wait for the others.","De eerste richttijd staat op het bord, nu is het wachten op de rest."
+"SPRINT_OMNIUM_TV_AFTER_OWN_BEST","The fastest time so far! We have a new leader in this event.","De snelste tijd tot nu toe! We hebben een nieuwe leider in dit onderdeel."
+"SPRINT_OMNIUM_TV_AFTER_OWN_RIDE","Not the fastest time, but a lot can still change in this omnium.","Niet de snelste tijd, maar in dit omnium kan er nog veel veranderen."
+"SPRINT_OMNIUM_TV_AFTER_ELIMINATION","What a race of attrition! One by one they had to leave the track, and only one rider is left standing.","Wat een slijtageslag! Eén voor één moesten ze de baan af, en maar één renner blijft over."
+"SPRINT_OMNIUM_TV_AFTER_HEAT_1","A fine heat win, and a time the others will still have to beat.","Een mooie reekswinst, en een tijd die de anderen nog moeten kloppen."
+"SPRINT_OMNIUM_TV_AFTER_HEAT_2","This heat is done. We will see what the clock says in the end.","Deze reeks zit erop. We zien straks wat de klok daarvan zegt."
+"SPRINT_OMNIUM_TV_AFTER_KEIRIN_FINAL","The clock has decided: we know the winner of the keirin, and the podium is complete!","De klok heeft beslist: we kennen de winnaar van de keirin, en het podium is compleet!"
+"SPRINT_OMNIUM_TV_AFTER_KEIRIN_OWN","Your heat is done and your time is on the board. Now the other heats decide.","Jouw reeks zit erop en je tijd staat op het bord. Nu beslissen de andere reeksen."
+"SPRINT_OMNIUM_TV_AFTER_SPRINT_1","That duel is decided. On to the next one.","Dat duel is beslist. Op naar het volgende."
+"SPRINT_OMNIUM_TV_AFTER_TIMED","Everyone has ridden, and we know the fastest time.","Iedereen heeft gereden, en we kennen de snelste tijd."
+"SPRINT_OMNIUM_TV_AFTER_EVENT","The points have been shared out and the ranking is taking shape. On to the next event.","De punten zijn verdeeld en het klassement krijgt vorm. Op naar het volgende onderdeel."
+"SPRINT_OMNIUM_TV_AFTER_ALL","It is decided! After five thrilling events we know the winner of the sprint omnium. Thank you for watching, and see you next time on EuroMax Cycling!","De beslissing is gevallen! Na vijf spannende onderdelen kennen we de winnaar van het sprint-omnium. Bedankt om te kijken, en tot de volgende keer op EuroMax Cycling!"
+"SPRINT_OMNIUM_TV_NEWS_WINNER","{a} wins the sprint omnium","{a} wint het sprint-omnium"
+"SPRINT_OMNIUM_TV_NEWS_STANDING","Ranking: 1. {a} ({pa} pts), 2. {b} ({pb} pts)","Klassement: 1. {a} ({pa} ptn), 2. {b} ({pb} ptn)"
+"SPRINT_OMNIUM_TV_NEWS_PREVIOUS","{event}: won by {a}","{event}: winst voor {a}"
+"SPRINT_OMNIUM_TV_NEWS_BEST","Best time: {a}, {time} s","Beste tijd: {a}, {time} s"
+"SPRINT_OMNIUM_TV_NEWS_POINTS_TIME","Points in the time trials: 6, 5, 4, 3, 2 and 1","Punten in de tijdritten: 6, 5, 4, 3, 2 en 1"
+"SPRINT_OMNIUM_TV_NEWS_POINTS_RACE","Points in this event: 10, 7, 5, 3, 2 and 1","Punten in dit onderdeel: 10, 7, 5, 3, 2 en 1"
+"SPRINT_OMNIUM_TV_NEWS_RULE_KILO","Kilometre: 1000 metres from a standing start","Kilometer: 1000 meter met staande start"
+"SPRINT_OMNIUM_TV_NEWS_RULE_LAP","Flying start: the clock starts at full speed","Vliegende start: de klok loopt pas op volle snelheid"
+"SPRINT_OMNIUM_TV_NEWS_RULE_ELIMINATION","Elimination: the last rear wheel across the line is out","Afvalling: het laatste achterwiel over de lijn ligt eruit"
+"SPRINT_OMNIUM_TV_NEWS_RULE_KEIRIN","Keirin: the derny leaves the track with 750 metres to go","Keirin: de derny verlaat de baan op 750 meter van het einde"
+"SPRINT_OMNIUM_TV_NEWS_RULE_SPRINT","Sprint: number 1 races number 2, number 3 races number 4","Sprint: nummer 1 tegen nummer 2, nummer 3 tegen nummer 4"
+"SPRINT_OMNIUM_TV_NEWS_STATION","EuroMax Cycling: the sprint omnium, live from the track","EuroMax Cycling: het sprint-omnium, live vanop de piste"
+"RIDER_DATABASE_BASE_TIMES","Calculating sprint base times (%d/%d)…","Sprintbasistijden berekenen (%d/%d)…"
+"RIDER_DATABASE_RECORDS_CALCULATED","Calculated records (best daily form, 100% difficulty)","Berekende records (beste dagvorm, 100% moeilijkheid)"
+"RIDER_DATABASE_RECORDS_PENDING","Records are calculated when you save this rider.","Records worden berekend wanneer je deze renner opslaat."
+"RIDER_RECORD_LAP","lap (flying start)","baanronde (vliegende start)"
+"RIDER_RECORD_200M","200 m (flying start)","200 m (vliegende start)"
+"RIDER_RECORD_1000M","1 km (standing start)","1 km (stilstaande start)"
+"RIDER_RECORD_4000M","4 km (standing start)","4 km (stilstaande start)"
+"PURSUIT_EXPECTED_TIME","Expected time %d km: ≈ %s","Verwachte tijd %d km: ≈ %s"
+"COACH_CHEER_ALLEZ","ALLEZ!","ALLEZ!"
+"COACH_CHEER_COME_ON","COME ON!","KOM OP!"
+"COACH_CHEER_STRONG","STRONG!","STERK!"
+"COACH_CHEER_KEEP_GOING","KEEP GOING!","VOLHOUDEN!"
+"COACH_CHEER_LOOKING_GOOD","LOOKING GOOD!","GOED BEZIG!"
+"TOUR_GATE_HIGH","The gate is open… out into Roubaix!    (below line 6 = stay on the track)","De poort staat open… Roubaix in!    (onder rijlijn 6 = op de piste blijven)"
+"TOUR_GATE_FINALE","Above line 6 you ride out again · stay lower for the sprint","Boven rijlijn 6 rijd je weer naar buiten · blijf lager voor de sprint"
+"TOUR_OUT","Out onto the streets of Roubaix!","De straten van Roubaix op!"
+"TOUR_FORK_LEFT","Fork ahead: you are riding to ROUBAIX · keep right for L'Enfer du Nord (+0.9 km, ★★★★★)","Splitsing: je rijdt naar ROUBAIX · hou rechts voor L'Enfer du Nord (+0,9 km, ★★★★★)"
+"TOUR_FORK_RIGHT","Fork ahead: you are riding to L'ENFER DU NORD ★★★★★ · keep left for Roubaix","Splitsing: je rijdt naar L'ENFER DU NORD ★★★★★ · hou links voor Roubaix"
+"TOUR_CHOSE_HELL","Into the hell of the north!","De hel van het noorden in!"
+"TOUR_CHOSE_CITY","Straight on to Roubaix","Rechtdoor naar Roubaix"
+"TOUR_SECTOR_AHEAD","in %d m","over %d m"
+"TOUR_SEGMENTS_TITLE","On the road · segment times","Onderweg · segmenttijden"
+"TOUR_SEGMENT","Segment","Segment"
+"TOUR_SEGMENTS_NONE","No segment ridden yet","Nog geen segment gereden"
+"TOUR_SEGMENT_NEXT","→ %s · %d m","→ %s · %d m"
+"TOUR_FIRST_TIME","First time set","Eerste tijd staat"
+"TOUR_RECORD","Fastest ever! −%.1f s","Snelste ooit! −%.1f s"
+"TOUR_BEST","Best: %s","Beste: %s"
+"TOUR_BIDON","Bidon! The next cobbles feel half as heavy","Bidon! De volgende kasseien voelen half zo zwaar"
+"TOUR_BACK","Back in the velodrome · one and a half laps to go!","Terug op de piste · nog anderhalve ronde!"
+"TOUR_LAST_LAP","Last lap!","Laatste ronde!"
+"TOUR_FINISH_IN","Finish in %d m","Finish over %d m"
+"TOUR_WON","The cobblestone is yours!","De kassei is voor jou!"
+"TOUR_WON_BANNER","Your name now hangs among the winners","Je naam hangt nu tussen de winnaars"
+"TOUR_PLACE","Place %d in Roubaix","Plaats %d in Roubaix"
+"TOUR_NOT_WON","Win the sprint and your name joins the winners","Win de sprint en je naam hangt bij de winnaars"
+"TOUR_SHORT","City loop","Stadslus"
+"TOUR_LONG","City loop with L'Enfer du Nord","Stadslus met L'Enfer du Nord"
+"TOUR_LAP","%d · Roubaix","%d · Roubaix"
+"TOUR_RANK","Rank %d · +%.1f s","Plaats %d · +%.1f s"
+"TOUR_BEHIND","+%.1f s on your best","+%.1f s op je beste"
+"TOUR_RANKING","Your fastest times on the cobbles of Roubaix","Jouw snelste tijden op de kasseien van Roubaix"
+"TOUR_RANKING_PC","keyboard","toetsenbord"
+"TOUR_RANKING_WINS","Won: %s","Gewonnen: %s"
+"TOUR_RANKING_EMPTY","No time yet","Nog geen tijd"
+"TOUR_WET","wet","nat"
+"TOUR_OUT_WET","Out onto the streets… and it is raining!","De straten op… en het regent!"
+"TOUR_STRAVA","Cobbles of Roubaix:","Kasseien van Roubaix:"
+"TOUR_COUNTRY_BEL","Belgium","België"
+"TOUR_COUNTRY_NED","the Netherlands","Nederland"
+"TOUR_COUNTRY_SLO","Slovenia","Slovenië"
+"TOUR_TV_OUT","Wait a minute… {name} is riding out of the stadium! We have never seen that before.","Wacht eens even… {name} rijdt het stadion uit! Dat hebben we nog nooit gezien."
+"TOUR_TV_AGAIN","{name} is not done yet and turns the city in once more!","{name} heeft er nog niet genoeg van en draait opnieuw de stad in!"
+"TOUR_TV_RAIN","The heavens open above Roubaix. This will be a wet hell!","De hemel gaat open boven Roubaix. Dit wordt een natte Hel!"
+"TOUR_TV_AVENUE","The camera motorbike has picked up {name}. Three riders are waiting a little further on.","De cameramotor heeft {name} te pakken. Wat verderop wachten drie renners."
+"TOUR_TV_SCHUMAN","Rue Robert Schuman: brick, bunting and people on every doorstep.","De Rue Robert Schuman: baksteen, vlaggetjes en volk op elke stoep."
+"TOUR_TV_WINNERS","Read those banners: we ride straight through the history of this race.","Lees die spandoeken maar: we rijden dwars door de geschiedenis van deze koers."
+"TOUR_TV_HELL","{name} chooses the hell of the north. Brave, or a little mad?","{name} kiest voor de hel van het noorden. Moedig, of een beetje gek?"
+"TOUR_TV_ARBRE","The Carrefour de l'Arbre, where many a Roubaix was decided.","De Carrefour de l'Arbre, waar al menig Roubaix beslist werd."
+"TOUR_TV_ARENBERG","The Trouée d'Arenberg! Dead straight, through the forest, and it never seems to end.","De Trouée d'Arenberg! Kaarsrecht door het bos, en er lijkt geen eind aan te komen."
+"TOUR_TV_CRUPELANDT","The last cobbles: named after Charles Crupelandt, the only winner from Roubaix itself.","De laatste kasseien: genoemd naar Charles Crupelandt, de enige winnaar uit Roubaix zelf."
+"TOUR_TV_SURVIVED","{name} is out of the forest in one piece. Now back to the city!","{name} komt heelhuids uit het bos. Nu terug naar de stad!"
+"TOUR_TV_ATTACK","{rival} pushes on over the cobbles! Who can hold that wheel?","{rival} trekt door op de kasseien! Wie kan dat wiel houden?"
+"TOUR_TV_BEHIND","This is not going as fast as last time. Find the crown of the road!","Dit gaat minder snel dan vorige keer. Zoek de kruin van de weg op!"
+"TOUR_TV_AHEAD_CRUPELANDT","Look at that clock: {name} is flying over the Espace Crupelandt!","Kijk naar de klok: {name} vliegt over de Espace Crupelandt!"
+"TOUR_TV_AHEAD_ARBRE","{name} is ahead of the best time on the Carrefour de l'Arbre!","{name} ligt voor op de beste tijd op de Carrefour de l'Arbre!"
+"TOUR_TV_AHEAD_ARENBERG","Faster than ever through the forest of Arenberg. Keep going, {name}!","Sneller dan ooit door het bos van Arenberg. Volhouden, {name}!"
+"TOUR_TV_RECORD_CRUPELANDT","{time}! {name} has never crossed the Espace Crupelandt faster.","{time}! Nooit reed {name} sneller over de Espace Crupelandt."
+"TOUR_TV_RECORD_ARBRE","{time} on the Carrefour de l'Arbre: a new best time for {name}!","{time} op de Carrefour de l'Arbre: een nieuwe toptijd voor {name}!"
+"TOUR_TV_RECORD_ARENBERG","{time} through Arenberg! That one goes to the top of the list.","{time} door Arenberg! Die gaat bovenaan het lijstje."
+"TOUR_TV_BIDON","A bidon from the bar. We hope it is only water…","Een bidon van aan de toog. Hopelijk zit er gewoon water in…"
+"TOUR_TV_FLAMME","The last kilometre! Cars and motorbikes turn off here, the riders go right.","De laatste kilometer! Auto's en motors draaien hier af, de renners gaan rechtsaf."
+"TOUR_TV_VELODROME","There is the track. Listen to that stadium!","Daar is de piste. Hoor dat stadion!"
+"TOUR_TV_BELL","The bell! One more lap for eternal fame.","De bel! Nog één ronde voor de eeuwige roem."
+"TOUR_TV_SPRINT","{rival} leads out the sprint!","{rival} gaat als eerste de sprint aan!"
+"TOUR_TV_WON","{name} wins in Roubaix! Bring out the cobblestone!","{name} wint in Roubaix! Haal de kassei maar boven!"
+"TOUR_TV_LOST","The win goes to {winner}. {name} finishes in place {rank}. Next lap, new chance?","De zege is voor {winner}. {name} eindigt op plaats {rank}. Volgende ronde, nieuwe kans?"
+"TOUR_TV_NOBODY","our rider","onze renner"
+"TOUR_GENT_LEFT","←  ROUBAIX    (keep right for GHENT ↑)","←  ROUBAIX    (rechts houden voor GENT ↑)"
+"TOUR_GENT_RIGHT","↑  GHENT, over the hills of Flanders    (keep left for Roubaix)","↑  GENT, over de Vlaamse hellingen    (links houden voor Roubaix)"
+"TOUR_CHOSE_ROUBAIX","Left, to Roubaix","Linksaf, naar Roubaix"
+"TOUR_CHOSE_GENT","Straight on to GHENT!","Rechtdoor naar GENT!"
+"TOUR_IN_FLANDERS","Flanders: three climbs to Ghent","Vlaanderen: drie hellingen tot Gent"
+"TOUR_ARRIVE_GENT","GHENT","GENT"
+"TOUR_ARRIVE_ROUBAIX","ROUBAIX","ROUBAIX"
+"TOUR_BACK_GENT","'t Kuipke! Three laps to the finish","'t Kuipke! Nog drie ronden tot de meet"
+"TOUR_OUT_GENT","Into the tunnel! Outside you choose: Roubaix or the Ardennes","De tunnel in! Buiten kies je: Roubaix of de Ardennen"
+"TOUR_TUNNEL_OPENS","The floor is moving… a tunnel!","De vloer beweegt… een tunnel!"
+"TOUR_TUNNEL_NO","Tunnel in %d m: on the lowest line, steer down once more","Tunnel over %d m: stuur vanop de onderste lijn nog eens naar beneden"
+"TOUR_TUNNEL_YES","Into the tunnel in %d m    (steer up = stay here)","Over %d m de tunnel in    (omhoog sturen = blijven)"
+"TOUR_LEG_GENT","%d · to Ghent","%d · naar Gent"
+"TOUR_LEG_HOME","%d · to Roubaix","%d · naar Roubaix"
+"TOUR_LEG_GENT_NAME","Roubaix - Ghent","Roubaix - Gent"
+"TOUR_LEG_HOME_NAME","Ghent - Roubaix","Gent - Roubaix"
+"TOUR_WON_GENT","WINNER IN GHENT!","WINNAAR IN GENT!"
+"TOUR_WON_GENT_LINE","The dragon on the Belfry nods in approval.","De draak op het Belfort knikt goedkeurend."
+"TOUR_RANKING_FLANDERS","Your fastest times on cobbles and climbs","Jouw snelste tijden op kasseien en hellingen"
+"TOUR_TV_KWAREMONT","The Oude Kwaremont: seven hundred metres of cobbles, and the barman is at the top.","De Oude Kwaremont: zevenhonderd meter kasseien, en de cafébaas staat bovenaan."
+"TOUR_TV_PATERBERG","The Paterberg! Short, straight and twenty per cent steep.","De Paterberg! Kort, recht en tot twintig procent steil."
+"TOUR_TV_KOPPENBERG","The Koppenberg. Many a champion has walked here, {name}.","De Koppenberg. Hier zijn al kampioenen te voet gegaan, {name}."
+"TOUR_TV_NOKERE","The Nokereberg: cobbles up to the church.","De Nokereberg: kasseien tot aan de kerk."
+"TOUR_TV_TIEGEM","The Tiegemberg, the last climb before the border.","De Tiegemberg, de laatste helling voor de grens."
+"TOUR_TV_AHEAD_CLIMB","Faster than ever on this climb. Keep going, {name}!","Sneller dan ooit op deze helling. Volhouden, {name}!"
+"TOUR_TV_RECORD_CLIMB","{time}: {name} has never been up here faster!","{time}: zo snel was {name} hier nog nooit boven!"
+"TOUR_TV_TO_GENT","{name} does not turn left! This rider is going to… Ghent?!","{name} draait niet af! Die rijdt gewoon door naar… Gent?!"
+"TOUR_TV_FLANDERS","Yellow and black along the road: we are in Flanders.","Geel en zwart langs de weg: we zijn in Vlaanderen."
+"TOUR_TV_DOWNHILL","And down we go. Nice and low on the bike!","En nu naar beneden. Mooi plat op de fiets!"
+"TOUR_TV_STEEP","This is where it really bites.","Hier doet het echt pijn."
+"TOUR_TV_TOWERS","The three towers of Ghent. The dragon on the Belfry is watching.","De drie torens van Gent. De draak op het Belfort kijkt mee."
+"TOUR_TV_KUIPKE","There is 't Kuipke! Cars go straight on, the riders go inside.","Daar is 't Kuipke! De auto's rijden rechtdoor, de renners gaan binnen."
+"TOUR_TV_LEAVE_GENT","Goodbye Ghent. To the left Roubaix beckons, straight on the Ardennes. Choosing is losing.","Dag Gent. Links lonkt Roubaix, rechtdoor de Ardennen. Kiezen is verliezen."
+"TOUR_TV_CANAL","Along the water. Watch out for the anglers.","Langs het water. Pas op voor de vissers."
+"TOUR_TV_BORDER","France again. Roubaix is on the other side of the railway.","Terug in Frankrijk. Roubaix ligt aan de andere kant van het spoor."
+"TOUR_PLACE_GENT","Place %d in Ghent","Plaats %d in Gent"
+"TOUR_NOT_WON_GENT","The riders of the Six Days were just a bit quicker","De pistiers van de Zesdaagse waren net wat rapper"
+"TOUR_TV_TUNNEL","{name} disappears into the ground! Where will that come up again?","{name} verdwijnt in de grond! Waar komt die weer boven?"
+"TOUR_TV_WON_GENT","{name} wins in 't Kuipke! The dragon on the Belfry is dancing!","{name} wint in 't Kuipke! De draak op het Belfort staat te dansen!"
+"TOUR_CROSSING","The barriers are closing!","De slagbomen gaan dicht!"
+"TOUR_WAITING","Waiting for the train - this time does not count","Wachten op de trein - deze tijd telt niet mee"
+"TOUR_TV_CROSSING","Red lights at the level crossing! Everybody on the brakes, the barriers are coming down.","Rode lichten aan de overweg! Iedereen in de remmen, de slagbomen gaan dicht."
+"TOUR_TV_TRAIN","There it is. In 2015 part of the bunch still slipped through, just ahead of the TGV. Not today.","Daar is hij. In 2015 glipte een deel van het peloton er nog door, vlak voor de TGV. Vandaag niet."
+"TOUR_TV_REOPEN","The barriers go up and the race is on again!","De slagbomen gaan omhoog en we zijn weer vertrokken!"
+"TOUR_TV_LOTTE","Isn't that our own reporter, under the banner of Lotte Kopecky? So much for neutrality!","Is dat niet onze eigen reporter, onder het bord van Lotte Kopecky? Tot zover de neutraliteit!"
+"TOUR_TV_CHATEAU","Across the fields: Château d'Ambiance, the modest residence of the GO.","Daar, over de velden: Château d'Ambiance, het bescheiden optrekje van de GO."
+"TOUR_TV_YACHT","Good heavens, what is that in the canal? The yacht of the GO! And our helicopter is… landing on it?","Lieve hemel, wat ligt daar in het kanaal? Het yacht van de GO! En onze helikopter gaat… erop landen?"
+"TOUR_CELLAR_OPENS","The stairs to the cellar are folding flat… a way out!","De keldertrap klapt open… een uitweg!"
+"TOUR_OUT_VELODROME","Past the boxes, into the cellar and off to the Ardennes!","Langs de boxen de kelder in, op naar de Ardennen!"
+"TOUR_GENT_FORK_LEFT","↖  ROUBAIX, over the hills of Flanders    (keep right for the ARDENNES ↑)","↖  ROUBAIX, over de Vlaamse hellingen    (rechts houden voor de ARDENNEN ↑)"
+"TOUR_GENT_FORK_RIGHT","↑  ARDENNES and Villers Pratte, under the bridge    (keep left for Roubaix)","↑  ARDENNEN en Villers Pratte, onder de brug    (links houden voor Roubaix)"
+"TOUR_GENT_TOOK_ROUBAIX","Off to Roubaix!","Op naar Roubaix!"
+"TOUR_GENT_TOOK_ARDENNES","Off to the Ardennes!","Op naar de Ardennen!"
+"TOUR_IN_ARDENNES","Bienvenue en Ardenne","Bienvenue en Ardenne"
+"TOUR_ARD_FORK_LEFT","←  GHENT, over the Roche-aux-Faucons    (keep right for the LIÈGE LOOP →)","←  GENT, over de Roche-aux-Faucons    (rechts houden voor het RONDJE LUIK →)"
+"TOUR_ARD_FORK_RIGHT","→  LIÈGE LOOP, back to the Vélodrome    (keep left for Ghent)","→  RONDJE LUIK, terug naar het Vélodrome    (links houden voor Gent)"
+"TOUR_ARD_TOOK_GENT","Off to Ghent!","Op naar Gent!"
+"TOUR_ARD_TOOK_LOOP","The Liège loop, back to the Vélodrome!","Het rondje Luik, terug naar het Vélodrome!"
+"TOUR_CHOCO","Hot chocolate! Fresh legs for a while","Warme choco! Even frisse benen"
+"TOUR_CHAMPAGNE","A glass of champagne! Bubbles in the legs for a while","Een coupe champagne! Even bubbels in de benen"
+"TOUR_ARRIVE_VELODROME","VÉLODROME","VÉLODROME"
+"TOUR_BACK_VELODROME","The Vélodrome! Two laps to the finish","Het Vélodrome! Nog twee ronden tot de meet"
+"TOUR_LEG_ARDENNES","%d · to Villers Pratte","%d · naar Villers Pratte"
+"TOUR_LEG_DOYENNE","%d · to Ghent","%d · naar Gent"
+"TOUR_LEG_ARDENNES_NAME","Ghent - Villers Pratte","Gent - Villers Pratte"
+"TOUR_LEG_DOYENNE_NAME","Villers Pratte - Ghent","Villers Pratte - Gent"
+"TOUR_LEG_LUIK_NAME","Liège loop","Rondje Luik"
+"TOUR_WON_VILLERS","WINNER IN VILLERS PRATTE!","WINNAAR IN VILLERS PRATTE!"
+"TOUR_WON_VILLERS_LINE","The Golden Boar is yours. Mind the tusks.","Het Gouden Everzwijn is van jou. Let op de slagtanden."
+"TOUR_PLACE_VILLERS","Place %d in Villers Pratte","Plaats %d in Villers Pratte"
+"TOUR_NOT_WON_VILLERS","The Golden Boar stays in the woods for now","Het Gouden Everzwijn blijft voorlopig in het bos"
+"TOUR_TV_CELLAR","Is that the cellar of the Vélodrome? {name} rides past the boxes and down the stairs!","Is dat de kelder van het Vélodrome? {name} rijdt langs de boxen zo de trap af!"
+"TOUR_TV_ARDENNES","We are in the Ardennes, the land of La Doyenne: the oldest classic of them all.","We zijn in de Ardennen, het land van La Doyenne: de oudste klassieker van allemaal."
+"TOUR_TV_SNOW","Snow in the Ardennes! In 1980, 174 riders started here. Twenty-one of them saw the finish.","Sneeuw in de Ardennen! In 1980 vertrokken hier 174 renners. Eenentwintig zagen de meet."
+"TOUR_TV_LEAVE_VILLERS","Out into Villers Pratte. And look who is running along: the dog of the Vélodrome!","Villers Pratte in. En kijk wie er meeloopt: de hond van het Vélodrome!"
+"TOUR_TV_GIRAFFES","Are those… giraffes? No, that is not the altitude. They really are there.","Zijn dat… giraffen? Neen, dat ligt niet aan de hoogte. Die staan daar echt."
+"TOUR_TV_TRUCK","And from the motorway above, a warm greeting from a lorry driver in a traffic jam.","En van op de snelweg boven ons: een hartelijke groet van een trucker in de file."
+"TOUR_TV_REDOUTE","La Redoute! Nineteen per cent at its worst, and one name on the tarmac, over and over.","La Redoute! Negentien procent op zijn steilst, en telkens weer die ene naam op het asfalt."
+"TOUR_TV_CHAMPAGNE","A champagne bar on top of La Redoute. It took them long enough to think of that.","Een champagnebar op de top van La Redoute. Dat ze daar niet eerder aan gedacht hebben."
+"TOUR_TV_ROSIER","The Col du Rosier: not the steepest, but it goes on and on through the spruces.","De Col du Rosier: niet de steilste, wel een die blijft duren tussen de sparren."
+"TOUR_TV_ATTIC","There is light in that attic! That is Tim, on his home trainer. And what is on his screen… is us?!","Er brandt licht op die zolder! Dat is Tim, op zijn hometrainer. En op zijn scherm… staan wij?!"
+"TOUR_TV_STOCKEU","The Stockeu! Only a kilometre long, but it feels like three.","De Stockeu! Maar een kilometer lang, het voelt als drie."
+"TOUR_TV_MONUMENT","The monument is empty. The sign says: gone for a ride.","Het monument is leeg. Op het bordje staat: ben gaan rijden."
+"TOUR_TV_FAUCONS","The Roche-aux-Faucons, the last sting in the tail before Ghent.","De Roche-aux-Faucons, het laatste venijn voor Gent."
+"TOUR_TV_BOARS","Wild boar on the road! The whole family, and not one of them looks left or right!","Everzwijnen op de weg! De hele familie, en geen enkel kijkt links of rechts!"
+"TOUR_TV_DEER","Careful, roe deer crossing! They climb a lot easier than we do.","Pas op, reeën! Die klimmen een pak lichter dan wij."
+"TOUR_TV_EDDY","A gentleman in orange joins the group. He needs no introduction.","Er sluit een heer in het oranje aan. Die hoeven we niet voor te stellen."
+"TOUR_TV_KANNIBAAL","And he takes that summit too. Of course he does. They do not call him the Cannibal for nothing.","En ook die top is voor hem. Uiteraard. Ze noemen hem niet voor niets de Kannibaal."
+"TOUR_TV_ADIEU","The man in orange waves and turns off. His plinth is waiting.","De man in het oranje zwaait en draait af. Zijn sokkel wacht."
+"TOUR_TV_GHOST","One rider, all alone in the snow, in a jersey from 1980. Are you seeing this too?","Eén renner, moederziel alleen in de sneeuw, in een trui uit 1980. Zien jullie dat ook?"
+"TOUR_TV_RACER","Keep right! Something very old and very fast is coming up on the old circuit!","Hou rechts! Er komt iets heel ouds en heel snels aan op het oude circuit!"
+"TOUR_TV_CHALET","The Chalet d'Ambiance, the GO's place in the country. The hot tub is already on.","De Chalet d'Ambiance, het buitenverblijf van de GO. De hottub staat al aan."
+"TOUR_TV_WATERFALL","What a waterfall! But {name} only has eyes for the road.","Wat een waterval! Maar {name} heeft alleen oog voor de weg."
+"TOUR_TV_VILLERS","Villers Pratte! The whole town is out, and somebody has emptied the entire stock of confetti.","Villers Pratte! De hele stad staat buiten, en iemand heeft de volledige voorraad confetti leeggegooid."
+"TOUR_TV_HOME","There it is: the Vélodrome! Cars go straight on, the riders go inside.","Daar is het: het Vélodrome! De auto's rijden rechtdoor, de renners gaan binnen."
+"TOUR_TV_UNDER_GENT","Red brick and gables: that has to be Ghent. Down into the tunnel!","Rode baksteen en gevels: dat moet Gent zijn. De tunnel in!"
+"TOUR_TV_WON_VILLERS","{name} wins in the Vélodrome! The dog is the first to come and congratulate.","{name} wint in het Vélodrome! De hond komt als eerste feliciteren."
+"TOUR_VALLEY_FORK_LEFT","←  GHENT through the valley, flat    (back to the middle for the STOCKEU →)","←  GENT langs de vallei, vlak    (terug naar het midden voor de STOCKEU →)"
+"TOUR_VALLEY_FORK_RIGHT","→  STOCKEU: Liège loop and Ghent    (keep left for GHENT without the climb)","→  STOCKEU: rondje Luik en Gent    (links houden voor GENT zonder klim)"
+"TOUR_VALLEY_TOOK_VALLEY","Around the Stockeu, along the old railway!","Om de Stockeu heen, langs de oude spoorlijn!"
+"TOUR_VALLEY_TOOK_STOCKEU","Up the Stockeu!","De Stockeu op!"
+"TOUR_WAFFLE","A warm Liège waffle! Fresh legs for a while","Een warme Luikse wafel! Even frisse benen"
+"TOUR_LEG_VALLEY","%d · to Ghent","%d · naar Gent"
+"TOUR_LEG_VALLEY_NAME","Villers Pratte - Ghent (valley)","Villers Pratte - Gent (vallei)"
+"TOUR_TV_RAVEL","The old railway line. Flat as a billiard table, and nobody will ask why you left the Stockeu alone.","De oude spoorlijn. Zo vlak als een biljart, en niemand die vraagt waarom je de Stockeu liet liggen."
+"TOUR_TV_HALT","The halt of Villers Pratte. The last train left long ago, the last wagon now sells waffles.","De halte van Villers Pratte. De laatste trein is lang weg, de laatste wagon verkoopt nu wafels."
+"TOUR_TV_EDDY_VALLEY","And there is the gentleman in orange. He went over the Stockeu, of course, and he still had to wait.","En daar is de heer in het oranje. Hij nam natuurlijk wel de Stockeu, en hij heeft nog moeten wachten."
+"TOUR_LOOK","Look aside:  %s  left   ·   %s  right   (hold)","Opzij kijken:  %s  links   ·   %s  rechts   (vasthouden)"
+"TOUR_TAB_TRAINING","Training","Training"
+"TOUR_TAB_PALMARES","Palmares","Palmares"
+"TOUR_REGION_ROUBAIX","Hell of the North","Hel van het Noorden"
+"TOUR_REGION_FLANDERS","Flanders","Vlaanderen"
+"TOUR_REGION_ARDENNES","Ardennes","Ardennen"
+"TOUR_REGION_RIDES","Whole rides","Hele ritten"
+"TOUR_MODE_TRAINER","Trainer","Rollen"
+"TOUR_MODE_PC","Keyboard","Toetsenbord"
+"TOUR_COLUMN_TIME","Time","Tijd"
+"TOUR_COLUMN_POWER","Power","Vermogen"
+"TOUR_COLUMN_SPEED","Speed","Snelheid"
+"TOUR_COLUMN_DATE","Date","Datum"
+"TOUR_FACTS_CLIMB","average %s %%   ·   steepest %s %%","gemiddeld %s %%   ·   steilste stuk %s %%"
+"TOUR_FACTS_COBBLES","%d m of cobbles","%d m kasseien"
+"TOUR_FACTS_RIDE","%d m of climbing","%d hoogtemeters"
+"TOUR_NOTE_ROSIER","From bottom to top only on the road from Ghent to Villers Pratte. The Liège loop joins the climb 300 m below the top.","Van voet tot top enkel op de weg van Gent naar Villers Pratte. Het rondje Luik komt pas 300 m onder de top op de klim."
+"TOUR_NOTE_ROSIER_TOP","The last 300 m, as you ride them on the Liège loop.","De laatste 300 m, zoals je ze rijdt op het rondje Luik."
+"TOUR_TV_ROSIER_TOP","From the side straight onto the Rosier: three hundred metres to the top!","Van opzij meteen de Rosier op: nog driehonderd meter tot de top!"
+"TOUR_DOORS","The way out","Zo raak je buiten"
+"TOUR_DOOR_ROUBAIX","The gate on the far side is open: ride past it above lane 6.","De poort aan de overkant staat open: rijd er boven rijlijn 6 langs."
+"TOUR_DOOR_GENT","Hold T or 'look back' for 5 seconds and the floor opens. Then steer down once more from the lowest lane.","Hou T of 'achterom kijken' 5 seconden vast: de vloer gaat open. Stuur dan vanop de onderste lijn nog eens naar beneden."
+"TOUR_DOOR_VELODROME","The same secret: hold for 5 seconds, and down into the cellar from the lowest lane.","Zelfde geheim: 5 seconden vasthouden en vanop de onderste lijn naar beneden, de kelder in."
+"TOUR_LOOK_LEFT","On the road: look left (hold)","Op de weg: naar links kijken (vasthouden)"
+"TOUR_LOOK_RIGHT","On the road: look right (hold)","Op de weg: naar rechts kijken (vasthouden)"
+"TOUR_TV_BESIDE","The camera motorbike drops back alongside {name}: time to look good!","De motard laat zich uitzakken tot naast {name}: even mooi in beeld!"
+"TOUR_FLAT_FORK_LEFT","←  VILLERS PRATTE along the Amblève, flat    (back to the middle for GHENT ↑)","←  VILLERS PRATTE langs de Amblève, vlak    (terug naar het midden voor GENT ↑)"
+"TOUR_FLAT_FORK_RIGHT","↑  GHENT, over the Roche-aux-Faucons    (keep left for a FLAT ROUND)","↑  GENT, over de Roche-aux-Faucons    (links houden voor een VLAK RONDJE)"
+"TOUR_FLAT_TOOK_FLAT","Along the river, back to Villers Pratte!","Langs de rivier, terug naar Villers Pratte!"
+"TOUR_FLAT_TOOK_FAUCONS","Up the Roche-aux-Faucons!","De Roche-aux-Faucons op!"
+"TOUR_GATE_FORK_LEFT","↑  ANOTHER ROUND, 6.7 km    (keep right for the VÉLODROME →)","↑  NOG EEN RONDE, 6,7 km    (rechts houden voor het VÉLODROME →)"
+"TOUR_GATE_FORK_RIGHT","→  VÉLODROME, through the east gate    (back to the middle for ANOTHER ROUND)","→  VÉLODROME, door de oostpoort    (terug naar het midden voor NOG EEN RONDE)"
+"TOUR_GATE_TOOK_LAP","One more round!","Nog een rondje!"
+"TOUR_GATE_TOOK_STADIUM","Into the Vélodrome!","Het Vélodrome in!"
+"TOUR_ROUND_TIME","Round %d: %s","Ronde %d: %s"
+"TOUR_ROUND_BEST","Round %d: %s, your fastest!","Ronde %d: %s, je snelste!"
+"TOUR_ROUND","ROUND %d","RONDE %d"
+"TOUR_LEG_FLAT","%d · along the Amblève","%d · langs de Amblève"
+"TOUR_LEG_FLAT_NAME","Round along the Amblève (flat)","Rondje Amblève (vlak)"
+"TOUR_LEG_HILLS","%d · Stockeu and Amblève","%d · Stockeu en Amblève"
+"TOUR_LEG_HILLS_NAME","Round of the Stockeu and the Amblève","Rondje Stockeu en Amblève"
+"TOUR_NOTE_FLAT","Timed per round, up to the sign before the east gate. Ride on for another round, and another time.","Tijd per ronde, tot aan de wegwijzer voor de oostpoort. Rijd door voor nog een ronde, en nog een tijd."
+"TOUR_TV_FLAT","Left at the fork: the road along the Amblève. No climb for miles, so no excuses either.","Links aan de splitsing: de weg langs de Amblève. Kilometers zonder klim, dus ook zonder excuus."
+"TOUR_TV_AMBLEVE","The clock runs along the river. Hands low, head down, and leave the view to us.","De klok loopt, langs de rivier. Handen onderin, hoofd omlaag, en laat het uitzicht maar aan ons."
+"TOUR_TV_BRIDGE","The old bridge over the Amblève. Officially the only hill of this round, and somebody will put it on a list.","De oude brug over de Amblève. Officieel de enige helling van deze ronde, en iemand zet ze vast nog op een lijst."
+"TOUR_TV_ZONING","The industrial estate of Villers Pratte. Everybody who has a board in the stadium turns out to work here.","Het industrieterrein van Villers Pratte. Al wie een bord heeft in het stadion, blijkt hier te werken."
+"TOUR_TV_KOPWERK","Kopwerk roasts its coffee here. {name} breathes in deeply; that should be good for ten watts.","Hier brandt Kopwerk zijn koffie. {name} ademt diep in; dat moet goed zijn voor tien watt."
+"TOUR_TV_PATATE","The fries of Chasse Patate. This morning those potatoes were still in the field, tonight they are in the gruppetto.","De frieten van Chasse Patate. Die aardappelen lagen vanmorgen nog op het veld, vanavond zitten ze in de bus."
+"TOUR_TV_PURSOET","Pursoet, beside the river. Whether the river runs into the lemonade or the other way round, nobody here will say.","Pursoet, vlak naast de rivier. Of het water in de limonade gaat of omgekeerd, daar doet hier niemand uitspraken over."
+"TOUR_TV_GILBERT","The glassworks of Val-Saint-Gilbert. Peloton Predictor has all its crystal balls blown here. Have a look who wins.","De glasblazers van Val-Saint-Gilbert. Peloton Predictor laat er al zijn glazen bollen blazen. Kijk even wie er wint."
+"TOUR_TV_POSTMAN","A flat tyre for the postman! And he had the results of Wielerprono with him…","De postbode heeft een lekke band! En hij had de uitslagen van Wielerprono bij…"
+"TOUR_TV_PRONO","The headquarters of Wielerprono. The design is from 2003, and so are some of the results.","Het hoofdkwartier van Wielerprono. Het design is van 2003, en sommige uitslagen ook."
+"TOUR_TV_PRAAT","The tower of WielerPraat. From up there they see every attack; down here they talk it to pieces.","De toren van WielerPraat. Van daarboven zien ze elke aanval; hierbeneden wordt ze kapotgepraat."
+"TOUR_TV_AGAIN_FLAT","{name} rides past the gate and goes round again. Somebody is enjoying this.","{name} rijdt de poort voorbij en doet er nog een ronde bij. Daar geniet iemand."
+"TOUR_TV_KAYAK","A kayak on the river! He goes faster than the results.","Een kajak op de rivier! Die gaat sneller dan de uitslagen."
+"TOUR_TV_SHORT_CUT","{name} goes straight on, under the railway. On the other side lie the Ardennes. Do not ask us how.","{name} rijdt rechtdoor, onder de spoorweg. Aan de andere kant liggen de Ardennen. Vraag ons niet hoe."
+"TOUR_MAP_TO","TO %s","NAAR %s"
+"TOUR_SECTOR_LEFT","%d m to go","nog %d m"
+"TOUR_TV_ATTACK_ROAD","{rival} attacks! Who can hold that wheel?","{rival} valt aan! Wie kan dat wiel houden?"
+"TOUR_TV_BEHIND_ROAD","This is not going as fast as last time. But it is not over yet!","Dit gaat minder snel dan vorige keer. Maar het is nog niet voorbij!"
+"TOUR_TV_AHEAD_FLAT","Faster than ever along the river. Keep going, {name}!","Sneller dan ooit langs het water. Volhouden, {name}!"
+"TOUR_TV_RECORD_FLAT","{time}: {name} has never been faster along the Amblève!","{time}: nooit was {name} sneller langs de Amblève!"
+"TOUR_TV_KANNIBAAL_FLAT","A line across the road, so it is for him. They do not call him the Cannibal for nothing.","Een streep op de weg, dus die is voor hem. Ze noemen hem niet voor niets de Kannibaal."
+"TOUR_TOWN_GENT","GHENT","GENT"
+"TOUR_TV_DRAWBRIDGE","The Ronde van Vlaanderen Brug comes down just in time. It was built so wide that even the yacht of the GO fits through.","De Ronde van Vlaanderen Brug zakt net op tijd. Ze is zo breed gebouwd dat zelfs het yacht van de GO erdoor kan."
+"TRACK_HUD_LAP_TIMES","Free training · lap times","Vrije training · rondetijden"
+"TRACK_HUD_LAP","Lap","Ronde"
+"WORKOUT_ZWO_TOO_LONG","The workout is longer than 24 hours","Training duurt langer dan 24 uur"
+"WORKOUT_MAX_EFFORT","Maximum effort!","Alles geven!"
+"FTP_SAVE_LOWER","Save %d W as FTP","Bewaar %d W als FTP"
+"FTP_KEPT_BECAUSE_LOWER","Your FTP stays %d W: this test came out lower. Went all out? Then save the new value below.","Je FTP blijft %d W: deze test kwam lager uit. Echt voluit gereden? Bewaar dan hieronder de nieuwe waarde."
+"ERG_PAUSED","Workout paused","Training gepauzeerd"
+"ERG_PAUSED_DETAIL","The trainer has been released and the clock stands still.","De trainer is vrijgegeven en de klok staat stil."
+"ERG_PAUSED_IDLE","You stopped pedalling. Start pedalling to continue.","Je trapt niet meer. Trap verder om te hervatten."
+"ERG_STOP_TEST_QUESTION","Stop the test?","Test stoppen?"
+"ERG_TEST_KEEPS_RUNNING","The test keeps running in the meantime.","De test loopt intussen door."
+"ERG_RESUME","Continue riding","Verder rijden"
+"ERG_CONTINUE_TEST","Continue the test","Verder met de test"
+"ERG_SKIP_STEP","Skip this step","Blok overslaan"
+"ERG_PAUSE_OR_STOP","Pause / stop","Pauze / stoppen"
+"ERG_TIME_LEFT","TIME LEFT","RESTTIJD"
+"ERG_LEFT","%s left","nog %s"
+"ERG_INTERVAL_OF","Interval %d/%d","Interval %d/%d"
+"ERG_NEXT_INTERVAL","Next: interval %d/%d","Straks interval %d/%d"
+"ERG_STEP_OF","Step %d/%d","Blok %d/%d"
+"ERG_STEP","Step","Blok"
+"ERG_INTERVAL","Interval","Interval"
+"ERG_INTERVALS","Intervals","Intervallen"
+"ERG_STEADY","Steady","Constant"
+"ERG_COOLDOWN","Cooldown","Cooling-down"
+"ERG_RAMP","Ramp","Oplopend"
+"ERG_SKIPPED","skipped","overgeslagen"
+"ERG_DELIVERED","Delivered","Geleverd"
+"ERG_DIFFERENCE","Difference","Verschil"
+"ERG_TARGET_AND_DELIVERED","Target and delivered","Doel en geleverd"
+"ERG_INTERVALS_ON_TARGET","%d of %d intervals on target (within 5%% or 10 W)","%d van %d intervallen op doel (binnen 5%% of 10 W)"
+"ERG_STEPS_ON_TARGET","%d of %d steps on target (within 5%% or 10 W)","%d van %d blokken op doel (binnen 5%% of 10 W)"
+"WORKOUT_EDITOR_UNSAVED_TITLE","Save changes?","Wijzigingen opslaan?"
+"WORKOUT_EDITOR_UNSAVED","This workout has changes that have not been saved.","Deze training heeft wijzigingen die nog niet zijn opgeslagen."
+"WORKOUT_EDITOR_DISCARD","Do not save","Niet opslaan"
+"WORKOUT_EDITOR_ZWO_SKIPPED","skipped: %s","overgeslagen: %s"
+"WORKOUT","WORKOUT","TRAINING"
+"WORKOUT_BRIEF","%d %s · %d minutes","%d %s · %d minuten"
+"WORKOUT_MINUTES_FREE","%d min · self-paced","%d min · vrij vermogen"
+"MENU_BLOCK","block","blok"
+"MENU_BLOCKS","blocks","blokken"
+"ERG_FAVORITE_ADD","Add to favourites","Aan favorieten toevoegen"
+"ERG_FAVORITE_REMOVE","Remove from favourites","Uit favorieten halen"
+"RIDES_AVERAGE_POWER","Average power","Gemiddeld vermogen"
+"RIDES_AVERAGE_HEART_RATE","Average heart rate","Gemiddelde hartslag"
+"RIDES_AVERAGE_SPEED","Average speed","Gemiddelde snelheid"
+"RIDES_AVERAGE_CADENCE","Average cadence","Gemiddelde cadans"
+"WORKOUT_EDITOR_RIGHT","Later →","Naar achteren →"
+"WORKOUT_EDITOR_OPEN","Open","Openen"
+"WORKOUT_EDITOR_NAME","Name","Naam"
+"WORKOUT_EDITOR_EXPORT_ZWO","Export .zwo","Exporteer .zwo"
+"WORKOUT_EDITOR_DURATION","Duration","Duur"
+"WORKOUT_EDITOR_POWER_FTP","Power (% FTP)","Vermogen (% FTP)"
+"WORKOUT_EDITOR_DELETE_CONFIRM","Permanently delete ""%s""?
+This cannot be undone.","Wil je ""%s"" definitief verwijderen?
+Dit kan niet ongedaan worden gemaakt."
+"FTP_RAMP_HUD_AVG_W","Avg. W","Gem. W"
+"FTP_RAMP_HUD_NO_BEST","Best 60 s: —","Beste 60 s: —"
+"FTP_RAMP_HUD_BEST","Best 60 s: %.1f W","Beste 60 s: %.1f W"
+"FTP_RAMP_HUD_AVERAGE","Average %.0f W","Gemiddeld %.0f W"
+"FTP_GEAR","Gear %d / 12","Versnelling %d / 12"
+"TRAINING_SIGNAL_HELD","Signal lost for a moment · holding the last power (%d s)","Signaal tijdelijk weg · laatste vermogen behouden (%d s)"
+"TRAINER_SESSION_KEPT","Another trainer session is still active","Er loopt nog een andere trainersessie"
+"TRAINER_MODE_KEPT","Another program has the trainer in ERG","Een ander programma houdt de trainer in ERG"
+"TRAINER_TAKEN_OVER","Another program took over the trainer","Een ander programma nam de trainer over"
+"TRAINER_PUSH_EXPIRED","Hand-sling command expired","Aflossingscommando verlopen"
+"control_busy","Another program controls the trainer","Een ander programma stuurt de trainer"
+"no_lease","The bridge let go of the trainer","De bridge heeft de trainer losgelaten"
+"not_active","The trainer is not ready for control","De trainer is niet klaar voor besturing"
+"wrong_mode","The trainer is in another mode","De trainer staat in een andere modus"
+"erg_unsupported","This trainer has no ERG mode","Deze trainer heeft geen ERG-modus"
+"range_unavailable","The trainer does not report its power range","De trainer geeft zijn vermogensbereik niet door"
+"unsupported_power","The trainer does not accept this power","De trainer aanvaardt dit vermogen niet"
+"simulation_unsupported","This trainer has no road mode","Deze trainer heeft geen wegmodus"
+"STARTER_VO2MAX","VO2max 5 x 3 min","VO2max 5 x 3 min"
+"STARTER_60_40","60/40 intervals 2 x 8","60/40's 2 x 8"
+"STARTER_PYRAMID","Pyramid 1-2-3-4-3-2-1","Piramide 1-2-3-4-3-2-1"
+"STARTER_SWEET_SPOT","Sweet spot 3 x 12 min","Sweetspot 3 x 12 min"
+"STARTER_SPRINTS","Sprints 6 x 15 s","Sprints 6 x 15 s"
+"STARTER_WARM_UP","Easy start. Spin smoothly and let your heart rate come up.","Rustig beginnen. Trap soepel en laat je hartslag stijgen."
+"STARTER_VO2MAX_TIP","Three minutes above your FTP. Keep your cadence up when it gets hard.","Drie minuten boven je FTP. Hou je cadans hoog als het zwaar wordt."
+"STARTER_60_40_TIP","60 seconds hard, 40 seconds easy. Hold back a little in the first ones.","60 seconden hard, 40 seconden rustig. Hou je in de eerste nog wat in."
+"STARTER_HALFWAY","Halfway. Five minutes to recover, then once more.","Halfweg. Vijf minuten herstellen en dan nog een keer."
+"STARTER_PYRAMID_TOP","The top of the pyramid. From here every step gets shorter.","De top van de piramide. Vanaf nu wordt elke stap korter."
+"STARTER_SWEET_SPOT_1","Firm but steady, at your usual cadence.","Stevig maar gelijkmatig, op je gewone cadans."
+"STARTER_SWEET_SPOT_2","Same power, slower legs: strength.","Zelfde vermogen, trager trappen: kracht."
+"STARTER_SWEET_SPOT_3","Same power, faster legs. Last one!","Zelfde vermogen, sneller trappen. De laatste!"
+"STARTER_SPRINT","Sprint! No ERG, the power is yours. You can shift.","Sprint! Geen ERG, je bepaalt zelf het vermogen. Schakelen kan."
+"STARTER_SPRINT_REST","Easy pedalling. The next sprint follows after this step.","Rustig trappen. Na dit blok volgt de volgende sprint."
+"ERG_HELP_TITLE","How ERG training works","Uitleg ERG-training"
+"ERG_HELP_CONTROLS","Controls during the ride","Bediening tijdens het rijden"
+"ERG_HELP_KEYBOARD","Keyboard","Toetsenbord"
+"ERG_HELP_PAUSE","Pause, skip a step or stop","Pauze, blok overslaan of stoppen"
+"ERG_HELP_INTENSITY","Intensity 5 % down / up","Intensiteit 5 % lager / hoger"
+"ERG_HELP_CAMERA","Change camera","Camera wisselen"
+"ERG_HELP_LOOK_BACK","Look behind (hold)","Achteromkijken (vasthouden)"
+"ERG_HELP_SHIFT","Shift gears (free riding only)","Schakelen (enkel bij vrij rijden)"
+"ERG_HELP_SHIFTERS","Shifters","Schakelknoppen"
+"ERG_HELP_CONTROLS_NOTE","An FTP test cannot pause and has no intensity setting. The pause button then asks whether you want to stop; the test keeps running in the meantime.","Een FTP-test kan niet pauzeren en heeft geen intensiteitsregeling. De pauzeknop vraagt dan of je wilt stoppen; de test loopt intussen door."
+"ERG_HELP_WORKOUT","A workout","Een training"
+"ERG_HELP_WORKOUT_TEXT","You need a connected trainer. It holds the target power for you: just keep pedalling, there is no need to shift.
+Three beeps announce the next step.
+In a Free riding step there is no target. You choose the power and shift yourself.
+Stop pedalling for 5 seconds and the workout pauses. It continues when you pedal again.
+Every target is a percentage of your FTP. Next to Start you can ride with a different FTP for one workout; your profile stays the same.
+Afterwards you see the target and what you delivered for each step. Within 5 % or 10 W counts as on target.","Je hebt een verbonden trainer nodig. Die houdt het doelvermogen voor je vast: trap gewoon door, schakelen hoeft niet.
+Drie piepjes kondigen het volgende blok aan.
+In een blok Vrij rijden is er geen doel. Je kiest zelf je vermogen en schakelt zelf.
+Stop je 5 seconden met trappen, dan pauzeert de training. Ze gaat verder zodra je weer trapt.
+Elk doel is een percentage van je FTP. Op de startpagina kan je voor één training een andere FTP invullen; je profiel verandert niet.
+Na de rit zie je per blok je doel en wat je leverde. Binnen 5 % of 10 W telt als geslaagd."
+"ERG_HELP_RAMP_TEXT","5 minutes of easy warm-up at your own power, around 80–120 W.
+Then the trainer sets 100 W and adds 20 W every minute. Stay seated and pedal steadily.
+Ride until you cannot go on. The test ends by itself when you no longer reach the target.
+FTP = 75 % of your best minute. A higher result is saved at once; with a lower one you decide.","5 minuten rustig opwarmen op eigen vermogen, ongeveer 80–120 W.
+Daarna stelt de trainer 100 W in, en elke minuut 20 W meer. Blijf zitten en trap gelijkmatig.
+Rij tot het niet meer gaat. De test stopt vanzelf als je het doel niet meer haalt.
+FTP = 75 % van je beste minuut. Een hogere uitslag wordt meteen bewaard; bij een lagere kies je zelf."
+"ERG_HELP_TWENTY_TEXT","5 minutes of warm-up at your own power.
+Then 20 minutes as hard as you can hold evenly. The trainer sets no target: you choose the power and shift yourself.
+The guide on the screen is 95 % of your current FTP.
+FTP = 95 % of your average. Only a completed test counts, and its result becomes your new FTP.","5 minuten opwarmen op eigen vermogen.
+Daarna 20 minuten zo hard als je gelijkmatig kan volhouden. De trainer stelt geen doel in: je kiest zelf je vermogen en schakelt zelf.
+De richtlijn op het scherm is 95 % van je huidige FTP.
+FTP = 95 % van je gemiddelde. Alleen een volledige test telt, en de uitslag wordt je nieuwe FTP."
+"ERG_HELP_COLOURS","Colours, in % of your FTP","Kleuren, in % van je FTP"
+"WORKOUT_EDITOR_SAVE_AND_START","Save and start","Opslaan en starten"
+"WORKOUT_EDITOR_EXPECTED","expected","verwachte"
+"STARTER_OVER_UNDERS","Over-unders 3 x 9 min","Over-unders 3 x 9 min"
+"STARTER_UNDER","Two minutes just below your FTP, then one minute above it. Three times in a row.","Twee minuten net onder je FTP, dan een minuut erboven. Drie keer na elkaar."
+"STARTER_OVER","Now just above your FTP. Keep breathing calmly.","Nu net boven je FTP. Blijf rustig ademen."
+"STARTER_ENDURANCE","Endurance ride 60 min","Duurrit 60 min"
+"STARTER_ENDURANCE_START","An easy ride. You should be able to keep talking.","Een rustige rit. Praten moet blijven lukken."
+"STARTER_ENDURANCE_CADENCE","Same power, but pedal faster: around 100 rpm.","Zelfde vermogen, maar trap sneller: rond 100 rpm."
+"PISTE_PAUSED_DETAIL","The clock and all riders stand still.","De klok en alle renners staan stil."
+"PISTE_CLOCK_WAITS","The clock stands still until you ride.","De klok staat stil tot je rijdt."
+"DERNY_WAITS_FOR_YOU","The pacer is waiting for you. Ride back to the wheel.","De gangmaker wacht op je. Rijd terug naar het wiel."
+"DERNY_MOTOR_SPEED","Motor","Motor"
+"DERNY_STEPS","Steps","Stappen"
+"DERNY_STEP_SPEED","Speed","Snelheid"
+"DERNY_IN_WHEEL","In the wheel","In het wiel"
+"DERNY_GAP","To motor","Tot motor"
+"DERNY_BEST_HELD","Highest speed held","Hoogste volgehouden snelheid"
+"DERNY_TIME_IN_WHEEL","Time in the wheel","Tijd in het wiel"
+"PISTE_POWER_SAVED","Saved by the slipstream","Bespaard door het zog"
+"PISTE_REGULARITY","Regularity","Regelmaat"
+"PISTE_BEST_4","Best 4 laps in a row","Beste 4 ronden na elkaar"
+"PISTE_BEST_10","Best 10 laps in a row","Beste 10 ronden na elkaar"
+"PISTE_TIME_IN_WAKE","Time in a slipstream","Tijd in het zog"
+"PISTE_TO_AVERAGE","To average","Tot gemiddelde"
+"PISTE_NEW_RECORD","New record · %s: %s","Nieuw record · %s: %s"
+"PISTE_PREVIOUS_RECORD","previous %s","vorige %s"
+"PERFORMANCE_KMH_WHOLE","%d km/h","%d km/u"
+"DERNY_LOST","You lost the wheel","Aansluiting verloren"
+"DERNY_LOSING","Losing the wheel: %d s left","Je lost: nog %d s"
+"DERNY_RIDE_CLOSER","Ride closer to the motor","Rijd dichter bij de motor"
+"DERNY_DIAL_LEAD_IN","Lead-in","Aanloop"
+"DERNY_DIAL_REMAINING","%s to go","nog %s"
+"DERNY_DIAL_MANUAL","Your own pace","Handmatig tempo"
+"DERNY_DIAL_STEADY","Steady pace","Vast tempo"
+"DERNY_DIAL_COOL_DOWN","Cool-down","Uitrijden"
+"DERNY_DIAL_WARM_UP","warm-up","inrijden"
+"DERNY_DIAL_RECOVERY","recovery","herstel"
+"DERNY_DIAL_BLOCK","block %d/%d","blok %d/%d"
+"DERNY_DIAL_TO_MOTOR","to motor","tot motor"
+"DERNY_TEMPO","Pace","Tempo"
+"DERNY_TEMPO_STEPS","1 km/h faster every minute","Elke minuut 1 km/u sneller"
+"DERNY_TEMPO_STEADY","Steady pace","Vast tempo"
+"DERNY_TEMPO_BLOCKS","Blocks with recovery","Blokken met herstel"
+"DERNY_BLOCK_COUNT","Blocks","Blokken"
+"DERNY_BLOCK_MINUTES","Length","Duur"
+"DERNY_BLOCK_RISE","Faster by","Sneller"
+"DERNY_BLOCK_REST","Recovery","Herstel"
+"DERNY_WAITS_CHOICE","The motor waits when you lose the wheel","De motor wacht als je lost"
+"DERNY_RESUME_PLAN","Resume automatic pace","Automatisch tempo hervatten"
+"PISTE_PAUSE_OR_STOP","Pause / stop","Pauze / stoppen"
+"PISTE_NEW_TRAINING","New training","Nieuwe training"
+"PISTE_PC_RIDE_NOT_SAVED","Without a trainer this is a PC test ride. It is not saved.","Zonder trainer rijd je een PC-proefrit. Die wordt niet bewaard."
+"PISTE_PACER_SPEEDS","Speed of the pacers","Snelheid van de pacers"
+"PISTE_PACER_BLUE","Blue","Blauw"
+"PISTE_PACER_GREEN","Green","Groen"
+"PISTE_PACER_ORANGE","Orange","Oranje"
+"PISTE_PACER_RED","Red","Rood"
+"PISTE_PACER_NAME","Pacer %d km/h","Pacer %d km/u"
+"PISTE_PURSUIT_START","START · PURSUIT LINE","START · ACHTERVOLGINGSLIJN"
+"PISTE_LINE_PASSED","Start line passed","Startlijn gepasseerd"
+"PISTE_TIME_LIMIT_REACHED","Time limit reached","Tijdslimiet bereikt"
+"PISTE_TO_PREVIOUS","+/−","+/−"
+"PISTE_FASTEST_LAP","Fastest: %s (lap %d)","Snelste: %s (ronde %d)"
+"PISTE_HISTORY","History · Track training","Historiek · Pistetraining"
+"PISTE_EXCHANGES","Exchanges","Aflossingen"
+"PERFORMANCE_GRAPH_AVERAGE","%s avg. %s %s · scale 0–%.0f","%s gem. %s %s · schaal 0–%.0f"
+"STRAVA_FASTEST_LAP","fastest lap %.2f s","snelste ronde %.2f s"
+"STRAVA_AVERAGE_POWER","average %.0f W","gemiddeld %.0f W"
+"STRAVA_VIRTUAL_DISTANCE","Virtual speed and distance; power, heart rate and cadence from sensors where available.","Virtuele snelheid en afstand; vermogen, hartslag en cadans uit sensoren waar beschikbaar."
+"PISTE_HELP_TITLE","How track training works","Uitleg pistetraining"
+"PISTE_HELP_PAUSE","Pause or stop","Pauze of stoppen"
+"PISTE_HELP_TEMPO","Derny slower / faster","Derny trager / sneller"
+"PISTE_HELP_LINE","Riding line","Rijlijn"
+"PISTE_HELP_PADDLES","Paddles","Paddles"
+"PISTE_HELP_SHIFT","Shift gears","Schakelen"
+"PISTE_HELP_GRAB","Relay: grab and release","Aflossing: grijpen en loslaten"
+"PISTE_AVERAGE_WATTS","Avg. W","Gem. W"
+"MADISON_ROLE_OUTGOING","Outgoing · you give","Uitgaand · jij geeft"
+"MADISON_ROLE_INCOMING","Incoming · you receive","Inkomend · jij ontvangt"
+"MADISON_FIRST_EXCHANGE_IN","Settle in · first exchange in %.0f m","Rustig wennen · eerste aflossing over %.0f m"
+"MADISON_NEXT_EXCHANGE_IN","Next exchange in %.0f m","Volgende aflossing over %.0f m"
+"MADISON_TRAINING_COMPLETED","Training completed","Training voltooid"
+"MADISON_PROGRESS","%d/%d · %d successful","%d/%d · %d geslaagd"
+"MADISON_CANCELLED","Exchange cancelled","Aflossing afgebroken"
+"MADISON_CONTACT_LOST","Lost hand contact — ","Handcontact verloren — "
+"STRAVA_EXCHANGES","%d of %d exchanges successful","%d van %d aflossingen gelukt"
+"PISTE_HELP_TOPIC","How it works · %s","Uitleg · %s"
+"PISTE_HELP_MORE","Choose a training and open its instructions there for more details and advice.","Kies een training en open daar de uitleg voor meer details en tips."
+"PISTE_HELP_GOAL","What it is for","De bedoeling"
+"PISTE_HELP_HOW","How it goes","Zo werkt het"
+"PISTE_HELP_TIPS","Advice","Tips"
+"PISTE_GOAL_DERNY","Hold the wheel of the motor and ride faster than you could alone. You get used to a high pace and learn to follow steadily. Your result is the highest speed you hold for a full minute in the wheel.","Hou het wiel van de motor en rijd sneller dan je alleen zou kunnen. Zo wen je aan een hoog tempo en leer je stabiel volgen. Je resultaat is de hoogste snelheid die je een volle minuut in het wiel volhoudt."
+"PISTE_HOW_DERNY","In the first lap the motor brings you up to your starting speed.
+Then it follows your choice: 1 km/h faster every minute, a steady pace, or blocks with recovery. Three beeps announce the next speed.
+The time only counts in the wheel. Beside the clock you see your distance to the motor.
+Ask for faster (ALLEZ) or slower (HOW) and you set the pace yourself. The pause window brings the plan back.
+If you fall more than 15 m behind for 5 seconds, the motor waits for you. Switch that off before the start and the training ends there.","In de eerste ronde brengt de motor je op je startsnelheid.
+Daarna volgt hij je keuze: elke minuut 1 km/u sneller, een vast tempo, of blokken met herstel. Drie piepjes kondigen de volgende snelheid aan.
+De tijd telt alleen in het wiel. Naast de klok zie je je afstand tot de motor.
+Vraag je sneller (ALLEZ) of trager (HOW), dan bepaal je zelf het tempo. Via het pauzevenster hervat je het plan.
+Lig je 5 seconden meer dan 15 m achter, dan wacht de motor op je. Zet je dat voor de start uit, dan stopt de training daar."
+"PISTE_TIPS_DERNY","Choose a starting speed you can handle easily. It gets hard by itself.
+Press on at the third beep. Closing a gap costs more than following.
+The derny takes up to 60% of the wind away, the heavy motorbike up to 75%. Take the heavy one for the highest speeds.
+To pass the motor, steer two lines sideways.","Kies een startsnelheid die je vlot aankunt. Zwaar wordt het vanzelf.
+Zet aan bij het derde piepje. Een gat dichtrijden kost meer dan volgen.
+De derny neemt tot 60% van de wind weg, de zware motor tot 75%. Neem de zware motor voor de hoogste snelheden.
+Wil je de motor passeren, stuur dan twee rijlijnen opzij."
+"PISTE_GOAL_FREE_RIDE","Ride the way you like: an easy spin, a long endurance ride or a few fast laps. Afterwards you see your fastest lap, how regular you rode and your power in every lap.","Rijd zoals je zelf wilt: rustig losrijden, een lange duurtraining of een paar snelle ronden. Na de rit zie je je snelste ronde, hoe regelmatig je reed en je vermogen per ronde."
+"PISTE_HOW_FREE_RIDE","There is no time limit. The clock starts when you ride and stands still when you do.
+Four pacers ride along at a steady speed. You choose those speeds before the start.
+In the slipstream of a pacer you save power.
+The table shows each lap, the difference with the lap before and your average power. Your fastest lap is gold.","Er is geen tijdslimiet. De klok start als je rijdt en staat stil als jij stilstaat.
+Vier pacers rijden mee op een vast tempo. Hun snelheid kies je voor de start.
+In het zog van een pacer spaar je vermogen.
+De tabel toont elke ronde, het verschil met de vorige ronde en je gemiddelde vermogen. Je snelste ronde staat in het goud."
+"PISTE_TIPS_FREE_RIDE","Latch on to a pacer who rides just a bit faster than you can alone.
+Look around you. Who knows, the gate in Roubaix might just be open to an adventure.","Pik aan bij een pacer die net iets sneller rijdt dan jij alleen kunt.
+Kijk goed rond. Wie weet staat de poort in Roubaix wel open naar een avontuur."
+"PISTE_GOAL_FLYING_START","Cross the red pursuit line as fast as you can. You learn to turn height on the banking into speed, as in a sprint or a flying lap.","Rijd zo snel mogelijk over de rode achtervolgingslijn. Je leert hoogte op de baan omzetten in snelheid, zoals bij een sprint of een vliegende ronde."
+"PISTE_HOW_FLYING_START","You start at the red line, at 30 km/h and at the bottom of the track.
+You have one lap to build up speed.
+Back at the line the training ends. Your speed there is your result.
+Your ten best attempts per track are in the list.","Je start aan de rode lijn, op 30 km/u en onderaan de baan.
+Je hebt één ronde om snelheid te maken.
+Terug aan de lijn stopt de training. Je snelheid daar is je resultaat.
+Je tien beste pogingen per piste staan in de lijst."
+"PISTE_TIPS_FLYING_START","Climb early in the lap and save your sprint for the way down.
+Dive in time, so you cross the line at full speed.
+Compare your attempts. More speed with the same power means a better line.","Klim vroeg in de ronde en bewaar je sprint voor de afdaling.
+Duik op tijd naar beneden, zodat je op volle snelheid over de lijn gaat.
+Vergelijk je pogingen. Meer snelheid met hetzelfde vermogen betekent een betere lijn."
+"PISTE_GOAL_TAKE_LAP","Ride away from the peloton, gain a full lap and join it again at the back. You practise the long attack that wins you a lap in a race.","Rijd weg uit het peloton, win een volledige ronde en sluit achteraan weer aan. Zo oefen je de lange aanval waarmee je in een wedstrijd een ronde neemt."
+"PISTE_HOW_TAKE_LAP","You start three metres behind eight riders who keep a steady pace.
+Before the start you choose the pace of the peloton and the time limit.
+You decide when to attack. The bar shows how many metres you have gained.
+The training ends when you have gained the lap or the time is up.","Je start drie meter achter acht renners die een vast tempo rijden.
+Voor de start kies je het tempo van het peloton en de tijdslimiet.
+Je kiest zelf wanneer je aanvalt. De balk toont hoeveel meter je al gewonnen hebt.
+De training stopt als je de ronde gewonnen hebt of als de tijd om is."
+"PISTE_TIPS_TAKE_LAP","Save your strength first. In the peloton you have up to 50% less wind.
+Spread your effort. After the attack you still have to ride a whole lap out alone.
+Too hard? Lower the pace of the peloton.","Spaar eerst je krachten. In het peloton heb je tot 50% minder wind.
+Verdeel je inspanning. Na de aanval moet je nog alleen een hele ronde goedmaken.
+Te zwaar? Verlaag dan het tempo van het peloton."
+"PISTE_GOAL_MADISON","Sling your teammate into the race and take over smoothly yourself. The better the exchange, the more speed you pass on.","Slinger je ploegmaat in koers en neem zelf vlot over. Hoe beter de aflossing, hoe meer snelheid je doorgeeft."
+"PISTE_HOW_MADISON","Every lap your teammate appears for one exchange. You choose 10 or 20 attempts.
+Outgoing: you give. Ride on the inside and faster than your teammate, but not above the maximum on your screen.
+Incoming: you receive. Ride on the blue line or one line below it and keep up enough speed.
+Grab when the marker is in the green zone.
+Easy lets go by itself and passes on at most 70%. In Advanced you hold the button and let go yourself.
+With 7 out of 10 or 14 out of 20 in Easy you unlock Advanced.","Elke ronde verschijnt je ploegmaat voor één aflossing. Je kiest 10 of 20 pogingen.
+Uitgaand: jij geeft. Rijd aan de binnenkant en sneller dan je ploegmaat, maar niet boven het maximum op je scherm.
+Inkomend: jij ontvangt. Rijd op de blauwe lijn of één lijn eronder en hou genoeg snelheid.
+Grijp als de streep in de groene zone staat.
+Easy laat vanzelf los en geeft hoogstens 70% door. In Advanced hou je de knop vast en laat je zelf los.
+Met 7 op 10 of 14 op 20 in Easy speel je Advanced vrij."
+"PISTE_TIPS_MADISON","Find the right line first, the yellow zone shows it. Then look at your speed.
+Wait for the green zone. Pressing too early costs you the attempt.
+The middle of the green zone gives the highest score.
+In Advanced your score rises and then falls again. Let go at the top.","Zoek eerst de juiste lijn, de gele zone wijst ze aan. Kijk daarna naar je snelheid.
+Wacht op de groene zone. Druk je te vroeg, dan ben je je poging kwijt.
+Het midden van de groene zone geeft de hoogste score.
+In Advanced stijgt je score en zakt hij daarna weer. Laat los op het hoogste punt."

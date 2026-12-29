@@ -10,6 +10,10 @@ const PowerRose := preload("res://ride_power_rose.gd")
 const Graph := preload("res://ride_graph.gd")
 const LapGraph := preload("res://ride_lap_graph.gd")
 const Intensity := preload("res://workout_intensity.gd")
+const IntervalTable := preload("res://erg_interval_table.gd")
+const Report := preload("res://piste_report.gd")
+const ReportTable := preload("res://piste_report_table.gd")
+const AVERAGES := ["RIDES_AVERAGE_POWER", "RIDES_AVERAGE_HEART_RATE", "RIDES_AVERAGE_SPEED", "RIDES_AVERAGE_CADENCE"] # In the order of Graph.SERIES.
 const TIME := "HISTORY_DURATION"
 const TABS := ["RIDES_OVERVIEW", "RIDES_ANALYSIS", "PERFORMANCE_POWER", "RIDES_LAPS"]
 const SENSOR_FORMATS := ["PERFORMANCE_WATTS", "PERFORMANCE_BPM", "PERFORMANCE_KMH", "PERFORMANCE_RPM"]
@@ -34,6 +38,11 @@ static func format_value(data: Dictionary, key: String, format: String, scale: f
 	var reading: Variant = data.get(key)
 	if not Analysis.number(reading): return "—"
 	return String(TranslationServer.translate(format)) % (float(reading) * scale)
+
+## Hundredths only matter for laps and races, not for the length of a training.
+func _clock(seconds: float) -> String:
+	if entry.get("kind") == "race": return Catalog.record_value("finish_seconds", seconds)
+	return Catalog.clock(seconds)
 
 static func intensity_label(level: int) -> String:
 	return String(TranslationServer.translate(Intensity.LABELS[level])) if level in range(1, 6) else "—"
@@ -67,7 +76,8 @@ func setup(activity: Dictionary, activities, title: String, date: String, result
 	add_child(navigation)
 	var group := ButtonGroup.new()
 	for i in range(TABS.size()):
-		var button := _button(navigation, TABS[i], _open_tab.bind(i))
+		var caption: String = "ERG_INTERVALS" if i == 3 and not IntervalTable.steps_of(entry).is_empty() else "DERNY_STEPS" if i == 3 and entry.get("kind") == "derny" else "PISTE_EXCHANGES" if i == 3 and not entry.get("exchanges", []).is_empty() else TABS[i]
+		var button := _button(navigation, caption, _open_tab.bind(i))
 		Style.tab_button(button)
 		button.toggle_mode = true
 		button.button_group = group
@@ -95,13 +105,13 @@ func _open_tab(tab: int) -> void:
 		3: _laps(tabs[3])
 
 func _overview(body: VBoxContainer) -> void:
-	var duration := Catalog.record_value("finish_seconds", float(data.duration_s)) if Analysis.number(data.get("duration_s")) else "—"
+	var duration := _clock(float(data.duration_s)) if Analysis.number(data.get("duration_s")) else "—"
 	var metrics := [[TIME, duration], ["RECORDS_PAGE_DISTANCE", format_value(data, "distance_m", "PERFORMANCE_KM", 0.001)]]
 	for i in range(Graph.SERIES.size()):
 		var series: Array = Graph.SERIES[i]
 		var average := format_value(data, "avg_" + series[0], SENSOR_FORMATS[i])
 		var maximum := format_value(data, "max_" + series[0], SENSOR_FORMATS[i])
-		metrics.append([tr("PERFORMANCE_AVERAGE") % tr(series[1]).to_lower(), average, tr("PERFORMANCE_MAXIMUM") % maximum])
+		metrics.append([AVERAGES[i], average, tr("PERFORMANCE_MAXIMUM") % maximum])
 	_metric_band(body, metrics)
 	if not samples.is_empty() and (data.has("max_power_w") or data.has("max_heart_rate_bpm")):
 		body.add_child(_label("RIDES_TRENDS", 22))
@@ -170,7 +180,7 @@ func _show_selection(readout: Label, start: float, end: float) -> void:
 		return
 	var averages := Analysis.segment(samples, start, end)
 	var values := PackedStringArray([tr("RIDES_SELECTION") % [
-		Catalog.record_value("finish_seconds", start), Catalog.record_value("finish_seconds", end)]])
+		_clock(start), _clock(end)]])
 	for i in range(Graph.SERIES.size()):
 		var series: Array = Graph.SERIES[i]
 		values.append("%s %s" % [tr(series[1]), format_value(averages, series[0], SENSOR_FORMATS[i])])
@@ -356,7 +366,7 @@ func _zones(body: VBoxContainer, title: String, values: Array, bands: Array, pal
 		bar.add_theme_stylebox_override("background", MenuStyle.panel(Style.GRID, Color.TRANSPARENT, 0, 4))
 		bar.add_theme_stylebox_override("fill", MenuStyle.panel(color, Color.TRANSPARENT, 0, 4))
 		row.add_child(bar)
-		var elapsed := _label(Catalog.record_value("finish_seconds", seconds) if has_data else "—", 16)
+		var elapsed := _label(_clock(seconds) if has_data else "—", 16)
 		elapsed.add_theme_font_override("font", Style.numbers())
 		elapsed.autowrap_mode = TextServer.AUTOWRAP_OFF
 		elapsed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -365,7 +375,18 @@ func _zones(body: VBoxContainer, title: String, values: Array, bands: Array, pal
 		row.add_child(elapsed)
 
 func _laps(body: VBoxContainer) -> void:
+	var steps := IntervalTable.steps_of(entry)
+	if not steps.is_empty():
+		# Laps say nothing about a workout; target against delivered does.
+		var table := IntervalTable.new()
+		table.name = "RideIntervals"
+		body.add_child(table)
+		table.setup(steps, samples)
+		return
 	var laps := Analysis.laps(entry, samples)
+	if Report.covers(entry): _training_report(body, laps)
+	if not entry.get("exchanges", []).is_empty(): _report_table(body, "PISTE_EXCHANGES").show_exchanges(entry.exchanges)
+	if laps.is_empty() and not entry.get("exchanges", []).is_empty(): return
 	var result: Dictionary = entry.get("result", {})
 	var split_times: Array = result.get("splits", [])
 	if not split_times.is_empty():
@@ -384,6 +405,11 @@ func _laps(body: VBoxContainer) -> void:
 	if not race_events.is_empty():
 		body.add_child(_label("RIDES_RACE_EVENTS", 22, Style.INK))
 		body.add_child(_label("\n".join(race_events), 17))
+	if Report.covers(entry):
+		if laps.is_empty(): return
+		body.add_child(_label("RIDES_LAPS", 22, Style.INK))
+		_lap_inspector(body, laps)
+		return
 	var fastest := -1.0
 	var total := 0.0
 	for lap in laps:
@@ -400,6 +426,19 @@ func _laps(body: VBoxContainer) -> void:
 		body.add_child(_label("RIDES_NO_LAPS", 18, Style.MUTED))
 		return
 	_lap_inspector(body, laps)
+
+func _training_report(body: VBoxContainer, laps: Array) -> void:
+	_metric_band(body, preload("res://piste_result.gd").figures(entry, samples, laps))
+	var steps: Array = Report.steps(entry, samples) if entry.kind == "derny" else []
+	var sectors: Array = entry.get("tour_sectors", [])
+	if not steps.is_empty(): _report_table(body, "DERNY_STEPS").show_steps(steps)
+	if not sectors.is_empty(): _report_table(body, "TOUR_SEGMENTS_TITLE").show_segments(sectors)
+
+func _report_table(body: VBoxContainer, title: String) -> VBoxContainer:
+	body.add_child(_label(title, 22, Style.INK))
+	var table := ReportTable.new()
+	body.add_child(table)
+	return table
 
 func _lap_inspector(body: VBoxContainer, laps: Array) -> void:
 	var layout := HFlowContainer.new()
@@ -453,6 +492,7 @@ func _lap_inspector(body: VBoxContainer, laps: Array) -> void:
 	selected.set_border_width_all(0)
 	selected.border_width_left = 3
 	var group := ButtonGroup.new()
+	var fastest := int(Report.lap_stats(laps).get("fastest_index", -1))
 	for i in range(laps.size()):
 		var lap: Dictionary = laps[i]
 		var show_lap := _inspect_lap.bind(i + 1, lap, graph, heading, empty, legend)
@@ -470,6 +510,8 @@ func _lap_inspector(body: VBoxContainer, laps: Array) -> void:
 			format_value(lap, "game_speed_kmh", "PERFORMANCE_KMH"),
 			format_value(lap, "power_w", "PERFORMANCE_WATTS"),
 			format_value(lap, "heart_rate_bpm", "PERFORMANCE_BPM")])
+		if i == fastest:
+			for cell in row.get_children(): cell.add_theme_color_override("font_color", ReportTable.GOOD)
 		button.add_child(row)
 		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE)
 		row.offset_left = 10

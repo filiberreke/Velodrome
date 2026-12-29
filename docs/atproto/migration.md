@@ -47,15 +47,7 @@ De categoriearray voor `resetRace` heeft deze vaste volgorde: `discipline, power
 
 ### Keuze bij een synchronisatieconflict
 
-Vergelijk de versie op dit apparaat en de versie in de persoonlijke Space met hun gemeenschappelijke basis. Voeg onafhankelijke wijzigingen samen waar de regels in de tabel dat toelaten. Als beide versies hetzelfde veld of dezelfde samenhangende groep anders wijzigen, toon dan de twee waarden naast elkaar in een popup. De keuze geldt voor het getoonde conflict.
-
-| Knop | Gevolg |
-| --- | --- |
-| **Alleen op dit apparaat behouden** | Houd de lokale waarde actief en bewaar de keuze ook na herstart. Deze wijziging blijft buiten automatische uploads en inkomende synchronisatie respecteert de lokale waarde. De gebruiker kan ze later alsnog expliciet synchroniseren. |
-| **Ook naar mijn privéruimte schrijven** | Houd de lokale waarde actief en schrijf die naar de persoonlijke Space, met behoud van onafhankelijke wijzigingen uit de Space. Lees de betreffende versie direct vóór de schrijfoperatie opnieuw. Als die sinds de keuze is gewijzigd, toon het bijgewerkte conflict. Houd de lokale versie en de nog te bevestigen wijziging bij zolang de schrijfoperatie niet is geverifieerd. |
-| **Versie uit mijn privéruimte gebruiken** | Bewaar de vervangen lokale waarde in een herstelkopie. Pas de getoonde waarde uit de Space lokaal toe en verwijder de bijbehorende wachtende upload. |
-
-Sluiten of uitstellen laat het conflict open en de lokale waarde actief. Een volgende automatische synchronisatie bewaart beide versies totdat de gebruiker kiest. De popup handelt gedetecteerde conflicten af. De beperking voor een write tussen teruglezen en wegschrijven staat in [Private Spaces, blobs en fase 3](privacy.md#conditionele-writes-en-herstel).
+De speler hoeft niets te kiezen. Voor de taal en elke groep instellingen, ook per renner in de catalogus, wint de laatst opgeslagen versie volgens `createdAt`. Zo is het gebouwd sinds 29 december 2026; de keuzepopup met drie knoppen is vervallen. Uitzonderingen zijn vermogensrecords, die per duur worden samengevoegd, en een vrijgespeelde Madison-oefening, die vrijgespeeld blijft. De vervangen versie blijft in de wijzigingshistoriek staan. De precieze regel staat in [fase 3](phase-3.md).
 
 ### Verwijderingen
 

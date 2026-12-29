@@ -42,6 +42,43 @@ response is resolved to the existing activity ID. Upload receipts remain local
 after successful upload, and previously submitted activities are not uploaded
 to a different linked account. No automatic success/confirmation window opens.
 
+## Shared Vélodrome app (issue #125, item 10)
+
+By default players connect through Vélodrome's own Strava app. Its Client Secret
+is not in the game: `strava-proxy/` on the WielerPraat server exchanges the OAuth
+code and refreshes tokens. The game first sends the player's invitation code to
+`/start` and gets the Client ID and a signed ticket, valid for 15 minutes. `/token`
+only accepts a code with such a ticket. `/refresh` needs no invitation code, so
+withdrawing a code does not disconnect a player. FIT files go straight to Strava.
+The invitation code is saved per player profile in `strava_tokens.cfg`, which also
+marks tokens from the shared app. The player's own secret is never sent to the
+service. An existing own app stays in use until the player switches it off under
+**Use my own Strava app**; its details are then kept for later.
+
+## Own app and connecting (issue #125, item 9)
+
+Settings → Strava → **Use my own Strava app** has fields for the Client ID and Client Secret of the player's
+own Strava app, plus a step-by-step guide. They are stored once per computer in
+`config/strava_app.cfg` in the original user folder, shared by all player
+profiles. The file is encrypted (`ConfigFile.save_encrypted_pass`) with a key
+derived from the device ID. This makes copies and backups useless elsewhere; it
+does not protect against software running as the same user. An existing
+`strava_config.cfg` keeps working and is never changed, but details saved in
+Settings win. OAuth tokens remain in `strava_tokens.cfg`, unencrypted, and now
+record which app issued them. None of these files are part of account sync.
+Known secrets and tokens are removed from Strava status messages and logs.
+
+Connecting starts a listener on loopback (`strava_callback_server.gd`). With the
+default `redirect_uri=http://localhost` it uses the first free port of 18754,
+28754, 38754 and 48754 and redirects to `/strava/callback`. A port or path in
+`redirect_uri` is respected. The Authorization Callback Domain at Strava stays
+`localhost`. The listener accepts only an answer with the random `state` of the
+current attempt and closes as soon as it arrives or the dialog closes. When no
+port is free, or `redirect_uri` is not a local http address, the player can still
+paste the address from the browser.
+
+`tests/test_strava_settings.gd` covers storage, the listener and the settings page.
+
 ## Verification
 
 Run from `game` with Godot:

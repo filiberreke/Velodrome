@@ -11,11 +11,28 @@ func check(ok: bool, message: String) -> void:
 
 func _initialize() -> void: call_deferred("run_test")
 
+## The same plan as recorded samples at 200 W FTP, judged by the ride analysis.
+func as_ridden(blocks: Array) -> Dictionary:
+	var samples := []
+	for section in preload("res://training_tile_art.gd").chart_sections(blocks):
+		for second in range(int(section.seconds)):
+			var share := lerpf(section.low, section.high, (second + .5) / section.seconds)
+			samples.append({"time_s":float(samples.size()), "power_w":200.0 * (Library.SPRINT_POWER if section.kind == "FreeRide" else share)})
+	samples.append({"time_s":float(samples.size()), "power_w":0.0})
+	return preload("res://ride_analysis.gd").calculate({"kind":"erg_workout", "control_mode":"trainer", "demo":false, "trainer_virtual":false, "power_source":"trainer", "ftp_reference_w":200.0, "duration_s":float(samples.size() - 1)}, samples)
+
 func run_test() -> void:
 	var intervals := [{"kind":"IntervalsT", "repeat":4, "on_duration":60, "off_duration":180, "on_power":1.2, "off_power":.4}]
-	check(is_equal_approx(Library.average_target(intervals), .6), "Interval intensity weights recovery and effort by duration")
-	check(is_equal_approx(Library.average_target([{"kind":"Warmup", "duration":600, "power_low":.4, "power_high":.8}]), .6), "Ramps use their mean target")
-	check(Library.average_target([{"kind":"FreeRide", "duration":600}]) < 0, "Free riding has no invented FTP intensity")
+	var ramp := [{"kind":"Warmup", "duration":600, "power_low":.4, "power_high":.8}]
+	var mixed := ramp + intervals + [{"kind":"SteadyState", "duration":900, "power_low":.9}, {"kind":"FreeRide", "duration":15}, {"kind":"Recovery", "duration":225, "power_low":.5}]
+	for plan in [intervals, ramp, mixed, [{"kind":"IntervalsT", "repeat":12, "on_duration":30, "off_duration":30, "on_power":1.2, "off_power":.5}]]:
+		var expected: Dictionary = Library.expected_effort(plan)
+		var ridden: Dictionary = as_ridden(plan)
+		check(absf(expected.power - ridden["if"]) < .005 and absf(expected.tss - ridden.tss) < 1.0 and Library.intensity_level(expected.power) == ridden.intensity, "The tile judges as the analysis does: %s, %s" % [expected, ridden["if"]])
+	var free: Dictionary = Library.expected_effort([{"kind":"FreeRide", "duration":600}])
+	check(free.power < 0 and free.open, "Free riding has no invented FTP intensity")
+	var partly: Dictionary = Library.expected_effort([{"kind":"SteadyState", "duration":3600, "power_low":1.0}, {"kind":"FreeRide", "duration":600}])
+	check(is_equal_approx(partly.power, 1.0) and Library.tss_text(partly) == "TSS 100+", "Longer free riding is left out and shown as such")
 	for sample in [[-.1, 0], [.54, 1], [.55, 2], [.7, 3], [.85, 4], [1.0, 5]]:
 		check(Library.intensity_level(sample[0]) == sample[1], "Intensity levels handle each FTP boundary")
 	for level in range(6):

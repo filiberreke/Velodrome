@@ -1,6 +1,25 @@
 #!/bin/sh
 set -eu
 
+# Git Bash runs a double-clicked script (or .\start-atproto.sh from PowerShell) as an interactive
+# shell, where "node" is an alias for "winpty node.exe". That fails inside $(...) with
+# "stdout is not a tty", so drop all aliases.
+unalias -a
+
+# On Windows the window closes as soon as this script ends. Keep it open after an error.
+hold_window() {
+    status=$?
+    trap - EXIT
+    if [ "$status" -ne 0 ] && [ -t 0 ]; then
+        printf '\nStarten mislukt (code %s). Druk op Enter om te sluiten.' "$status" >&2
+        read -r _ || :
+    fi
+    exit "$status"
+}
+if command -v cygpath >/dev/null 2>&1; then
+    trap hold_window EXIT
+fi
+
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 sync_dir=$repo_dir/sync-service
 game_dir=$repo_dir/game
@@ -37,5 +56,19 @@ if command -v cygpath >/dev/null 2>&1; then
     game_dir=$(cygpath -am "$game_dir")
 fi
 export VELODROME_SYNC_ENTRY VELODROME_SYNC_NODE
+
+if command -v cygpath >/dev/null 2>&1; then
+    # The editor writes no log of its own; keep its output next to the logs of the game.
+    log_dir=$(cygpath -u "$APPDATA")/Godot/app_userdata/"Velodrome 250 - Sprint Beta"/logs
+    mkdir -p "$log_dir"
+    log=$log_dir/editor.log
+    printf 'Godot opent. Laat dit venster open. Log: %s\n' "$log"
+    status=0
+    "$godot" --editor --path "$game_dir" </dev/null >"$log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        tail -n 25 "$log" >&2
+    fi
+    exit "$status"
+fi
 
 exec "$godot" --editor --path "$game_dir"

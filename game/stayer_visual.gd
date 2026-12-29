@@ -98,7 +98,7 @@ func _apply_outfit() -> void:
 	jersey.set_surface_override_material(0, null)
 	var texture: Texture2D = null
 	if jacket: texture = load(JACKET_PATH) as Texture2D
-	elif not country_kit.is_empty(): texture = load(RiderVisual.national_kit_path(country_kit, "skinsuit")) as Texture2D
+	elif not country_kit.is_empty(): texture = _turned_kit(country_kit)
 	if texture != null: jersey.set_surface_override_material(0, _kit_material(texture, .42 if jacket else -1.0))
 	var plain := country_kit.is_empty() and not jacket
 	if piping != null: piping.visible = plain
@@ -111,6 +111,31 @@ func _apply_outfit() -> void:
 				var numbered := source.duplicate() as StandardMaterial3D
 				numbered.albedo_texture = load(BIB_PATH % bib_number)
 				bib.set_surface_override_material(0, numbered)
+
+## Around the pacer's torso and left sleeve the texture runs the other way than on the riders,
+## for whom the kits are drawn: turn those parts over, or the lettering is mirrored.
+static var _turned := {}
+static func _turned_kit(country: String) -> Texture2D:
+	if _turned.has(country): return _turned[country]
+	var source := load(RiderVisual.national_kit_path(country, "skinsuit")) as Texture2D
+	if source == null: return null
+	var image := source.get_image()
+	if image.is_compressed(): image.decompress()
+	image.clear_mipmaps()
+	var old := image.duplicate() as Image
+	var size := float(image.get_width())
+	var tall := roundi(size * 0.48)
+	# [left edge, one turn] in pixels, then [from, to, new place] in turns.
+	for part in [[0.02, 0.58 / 1.5, [[0.0, 1.0, 0.0], [0.5, 1.0, 1.0]]], [0.62, 0.16 / 1.5, [[0.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]]]:
+		for span in part[2]:
+			var from := roundi((part[0] + part[1] * span[0]) * size)
+			var piece := old.get_region(Rect2i(from, 0, roundi((part[0] + part[1] * span[1]) * size) - from, tall))
+			piece.flip_x()
+			image.blit_rect(piece, Rect2i(Vector2i.ZERO, piece.get_size()), Vector2i(roundi((part[0] + part[1] * span[2]) * size), 0))
+	image.generate_mipmaps()
+	_turned[country] = ImageTexture.create_from_image(image)
+	_turned[country].resource_name = source.resource_path
+	return _turned[country]
 
 func _kit_material(texture: Texture2D, roughness_override := -1.0) -> Material:
 	var source := jersey.mesh.surface_get_material(0) as StandardMaterial3D

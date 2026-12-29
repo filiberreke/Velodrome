@@ -32,9 +32,3 @@ func rebuild()->void:
 	number.font_size=64;number.pixel_size=.23/64.0;number.outline_size=0
 	number.modulate=Color("f2eee4");number.position=Vector3(0,2.045,1.369)
 	_geometry.add_child(number)
-	# The spare bike is above the roof, leaving the doorway and bed visible.
-	var rack_material:=_mat("acb7c1",.7)
-	for x in [-1.15,1.15]:
-		_rod(Vector3(x,2.22,-.75),Vector3(x,2.48,-.75),.025,rack_material)
-	_rod(Vector3(-1.20,2.42,-.75),Vector3(1.20,2.42,-.75),.025,rack_material)
-	preload("res://venues/gent/parked_bike.gd").build(_geometry,Vector3(0,2.27,-.75),PI/2)

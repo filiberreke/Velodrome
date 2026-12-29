@@ -1,0 +1,4 @@
+invites.txt
+*.env
+venv/
+__pycache__/

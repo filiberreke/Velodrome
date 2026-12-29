@@ -38,5 +38,5 @@ func reset_clock(now: float) -> void:
 func status(now: float) -> String:
 	update(now)
 	if paused_since >= 0: return String(TranslationServer.translate("TRAINING_WAITING_FOR_SIGNAL"))
-	if not valid and dropout_since >= 0: return "Signaal tijdelijk weg · laatste vermogen behouden (%d s)" % maxi(0,ceili(HOLD_SECONDS-(now-dropout_since)))
+	if not valid and dropout_since >= 0: return String(TranslationServer.translate("TRAINING_SIGNAL_HELD")) % maxi(0,ceili(HOLD_SECONDS-(now-dropout_since)))
 	return ""

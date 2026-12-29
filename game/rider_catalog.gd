@@ -1,5 +1,6 @@
 extends RefCounted
 const Paths := preload("res://config_paths.gd")
+const LoadingScreen := preload("res://loading_screen.gd")
 const FILENAME := "riders_config.cfg"
 const Countries := preload("res://rennersboxen/race_countries.gd")
 const CP := [0.0, 265.0, 240.0, 250.0]
@@ -9,9 +10,18 @@ const TYPES := ["SETTINGS_PLAYER_TAB", "RACE_TIME_TRIALLIST", "RACE_SPRINTER", "
 const MORPHS := {"shoulder_width":"ShoulderWidth", "torso_mass":"TorsoMass", "hip_width":"HipWidth", "thigh_mass":"ThighMass", "calf_mass":"CalfMass", "arm_mass":"ArmMass"}
 const FACTORS := ["cp_factor", "max_power_factor", "w_prime_factor"]
 const STRENGTH_THRESHOLDS := [0.75, 0.87, 1.05, 1.10]
-const RECORD_KEYS := ["record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w"]
+const VENUE_IDS := ["velodrome", "gent", "roubaix"]
+## Record kinds per venue: lap and 200 m with a flying start, 1 km and 4 km from a standstill.
+const TIME_RECORD_KINDS := ["lap", "200m", "1000m", "4000m"]
+## Calculated by rider_time_records.gd; absent until the rider has been saved or generated.
+const TIME_RECORD_KEYS := ["record_lap_velodrome_s", "record_200m_velodrome_s", "record_1000m_velodrome_s", "record_4000m_velodrome_s", "record_lap_gent_s", "record_200m_gent_s", "record_1000m_gent_s", "record_4000m_gent_s", "record_lap_roubaix_s", "record_200m_roubaix_s", "record_1000m_roubaix_s", "record_4000m_roubaix_s"]
+## Legacy keys stay readable so older catalogues still import; they are no longer shown or edited.
+const RECORD_KEYS := ["record_250m_s", "record_1000m_s", "record_4000m_s", "best_5s_w", "best_15s_w", "best_60s_w", "record_lap_velodrome_s", "record_200m_velodrome_s", "record_1000m_velodrome_s", "record_4000m_velodrome_s", "record_lap_gent_s", "record_200m_gent_s", "record_1000m_gent_s", "record_4000m_gent_s", "record_lap_roubaix_s", "record_200m_roubaix_s", "record_1000m_roubaix_s", "record_4000m_roubaix_s"]
 const METADATA_SECTION := "catalog"
 const RETIRED_IDS_KEY := "retired_rider_ids"
+
+static func time_record_key(kind: String, venue_id: String) -> String:
+	return "record_%s_%s_s" % [kind, venue_id]
 
 static func load_config(cfg: ConfigFile, path: String = "") -> String:
 	if path.is_empty():
@@ -30,6 +40,7 @@ static func load_config(cfg: ConfigFile, path: String = "") -> String:
 static func entries(config: ConfigFile) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for section in config.get_sections():
+		LoadingScreen.keep_alive()
 		var slot := rider_slot(section)
 		if slot > 0:
 			result.append(entry(config, slot, 1 + ((slot - 1) % 3)))
@@ -57,6 +68,7 @@ static func parse_config(source: String, cfg: ConfigFile) -> String:
 	for raw_line in structure.split("\n"):
 		var line := raw_line.strip_edges()
 		if line.begins_with("["):
+			LoadingScreen.keep_alive()
 			var end := line.find("]")
 			if end < 0: continue
 			var header := line.substr(1, end - 1)
@@ -83,6 +95,7 @@ static func config_structure(source: String) -> String:
 static func validate(cfg: ConfigFile) -> String:
 	var ids := {}
 	for section in cfg.get_sections():
+		LoadingScreen.keep_alive()
 		if not section.begins_with("rider_"): continue
 		var slot := rider_slot(section)
 		if slot == 0:

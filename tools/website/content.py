@@ -4,10 +4,10 @@ from html import escape
 # Teksten voor velodrome.wielerpraat.be. Controleer speelbaarheid in het spelmenu van de huidige versie.
 REPO = "https://github.com/filiberreke/Velodrome"
 RELEASE_API = "https://api.github.com/repos/filiberreke/Velodrome/releases/tags/v0.3"
-PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help", "timeline", "community"]
+PAGES = ["home", "races", "training", "manual", "downloads", "dev", "account", "account_help", "timeline", "community", "privacy"]
 SLUG = {
-    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken", "timeline": "tijdlijn", "community": "peloton"},
-    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account", "timeline": "timeline", "community": "community"},
+    "nl": {"home": "", "races": "wedstrijden", "training": "training", "manual": "handleiding", "downloads": "downloads", "dev": "ontwikkeling", "account": "profiel", "account_help": "account-aanmaken", "timeline": "tijdlijn", "community": "peloton", "privacy": "privacy"},
+    "en": {"home": "", "races": "races", "training": "training", "manual": "manual", "downloads": "downloads", "dev": "development", "account": "profile", "account_help": "create-account", "timeline": "timeline", "community": "community", "privacy": "privacy"},
 }
 
 UI = {
@@ -16,7 +16,7 @@ UI = {
         "switch": "English", "switch_label": "Read this page in English",
         "skip": "Naar de inhoud", "menu": "Menu",
         "footer": "Vélodrome is een open-sourcespel onder GPLv3, gemaakt met Godot.",
-        "source": "Broncode op GitHub",
+        "source": "Broncode op GitHub", "privacy": "Privacyverklaring",
         "site": "Vélodrome",
     },
     "en": {
@@ -24,7 +24,7 @@ UI = {
         "switch": "Nederlands", "switch_label": "Lees deze pagina in het Nederlands",
         "skip": "Skip to content", "menu": "Menu",
         "footer": "Vélodrome is open-source software under GPLv3, built with Godot.",
-        "source": "Source code on GitHub",
+        "source": "Source code on GitHub", "privacy": "Privacy statement",
         "site": "Vélodrome",
     },
 }
@@ -189,6 +189,9 @@ def page(lang, key, L, IMG, PREVIEW, VIDEO, root=""):
     if key == "account_help":
         from account_content import account_help_page
         return account_help_page(lang, L)
+    if key == "privacy":
+        from privacy_content import privacy_page
+        return privacy_page(lang, L)
     if key == "home":
         race_list = "".join(race_card(lang, race, PREVIEW, L("races")) for race in RACES[lang])
         title = "Vélodrome – baanwielrennen op 250 meter" if nl else "Vélodrome – track cycling on a 250-metre velodrome"
@@ -424,11 +427,11 @@ def page(lang, key, L, IMG, PREVIEW, VIDEO, root=""):
 
   <section class="prose" id="strava-setup">
     <h2>{"Strava instellen" if nl else "Set up Strava"}</h2>
-    <p>{"Voor rechtstreeks uploaden heb je een eigen Strava-app nodig. Strava vereist een abonnement om die app aan te maken." if nl else "Direct uploads use your own Strava app. Strava requires a subscription to create the app."} <a href="https://www.strava.com/settings/api">{"Open de Strava API-instellingen" if nl else "Open Strava API settings"}</a>.</p>
+    <p>{"Heb je een uitnodigingscode? Open in Vélodrome <strong>Instellingen → Strava</strong>, vul de code in, kies <strong>Koppel je Strava-account</strong> en geef in je browser toestemming. Voorlopig is het aantal plaatsen beperkt. Zonder code kan je een eigen Strava-app gebruiken. Strava vereist een abonnement om die app aan te maken." if nl else "Do you have an invitation code? In Vélodrome, open <strong>Settings → Strava</strong>, enter the code, choose <strong>Connect your Strava account</strong> and give permission in your browser. Places are limited for now. Without a code you can use your own Strava app. Strava requires a subscription to create the app."} <a href="https://www.strava.com/settings/api">{"Open de Strava API-instellingen" if nl else "Open Strava API settings"}</a>.</p>
     <ol class="steps">
-      <li>{"Vul de Client ID en Client Secret van je eigen Strava-app in <code>strava_config.cfg</code> in. Op Windows staat dat bestand in <code>config/</code> naast het spel. Op macOS staat het in <code>config/</code> in de gebruikersmap hierboven." if nl else "Enter the client ID and client secret of your own Strava app in <code>strava_config.cfg</code>. On Windows, it is in <code>config/</code> next to the game. On macOS, it is in <code>config/</code> inside the user folder above."}</li>
-      <li>{"Gebruik <code>localhost</code> als callbackdomein en <code>http://localhost</code> als redirect-URL. Geef Vélodrome bij je eerste upload in de browser toestemming om activiteiten te uploaden." if nl else "Use <code>localhost</code> as the callback domain and <code>http://localhost</code> as the redirect URL. On your first upload, allow Vélodrome to upload activities in your browser."}</li>
-      <li>{"Kopieer de volledige localhost-URL uit de adresbalk en plak die in het koppelvenster van Vélodrome. Kies <strong>Koppel en upload</strong>." if nl else "Copy the full localhost URL from the address bar and paste it into the Strava dialog in Vélodrome. Choose <strong>Koppel en upload</strong> (Connect and upload)."}</li>
+      <li>{"Maak je Strava-app aan met <code>localhost</code> als <strong>Authorization Callback Domain</strong>." if nl else "Create your Strava app with <code>localhost</code> as the <strong>Authorization Callback Domain</strong>."}</li>
+      <li>{"Zet bij <strong>Instellingen → Strava</strong> de optie <strong>Mijn eigen Strava-app gebruiken</strong> aan. Vul de Client ID en het Client Secret van je app in en kies <strong>App-gegevens bewaren</strong>." if nl else "Under <strong>Settings → Strava</strong>, turn on <strong>Use my own Strava app</strong>. Enter the Client ID and Client Secret of your app and choose <strong>Save app details</strong>."}</li>
+      <li>{"Kies <strong>Koppel je Strava-account</strong> en geef in je browser toestemming. Vélodrome gaat daarna vanzelf verder." if nl else "Choose <strong>Connect your Strava account</strong> and give permission in your browser. Vélodrome then continues by itself."}</li>
     </ol>
   </section>
 </main>'''

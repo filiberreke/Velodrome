@@ -5,6 +5,7 @@ const PAVEMENT_Y := 0.008
 const STREET_DISTANCE := -17.5
 const STREET_OFFSET := 24.2
 const STREET_LENGTH := 205.0
+const GATE_HALF := 4.5 # Same as ROAD_HALF_WIDTH of the arena.
 
 var rng := RandomNumberGenerator.new()
 var crowd: RefCounted
@@ -18,8 +19,6 @@ func build(profile: Resource, route: RefCounted, kit: RefCounted, crowd_density:
 	rng.seed = 19260317
 	_build_grandstand_street()
 	_build_arrival_plaza(access_distance)
-	for sector in [Vector2(41.0, 85.0), Vector2(87.0, 136.0), Vector2(141.0, 185.0), Vector2(304.0, 347.0), Vector2(350.0, 393.0), Vector2(395.0, 434.0)]:
-		_bend_concourse(sector.x, sector.y)
 
 func _ground_frame(s: float, offset: float) -> Node3D:
 	var outward: Vector3 = track.outward(s)
@@ -103,29 +102,27 @@ func _vehicle(parent: Node3D, p: Vector3, paint: String, van: bool) -> void:
 func _build_arrival_plaza(s: float) -> void:
 	var plaza := _ground_frame(s, venue.track_outer_offset_m)
 	plaza.name = "RoadAccessEventVillage"
-	for segment in [Vector2(s - 34.5, s - 3.34), Vector2(s + 3.34, s + 36.0)]:
+	for segment in [Vector2(s - 34.5, s - GATE_HALF - 0.24), Vector2(s + GATE_HALF + 0.24, s + 36.0)]:
 		ring("ArrivalConcourse", 13.5, 18.7, mat("8c887e"), segment.x, segment.y - segment.x, PAVEMENT_Y - 0.025, true)
 	for side in [-1.0, 1.0]:
-		_ground("PlazaPaving", plaza, side * 15.8, 16.6, 25.2, 24.2, mat("89867c"))
+		_ground("PlazaPaving", plaza, side * 16.5, 16.6, 23.8, 24.2, mat("89867c"))
 		_ground("ServiceCourt", plaza, side * 15.6, 38.7, 24.0, 18.2, mat("727572"))
-		_plaza_barrier(plaza, side * 3.64)
+		_plaza_barrier(plaza, side * (GATE_HALF + 0.54))
 		for i in 3:
 			_vehicle(plaza, Vector3(side * (20.6 + (i % 2) * 4.7), 0, 35.5 + i * 4.7), "e2e0d5", true)
 		for i in 3:
 			var x: float = side * (15.6 + 5.2 * i)
 			_marquee(plaza, Vector3(x, 0, 16.4 + float((i + int(side > 0.0)) % 2) * 5.3), "e5e4d9" if i != 1 else "365774")
 		var people: Dictionary = {}
-		for row in 8:
-			for i in 18:
-				var x: float = side * (4.05 + row * 0.65 + rng.randf_range(-0.25, 0.25))
+		# Only the first people behind the gate can be seen from the track.
+		for row in 2:
+			for i in 11:
+				var x: float = side * (GATE_HALF + 0.95 + row * 0.65 + rng.randf_range(-0.25, 0.25))
 				var z := 6.4 + i * 0.73 + rng.randf_range(-0.30, 0.30)
 				var p := plaza.to_global(Vector3(x, 0, z))
 				var concentration := 2.65 - maxf(0.0, row - 2.0) * (0.27 + 0.15 * sin(i * 0.54 + side))
 				_spectator(people, p, plaza.global_basis.x * -side, concentration)
-		for i in 33:
-			var p := plaza.to_global(Vector3(side * rng.randf_range(9.8, 15.3), 0, rng.randf_range(9.0, 14.5)))
-			_spectator(people, p, plaza.global_basis.z, 1.2)
-		crowd.emit_group(self, people, "AccessSpectators", [[1, 0.0, 0.0]])
+		crowd.emit_cells(self, people, "AccessSpectators", [[1, 0.0, 45.0], [Crowd.FAR_LOD, 45.0, 0.0]], 20.0)
 
 func _plaza_barrier(plaza: Node3D, x: float) -> void:
 	var metal := mat("859195", 0.58)
@@ -146,20 +143,6 @@ func _marquee(parent: Node3D, base: Vector3, tint: String) -> void:
 		for point in [corners[i], corners[(i + 1) % 4], Vector3.UP * 3.45]:
 			vertices.append(parent.to_global(base + point))
 	surface("MarqueeCanopy", vertices, fabric)
-
-func _bend_concourse(start: float, end: float) -> void:
-	ring("BendConcourse", 13.65, 18.2, mat("918d80"), start, end - start, PAVEMENT_Y, true)
-	var people: Dictionary = {}
-	for row in 4:
-		var s := start + rng.randf_range(0.15, 0.50)
-		while s < end - 0.4:
-			var offset := 14.0 + row * 0.68 + rng.randf_range(-0.22, 0.22)
-			var p: Vector3 = track.at(s, offset)
-			p.y = PAVEMENT_Y
-			var busy := 1.7 + 0.72 * sin(s * 0.18 + row * 0.7) + 0.35 * cos(s * 0.41)
-			_spectator(people, p, -track.outward(s), busy)
-			s += rng.randf_range(0.42, 0.59)
-	crowd.emit_group(self, people, "BendSpectators", [[1, 0.0, 0.0]])
 
 func _spectator(people: Dictionary, p: Vector3, toward: Vector3, concentration: float) -> void:
 	if rng.randf() >= 1.0 - pow(1.0 - density, concentration): return

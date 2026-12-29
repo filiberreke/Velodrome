@@ -8,11 +8,23 @@ const SIMPLE_DURATION := 2.5
 const OPPONENT_START := 8.0
 const OPPONENT_END := 10.0
 const WELCOME := "INTRO_WELCOME"
-const DISCIPLINES := {0: "RACE_MENU_SCRATCH_RACE", 2: "RACE_MENU_ELIMINATION_RACE", 1: "RACE_MENU_POINTS_RACE", 3: "MENU_KEIRIN", 4: "RACE_MENU_INDIVIDUAL_PURSUIT", 5: "RACE_MENU_TEAM_PURSUIT", 6: "RACE_MENU_MADISON", 7: "RACE_MENU_TIME_TRIAL", 8: "RACE_MENU_TEMPO_RACE", 9: "FLYING_LAP_TITLE"}
+const Film := preload("res://euromax/euromax_film.gd")
+## Uitleg per onderdeel (`DISCIPLINE_TV_*`): de rechter presentator, behalve de onderdelen in `LEFT_EXPLAINS`.
+## Het gewone omnium gebruikt dezelfde opnames als rechts.
+const DISCIPLINES := {0: "SCRATCH", 2: "ELIMINATION", 1: "POINTS", 3: "KEIRIN", 4: "PURSUIT", 5: "TEAM_PURSUIT", 6: "MADISON", 7: "TIME_TRIAL", 8: "TEMPO", 9: "FLYING_LAP", 11: "SPRINT", 12: "FLYING_200"}
+## Onderdelen die enkel als losse wedstrijd voorkomen en die de linker presentator inspreekt.
+const LEFT_EXPLAINS := [4, 5, 6]
+
+static func explainer_for_mode(mode: int) -> int:
+	return 0 if mode in LEFT_EXPLAINS else 1
 
 static func welcome_for_mode(mode: int) -> String:
 	if not DISCIPLINES.has(mode): return String(TranslationServer.translate("INTRO_WELCOME"))
-	return TranslationServer.translate("INTRO_NEXT_RACE") % TranslationServer.translate(DISCIPLINES[mode])
+	return String(TranslationServer.translate("DISCIPLINE_TV_" + DISCIPLINES[mode]))
+
+## Tot wanneer de zin over het onderdeel in beeld blijft; lange zinnen lopen door over de vlucht.
+func line_end() -> float:
+	return maxf(5.5, WELCOME_END + Film.seconds_for(welcome_for_mode(game.race_mode)))
 
 # Lifetime is one game process/session, deliberately not cleared by cancel/reset.
 var shown_this_session := false
@@ -22,12 +34,18 @@ var light_show: Node3D
 var active := false
 var holding_chase := false
 var elapsed := 0.0
+## De studio heeft het onderdeel al ingeleid: de rechter presentator hoeft dat niet te herhalen.
+var introduced := false
 var game: Node3D
 var suite: Node3D
 var overlay: CanvasLayer
 var subtitle: Label
 var caption_panel: PanelContainer
 var original_cull_mask := 1
+## Close-up van de linker presentator tijdens de welkomstzin; daarna snijdt het beeld naar de vlucht vanaf de cabine.
+const PresenterSet := preload("res://euromax/presenters/presenter_set.gd")
+var presenter_set: PresenterSet
+var close_up: TextureRect
 
 func setup(owner_game: Node3D) -> void:
 	game = owner_game
@@ -40,6 +58,13 @@ func setup(owner_game: Node3D) -> void:
 	overlay.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	close_up = TextureRect.new()
+	close_up.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	close_up.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	close_up.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(close_up)
+	close_up.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	close_up.hide()
 	caption_panel = PanelContainer.new()
 	screen.add_child(caption_panel)
 	caption_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -79,7 +104,8 @@ func setup(owner_game: Node3D) -> void:
 	light_show.setup(game)
 	overlay.hide()
 
-func start() -> void:
+## `omnium_discipline`: de presentator leidt eerst dat onderdeel van het omnium in; dat vervangt de welkomstzin.
+func start(omnium_discipline := "") -> void:
 	# Apply the selected profile before the light show saves the current values.
 	game._set_stadium_training_lighting(not game._race_lighting_enabled())
 	# Only an accepted first start consumes the intro, including a manual skip.
@@ -93,35 +119,56 @@ func start() -> void:
 	original_cull_mask = game.camera.cull_mask
 	game.camera.set_cull_mask_value(2, false)
 	elapsed = 0.0
+	introduced = false
 	active = true
 	holding_chase = false
 	game.start_state = "INTRO"
 	game.look_back_held = false
 	game.bikes[0].show()
 	game._set_race_hud_visible(false)
+	if not omnium_discipline.is_empty() and game.omnium_studio.before(game, omnium_discipline, _after_prelude.bind(show_intro)): return
 	if not show_intro:
 		finish()
 		return
 	if not game.arena.simple_infield:
 		if game.race_mode in [4, 5]: opponent_card.prepare()
 		light_show.start()
+		_open_close_up()
+	overlay.show()
+	_update_dialogue()
+
+## Na de studio volgt de gewone vlucht door het stadion, of meteen de start als de intro al getoond is.
+func _after_prelude(show_intro: bool) -> void:
+	if not active: return
+	if not show_intro:
+		finish()
+		return
+	elapsed = WELCOME_END
+	introduced = true
+	light_show.start()
 	overlay.show()
 	_update_dialogue()
 
 func cancel() -> void:
+	game.omnium_studio.abort()
 	if (active or holding_chase) and is_instance_valid(game): game.camera.cull_mask = original_cull_mask
 	active = false
 	holding_chase = false
 	if is_instance_valid(overlay): overlay.hide()
+	_end_close_up()
 	_stop_speaking()
 	light_show.stop()
 	opponent_card.clear()
 
 func finish() -> void:
 	if not active: return
+	if game.omnium_studio.running():
+		game.omnium_studio.skip()
+		return
 	active = false
 	holding_chase = true
 	overlay.hide()
+	_end_close_up()
 	_stop_speaking()
 	light_show.stop()
 	opponent_card.clear()
@@ -132,10 +179,34 @@ func finish() -> void:
 	if game.result_panel != null: game.result_panel.hide()
 
 func advance(delta: float) -> void:
-	if not active: return
+	if not active or game.omnium_studio.running(): return
 	elapsed = minf(elapsed + delta, duration)
+	if presenter_set != null:
+		if elapsed < WELCOME_END: presenter_set.advance(delta)
+		else: _end_close_up()
 	_update_dialogue()
 	if elapsed >= duration: finish()
+
+## Enkel de presentator en een afbeelding van de cabine: de piste wordt in deze twee seconden niet getekend.
+func _open_close_up() -> void:
+	_end_close_up()
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(suite): return
+	var width := clampi(game.get_window().size.x, 1280, 1920)
+	presenter_set = PresenterSet.new()
+	overlay.add_child(presenter_set)
+	presenter_set.build(Vector2i(width, width * 9 / 16), game.get_viewport().msaa_3d)
+	presenter_set.direct(TranslationServer.translate(WELCOME), WELCOME_END, 0, false)
+	close_up.texture = presenter_set.texture()
+	close_up.show()
+	game.get_viewport().disable_3d = true
+
+func _end_close_up() -> void:
+	if presenter_set == null: return
+	close_up.hide()
+	close_up.texture = null
+	presenter_set.queue_free()
+	presenter_set = null
+	if is_instance_valid(game) and game.is_inside_tree(): game.get_viewport().disable_3d = false
 
 func _stop_speaking() -> void:
 	if is_instance_valid(suite):
@@ -148,14 +219,17 @@ func opponent_visible(time: float) -> bool:
 func _update_dialogue() -> void:
 	if game.arena.simple_infield:
 		caption_panel.visible = true
-		subtitle.text = welcome_for_mode(game.race_mode)
+		# Te kort voor de uitleg van het onderdeel: enkel de welkomstzin.
+		subtitle.text = WELCOME
 		opponent_card.hide()
 		return
-	caption_panel.visible = elapsed < 5.5
+	caption_panel.visible = elapsed < line_end() and not introduced
 	subtitle.text = WELCOME if elapsed < WELCOME_END else welcome_for_mode(game.race_mode)
 	if is_instance_valid(suite):
-		suite.set_speaking(0, elapsed < WELCOME_END)
-		suite.set_speaking(1, elapsed >= WELCOME_END and elapsed < 5.5)
+		var explaining := elapsed >= WELCOME_END and elapsed < line_end() and not introduced
+		var explainer := explainer_for_mode(game.race_mode)
+		suite.set_speaking(0, elapsed < WELCOME_END or (explaining and explainer == 0))
+		suite.set_speaking(1, explaining and explainer == 1)
 	opponent_card.visible = opponent_visible(elapsed)
 	if opponent_card.visible:
 		opponent_card.reset_size()

@@ -1,7 +1,10 @@
 extends Control
 ## Resolution-independent chart. Saved tiles use their actual workout blocks.
 const Style := preload("res://menu_theme.gd")
+const Intensity := preload("res://workout_intensity.gd")
 var workout_blocks: Array = []
+var symbol: Texture2D ## For tiles that are not a workout.
+var right_inset := 0.0 ## Room for a button in the corner.
 func _ready() -> void:
 	resized.connect(queue_redraw)
 func set_workout(blocks: Array) -> void:
@@ -20,8 +23,12 @@ static func chart_sections(blocks: Array) -> Array[Dictionary]:
 			sections.append({"seconds":float(block.duration),"low":low,"high":high,"kind":str(block.kind)})
 	return sections
 func _draw() -> void:
-	var area := Rect2(Vector2(0, size.y * .08), Vector2(size.x, size.y * .84))
+	var area := Rect2(Vector2(0, size.y * .08), Vector2(size.x - right_inset, size.y * .84))
 	draw_style_box(Style.panel(Style.PALE, Style.LINE, 0, 12), area)
+	if symbol != null:
+		var side := area.size.y * .8
+		draw_texture_rect(symbol, Rect2(area.get_center() - Vector2.ONE * side * .5, Vector2.ONE * side), false)
+		return
 	var padding := Vector2(18,minf(18,area.size.y*.15))
 	var origin := area.position + padding
 	var width := maxf(1,area.size.x - padding.x*2)
@@ -37,7 +44,7 @@ func _draw() -> void:
 	# A self-paced test has a duration, but no prescribed power profile.
 	if blocks.size() == 1 and blocks[0].kind == "FreeRide":
 		var font := get_theme_default_font()
-		var label := "%d min · vrij vermogen" % roundi(float(blocks[0].duration)/60.0)
+		var label := tr("WORKOUT_MINUTES_FREE") % roundi(float(blocks[0].duration)/60.0)
 		var font_size := 18 if size.x >= 400 else 14
 		var y := origin.y + height * .5
 		draw_style_box(Style.panel(Style.PAPER,Color.TRANSPARENT,0,6),Rect2(origin.x,y-30,width,54))
@@ -56,11 +63,7 @@ func _draw() -> void:
 	var x := origin.x
 	for section in sections:
 		var span: float = width * section.seconds/total
-		var low: float = clampf(section.low/peak,0,1)
-		var high: float = clampf(section.high/peak,0,1)
-		if section.kind == "FreeRide": low = .06; high = .06
-		var colour := Color("9aaab9") if section.kind in ["FreeRide","Recovery"] else Color("e5767b") if maxf(section.low,section.high) > .9 else Color("54b87a") if section.kind == "Warmup" else Color("439ee9")
-		var points := PackedVector2Array([Vector2(x, base), Vector2(x, base - height * low), Vector2(x + span, base - height * high), Vector2(x + span, base)])
-		if span > 0 and maxf(low,high) > 0: draw_colored_polygon(points, colour)
+		var free: bool = section.kind == "FreeRide"
+		Intensity.draw_step(self, Rect2(x, origin.y, span, height), .06 * peak if free else section.low, .06 * peak if free else section.high, peak, free)
 		x += span
 	draw_line(Vector2(origin.x, base), Vector2(origin.x + width, base), Style.MUTED, 1, true)

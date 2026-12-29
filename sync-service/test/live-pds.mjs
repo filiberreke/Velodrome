@@ -89,15 +89,11 @@ try {
   secondInstallation.stageLanguage(owner.did, 'nl', randomUUID())
   await sync(store, space, signal)
   await sync(secondInstallation, space, signal)
-  const { conflict } = secondInstallation.language(owner.did)
-  assert.deepEqual([conflict?.local, conflict?.space], ['nl', 'en'])
-  assert.equal(secondInstallation.pending(owner.did).length, 1)
-  assert.equal(secondInstallation.resolveLanguage(owner.did, conflict.version, 'share', randomUUID()), true)
-  await sync(secondInstallation, space, signal)
   await sync(store, space, signal)
-  assert.equal(store.language(owner.did).locale, 'nl')
-  assert.equal(store.language(owner.did).conflict, undefined)
-  console.log('The explicit language choice converged across both installations')
+  assert.equal(secondInstallation.pending(owner.did).length, 0)
+  assert.equal(secondInstallation.language(owner.did), 'nl')
+  assert.equal(store.language(owner.did), 'nl')
+  console.log('The last language choice converged across both installations')
   store.append(owner.did, deletedRide, randomUUID())
   await sync(store, space, signal)
   await sync(secondInstallation, space, signal)
@@ -119,7 +115,7 @@ try {
       store.stageRide(owner.did, staged.job, staged.change, job, staged.omnium)
       for (const value of Object.values(manifest.configuration)) {
         const input = op.configuration.parse({ $type:op.configuration.$type, value })
-        store.stageConfiguration(owner.did, input.value, [], randomUUID())
+        store.stageConfiguration(owner.did, input.value, randomUUID())
       }
       await sync(store, space, signal, undefined, root)
       await sync(secondInstallation, space, signal, undefined, replicaRoot)
@@ -140,7 +136,7 @@ try {
       const power = op.riderPowerRecords.$build({resetAtMs:0, efforts:[
         {durationSeconds:5, averagePowerMilliwatts:351875, recordedAtMs:Date.parse(copy.endedAt), rideId:copy.id},
       ]})
-      store.stageConfiguration(owner.did, power, [], randomUUID())
+      store.stageConfiguration(owner.did, power, randomUUID())
       const powerOperation = store.pending(owner.did).find(row =>
         row.change.$type === op.configuration.$type && row.change.value.$type === op.riderPowerRecords.$type)
       assert.ok(powerOperation)

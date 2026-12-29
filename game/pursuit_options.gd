@@ -125,6 +125,7 @@ func refresh_ai_choices() -> void:
 	ai_entries = available_ai_entries()
 	ai_choice.clear()
 	for entry in ai_entries:
+		preload("res://loading_screen.gd").keep_alive()
 		var stars := Catalog.strength_stars(entry)
 		ai_choice.add_item("%s · %s" % [entry.name, Catalog.stars_text(stars)] if stars > 0 else String(entry.name))
 		if stars > 0:

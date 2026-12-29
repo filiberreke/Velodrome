@@ -50,6 +50,7 @@ func run() -> void:
 	for frame in 8:
 		await RenderingServer.frame_post_draw
 	var recorder = game.get("video") if variant != "baseline" else null
+	if recorder != null: recorder.set("enabled", true) # Optional since issue #125; ignored by older versions.
 	if variant in ["720", "1080"]:
 		recorder.height = int(variant)
 		recorder.sound = false

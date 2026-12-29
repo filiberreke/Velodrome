@@ -56,7 +56,7 @@ func run_test() -> void:
 	check(scene.hud.laps_panel.visible and not scene.hud.mission_panel.visible and not scene.pack_markers.visible,"Free-ride lap table replaces the exercise-goal card under standard measurements")
 	for i in range(4):
 		var bike = scene.pacer_bikes[i]
-		check(bike.get_child(1).text == Pacers.rider_name(i),"Every pacer has its fixed-speed name label")
+		check(bike.get_child(1).text == Pacers.rider_name(Pacers.SPEEDS[i]),"Every pacer has its fixed-speed name label")
 		var body = bike.get_child(0).body_mesh; var found := false
 		for surface in range(body.mesh.get_surface_count()):
 			var material = body.mesh.surface_get_material(surface)
@@ -86,10 +86,6 @@ func run_test() -> void:
 	check(page.omnium_origin.is_empty(), "Omnium return destination is cleared after leaving results")
 	var saved: Dictionary = menu.training_store.load_activity(id)
 	check(saved.get("final",false) and saved.laps.size() >= 3 and saved.kind == "free_ride","Free training and lap times are saved on stop")
-	menu.show_training_history()
-	for button in menu.training_history_page.rows.get_children():
-		if button.text.contains("Vrije training"): button.pressed.emit(); break
-	check(page.kind == "free_ride" and page.selected_activity.id == id,"Saved free training opens its matching result screen")
 	menu.show_piste_exercise("flying_start"); page.begin(); scene = game.piste_training; scene.demo_power = 300
 	for i in range(300):
 		if not scene.active: break

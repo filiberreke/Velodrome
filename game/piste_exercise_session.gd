@@ -5,6 +5,7 @@ const PACK_COUNT := 8
 const PACK_SPACING := 3.0
 const FOLLOW_GAP := 3.0
 const START_KMH := 30.0
+const STANDSTILL_MPS := .5 ## Below this the clock of a free training stands still.
 var kind := "flying_start"
 var phase := "IDLE"
 var reason := ""
@@ -20,6 +21,8 @@ var successful := false
 var last_fraction := 1.0
 var laps: Array[Dictionary] = []
 var lap_started_s := 0.0
+var lap_started_j := 0.0
+var detour := false ## This lap went through the streets of Roubaix.
 func running() -> bool: return phase == "RIDE"
 static func title(mode: String) -> String:
 	return {"flying_start":String(TranslationServer.translate("RACE_MENU_FLYING_START")),"take_lap":String(TranslationServer.translate("RACE_MENU_GAIN_A_LAP")),"free_ride":String(TranslationServer.translate("RACE_MENU_FREE_TRAINING"))}.get(mode,String(TranslationServer.translate("MENU_TRACK_TRAINING")))
@@ -30,7 +33,17 @@ func start(mode: String, at: float, pack_kmh: float, seconds: float) -> void:
 	kind = mode; origin = at; target_kmh = pack_kmh; time_limit = seconds
 	phase = "RIDE"; reason = ""; elapsed = 0; peak_w = 0; energy_j = 0
 	entry_kmh = 0; gained_m = 0; successful = false; last_fraction = 1
-	laps.clear(); lap_started_s = 0
+	laps.clear(); lap_started_s = 0; lap_started_j = 0; detour = false
+func _add_lap(crossing: float, joules: float, extra: Dictionary = {}) -> void:
+	var seconds := crossing-lap_started_s
+	laps.append({"lap":laps.size()+1,"seconds":seconds,"elapsed_s":crossing,"mean_power_w":(joules-lap_started_j)/maxf(.001,seconds)}.merged(extra))
+	lap_started_s = crossing; lap_started_j = joules
+## Rode on to another track: the road there counts as a lap, then laps count from here.
+func relocate(at: float, lap_m: float, leg: String) -> void:
+	LAP = lap_m
+	_add_lap(elapsed,energy_j,{"tour":true,"leg":leg})
+	detour = false
+	origin = at-laps.size()*LAP
 func stop(message: String) -> void:
 	if not running(): return
 	phase = "RESULT"; reason = message
@@ -41,14 +54,15 @@ func observe(dt: float, before: float, after: float, speed_before: float, speed_
 	if not running() or dt <= 0: return
 	if kind == "free_ride":
 		last_fraction = 1
+		if maxf(speed_before,speed_after) < STANDSTILL_MPS: return
 		var previous_elapsed := elapsed
 		elapsed += dt; peak_w = maxf(peak_w,maxf(0,power)); energy_j += maxf(0,power)*dt
 		gained_m = after-origin
 		if after > before:
 			for number in range(maxi(1,floori((before-origin)/LAP)+1),floori((after-origin)/LAP)+1):
 				var crossing := previous_elapsed+dt*(origin+number*LAP-before)/(after-before)
-				laps.append({"lap":number,"seconds":crossing-lap_started_s,"elapsed_s":crossing})
-				lap_started_s = crossing
+				_add_lap(crossing,energy_j-maxf(0,power)*(elapsed-crossing),{"tour":true} if detour else {})
+				detour = false
 		return
 	var previous := progress(before,pack_before)
 	var current := progress(after,pack_after)
@@ -65,7 +79,7 @@ func observe(dt: float, before: float, after: float, speed_before: float, speed_
 	peak_w = maxf(peak_w,maxf(0,power))
 	energy_j += maxf(0,power)*dt*last_fraction
 	gained_m = lerpf(previous,current,last_fraction)
-	if successful: stop("Startlijn gepasseerd" if kind == "flying_start" else String(TranslationServer.translate("TRACK_LAP_GAINED")))
-	elif elapsed >= time_limit-.000001: stop("Tijdslimiet bereikt")
+	if successful: stop(String(TranslationServer.translate("PISTE_LINE_PASSED")) if kind == "flying_start" else String(TranslationServer.translate("TRACK_LAP_GAINED")))
+	elif elapsed >= time_limit-.000001: stop(String(TranslationServer.translate("PISTE_TIME_LIMIT_REACHED")))
 func result() -> Dictionary:
 	return {"kind":kind,"title":title(kind),"exercise_success":successful,"entry_speed_kmh":entry_kmh,"peak_power_w":peak_w,"mean_power_w":energy_j/maxf(.001,elapsed),"gained_m":gained_m,"peloton_kmh":target_kmh,"time_limit_s":time_limit,"laps":laps.duplicate(true)}

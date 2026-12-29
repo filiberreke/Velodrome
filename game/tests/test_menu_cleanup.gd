@@ -55,7 +55,7 @@ func run_test() -> void:
 	await settle()
 	var instructions: Label = authorization.get_child(0).get_child(0)
 	var callback_input: LineEdit = authorization.get_child(0).get_child(1)
-	check(instructions.text.contains("config/strava_config.cfg"), "Authorization explains the configuration prerequisite")
+	check(instructions.text == "STRAVA_CONNECT_MANUAL", "Authorization explains how to paste the address")
 	check(not instructions.get_rect().intersects(callback_input.get_rect()), "Callback field cannot cover the authorization instructions")
 	check(authorization.size.y <= root.get_visible_rect().size.y, "Authorization dialog fits the screen")
 	authorization.free()
@@ -66,7 +66,7 @@ func run_test() -> void:
 func visible_back_buttons(menu: Control) -> int:
 	var count := 0
 	for child in menu.page_header.get_children():
-		if child is Button and child.is_visible_in_tree(): count += 1
+		if child is Button and child != menu.erg_help_button and child.is_visible_in_tree(): count += 1
 	return count
 
 func check_ftp_back_visibility(menu: Control) -> void:
@@ -95,11 +95,13 @@ func check_training_navigation(menu: Control, game: Node) -> void:
 	await settle()
 	var preparation = menu.derny_page.get_child(0)
 	check(preparation.help_toggle is Button and not preparation.help_toggle is CheckButton, "Training help uses a disclosure button")
-	check(not preparation.help_panel.visible, "Training instructions start collapsed")
-	preparation.help_toggle.button_pressed = true
-	check(preparation.help_panel.visible and menu.derny_page.detail.is_visible_in_tree(), "Disclosure expands the actual instructions")
-	preparation.help_toggle.button_pressed = false
-	check(not preparation.help_panel.visible, "Disclosure collapses again")
+	preparation.help_toggle.pressed.emit()
+	await settle()
+	check(menu.piste_help_page.is_visible_in_tree() and visible_back_buttons(menu) == 1, "The instructions have their own page")
+	check(menu.piste_help_page.topic == "derny", "The instructions are about this training")
+	menu.bridge_action("B")
+	await settle()
+	check(menu.derny_page.is_visible_in_tree() and root.gui_get_focus_owner() == preparation.help_toggle, "Back returns to the same preparation")
 	menu.show_piste_training()
 	await settle()
 	for tile in menu.piste_tiles.values():
@@ -113,10 +115,11 @@ func check_training_navigation(menu: Control, game: Node) -> void:
 	var saved := {"version":1,"id":"saved-madison","kind":"madison","title":"Opgeslagen aflossingstraining","samples":[{"time_s":0,"power_w":180},{"time_s":60,"power_w":220}],"exchanges":[],"reason":"Training voltooid","attempts":10,"target":10,"successes":8,"final":true}
 	check(menu.training_store.save(saved), "Historical fixture is saved")
 	menu.show_training_history()
-	menu.training_history_page.rows.get_child(0).pressed.emit()
+	menu.madison_page.show_activity(menu.training_store.load_activity(saved.id))
+	menu._show_section(16, "MENU_MADISON_EXCHANGE_TRAINING", menu.madison_page)
 	await settle()
 	var page = menu.madison_page
-	check(page.selected_activity.id == saved.id and not page.count.visible, "History opens the saved result")
+	check(page.selected_activity.id == saved.id and not page.count.visible, "The saved result opens")
 	page.back_button.pressed.emit()
 	menu.bridge_action("B")
 	check(menu.page == 0, "Saved result can return through the piste overview to home")

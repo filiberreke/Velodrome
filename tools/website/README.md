@@ -31,6 +31,10 @@ Pages workflow deploys `website/` directly when merged into `main`; no server,
 client secret, database or extra hosting service is required. The check workflow
 verifies that generated account files are current.
 
+The privacy statement (`/nl/privacy/`, `/en/privacy/`) comes from
+`privacy_content.py` and is built by the same command. Update its text and date
+whenever the game, the website or `strava-proxy/` handles data differently.
+
 Use `--account-only` for this feature: existing published pages contain editorial
 changes beyond the older `content.py` generator. This mode adds profile navigation
 without replacing those page bodies. `--in-place` rebuilds all older page content.

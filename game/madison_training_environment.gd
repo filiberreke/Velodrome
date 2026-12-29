@@ -37,8 +37,7 @@ func _setup_session() -> void:
 	store = game.setup_panel.training_store
 	popup = preload("res://race_popup.gd").new(); game.setup_panel.add_child(popup)
 	hud = preload("res://madison_training_hud.gd").new(); game.setup_panel.add_child(hud); hud.hide()
-	hud.stop_button.pressed.connect(func(): finish_session("Handmatig gestopt"))
-	hud.leave_button.pressed.connect(page.leave)
+	hud.stop_button.pressed.connect(func(): game.setup_panel.piste_pause.open(self))
 	for i in range(2):
 		var bike := Node3D.new(); bike.name = "Speler" if i == 0 else "Ploegmaat"; add_child(bike); bikes.append(bike)
 		_add_rider_visual(i, game.get_player_appearance_base())
@@ -72,7 +71,7 @@ func enter() -> void:
 	total_elapsed = 0; total_distance = 0; player_speed = speeds[0]; road_grade = 0; grade_filter.reset(); reduction = 0
 	samples = []; last_sample = -1; last_save = 0; saved_final = false; assisted_seconds = 0; too_close = false
 	var stamp := Time.get_datetime_string_from_system().replace(":","-")
-	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":"madison","title":"Aflossingstraining","started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo,"trainer_virtual":game.trainer_virtual,"advanced":madison.advanced}
+	activity = {"version":1,"id":stamp+"-%08x" % randi(),"kind":"madison","title":String(TranslationServer.translate("MENU_MADISON_EXCHANGE_TRAINING")),"started_unix":int(Time.get_unix_time_from_system()),"started_local":Time.get_datetime_string_from_system(false,true),"demo":demo,"trainer_virtual":game.trainer_virtual,"advanced":madison.advanced}
 	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
 	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	if not demo:
@@ -137,9 +136,10 @@ func _score(success: bool) -> void:
 		var pace: Dictionary = madison.speed_guidance(self)
 		reason = str(placement.reason) if not placement.valid else str(pace.reason) if not pace.valid else String(TranslationServer.translate("MADISON_MISSED_GRAB"))
 	var score: int = clampi(roundi(madison.score_percent()),1,100) if success else 0
+	# Saved in the ride, so always in these words; the screens translate them.
 	var role: String = "Uitgaand" if attempt_giver == 0 else "Inkomend"
 	exchange_results.append({"number":exchange_results.size()+1,"role":role,"player_role":"giver" if attempt_giver == 0 else "receiver","success":success,"reason":reason,"score":score,"momentum_percent":madison.efficiency*100.0 if success else 0.0})
-	feedback = "%s · %d%% · %s" % [role,score,"Geslaagd" if success else "Mislukt: " + reason]
+	feedback = "%s · %d%% · %s" % [String(TranslationServer.translate("MADISON_OUTGOING" if attempt_giver == 0 else "MADISON_INCOMING")),score,String(TranslationServer.translate("MADISON_SUCCESSFUL")) if success else String(TranslationServer.translate("MADISON_FAILED")) + ": " + reason]
 	feedback_until = total_elapsed+5.0
 	page.progress.record(success,not madison.advanced)
 func _update_exchange_zone() -> void:
@@ -186,7 +186,7 @@ func _step(dt: float, power: float) -> void:
 		madison.step(self,dt)
 		if was_active and not madison.active: _despawn_partner()
 	if page.progress.complete() and not madison.active:
-		finished = true; session.stop("Training voltooid"); return
+		finished = true; session.stop(String(TranslationServer.translate("MADISON_TRAINING_COMPLETED"))); return
 	var previous: Vector3 = game._at(distances[0],lane_offsets[0])
 	for i in range(2):
 		if i == 1 and not partner_present: continue
@@ -291,7 +291,7 @@ func _persist(final: bool) -> void:
 		save_status = String(TranslationServer.translate("TRAINING_PC_TEST_RIDE_SIMULATED_ACTIVITY"))
 		return
 	var ok: bool = store.save(activity)
-	save_status = String(TranslationServer.translate("TRAINING_ACTIVITY_SAVED")) if ok else "Opslaan mislukt: "+store.error
+	save_status = String(TranslationServer.translate("TRAINING_ACTIVITY_SAVED")) if ok else String(TranslationServer.translate("TRAINING_SAVE_FAILED"))+": "+store.error
 	if ok:
 		last_save = total_elapsed
 		if final:

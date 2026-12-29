@@ -33,6 +33,7 @@ var flying_lap_settings: VBoxContainer
 var flying_lap_variant: OptionButton
 var flying_lap_record_label: Label
 var flying_lap_records := preload("res://flying_lap_records.gd").new()
+var flying_200_records = preload("res://flying_lap_records.gd").for_two_hundred()
 var bridge_status_text := "MENU_DEMO_AVAILABLE"
 var bridge_seen := false
 var bridge_live := false
@@ -48,7 +49,9 @@ const MODES := [
 	{"key": "keirin", "title": "MENU_KEIRIN", "hint": "RACE_MENU_FOLLOW_THE_PACE_UNLEASH_YOUR_SPRINT", "detail": "RACE_MENU_SIX_RIDERS_RANDOMLY_DRAWN_STARTING_POSITIONS_THREE_LAPS_BEHIND_TH", "race_id": 3},
 	{"key": "time_trial", "title": "RACE_MENU_TIME_TRIAL", "hint": "RACE_MENU_YOU_AGAINST_THE_CLOCK", "detail": "RACE_MENU_500_M_OR_1_KM_WITH_A_STANDING_OR_FLYING_START_AND_COMPARISONS_EVE", "race_id": 7},
 	{"key": "tempo", "title": "RACE_MENU_TEMPO_RACE", "hint": "RACE_MENU_KEEP_THE_PACE_HIGH", "detail": "RACE_MENU_40_LAPS_FROM_LAP_5_THE_FIRST_RIDER_ACROSS_THE_LINE_EARNS_ONE_POIN", "race_id": 8},
-	{"key": "flying_lap", "title": "FLYING_LAP_TITLE", "hint": "FLYING_LAP_HINT", "detail": "FLYING_LAP_DETAIL", "race_id": 9}
+	{"key": "flying_lap", "title": "FLYING_LAP_TITLE", "hint": "FLYING_LAP_HINT", "detail": "FLYING_LAP_DETAIL", "race_id": 9},
+	{"key": "sprint", "title": "SPRINT_TITLE", "hint": "SPRINT_HINT", "detail": "SPRINT_DETAIL", "race_id": 11},
+	{"key": "flying_200", "title": "FLYING_200_TITLE", "hint": "FLYING_200_HINT", "detail": "FLYING_200_DETAIL", "race_id": 12}
 ]
 const INK := MenuStyle.INK
 const MUTED := MenuStyle.MUTED
@@ -59,9 +62,11 @@ const AVATAR_PAGE := 22
 const RIDER_DATABASE_PAGE := 23
 const RIDER_EDITOR_PAGE := 24
 const RIDER_IMPORT_PAGE := 25
+const SPRINT_INDEX := 10
 const FLYING_LAP_INDEX := 9
-const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX]
-const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX]
+const FLYING_200_INDEX := 11
+const PLAYABLE := [0, 1, 2, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX, FLYING_200_INDEX]
+const DISPLAY_ORDER := [0, 1, 2, 3, 5, 4, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX, FLYING_200_INDEX]
 var gallery_grid: GridContainer
 var page := 1
 var venue_id := "velodrome"
@@ -116,10 +121,17 @@ var piste_tiles := {}
 var derny_page: VBoxContainer
 var exercise_page: VBoxContainer
 var madison_page: VBoxContainer
-var training_history_page: VBoxContainer
-var erg_history_page: VBoxContainer
 var training_store = preload("res://training_store.gd").new()
 var tournament_page: VBoxContainer
+var sprint_tournament_page: VBoxContainer
+var sprint_omnium_page: VBoxContainer
+const SPRINT_OMNIUM_PAGE := 36
+const ERG_HELP_PAGE := 37
+const PISTE_HELP_PAGE := 38
+var erg_help_page: Control
+var erg_help_button: Button
+var piste_help_page: Control
+var help_return: Callable
 var tournament_back: Button
 var ftp_page
 var workout_editor_page: VBoxContainer
@@ -140,6 +152,8 @@ var menu_layout: VBoxContainer
 var menu_tint: ColorRect
 var session_panel: PanelContainer
 var ftp_ramp_hud: Control
+var erg_pause: Control
+var piste_pause: Control
 
 static func panel_style(colour: Color, outline: Color = Color.TRANSPARENT) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -198,14 +212,6 @@ func _ready() -> void:
 	cloud.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cloud.pressed.connect(func(): account_sync_requested.emit())
 	brand_row.add_child(cloud)
-	var radio_icon := Button.new()
-	radio_icon.name = "RadioShortcut"
-	radio_icon.icon = MenuStyle.icon('<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14v4a2 2 0 0 0 2 2h2v-8H5a2 2 0 0 0-2 2ZM21 14v4a2 2 0 0 1-2 2h-2v-8h2a2 2 0 0 1 2 2Z"/>')
-	radio_icon.tooltip_text = "RADIO_TITLE"
-	radio_icon.custom_minimum_size = Vector2(48, 48)
-	radio_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	radio_icon.pressed.connect(show_radio)
-	brand_row.add_child(radio_icon)
 	# Reserve the shared status/setup button's space in the header. The button
 	# lives above the pause layer, so the same control remains usable in a race.
 	var bridge_space := Control.new()
@@ -750,9 +756,26 @@ func _build_hub(layout: VBoxContainer) -> void:
 	workout_sections.add_child(workout_grid)
 	var training_back := _hub_button(training_page,"RACE_MENU_MAIN_MENU",show_hub)
 	place_back(training_back, training_page)
+	erg_help_button = Button.new()
+	erg_help_button.text = "TRAINING_MENU_CARD_INSTRUCTIONS_AND_CONTROLS"
+	erg_help_button.icon = MenuStyle.icon(preload("res://training_menu_card.gd").HELP_MARK, MenuStyle.BLUE)
+	erg_help_button.custom_minimum_size.y = 48
+	erg_help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	erg_help_button.pressed.connect(func(): show_piste_help() if piste_page.visible else show_erg_help())
+	page_header.add_child(erg_help_button)
+	erg_help_page = preload("res://erg_help.gd").new()
+	piste_help_page = preload("res://piste_help.gd").new()
+	for help in [erg_help_page, piste_help_page]:
+		layout.add_child(help)
+		place_back(help.back_button, help)
+		help.back_requested.connect(func(): help_return.call())
+		help.hide()
 	piste_page = VBoxContainer.new()
 	piste_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(piste_page)
+	for screen in [training_page, piste_page]:
+		screen.visibility_changed.connect(func(): erg_help_button.visible = training_page.visible or piste_page.visible)
+	erg_help_button.visible = training_page.visible
 	var piste_grid := GridContainer.new()
 	piste_grid.columns = 3
 	piste_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -806,42 +829,50 @@ func _build_hub(layout: VBoxContainer) -> void:
 	place_back(piste_back, piste_page)
 	derny_page = preload("res://derny_training.gd").new()
 	layout.add_child(derny_page)
+	derny_page.game = avatar_game
 	var derny_card := preload("res://training_menu_card.gd").new()
-	derny_card.configure(self, derny_page, [derny_page.motor_picker, derny_page.start_speed_row], derny_card.picture(piste_tiles["derny"].get_meta("preview_texture")))
+	derny_card.configure(self, derny_page, [derny_page.start_speed_row, derny_page.pace_row, derny_page.blocks_row, derny_page.waits_choice], derny_page.motor_picker, show_piste_help)
+	derny_page.set_meta("preparation_card", derny_card)
 	derny_page.back_requested.connect(_piste_back_requested.bind(derny_page))
 	derny_page.environment_requested.connect(_piste_environment)
+	derny_page.details_requested.connect(show_saved_ride)
 	derny_page.upload_requested.connect(func(activity): training_upload_requested.emit(activity))
 	exercise_page = preload("res://piste_exercise_page.gd").new()
 	exercise_page.records_store = training_store
 	layout.add_child(exercise_page)
+	exercise_page.game = avatar_game
 	var exercise_card := preload("res://training_menu_card.gd").new()
 	var exercise_art: Texture2D = piste_tiles["flying_start"].get_meta("preview_texture")
-	exercise_card.configure(self, exercise_page, [exercise_page.tempo_row, exercise_page.limit_row], exercise_card.picture(exercise_art))
+	exercise_card.configure(self, exercise_page, [exercise_page.tempo_row, exercise_page.limit_row, exercise_page.pacer_box], exercise_card.picture(exercise_art), show_piste_help)
+	exercise_page.set_meta("preparation_card", exercise_card)
 	for kind in ["free_ride", "flying_start", "take_lap"]:
 		exercise_card.exercise_previews[kind] = piste_tiles[kind].get_meta("preview_texture")
 	exercise_page.back_requested.connect(_piste_back_requested.bind(exercise_page))
 	exercise_page.environment_requested.connect(_exercise_environment)
+	exercise_page.details_requested.connect(show_saved_ride)
 	exercise_page.upload_requested.connect(func(activity): training_upload_requested.emit(activity))
 	madison_page = preload("res://madison_training.gd").new()
 	layout.add_child(madison_page)
+	madison_page.game = avatar_game
 	var madison_card := preload("res://training_menu_card.gd").new()
-	madison_card.configure(self, madison_page, [madison_page.difficulty, madison_page.count, madison_page.unlock_label], madison_card.picture(piste_tiles["madison"].get_meta("preview_texture")))
+	madison_card.configure(self, madison_page, [madison_page.difficulty, madison_page.count, madison_page.unlock_label], madison_card.picture(piste_tiles["madison"].get_meta("preview_texture")), show_piste_help)
+	madison_page.set_meta("preparation_card", madison_card)
 	madison_page.back_requested.connect(_piste_back_requested.bind(madison_page))
 	madison_page.environment_requested.connect(_madison_environment)
 	madison_page.upload_requested.connect(func(activity): training_upload_requested.emit(activity))
-	erg_history_page = preload("res://erg_history.gd").new()
-	erg_history_page.menu = self
-	layout.add_child(erg_history_page)
-	place_back(erg_history_page.back_button, erg_history_page)
-	training_history_page = preload("res://training_history.gd").new()
-	training_history_page.menu = self
-	layout.add_child(training_history_page)
-	place_back(training_history_page.back_button, training_history_page)
 	tournament_page = preload("res://omnium/omnium_page.gd").new()
 	tournament_page.menu = self
 	layout.add_child(tournament_page)
 	tournament_back = tournament_page.back_button
 	place_back(tournament_back, tournament_page)
+	sprint_tournament_page = preload("res://sprint_tournament/sprint_page.gd").new()
+	sprint_tournament_page.menu = self
+	layout.add_child(sprint_tournament_page)
+	place_back(sprint_tournament_page.back_button, sprint_tournament_page)
+	sprint_omnium_page = preload("res://sprint_omnium/sprint_omnium_page.gd").new()
+	sprint_omnium_page.menu = self
+	layout.add_child(sprint_omnium_page)
+	place_back(sprint_omnium_page.back_button, sprint_omnium_page)
 	workout_editor_page = preload("res://workout_editor.gd").new()
 	workout_editor_page.library = workout_library
 	layout.add_child(workout_editor_page)
@@ -849,11 +880,14 @@ func _build_hub(layout: VBoxContainer) -> void:
 	workout_editor_page.workout_saved.connect(func(_id): refresh_workout_tiles())
 	workout_editor_page.workout_deleted.connect(func(_id): refresh_workout_tiles())
 	workout_editor_page.back_requested.connect(show_training)
+	workout_editor_page.start_requested.connect(func(id):
+		show_workout(id)
+		workout_play_page.begin()) # Without a trainer the start page stays open and says what is missing.
 	ftp_page = preload("res://ftp_training.gd").new()
 	layout.add_child(ftp_page)
 	var ftp_card := preload("res://training_menu_card.gd").new()
 	ftp_page.set_meta("preparation_card", ftp_card)
-	ftp_card.configure(self, ftp_page, [ftp_page.warmup_hint], ftp_card.chart(preload("res://ftp_ramp.gd").preview_blocks(ftp_page.player_profile.ftp())))
+	ftp_card.configure(self, ftp_page, [ftp_page.warmup_hint], ftp_card.chart(preload("res://ftp_ramp.gd").preview_blocks(ftp_page.player_profile.ftp())), show_erg_help)
 	ftp_page.back_requested.connect(show_training)
 	ftp_page.upload_requested.connect(func(activity): training_upload_requested.emit(activity))
 	ftp_page.environment_requested.connect(_training_environment)
@@ -861,11 +895,12 @@ func _build_hub(layout: VBoxContainer) -> void:
 	workout_play_page.menu = self
 	layout.add_child(workout_play_page)
 	var workout_card := preload("res://training_menu_card.gd").new()
-	workout_card.configure(self, workout_play_page, [workout_play_page.ftp_caption, workout_play_page.ftp_input], workout_card.chart())
+	workout_card.configure(self, workout_play_page, [workout_play_page.ftp_caption, workout_play_page.ftp_input], workout_card.chart(), show_erg_help)
 	workout_play_page.set_meta("preparation_card", workout_card)
 	workout_play_page.back_requested.connect(show_training)
 	workout_play_page.edit_requested.connect(edit_workout)
 	workout_play_page.environment_requested.connect(_workout_environment)
+	if workout_library.folder == workout_library.DEFAULT_FOLDER: preload("res://workout_starters.gd").offer(workout_library)
 	refresh_workout_tiles()
 	session_panel = PanelContainer.new()
 	session_panel.position = Vector2(30, 30)
@@ -877,11 +912,24 @@ func _build_hub(layout: VBoxContainer) -> void:
 	ftp_ramp_hud = preload("res://ftp_ramp_hud.gd").new()
 	add_child(ftp_ramp_hud)
 	ftp_ramp_hud.hide()
+	erg_pause = preload("res://erg_pause.gd").new()
+	erg_pause.workout_page = workout_play_page
+	erg_pause.test_page = ftp_page
+	add_child(erg_pause)
+	piste_pause = preload("res://piste_pause.gd").new()
+	add_child(piste_pause)
+	ftp_ramp_hud.stop_requested.connect(erg_pause.ask)
+
+## A workout or FTP test is being ridden, so buttons control the ride and not the menu.
+func erg_running() -> bool:
+	return ftp_ramp_hud != null and ftp_ramp_hud.visible and (workout_play_page.active_environment or ftp_page.test.running() or ftp_page.twenty_warmup)
 
 func _process(_delta: float) -> void:
 	if ftp_ramp_hud != null and ftp_ramp_hud.visible and ftp_page != null:
 		if workout_play_page.active_environment: ftp_ramp_hud.update_workout(workout_play_page)
 		else: ftp_ramp_hud.update_ftp(ftp_page)
+	if erg_pause != null: erg_pause.refresh()
+	if piste_pause != null: piste_pause.refresh()
 
 func _training_environment(active: bool) -> void:
 	if active:
@@ -917,7 +965,7 @@ func _hide_hub_pages() -> void:
 	menu_tint.show()
 	if avatar_editor != null: avatar_editor.stop_preview()
 	if rider_editor != null: rider_editor.stop_preview()
-	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, training_history_page, erg_history_page, tournament_page, ftp_page, workout_editor_page, workout_play_page]:
+	for node in [hub_page, radio_page, configuration_page, avatar_editor, rider_database_page, rider_editor, rider_import_page, performance_hub, performance_races, performance_page, training_page, piste_page, derny_page, exercise_page, madison_page, tournament_page, sprint_tournament_page, sprint_omnium_page, ftp_page, workout_editor_page, workout_play_page, erg_help_page, piste_help_page]:
 		if node != null: node.hide()
 
 func set_breadcrumb(caption: String) -> void:
@@ -946,19 +994,23 @@ func _show_section(index: int, caption: String, node: Control) -> void:
 	if node == configuration_page: focus = my_rider_tile
 	if node == training_page: focus = ftp_tile
 	if node == piste_page: focus = piste_tiles["free_ride"]
-	if node == derny_page: focus = derny_page.derny_motor_button if derny_page.selected_activity.is_empty() else derny_page.start_button
-	if node == exercise_page: focus = exercise_page.tempo_input.get_line_edit() if exercise_page.kind == "take_lap" else exercise_page.start_button
-	if node == madison_page: focus = madison_page.difficulty if madison_page.selected_activity.is_empty() else madison_page.start_button
-	if node == training_history_page: focus = training_history_page.back_button
-	if node == erg_history_page: focus = erg_history_page.back_button
+	if node == derny_page: focus = derny_page.derny_motor_button if derny_page.selected_activity.is_empty() else _result_focus(derny_page)
+	if node == exercise_page: focus = exercise_page.tempo_input.get_line_edit() if exercise_page.kind == "take_lap" else _result_focus(exercise_page)
+	if node == madison_page: focus = madison_page.difficulty if madison_page.selected_activity.is_empty() else _result_focus(madison_page)
 	if node == workout_editor_page: focus = workout_editor_page.name_edit
-	if node == workout_play_page: focus = workout_play_page.start_button
+	if node == workout_play_page: focus = workout_play_page.start_button if not workout_play_page.start_button.disabled else workout_play_page.back_button
 	if node == ftp_page: focus = ftp_page.start_button if not ftp_page.start_button.disabled else ftp_page.back_button
 	if focus != null:
 		var reference: WeakRef = weakref(focus)
 		(func():
 			var target := reference.get_ref() as Control
 			if target != null and target.is_visible_in_tree(): target.grab_focus()).call_deferred()
+
+## After a ride the report comes first; a stray button press must not start the next one.
+func _result_focus(training: Control) -> Control:
+	var target: Control = training.report.focus_target() if training.report != null and training.report.visible else null
+	if target != null: return target
+	return training.back_button if training.start_button.disabled or not training.selected_activity.is_empty() else training.start_button
 
 func _refresh_configuration_art() -> void:
 	if avatar_game == null: return
@@ -1034,6 +1086,32 @@ func show_training() -> void:
 	refresh_workout_tiles()
 	_show_section(6, "MENU_ERG_TRAINING", training_page)
 
+func show_erg_help() -> void:
+	_show_help(ERG_HELP_PAGE, "ERG_HELP_TITLE", erg_help_page, show_training, [ftp_page, workout_play_page])
+
+func show_piste_help() -> void:
+	var topic := ""
+	for item in [[derny_page, "derny"], [exercise_page, exercise_page.kind], [madison_page, "madison"]]:
+		if item[0].is_visible_in_tree(): topic = item[1]
+	piste_help_page.topic = topic
+	var title: String = "PISTE_HELP_TITLE" if topic.is_empty() else tr("PISTE_HELP_TOPIC") % tr(piste_help_page.TITLES[topic])
+	_show_help(PISTE_HELP_PAGE, title, piste_help_page, show_piste_training, [derny_page, exercise_page, madison_page])
+
+## Opens from a training menu and from a preparation card, and goes back to the same place.
+func _show_help(index: int, title: String, help: Control, go_back: Callable, screens: Array) -> void:
+	var opener: Button = erg_help_button
+	for screen in screens:
+		if screen.is_visible_in_tree():
+			opener = screen.get_meta("preparation_card").help_toggle
+			go_back = _show_section.bind(page, page_title.text, screen)
+	help_return = func():
+		go_back.call()
+		opener.grab_focus.call_deferred()
+	help.keyboard = keyboard_mapping
+	help.handlebar = avatar_game.ride_mapping if avatar_game != null else preload("res://ride_mapping.gd").new()
+	help.refresh()
+	_show_section(index, title, help)
+
 func _piste_back_requested(training) -> void:
 	if training == exercise_page and not exercise_page.omnium_origin.is_empty():
 		exercise_page.omnium_origin = ""
@@ -1043,8 +1121,7 @@ func _piste_back_requested(training) -> void:
 		_show_section(7, "MENU_OMNIUM", tournament_page)
 		tournament_back.grab_focus.call_deferred()
 		return
-	if training.return_to_history: show_training_history()
-	else: show_piste_training()
+	show_piste_training()
 
 func show_piste_training() -> void:
 	_show_section(11, "MENU_TRACK_TRAINING", piste_page)
@@ -1087,16 +1164,17 @@ func _exercise_environment(active: bool) -> void:
 func _clear_training_videos(page: Control) -> void:
 	if is_instance_valid(avatar_game): avatar_game.clear_training_videos(page)
 
+## The same list and analysis as My Rides, limited to the trainings of one menu.
 func show_erg_history() -> void:
 	_clear_training_videos(ftp_page)
 	_clear_training_videos(workout_play_page)
-	erg_history_page.refresh()
-	_show_section(17,"MENU_HISTORY_ERG_TRAINING",erg_history_page)
+	performance_page.open("rides", "erg")
+	_show_section(20, "MENU_HISTORY_ERG_TRAINING", performance_page)
 
 func show_training_history() -> void:
 	for page in [derny_page, exercise_page, madison_page]: _clear_training_videos(page)
-	training_history_page.refresh()
-	_show_section(13,"RACE_MENU_SAVED_TRAINING_SESSIONS",training_history_page)
+	performance_page.open("rides", "piste")
+	_show_section(20, "PISTE_HISTORY", performance_page)
 
 func _piste_environment(active: bool) -> void:
 	piste_environment_requested.emit(active)
@@ -1109,6 +1187,24 @@ func _piste_environment(active: bool) -> void:
 		session_panel.hide()
 		menu_margin.show()
 		menu_tint.show()
+
+func show_sprint_tournament() -> void:
+	sprint_tournament_page.refresh()
+	_show_section(29, "SPRINT_TOURNAMENT", sprint_tournament_page)
+
+func show_sprint_omnium() -> void:
+	sprint_omnium_page.refresh()
+	_show_section(SPRINT_OMNIUM_PAGE, "SPRINT_OMNIUM", sprint_omnium_page)
+
+## Herhaling van een bewaarde finale, vanuit de uitslagenpagina van het sprint-omnium.
+func play_sprint_omnium_film(film_id: String, tournament: Dictionary) -> void:
+	var film := preload("res://sprint_omnium/sprint_omnium_film.gd").read(film_id)
+	if film.is_empty() or avatar_game == null: return
+	var lines := preload("res://sprint_omnium/sprint_omnium_lines.gd")
+	avatar_game.highlight_player.start_clips(avatar_game, preload("res://sprint_omnium/sprint_omnium_film.gd").to_clips(film),
+		"%s · %s" % [tr("SPRINT_OMNIUM"), lines.title(film.kind)], func():
+			show_sprint_omnium()
+			sprint_omnium_page.show_result(tournament))
 
 func show_tournaments() -> void:
 	tournament_page.result_index = -1
@@ -1126,6 +1222,7 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.tooltip_text = caption
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.accessibility_name = caption
 	(workout_grid if destination == null else destination).add_child(button)
 	var content := VBoxContainer.new()
 	button.add_child(content)
@@ -1138,7 +1235,8 @@ func _workout_tile(caption: String, description: String, action: Callable, worko
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(art)
 	var title := label(caption,26)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# One line: with a second one the lowest row falls out of the tile. The tooltip has the full name.
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.add_theme_font_override("font",MenuStyle.display())
 	content.add_child(title)
 	if not badge_text.is_empty():
@@ -1158,21 +1256,61 @@ func refresh_workout_tiles() -> void:
 	ftp_tile = _workout_tile("MENU_FTP_RAMP_TEST","MENU_DETERMINE_YOUR_FTP_AND_SAVE_IT_IN_YOUR_PROFILE",show_ftp,preload("res://ftp_ramp.gd").preview_blocks(preload("res://player_profile.gd").new().ftp()),fixed_workout_grid,"MENU_STANDARD_VELODROME_TEST")
 	_workout_tile("MENU_20_MINUTE_FTP_TEST","MENU_5_MINUTES_OF_WARM_UP_20_MINUTES_OF_SELF_PACED_POWER_FTP_95_OF_AVERAGE_",show_ftp_twenty,_twenty_ftp_preview(),fixed_workout_grid,"MENU_STANDARD_TEST")
 	editor_tile = _workout_tile("MENU_WORKOUT_EDITOR","MENU_CREATE_A_CUSTOM_WORKOUT_OR_EDIT_AN_EXISTING_ONE",show_workout_editor,[],fixed_workout_grid,"MENU_EDITOR")
-	_workout_tile("MENU_HISTORY","MENU_ALL_COMPLETED_ERG_SESSIONS_AND_FTP_TESTS",show_erg_history,[],fixed_workout_grid,"MENU_RESULTS")
+	_tile_symbol(editor_tile, '<path d="M14.5 5.5l4 4L8 20H4v-4zM12.5 7.5l4 4"/>')
+	var history := _workout_tile("MENU_HISTORY","MENU_ALL_COMPLETED_ERG_SESSIONS_AND_FTP_TESTS",show_erg_history,[],fixed_workout_grid,"MENU_RESULTS")
+	_tile_symbol(history, '<path d="M4 5v14h16M7.5 15l3.5-4 3 2.500 5-6"/>')
+	for tile in fixed_workout_grid.get_children(): tile.custom_minimum_size.y = 224
 	saved_workout_tiles.clear()
 	for item in workout_library.all_workouts():
 		var seconds: float = workout_library.total_seconds(item.blocks)
-		var intensity: float = workout_library.average_target(item.blocks)
-		var intensity_text := String(TranslationServer.translate("MENU_FREE_RIDING")) if intensity < 0 else String(TranslationServer.translate("MENU_AVG_D_FTP")) % roundi(intensity * 100)
-		var tile := _workout_tile(item.name,String(TranslationServer.translate("MENU_D_S_D_MINUTES_S")) % [item.blocks.size(),"blok" if item.blocks.size() == 1 else "blokken",int(ceil(seconds/60)),intensity_text],show_workout.bind(str(item.id)),item.blocks)
+		var effort: Dictionary = workout_library.expected_effort(item.blocks)
+		var intensity: float = effort.power
+		var intensity_text := String(TranslationServer.translate("MENU_FREE_RIDING")) if intensity < 0 else workout_library.tss_text(effort)
+		var tile := _workout_tile(item.name,String(TranslationServer.translate("MENU_D_S_D_MINUTES_S")) % [item.blocks.size(),tr("MENU_BLOCK") if item.blocks.size() == 1 else tr("MENU_BLOCKS"),int(ceil(seconds/60)),intensity_text],show_workout.bind(str(item.id)),item.blocks)
 		var intensity_badge := preload("res://workout_intensity.gd").new()
 		intensity_badge.configure(intensity)
 		tile.get_child(0).add_child(intensity_badge)
 		tile.tooltip_text += "\n" + intensity_badge.tooltip_text
 		tile.set_meta("duration_s", seconds)
 		tile.set_meta("intensity", intensity)
+		tile.set_meta("workout_id", str(item.id))
+		_favorite_star(tile, str(item.id), item.get("favorite", false) == true)
 		saved_workout_tiles.append(tile)
 	apply_workout_filters()
+
+func _tile_symbol(tile: Button, mark: String) -> void:
+	tile.get_child(0).get_child(0).symbol = MenuStyle.icon(mark, MenuStyle.LOGO_BLUE, 96)
+
+## A star in the corner. Favourites come first in the list.
+func _favorite_star(tile: Button, id: String, favorite: bool) -> void:
+	tile.get_child(0).get_child(0).right_inset = 56.0
+	var star := Button.new()
+	star.name = "Favorite"
+	star.toggle_mode = true
+	star.button_pressed = favorite
+	star.icon = _star_icon(favorite)
+	star.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	star.tooltip_text = "ERG_FAVORITE_REMOVE" if favorite else "ERG_FAVORITE_ADD"
+	star.accessibility_name = star.tooltip_text
+	star.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "pressed", "hover_pressed", "hover"]:
+		star.add_theme_stylebox_override(state, MenuStyle.panel(MenuStyle.PALE, MenuStyle.TRACK_GOLD if state.begins_with("hover") else MenuStyle.LINE, 4, 10))
+	star.add_theme_stylebox_override("focus", MenuStyle.focus_ring(10))
+	tile.add_child(star)
+	star.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	star.offset_left = -66; star.offset_right = -18; star.offset_top = 18; star.offset_bottom = 66
+	star.pressed.connect(_toggle_favorite.bind(id, not favorite), CONNECT_DEFERRED)
+
+static func _star_icon(filled: bool) -> Texture2D:
+	var image := Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path d="M12 2.800l2.850 5.900 6.450.900-4.700 4.500 1.150 6.450L12 17.450 6.250 20.550 7.400 14.100 2.700 9.600l6.450-.900z" fill="%s" stroke="#0a1b49" stroke-width="1.600" stroke-linejoin="round"/></svg>' % ("#ffd064" if filled else "none"))
+	return ImageTexture.create_from_image(image)
+
+func _toggle_favorite(id: String, favorite: bool) -> void:
+	if not workout_library.set_favorite(id, favorite): return
+	refresh_workout_tiles()
+	for tile in saved_workout_tiles:
+		if tile.get_meta("workout_id") == id and tile.is_visible_in_tree(): tile.get_node("Favorite").grab_focus()
 
 func apply_workout_filters() -> void:
 	var visible_count := 0
@@ -1218,7 +1356,7 @@ func show_ftp() -> void:
 	_clear_training_videos(ftp_page)
 	ftp_page.select_test(false)
 	ftp_page.get_meta("preparation_card").preview.set_workout(preload("res://ftp_ramp.gd").preview_blocks(ftp_page.player_profile.ftp()))
-	_show_section(8, "MENU_FTP_RAMP_TEST_2", ftp_page)
+	_show_section(8, "MENU_FTP_RAMP_TEST", ftp_page)
 
 # Five minutes of free warmup followed by a 20-minute voluntary target at 95% of current FTP.
 func _twenty_ftp_preview() -> Array:
@@ -1371,8 +1509,8 @@ func _build_settings(layout: VBoxContainer) -> void:
 	start_button.add_theme_stylebox_override("hover", panel_style(MenuStyle.BLUE.lightened(.10)))
 	MenuStyle.primary(start_button)
 	start_button.pressed.connect(func() -> void:
-		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8, FLYING_LAP_INDEX] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
-			if selected in [0, 3, 5, 6, 8]: show_startlist()
+		if not start_button.disabled and (selected in [0, 3, 5, 6, 7, 8, FLYING_LAP_INDEX, SPRINT_INDEX, FLYING_200_INDEX] or (selected in [1, 2] and (pursuit_options if selected == 1 else team_options).can_start())):
+			if selected in [0, 3, 5, 6, 8, SPRINT_INDEX]: show_startlist()
 			else: start_requested.emit())
 	navigation.add_child(start_button)
 	select_venue(String(difficulty_preferences.get_value("race", "venue_id", "velodrome")))
@@ -1425,15 +1563,18 @@ func select_mode(index: int) -> void:
 	selected_title.text = MODES[selected]["title"]
 	selected_description.text = MODES[selected]["detail"]
 	selected_art.texture = previews[selected].get_texture()
-	race_settings.visible = selected in [0, 3, 5, 6, 8]
+	race_settings.visible = selected in [0, 3, 5, 6, 8, SPRINT_INDEX]
 	time_trial_settings.visible = selected == 7
-	flying_lap_settings.visible = selected == FLYING_LAP_INDEX
-	if flying_lap_settings.visible: _refresh_flying_lap_record()
-	count_input.visible = selected not in [5,6]
-	count_input.get_meta("caption").visible = selected not in [5,6]
+	flying_lap_settings.visible = selected in [FLYING_LAP_INDEX, FLYING_200_INDEX]
+	if flying_lap_settings.visible:
+		flying_lap_settings.get_child(0).visible = selected == FLYING_LAP_INDEX
+		flying_lap_variant.visible = selected == FLYING_LAP_INDEX
+		_refresh_flying_lap_record()
+	count_input.visible = selected not in [5,6,SPRINT_INDEX]
+	count_input.get_meta("caption").visible = selected not in [5,6,SPRINT_INDEX]
 	elimination_count_picker.visible = selected == 5
-	laps_input.visible = selected not in [5,6]
-	laps_input.get_meta("caption").visible = selected not in [5,6]
+	laps_input.visible = selected not in [5,6,SPRINT_INDEX]
+	laps_input.get_meta("caption").visible = selected not in [5,6,SPRINT_INDEX]
 	keirin_derny.visible = selected == 6
 	keirin_derny.get_meta("caption").visible = selected == 6
 	if selected == 6:
@@ -1457,7 +1598,7 @@ func select_mode(index: int) -> void:
 	demo_settings.visible = selected in PLAYABLE and not bridge_seen and not bridge_unavailable
 	status_label.text = "MENU_READY_TO_START_CONFIGURE_YOUR_RACE" if selected in PLAYABLE else "MENU_PLAYABLE_SOON_THIS_RACE_MODE_IS_STILL_IN_DEVELOPMENT"
 	start_button.disabled = selected not in PLAYABLE
-	start_button.text = "RACE_OPEN_START_LIST" if selected in [0, 3, 5, 6, 8] else "RACE_MENU_START_RACE" if selected in PLAYABLE else "MENU_COMING_SOON_3"
+	start_button.text = "RACE_OPEN_START_LIST" if selected in [0, 3, 5, 6, 8, SPRINT_INDEX] else "RACE_MENU_START_RACE" if selected in PLAYABLE else "MENU_COMING_SOON_3"
 	if selected in [1, 2]:
 		(pursuit_options if selected == 1 else team_options).refresh_rides()
 	update_bridge_status(bridge_seen, bridge_live, bridge_unavailable)
@@ -1491,8 +1632,12 @@ func _pursuit_changed() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if keyboard_mapping == null or not keyboard_mapping.enabled: return
-	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE, RADIO_PAGE]:
+	if visible and event is InputEventKey and event.is_pressed() and not event.is_echo() and keyboard_mapping.action_for("menu", event) == "back" and page in [0, 1, 6, 7, 8, 10, 11, 12, 14, 17, 18, 19, 20, CONFIGURATION_PAGE, AVATAR_PAGE, RIDER_DATABASE_PAGE, RIDER_EDITOR_PAGE, RIDER_IMPORT_PAGE, RADIO_PAGE, ERG_HELP_PAGE, PISTE_HELP_PAGE]:
 		bridge_action("B")
+		get_viewport().set_input_as_handled()
+		return
+	if visible and page in [29, SPRINT_OMNIUM_PAGE] and event is InputEventKey and event.is_pressed() and keyboard_mapping.action_for("menu", event) == "back":
+		(sprint_tournament_page if page == 29 else sprint_omnium_page)._back()
 		get_viewport().set_input_as_handled()
 		return
 	if visible and page in [2, 3, 4, 5] and event is InputEventKey and event.is_pressed() and keyboard_mapping.action_for("menu", event) == "back":
@@ -1504,7 +1649,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func bridge_action(button: String) -> void:
 	if not visible:
 		return
+	if erg_running():
+		if button == "B":
+			if erg_pause.visible: erg_pause.cancel()
+			else: erg_pause.ask()
+		return
+	if page == 10 and workout_editor_page.dialog_action(button): return
 	if page == 7 and tournament_page.handle_navigation(button): return
+	if page in [29, SPRINT_OMNIUM_PAGE] and button == "B":
+		(sprint_tournament_page if page == 29 else sprint_omnium_page)._back()
+		return
 	if page == 20 and is_instance_valid(performance_page.reset_dialog):
 		var dialog: ConfirmationDialog = performance_page.reset_dialog
 		if button == "B": dialog.canceled.emit()
@@ -1542,9 +1696,8 @@ func bridge_action(button: String) -> void:
 		if page in [2, 3]: show_choices()
 		elif page in [1, 6, 7, 11]: show_hub()
 		elif page == 8: ftp_page.leave()
-		elif page == 10: show_training()
+		elif page == 10: workout_editor_page.leave()
 		elif page == 12: derny_page.leave()
-		elif page == 13: show_piste_training()
 		elif page == 14: workout_play_page.leave()
 		elif page == 15: exercise_page.leave()
 		elif page == 16: madison_page.leave()
@@ -1557,9 +1710,7 @@ func bridge_action(button: String) -> void:
 		elif page == RIDER_EDITOR_PAGE: rider_editor.cancel()
 		elif page == RIDER_IMPORT_PAGE: rider_import_page.cancel()
 		elif page == RADIO_PAGE: _back_from_radio()
-		elif page == 17:
-			if erg_history_page.detail.visible: erg_history_page.detail_back.pressed.emit()
-			else: show_training()
+		elif page in [ERG_HELP_PAGE, PISTE_HELP_PAGE]: help_return.call()
 		return
 	var actions := {"LEFT": "ui_left", "RIGHT": "ui_right", "UP": "ui_up", "DOWN": "ui_down", "A": "ui_accept"}
 	if not actions.has(button): return
@@ -1579,22 +1730,22 @@ func bridge_action(button: String) -> void:
 func show_records() -> void:
 	show_activity_history("records")
 
-func best_flying_lap(id: String, leadout: bool, source: String) -> float:
+func best_flying_lap(id: String, leadout: bool, source: String, mode: int = 9) -> float:
 	if not is_instance_valid(performance_page):
-		return flying_lap_records.best(id, leadout) if source == "unknown" else 0.0
+		return float((flying_lap_records if mode == 9 else flying_200_records).best(id, leadout)) if source == "unknown" else 0.0
 	var model = performance_page.model
 	var best := 0.0
 	model.flying = flying_lap_records
-	for record in model.best(model.candidates([], 9)):
+	for record in model.best(model.candidates([], mode)):
 		var entry: Dictionary = record.entry
-		if entry.get("race_mode") != 9 or entry.get("venue_id") != id or entry.get("leadout") != leadout: continue
+		if entry.get("race_mode") != mode or entry.get("venue_id") != id or entry.get("leadout") != leadout: continue
 		if preload("res://performance_catalog.gd").source(entry) != source: continue
 		if best <= 0.0 or float(record.value) < best: best = float(record.value)
 	return best
 
 func show_startlist() -> void:
-	if selected not in [0, 3, 5, 6, 8] or bridge_unavailable: return
-	field_settings[selected] = [elimination_count_picker.get_selected_id() if selected == 5 else int(count_input.value), int(laps_input.value)]
+	if selected not in [0, 3, 5, 6, 8, SPRINT_INDEX] or bridge_unavailable: return
+	if selected != SPRINT_INDEX: field_settings[selected] = [elimination_count_picker.get_selected_id() if selected == 5 else int(count_input.value), int(laps_input.value)]
 	page = 5
 	choice_page.hide()
 	settings_page.hide()
@@ -1657,6 +1808,13 @@ func _start_omnium_race(controller: RefCounted, caption: String) -> void:
 		dialog.confirmed.connect(dialog.queue_free); dialog.canceled.connect(dialog.queue_free)
 		add_child(dialog); dialog.popup_centered()
 
+## Zendt de opgenomen beslissende momenten van een omnium-onderdeel uit op EuroMax Cycling.
+func play_omnium_highlights(race_key: String, archive: Dictionary = {}) -> void:
+	var game: Node = self
+	while game != null and not game.has_method("_configure_peloton"): game = game.get_parent()
+	if game == null or game.omnium_race.enabled(): return
+	game.highlight_player.start(game, race_key, archive)
+
 func show_omnium_details() -> void:
 	tournament_page.result_index = -1
 	tournament_page.archived_tournament = {}; tournament_page.archive_list = false
@@ -1689,8 +1847,10 @@ func select_venue(id: String) -> void:
 	if is_instance_valid(time_trial_distance):
 		for i in time_trial_distance.item_count: time_trial_distance.set_item_text(i, distance_caption(time_trial_distance.get_item_id(i)))
 	if is_instance_valid(pursuit_flow): pursuit_flow.venue_changed()
-	if is_instance_valid(exercise_page): exercise_page.records_table.set_venue(venue_id)
-	if selected == FLYING_LAP_INDEX: _refresh_flying_lap_record()
+	if is_instance_valid(exercise_page):
+		exercise_page.records_table.set_venue(venue_id)
+		exercise_page._refresh()
+	if selected in [FLYING_LAP_INDEX, FLYING_200_INDEX]: _refresh_flying_lap_record()
 	_save_difficulty("venue_id", venue_id)
 
 func _refresh_flying_lap_record() -> void:
@@ -1699,7 +1859,9 @@ func _refresh_flying_lap_record() -> void:
 func _flying_lap_record_text() -> String:
 	var venues := preload("res://venues/venue_catalog.gd")
 	var source := "physical" if bridge_seen else "manual"
-	var seconds := best_flying_lap(venue_id, flying_lap_variant.selected == 1, source)
-	if seconds <= 0.0: seconds = best_flying_lap(venue_id, flying_lap_variant.selected == 1, "unknown")
+	var mode := 12 if selected == FLYING_200_INDEX else 9
+	var leadout := mode == 9 and flying_lap_variant.selected == 1
+	var seconds := best_flying_lap(venue_id, leadout, source, mode)
+	if seconds <= 0.0: seconds = best_flying_lap(venue_id, leadout, "unknown", mode)
 	var result := "%.3f s" % seconds if seconds > 0.0 else tr("FLYING_LAP_NO_RECORD")
 	return tr("FLYING_LAP_TRACK_RECORD") % [venues.lap_length_label(venues.resolved(venue_id).lap_length_m), result]

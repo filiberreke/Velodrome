@@ -1,8 +1,9 @@
 extends ScrollContainer
 ## Scrollable workout plan. Only visible rows are painted.
 const Menu := preload("res://menu_theme.gd")
-const Bands := preload("res://ride_analysis_theme.gd")
-const COLORS := [Color("56b969"), Color("238c51"), Color("d3a820"), Color("ee8425"), Color("dc4935"), Color("bd283e"), Color("911c38")]
+const Intensity := preload("res://workout_intensity.gd")
+const TOO_HARD := Color("b35a00")
+const TOO_EASY := Color("b82e58")
 const ROW := 64.0
 const EXTRA := 92.0
 const TRANSITION := 0.42
@@ -26,6 +27,7 @@ func _ready() -> void:
 	get_v_scroll_bar().gui_input.connect(_manual_input)
 	scroll_started.connect(func(): follow_transition = false)
 	resized.connect(canvas.queue_redraw)
+	resized.connect(_recentre.call_deferred) # A message below the list makes it shorter.
 	set_process(false)
 
 func _manual_input(event: InputEvent) -> void:
@@ -61,6 +63,9 @@ func _follow_offset() -> float:
 	var middle := (active + 0.5) * ROW + EXTRA * 0.5
 	return clampf(middle - size.y * 0.5, 0.0, maxf(0.0, canvas.size.y - size.y))
 
+func _recentre() -> void:
+	if active >= 0 and follow_transition and fraction >= 1.0: scroll_vertical = roundi(_follow_offset())
+
 func _process(delta: float) -> void:
 	fraction = minf(1.0, fraction + delta / TRANSITION)
 	var motion := smoothstep(0.0, 1.0, fraction)
@@ -72,11 +77,6 @@ func _process(delta: float) -> void:
 func _clock(seconds: float) -> String:
 	var total := ceili(seconds)
 	return "%d:%02d" % [total / 60, total % 60]
-
-func _color(ratio: float) -> Color:
-	for i in range(Bands.POWER_COMPARISON_BANDS.size()):
-		if ratio * 100 < Bands.POWER_COMPARISON_BANDS[i]: return COLORS[i]
-	return COLORS[-1]
 
 func _weight(index: int) -> float:
 	var motion := smoothstep(0.0, 1.0, fraction)
@@ -105,31 +105,38 @@ func _paint() -> void:
 func _draw_step(i: int, center: Vector2, radius: float, weight: float) -> void:
 	var block: Dictionary = run.blocks[i]
 	var free: bool = block.kind == "FreeRide"
+	var scale: float = run.intensity
 	var low := float(block.get("power_low", 0))
 	var high := float(block.get("power_high", low)) if block.kind in ["Ramp","Warmup","Cooldown"] else low
-	var start_color := Menu.LOGO_BLUE if free else _color(low)
-	var end_color := Menu.LOGO_BLUE if free else _color(high)
+	var start_color := Intensity.FREE if free else Intensity.zone_color(low * scale)
+	var end_color := Intensity.FREE if free else Intensity.zone_color(high * scale)
 	var duration := float(block.duration)
-	var caption := tr("ERG_DIAL_FREE") if free else "%d W" % roundi(low * run.ftp_w)
+	var caption := tr("ERG_DIAL_FREE") if free else "%d W" % run.watts(low)
 	if low != high:
-		caption = "%d %s %d W" % [roundi(low * run.ftp_w), "↗" if high > low else "↘", roundi(high * run.ftp_w)]
+		caption = "%d %s %d W" % [run.watts(low), "↗" if high > low else "↘", run.watts(high)]
+	elif i < active and not free and run.average_target(i) >= 0:
+		caption = "%d W" % roundi(run.average_target(i)) # As ridden, not as adjusted since.
+	var cadence := "%d rpm" % int(block.cadence) if block.has("cadence") else ""
 	var font := get_theme_default_font()
 	var right := canvas.size.x - 6
 	canvas.draw_string(font, Vector2(right - 58, center.y + 7), _clock(duration), HORIZONTAL_ALIGNMENT_RIGHT, 58, 18, Menu.NAVY)
 	if i == active and weight > 0.5:
 		var progress := clampf(1.0 - float(remaining) / duration, 0, 1)
 		canvas.draw_arc(center, radius, 0, TAU, 80, Color("869dad"), 7, true)
-		if progress > 0: canvas.draw_arc(center, radius, -PI/2, -PI/2 + TAU * progress, 80, Menu.LOGO_BLUE if free else _color(float(watts)/run.ftp_w), 7, true)
+		if progress > 0: canvas.draw_arc(center, radius, -PI/2, -PI/2 + TAU * progress, 80, Intensity.FREE if free else Intensity.zone_color(float(watts)/run.ftp_w), 7, true)
 		canvas.draw_string(Menu.display(), center + Vector2(-radius, 0), tr("ERG_DIAL_FREE") if free else "%d W" % watts, HORIZONTAL_ALIGNMENT_CENTER, radius*2, 24, Menu.NAVY)
 		canvas.draw_string(font, center + Vector2(-radius, 22), _clock(remaining), HORIZONTAL_ALIGNMENT_CENTER, radius*2, 17, Menu.NAVY)
 		if low != high: canvas.draw_string(font, Vector2(140, center.y + 6), caption, HORIZONTAL_ALIGNMENT_LEFT, right-200, 15, Menu.NAVY)
+		if not cadence.is_empty(): canvas.draw_string(font, Vector2(right - 102, center.y + 27), cadence, HORIZONTAL_ALIGNMENT_RIGHT, 102, 15, Menu.NAVY)
 		return
 	var completed := i < active
 	var passed: bool = completed and run.step_passed(i)
 	if completed:
 		var average: float = run.average_watts(i)
-		var actual := "Ø %d W" % roundi(average) if average >= 0 else "Ø — W"
-		canvas.draw_string(font, Vector2(right - 102, center.y + 25), actual, HORIZONTAL_ALIGNMENT_RIGHT, 102, 15, Menu.NAVY)
+		var actual := tr("ERG_SKIPPED") if run.skipped.has(i) else "Ø %d W" % roundi(average) if average >= 0 else "Ø — W"
+		canvas.draw_string(font, Vector2(right - 102, center.y + 25), actual, HORIZONTAL_ALIGNMENT_RIGHT, 102, 15, {1:TOO_HARD, -1:TOO_EASY}.get(run.step_verdict(i), Menu.NAVY))
+	elif not cadence.is_empty():
+		canvas.draw_string(font, Vector2(right - 102, center.y + 25), cadence, HORIZONTAL_ALIGNMENT_RIGHT, 102, 15, Menu.NAVY)
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	for j in range(64):

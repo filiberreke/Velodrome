@@ -3,7 +3,6 @@ extends "res://race_hud.gd"
 var phase_label: Label
 var graph: Control
 var stop_button: Button
-var leave_button: Button
 var dial: Control
 var call_label: Label
 var call_age := 2.0
@@ -32,20 +31,14 @@ func _ready() -> void:
 	status_panel.offset_right = 410
 	status_panel.offset_top = -40
 	status_panel.offset_bottom = 40
-	var controls := VBoxContainer.new()
-	controls.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	controls.offset_left = -400
-	controls.offset_right = -32
-	controls.offset_top = 150
-	controls.add_theme_constant_override("separation",8)
-	add_child(controls)
-	for caption in [String(TranslationServer.translate("FTP_RAMP_HUD_STOP_TRAINING")), String(TranslationServer.translate("TRAINING_HISTORY_TRACK_TRAINING"))]:
-		var button := Button.new()
-		button.text = caption
-		button.custom_minimum_size.y = 46
-		controls.add_child(button)
-	stop_button = controls.get_child(0)
-	leave_button = controls.get_child(1)
+	stop_button = Button.new()
+	stop_button.text = "PISTE_PAUSE_OR_STOP"
+	stop_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	stop_button.offset_left = -400
+	stop_button.offset_right = -32
+	stop_button.offset_top = 150
+	stop_button.offset_bottom = 196
+	add_child(stop_button)
 	graph = preload("res://training_graph.gd").new()
 	add_child(graph)
 	graph.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -67,6 +60,7 @@ func show_live_graph(shown: bool) -> void:
 ## button stack above its right end instead of covering it (see race_hud._place_toolbar).
 func place_workout_button(button: Control, row: int) -> void:
 	if not graph.is_visible_in_tree(): return
+	if not record_shown(): row = maxi(0, row - 1)
 	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	button.offset_right = graph.offset_right
 	button.offset_left = button.offset_right - 278
@@ -89,20 +83,46 @@ func update_training(scene) -> void:
 	var heart: Variant = scene.game.trainer_heart_rate_bpm if not scene.demo else null
 	heart_label.text = "%d bpm" % int(heart) if heart is float or heart is int else "— bpm"
 	cadence_label.text = "%.0f rpm" % scene.game.cadence if not scene.demo and scene.game.setup_panel.ftp_page.live(scene.game._now_s()) and scene.game.cadence >= 0 else "— rpm"
-	gear_label.text = str(scene.game.trainer_gear) if not scene.demo else "PC-proefrit"
+	gear_label.text = str(scene.game.trainer_gear) if not scene.demo else String(TranslationServer.translate("TRAINING_PC_TEST_RIDE"))
 	gear_label.get_parent().get_child(0).text = "HUD_GEAR" if not scene.demo else "DERNY_CONTROLS"
 	slipstream_bar.max_value = scene.session.max_draft * 100
 	slipstream_bar.value = scene.reduction * 100
 	slipstream_label.text = "%d%%" % roundi(scene.reduction*100)
-	var approach: bool = scene.session.phase == "RUNUP"
-	var progress: float = scene.session.runup_distance/scene.session.LAP if approach else scene.session.step_elapsed/60
-	dial.caption = "Stayer" if scene.session.motor_kind == "stayer" else "Derny"
-	dial.update_dial(scene.motor.speed_mps*3.6,progress,int(ceil(60-scene.session.step_elapsed)),approach,not scene.session.automatic_pacing)
-	phase_label.text = "DERNY_TOO_CLOSE_SPEED_LIMITED"
+	_update_dial(scene)
 	var status: String = scene.game.setup_panel.ftp_page.signal_state.status(scene.game._now_s()) if not scene.demo else ""
-	status_panel.visible = scene.too_close or not status.is_empty()
-	if not status.is_empty(): phase_label.text = status
+	if status.is_empty(): status = _wheel_status(scene)
+	status_panel.visible = not status.is_empty()
+	phase_label.text = status
 	_update_call(scene)
+
+func _update_dial(scene) -> void:
+	var session = scene.session
+	var approach: bool = session.phase == "RUNUP"
+	var remaining: float = session.next_change()
+	var progress: float = session.runup_distance/session.LAP if approach else 1.0-remaining/session.step_seconds() if remaining >= 0 else 0.0
+	var seconds := ceili(remaining)
+	var plan := tr("DERNY_DIAL_STEADY")
+	if approach: plan = tr("DERNY_DIAL_LEAD_IN")
+	elif remaining >= 0: plan = tr("DERNY_DIAL_REMAINING") % (str(seconds)+" s" if seconds < 100 else "%d:%02d" % [seconds/60,seconds%60])
+	elif not session.automatic_pacing and session.tempo != "steady": plan = tr("DERNY_DIAL_MANUAL")
+	elif session.tempo == "blocks": plan = tr("DERNY_DIAL_COOL_DOWN")
+	dial.caption = "Stayer" if session.motor_kind == "stayer" else "Derny"
+	if remaining >= 0 and session.tempo == "blocks":
+		dial.caption += " · "+(tr("DERNY_DIAL_BLOCK") % [(session.part+1)/2,session.block_count] if session.part%2 == 1 else tr("DERNY_DIAL_WARM_UP") if session.part == 0 else tr("DERNY_DIAL_RECOVERY"))
+	var gap: float = scene.gap()
+	dial.gap_text = "" if approach or gap <= 0 else "%.1f m" % scene.wheel_gap()
+	dial.gap_colour = MenuStyle.ICE if session.shelter(gap,0) >= session.max_draft*.5 else MenuStyle.TRACK_GOLD if gap <= session.LOSS_GAP_M else Color("ff7a6b")
+	dial.update_dial(scene.motor.speed_mps*3.6,progress,plan)
+
+## Too close, too far, or the derny is waiting for you.
+func _wheel_status(scene) -> String:
+	var session = scene.session
+	if session.waiting: return "DERNY_WAITS_FOR_YOU"
+	if scene.too_close: return "DERNY_TOO_CLOSE_SPEED_LIMITED"
+	var gap: float = scene.gap()
+	if session.phase != "PACE" or session.rejoining or gap <= 0 or session.shelter(gap,0) >= session.max_draft*.5: return ""
+	if not session.waits and session.loss_seconds > 0: return tr("DERNY_LOSING") % ceili(session.LOSS_SECONDS-session.loss_seconds)
+	return "DERNY_RIDE_CLOSER"
 func shout(message: String) -> void:
 	call_label.text = message
 	call_label.add_theme_color_override("font_color",Color("86f66c") if message == "ALLEZ" else Color("ffe247"))

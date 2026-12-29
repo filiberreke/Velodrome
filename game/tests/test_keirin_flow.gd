@@ -40,8 +40,9 @@ func run_test() -> void:
 	while g.keirin.phase=="PACED":g._update_race(.1)
 	check(absf(g.keirin.exit_speed_kmh-45)<.001,"70 percent releases at 45 km/h")
 	check(g.keirin.pilot.gesture_count.speed_up==0,"No raised hand")
-	g._steer_player(-1);check(g.player_lane==0,"Inside racing corridor selectable")
-	g._steer_player(1);check(g.player_lane==2,"Outside racing corridor selectable")
+	var lane_now: int = g.player_lane
+	g._steer_player(1);check(g.player_lane==lane_now+1,"Free phase steers one lane outward, beyond the third corridor")
+	g._steer_player(-1);check(g.player_lane==lane_now,"Free phase steers one lane inward")
 	var release_speed: float = g.speeds[0]
 	g.watts=0
 	for i in range(30):g._update_race(.1);g._update_coasting(.1)

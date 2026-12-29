@@ -25,6 +25,7 @@ var demo_power := 130.0
 var control_started := -1.0
 var saved_camera := {}
 var hud: Control
+var countdown: AudioStreamPlayer ## Beeps before the motor changes speed.
 var store
 var activity := {}
 var samples: Array[Dictionary] = []
@@ -41,6 +42,14 @@ var call_elapsed := 0.0
 const FOLLOW_GAP := 2.8 # derny; the active value comes from session.follow_gap()
 var pilot_kind := ""
 const PASS_LATERAL := 1.1
+const STANDSTILL_MPS := .5 ## Below this the clock of a training stands still.
+const WAIT_BRAKE := 1.2
+const WAIT_ACCELERATION := .25 # As gently as the lead-in lap.
+var laps: Array[Dictionary] = []
+var lap_origin := 0.0
+var lap_started_s := 0.0
+var lap_started_m := 0.0
+var step_marks := PackedFloat64Array()
 func _ready() -> void:
 	super._ready()
 	_setup_session()
@@ -54,10 +63,12 @@ func _setup_session() -> void:
 	popup = preload("res://race_popup.gd").new()
 	game.setup_panel.add_child(popup)
 	session.gesture_requested.connect(_pilot_gesture)
+	session.speed_changed.connect(func(_kmh: int): step_marks.append(total_elapsed))
 	hud = preload("res://derny_hud.gd").new()
 	game.setup_panel.add_child(hud)
-	hud.stop_button.pressed.connect(func(): finish_session(String(TranslationServer.translate("MAIN_STOPPED_MANUALLY"))))
-	hud.leave_button.pressed.connect(page.leave)
+	hud.stop_button.pressed.connect(func(): game.setup_panel.piste_pause.open(self))
+	countdown = preload("res://erg_countdown.gd").new()
+	add_child(countdown)
 	hud.hide()
 func _pilot_gesture(action: String) -> void:
 	if is_instance_valid(pilot): pilot.gesture(action)
@@ -105,9 +116,16 @@ func enter() -> void:
 	too_close = false
 	tempo_requests.clear()
 	call_elapsed = 0
+	laps = []
+	lap_origin = start_distance
+	lap_started_s = 0
+	lap_started_m = 0
+	step_marks = PackedFloat64Array()
+	countdown.reset()
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
 	activity = {"version":1, "id":stamp + "-%08x" % randi(), "kind":"derny", "motor":session.motor_kind, "title":String(TranslationServer.translate("TRAINING_HISTORY_STAYER_TRAINING" if session.motor_kind == "stayer" else "TRAINING_HISTORY_DERNY_TRAINING")), "started_unix":int(Time.get_unix_time_from_system()), "started_local":Time.get_datetime_string_from_system(false,true), "demo":demo,"trainer_virtual":game.trainer_virtual}
 	activity["analysis_references"] = preload("res://player_profile.gd").new().analysis_references()
+	hud.graph.ftp = float(activity.analysis_references.get("ftp_w",0))
 	activity.merge(game.VenueCatalog.metadata(game.venue.id))
 	session.LAP = game.LAP
 	session.start(start_distance,page.start_speed.value)
@@ -147,6 +165,8 @@ func _lane_gap(from: float, to: float) -> float:
 		length += point.distance_to(next)
 		point = next
 	return length * signf(delta)
+## From your front tyre to the back of the motor.
+func wheel_gap() -> float: return maxf(0.0,gap()-float(session.motor().tail)-Session.FRONT_TYRE)
 func gap() -> float:
 	return _lane_gap(distance,session.derny_distance)
 func _behind_derny(metres: float) -> float:
@@ -187,6 +207,7 @@ func advance(dt: float) -> void:
 			_step(step, demo_power if demo else game.setup_panel.ftp_page.measured)
 			remaining -= step
 			if not session.running(): break
+		coach.observe_training(distance,total_elapsed)
 	var enabled: bool = session.running() and not demo and live
 	_drive_trainer(source,session.running() and not demo,live,now)
 	if enabled and source.live(now) and not source.resume_pending(game.trainer_control) and (not game.trainer_control.error.is_empty() or (now - control_started > 8 and game.trainer_control.last_response < control_started)):
@@ -197,8 +218,27 @@ func advance(dt: float) -> void:
 		return
 	_present(0 if paused else dt)
 	if total_elapsed - last_sample >= 1.0: _capture_sample()
-	if total_elapsed - last_save >= 10.0: _persist(false)
+	if total_elapsed - last_save >= save_interval(): _persist(false)
+## Paused: the clock, the riders and the recording stand still. The trainer stays ours, on the flat.
+func hold() -> void:
+	if not active or session == null: return
+	var source = game.setup_panel.ftp_page
+	source.drive_trainer(game.trainer_control,session.running() and not demo,0.0,1.0,game._now_s())
+	_present(0)
+## A long ride takes longer to write, so it is written less often.
+func save_interval() -> float: return clampf(total_elapsed/60.0,10.0,60.0)
+func _count_lap(before: float, moved_m: float, dt: float) -> void:
+	var line: float = lap_origin+(laps.size()+1)*session.LAP
+	if distance < line or distance <= before: return
+	var fraction := clampf((line-before)/(distance-before),0,1)
+	var crossing := total_elapsed+dt*fraction
+	var metres := total_distance+moved_m*fraction
+	laps.append({"lap":laps.size()+1,"seconds":crossing-lap_started_s,"elapsed_s":crossing,"length_m":metres-lap_started_m})
+	lap_started_s = crossing
+	lap_started_m = metres
+func on_open_road() -> bool: return false ## Climbs instead of banking: the trainer gets road gears.
 func _drive_trainer(source, enabled: bool, _live: bool, now: float) -> void:
+	game.trainer_control.road_cassette = on_open_road()
 	source.drive_trainer(game.trainer_control,enabled,road_grade,1.0-reduction,now)
 func _step(dt: float, power: float) -> void:
 	if not tempo_requests.is_empty():
@@ -215,8 +255,11 @@ func _step(dt: float, power: float) -> void:
 	var metric: float = game._path_metric(distance,derny_lane_offset)
 	var runup: bool = session.phase == "RUNUP"
 	var motor_mean: float = session.start_speed_kmh if runup else session.target_kmh
-	motor.configure(game,motor_mean,Session.lane_at_speed(motor_mean,session.start_speed_kmh))
-	motor.advance_speed(game,session.derny_distance,old_derny_lane,derny_lane_offset,dt)
+	if session.waiting or session.rejoining:
+		motor.speed_mps = move_toward(motor.speed_mps,session.pace_kmh/3.6,(WAIT_BRAKE if session.waiting else WAIT_ACCELERATION)*dt)
+	else:
+		motor.configure(game,motor_mean,Session.lane_at_speed(motor_mean,session.start_speed_kmh))
+		motor.advance_speed(game,session.derny_distance,old_derny_lane,derny_lane_offset,dt)
 	too_close = false
 	if runup:
 		# Assisted approach: measured watts remain real; virtual motion follows pilot.
@@ -237,7 +280,8 @@ func _step(dt: float, power: float) -> void:
 		var side: Vector3 = game._at(distance,player_lane_offset)
 		player_speed = game._banked_speed(player_speed,forward.y-side.y,side.y-previous.y,absf(player_lane_offset-lateral_before),dt,power)
 		distance += player_speed*dt/game._path_metric(distance,player_lane_offset)
-		session.advance(dt,game._path_metric(session.derny_distance,derny_lane_offset),distance,metric,motor.speed_mps)
+		if gap_before < -.5*session.LAP: session.derny_distance += session.LAP # A lap up: the derny is ahead of you again.
+		session.advance(dt,game._path_metric(session.derny_distance,derny_lane_offset),distance,metric,motor.speed_mps,player_lane_offset-derny_lane_offset,player_speed*3.6)
 		# Hold the wheel despite excess watts. Deliberately move two lanes out to pass.
 		var follow_gap: float = session.follow_gap()
 		if gap_before > 0 and absf(player_lane_offset-derny_lane_offset) < PASS_LATERAL and gap() < follow_gap + .06:
@@ -250,8 +294,11 @@ func _step(dt: float, power: float) -> void:
 	var current: Vector3 = game._at(distance,player_lane_offset)
 	road_grade = grade_filter.step(game.TrainerControl.route_grade(previous,current),dt)
 	reduction = session.shelter(gap(),player_lane_offset-derny_lane_offset)
+	if session.phase == "PACE" and player_speed < STANDSTILL_MPS: return
+	var moved := maxf(0,(distance-before)*game._path_metric(distance,player_lane_offset))
+	_count_lap(before,moved,dt)
 	total_elapsed += dt
-	total_distance += maxf(0,(distance-before)*game._path_metric(distance,player_lane_offset))
+	total_distance += moved
 func _present(dt: float) -> void:
 	var point: Vector3 = game._at(distance, player_lane_offset)
 	var forward: Vector3 = game._direction(distance, player_lane_offset)
@@ -267,13 +314,16 @@ func _present(dt: float) -> void:
 	game.visual_rolls[0] = bike.rotation.z
 	game._follow_rider_camera(distance,player_lane_offset,dt,false,bike.position)
 	bike.visible = game.look_back_held or game.camera_mode != 2
+	countdown.update(maxf(0.0,session.next_change()),session.step_seconds())
 	hud.update_training(self)
 
 func _capture_sample() -> void:
 	if not demo and not game.setup_panel.ftp_page.fresh(game._now_s()): return
 	if not samples.is_empty() and total_elapsed <= float(samples[-1].time_s): return
 	samples.append({"time_s":total_elapsed,"distance_m":total_distance,"game_speed_kmh":player_speed*3.6,"power_w":demo_power if demo else game.setup_panel.ftp_page.measured,"heart_rate_bpm":null if demo else game.trainer_heart_rate_bpm,"cadence_rpm":-1.0 if demo else game.cadence,"draft_pct":reduction*100,"target_kmh":session.target_kmh,"derny_speed_kmh":motor.speed_mps*3.6,"derny_power_w":motor.power_w,"assisted":session.phase=="RUNUP","power_virtual":game.trainer_virtual,"power_held":not demo and not game.setup_panel.ftp_page.live(game._now_s())})
+	if session is Session: samples[-1].gap_m = gap() # The relay training has no motor.
 	last_sample = total_elapsed
+	hud.graph.set_marks(step_marks)
 	hud.graph.set_samples(samples)
 func _persist(final: bool) -> void:
 	if activity.is_empty(): return
@@ -284,12 +334,12 @@ func _persist(final: bool) -> void:
 			if sample.get("power_held", false) or bool(sample.get("power_virtual", false)) != bool(activity.get("trainer_virtual", false)):
 				activity.power_source = "mixed"
 				break
-	activity.merge({"samples":samples,"duration_s":total_elapsed,"distance_m":total_distance,"assisted_seconds":assisted_seconds,"completed_kmh":session.completed_kmh,"reason":session.reason,"final":final},true)
+	activity.merge({"samples":samples,"duration_s":total_elapsed,"distance_m":total_distance,"assisted_seconds":assisted_seconds,"completed_kmh":session.completed_kmh,"laps":laps,"reason":session.reason,"final":final},true)
 	if demo:
 		save_status = String(TranslationServer.translate("TRAINING_PC_TEST_RIDE_SIMULATED_ACTIVITY"))
 		return
 	var saved: bool = store.save(activity)
-	save_status = String(TranslationServer.translate("PISTE_EXERCISE_PAGE_TRAINING_SAVED_IN_THE_GAME")) if saved else "Opslaan mislukt: " + store.error
+	save_status = String(TranslationServer.translate("PISTE_EXERCISE_PAGE_TRAINING_SAVED_IN_THE_GAME")) if saved else String(TranslationServer.translate("TRAINING_SAVE_FAILED"))+": "+store.error
 	if saved:
 		last_save = total_elapsed
 		if final:

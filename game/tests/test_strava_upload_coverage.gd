@@ -52,8 +52,9 @@ func run() -> void:
 					page.selected_activity = saved; page.activity_samples = samples
 					page.test.phase = "RESULT"; page._refresh()
 				else: page = menu.exercise_page; page.kind = kind; page.show_activity(saved)
-				check(page.upload_button.visible and not page.upload_button.disabled, "Training offers upload: " + id)
-				page.upload_button.pressed.emit()
+				var button: Button = page.report.actions.upload if kind in ["derny", "free_ride"] else page.upload_button
+				check(button.visible and not button.disabled, "Training offers upload: " + id)
+				button.pressed.emit()
 			check(uploads.manual.has(id), "Training button queues " + id)
 			await uploads._run_next()
 			check(uploads.store.load_activity(id).status == "uploaded", "Training uploads " + id)

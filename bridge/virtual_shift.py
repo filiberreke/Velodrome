@@ -57,6 +57,10 @@ class VirtualShifter:
             print(f'SCHAKELVERZOEK {self.gear}/12 -> gewenst FTMS niveau {self.target:.1f} (nog niet bevestigd)')
         return True
 
+    def select_gear(self, gear):
+        self.gear = gear
+        self.target = self.levels[gear - 1]
+
     async def tick(self, controller):
         if not self.enabled:
             return

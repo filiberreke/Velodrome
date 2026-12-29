@@ -3,14 +3,22 @@ extends VBoxContainer
 signal back_requested
 signal workout_saved(id: String)
 signal workout_deleted(id: String)
+signal start_requested(id: String)
 var library = preload("res://workout_library.gd").new()
 var current_id := ""
 var workout_choice: OptionButton
 var delete_workout_button: Button
 var delete_dialog: ConfirmationDialog
 var pending_delete_id := ""
+const NEW_NAME := "WORKOUT_EDITOR_NEW_TRAINING_SESSION"
+var leave_dialog: ConfirmationDialog
+var discard_button: Button
+var after_leave := Callable()
+var saved_state := ""
 const Workout := preload("res://zwo_workout.gd")
 const MenuStyle := preload("res://menu_theme.gd")
+const Intensity := preload("res://workout_intensity.gd")
+const DurationField := preload("res://duration_field.gd")
 const PANEL := MenuStyle.PAPER
 const BLUE := MenuStyle.BLUE
 var blocks: Array[Dictionary] = []
@@ -19,12 +27,10 @@ var name_edit: LineEdit
 var block_buttons: Array[Button] = []
 var action_buttons: Array[Button] = []
 var graph: Control
+var axis: Control
 var inspector: VBoxContainer
-var duration_spin: SpinBox
-var power_spin: SpinBox
-var high_spin: SpinBox
 var message_edit: LineEdit
-var offset_spin: SpinBox
+var offset_spin: DurationField
 var status: Label
 var summary: Label
 var open_dialog: FileDialog
@@ -37,15 +43,16 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 12)
 	var selection := HBoxContainer.new()
 	add_child(selection)
+	selection.add_child(_caption("WORKOUT_EDITOR_OPEN"))
 	workout_choice = OptionButton.new()
 	workout_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	selection.add_child(workout_choice)
 	workout_choice.item_selected.connect(func(index):
 		var id := str(workout_choice.get_item_metadata(index))
-		if id.is_empty(): new_workout()
-		else: load_workout(id)
+		if id == current_id: return
+		guard(new_workout if id.is_empty() else load_workout.bind(id))
 	)
-	_button(selection,String(TranslationServer.translate("WORKOUT_EDITOR_NEW_WORKOUT")),new_workout)
+	_button(selection,String(TranslationServer.translate("WORKOUT_EDITOR_NEW_WORKOUT")),guard.bind(new_workout))
 	MenuStyle.primary(_button(selection,String(TranslationServer.translate("WORKOUT_EDITOR_SAVE")),save_workout))
 	delete_workout_button = _button(selection,String(TranslationServer.translate("WORKOUT_EDITOR_DELETE_WORKOUT")),request_delete_workout)
 	MenuStyle.destructive(delete_workout_button)
@@ -57,13 +64,31 @@ func _ready() -> void:
 	delete_dialog.confirmed.connect(_confirm_delete_workout)
 	delete_dialog.canceled.connect(func(): pending_delete_id = "")
 	add_child(delete_dialog)
+	leave_dialog = ConfirmationDialog.new()
+	leave_dialog.title = "WORKOUT_EDITOR_UNSAVED_TITLE"
+	leave_dialog.dialog_text = "WORKOUT_EDITOR_UNSAVED"
+	leave_dialog.get_ok_button().text = "WORKOUT_EDITOR_SAVE"
+	MenuStyle.primary(leave_dialog.get_ok_button())
+	discard_button = leave_dialog.add_button("WORKOUT_EDITOR_DISCARD", true, "discard")
+	leave_dialog.get_cancel_button().text = "WORKOUT_EDITOR_CANCEL"
+	leave_dialog.confirmed.connect(func():
+		save_workout()
+		if not dirty(): _continue_leaving())
+	leave_dialog.custom_action.connect(func(_action):
+		leave_dialog.hide()
+		if current_id.is_empty(): new_workout()
+		else: load_workout(current_id)
+		_continue_leaving())
+	leave_dialog.canceled.connect(func(): after_leave = Callable(); refresh_workout_choices())
+	add_child(leave_dialog)
 	var toolbar := HBoxContainer.new()
 	add_child(toolbar)
+	toolbar.add_child(_caption("WORKOUT_EDITOR_NAME"))
 	name_edit = LineEdit.new()
-	name_edit.text = "WORKOUT_EDITOR_NEW_TRAINING_SESSION"
+	name_edit.text = tr(NEW_NAME) # A text field does not translate its contents.
 	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar.add_child(name_edit)
-	_button(toolbar, "Importeer .zwo", _open)
+	_button(toolbar, "MENU_IMPORT_ZWO", guard.bind(_open))
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 12)
@@ -76,10 +101,20 @@ func _ready() -> void:
 	middle.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.add_child(_label("WORKOUT", 23))
 	middle.add_child(_label("WORKOUT_EDITOR_CLICK_A_BLOCK_TO_EDIT_ITS_DETAILS_ON_THE_RIGHT", 17))
+	# The scale stands beside the scrolling part, so it stays in sight.
+	var chart := HBoxContainer.new()
+	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chart.add_theme_constant_override("separation", 6)
+	middle.add_child(chart)
+	axis = Control.new()
+	axis.custom_minimum_size.x = 56
+	axis.draw.connect(_draw_axis)
+	chart.add_child(axis)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	middle.add_child(scroll)
+	chart.add_child(scroll)
 	graph = Control.new()
 	graph.name = "WorkoutTimeline"
 	graph.custom_minimum_size = Vector2(600, 280)
@@ -91,10 +126,10 @@ func _ready() -> void:
 	var controls := HBoxContainer.new()
 	middle.add_child(controls)
 	action_buttons.append(_button(controls, String(TranslationServer.translate("WORKOUT_EDITOR_LEFT")), func(): _move(-1)))
-	action_buttons.append(_button(controls, "Rechts →", func(): _move(1)))
+	action_buttons.append(_button(controls, "WORKOUT_EDITOR_RIGHT", func(): _move(1)))
 	action_buttons.append(_button(controls, String(TranslationServer.translate("WORKOUT_EDITOR_DUPLICATE")), _duplicate))
 	action_buttons.append(_button(controls, String(TranslationServer.translate("WORKOUT_EDITOR_DELETE")), _remove))
-	var right := _panel(columns, 270)
+	var right := _panel(columns, 300)
 	right.add_child(_label("WORKOUT_EDITOR_SELECTED_BLOCK", 22))
 	inspector = VBoxContainer.new()
 	right.add_child(inspector)
@@ -105,8 +140,9 @@ func _ready() -> void:
 	footer.add_child(summary)
 	status = _label("", 15)
 	footer.add_child(status)
-	back_button = _button(footer, String(TranslationServer.translate("WORKOUT_EDITOR_ERG_TRAINING")), func(): back_requested.emit())
-	_button(footer, "Exporteer .zwo", _export)
+	back_button = _button(footer, String(TranslationServer.translate("WORKOUT_EDITOR_ERG_TRAINING")), leave)
+	_button(footer, "WORKOUT_EDITOR_EXPORT_ZWO", _export)
+	MenuStyle.primary(_button(footer, "WORKOUT_EDITOR_SAVE_AND_START", save_and_start))
 	open_dialog = _dialog(FileDialog.FILE_MODE_OPEN_FILE)
 	save_dialog = _dialog(FileDialog.FILE_MODE_SAVE_FILE)
 	open_dialog.file_selected.connect(_load_file)
@@ -126,35 +162,77 @@ func new_workout() -> void:
 	pending_delete_id = ""
 	delete_dialog.hide()
 	current_id = ""
-	name_edit.text = "WORKOUT_EDITOR_NEW_TRAINING_SESSION"
+	name_edit.text = tr(NEW_NAME) # A text field does not translate its contents.
 	blocks.clear()
 	for kind in ["Warmup","SteadyState","Recovery","Cooldown"]: blocks.append(_new_block(kind))
 	_select(0)
 	refresh_workout_choices()
+	saved_state = _state()
 	status.text = "WORKOUT_EDITOR_NEW_WORKOUT"
 func load_workout(id: String) -> void:
 	var item: Dictionary = library.get_workout(id)
 	if item.is_empty(): status.text = "WORKOUT_EDITOR_WORKOUT_NOT_FOUND"; return
 	current_id = id
-	name_edit.text = item.name
+	name_edit.text = tr(NEW_NAME) if item.name == NEW_NAME else str(item.name)
 	blocks.clear()
 	for block in item.blocks: blocks.append(block.duplicate(true))
 	_select(0)
 	refresh_workout_choices()
+	saved_state = _state()
 	status.text = "WORKOUT_EDITOR_WORKOUT_OPENED"
+func _state() -> String: return JSON.stringify([name_edit.text, blocks])
+func dirty() -> bool: return _message_changed() or _state() != saved_state
+
+## Run this now, or first ask what to do with unsaved changes.
+func guard(action: Callable) -> void:
+	if not dirty(): action.call(); return
+	after_leave = action
+	leave_dialog.popup_centered(Vector2i(620, 200))
+	leave_dialog.get_ok_button().grab_focus.call_deferred()
+
+func leave() -> void: guard(back_requested.emit)
+
+func _continue_leaving() -> void:
+	var action := after_leave
+	after_leave = Callable()
+	if action.is_valid(): action.call()
+
+func dialog_open() -> bool: return leave_dialog.visible or delete_dialog.visible
+
+## Handlebar buttons for an open dialog. False when there is none.
+func dialog_action(button: String) -> bool:
+	for dialog in [leave_dialog, delete_dialog]:
+		if not dialog.visible: continue
+		var buttons: Array = [dialog.get_ok_button(), dialog.get_cancel_button()]
+		if dialog == leave_dialog: buttons.append(discard_button)
+		buttons.sort_custom(func(a, b): return a.global_position.x < b.global_position.x)
+		var at := buttons.find(dialog.gui_get_focus_owner())
+		match button:
+			"B": dialog.get_cancel_button().pressed.emit()
+			"LEFT", "RIGHT": buttons[posmod(at + (1 if button == "RIGHT" else -1), buttons.size())].grab_focus()
+			"A": (buttons[at] if at >= 0 else dialog.get_cancel_button()).pressed.emit()
+		return true
+	return false
+
 func save_workout() -> void:
+	_commit_message()
 	var id: String = library.save_workout(current_id,name_edit.text,blocks)
 	if id.is_empty(): status.text = library.error; return
 	current_id = id
 	refresh_workout_choices()
+	saved_state = _state()
 	status.text = "WORKOUT_EDITOR_WORKOUT_SAVED"
 	workout_saved.emit(id)
+
+func save_and_start() -> void:
+	save_workout()
+	if not dirty(): start_requested.emit(current_id)
 
 func request_delete_workout() -> void:
 	var item: Dictionary = library.get_workout(current_id)
 	if item.is_empty(): return
 	pending_delete_id = current_id
-	delete_dialog.dialog_text = 'Wil je "%s" definitief verwijderen?\nDit kan niet ongedaan worden gemaakt.' % str(item.name)
+	delete_dialog.dialog_text = tr("WORKOUT_EDITOR_DELETE_CONFIRM") % str(item.name)
 	delete_dialog.popup_centered(Vector2i(540,180))
 	delete_dialog.get_cancel_button().grab_focus.call_deferred()
 func _confirm_delete_workout() -> void:
@@ -190,6 +268,11 @@ func _label(value: String, size: int) -> Label:
 	l.add_theme_color_override("font_color", MenuStyle.INK)
 	return l
 
+func _caption(value: String) -> Label:
+	var node := _label(value, 18)
+	node.custom_minimum_size.x = 92
+	return node
+
 func _button(parent: Node, title: String, callback: Callable) -> Button:
 	var b := Button.new()
 	b.text = title
@@ -203,9 +286,10 @@ func _display(kind: String) -> String:
 		"Warmup": return String(TranslationServer.translate("WORKOUT_EDITOR_WARM_UP"))
 		"Recovery": return String(TranslationServer.translate("WORKOUT_EDITOR_RECOVERY"))
 		"SteadyState": return String(TranslationServer.translate("WORKOUT_EDITOR_CONSTANT_POWER"))
-		"IntervalsT": return "Interval"
-		"FreeRide": return "Free Ride"
-		"Cooldown": return "Cooldown"
+		"IntervalsT": return tr("ERG_INTERVAL")
+		"FreeRide": return tr("WORKOUT_FREE_RIDING")
+		"Cooldown": return tr("ERG_COOLDOWN")
+		"Ramp": return tr("ERG_RAMP")
 	return kind
 
 func _new_block(kind: String) -> Dictionary:
@@ -217,6 +301,7 @@ func _new_block(kind: String) -> Dictionary:
 		"on_power":1.1, "off_power":0.55}
 
 func _add(kind: String) -> void:
+	_commit_message()
 	blocks.append(_new_block(kind))
 	_select(blocks.size() - 1)
 
@@ -238,7 +323,7 @@ func _refresh() -> void:
 		button.add_theme_stylebox_override("hover", MenuStyle.panel(Color(1, 1, 1, .16), BLUE, 0, 2))
 		button.add_theme_stylebox_override("pressed", MenuStyle.panel(Color(1, 1, 1, .25), BLUE, 0, 2))
 		button.add_theme_stylebox_override("focus", MenuStyle.focus_ring(2))
-		button.pressed.connect(_select.bind(i))
+		button.pressed.connect(func(): _commit_message(); _select(i))
 		graph.add_child(button)
 		block_buttons.append(button)
 	for child in inspector.get_children():
@@ -253,6 +338,8 @@ func _update_timeline() -> void:
 	var total := 0.0
 	for block in blocks: total += _duration(block)
 	summary.text = String(TranslationServer.translate("WORKOUT_EDITOR_D_BLOCKS_S_TOTAL")) % [blocks.size(), _clock(total)]
+	var effort: Dictionary = library.expected_effort(blocks)
+	if effort.power >= 0: summary.text += "  ·  %s %s  ·  %s" % [tr("WORKOUT_EDITOR_EXPECTED"), library.tss_text(effort), tr(Intensity.LABELS[library.intensity_level(effort.power)])]
 	action_buttons[0].disabled = selected <= 0
 	action_buttons[1].disabled = selected < 0 or selected >= blocks.size() - 1
 	for i in [2, 3]: action_buttons[i].disabled = selected < 0
@@ -282,6 +369,7 @@ func _layout_blocks() -> void:
 		block_buttons[i].tooltip_text = "%d · %s · %s" % [i + 1, _display(blocks[i].kind), _clock(_duration(blocks[i]))]
 		x += widths[i]
 	graph.queue_redraw()
+	axis.queue_redraw()
 
 func _duration(block: Dictionary) -> float:
 	if block.kind == "IntervalsT":
@@ -292,8 +380,15 @@ func _clock(seconds: float) -> String:
 	var t := roundi(seconds)
 	return "%d:%02d" % [t / 60, t % 60]
 
-func _spin(parent: Node, caption: String, value: float, minimum: float, maximum: float, step: float, callback: Callable) -> SpinBox:
-	parent.add_child(_label(caption, 16))
+func _spin(parent: Node, caption: String, value: float, minimum: float, maximum: float, step: float, callback: Callable, beside: bool = false) -> SpinBox:
+	# An interval has many fields. Beside their caption the short ones save a row.
+	if beside:
+		var row := HBoxContainer.new()
+		parent.add_child(row)
+		parent = row
+	var title := _label(caption, 16)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(title)
 	var s := SpinBox.new()
 	s.min_value = minimum
 	s.max_value = maximum
@@ -303,19 +398,32 @@ func _spin(parent: Node, caption: String, value: float, minimum: float, maximum:
 	parent.add_child(s)
 	return s
 
+## Minutes and seconds below the caption, or beside it.
+func _time(parent: Node, caption: String, seconds: float, minimum: float, maximum: float, callback: Callable, beside: bool = false) -> DurationField:
+	if beside:
+		var row := HBoxContainer.new()
+		parent.add_child(row)
+		parent = row
+	parent.add_child(_label(caption, 16))
+	var field := DurationField.new(minimum, maximum, seconds)
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.value_changed.connect(callback)
+	parent.add_child(field)
+	return field
+
 func _build_inspector() -> void:
 	var block := blocks[selected]
 	inspector.add_child(_label(_display(block.kind), 20))
 	if block.kind == "IntervalsT":
-		_spin(inspector, String(TranslationServer.translate("WORKOUT_EDITOR_REPETITIONS")), block.repeat, 1, 100, 1, func(v): _set_block_value("repeat", int(v)))
+		_spin(inspector, String(TranslationServer.translate("WORKOUT_EDITOR_REPETITIONS")), block.repeat, 1, 100, 1, func(v): _set_block_value("repeat", int(v)), true)
 		for key in ["on_duration", "off_duration"]:
-			_spin(inspector, (String(TranslationServer.translate("WORKOUT_EDITOR_EFFORT")) if key == "on_duration" else String(TranslationServer.translate("WORKOUT_EDITOR_RECOVERY"))) + " (seconden)", block[key], 1, 3600, 1, func(v): _set_block_value(key, v))
+			_time(inspector, tr("WORKOUT_EDITOR_EFFORT" if key == "on_duration" else "WORKOUT_EDITOR_RECOVERY"), block[key], 1, 3600, func(v): _set_block_value(key, v))
 		for key in ["on_power", "off_power"]:
 			_spin(inspector, (String(TranslationServer.translate("WORKOUT_EDITOR_EFFORT")) if key == "on_power" else String(TranslationServer.translate("WORKOUT_EDITOR_RECOVERY"))) + " (% FTP)", float(block[key]) * 100, 0, 300, 1, func(v): _set_block_value(key, v / 100.0))
 	else:
-		_spin(inspector, "Duur (seconden)", block.duration, 1, 86400, 1, func(v): _set_block_value("duration", v))
+		_time(inspector, tr("WORKOUT_EDITOR_DURATION"), block.duration, 1, 86400, func(v): _set_block_value("duration", v))
 		if block.kind != "FreeRide":
-			_spin(inspector, String(TranslationServer.translate("WORKOUT_EDITOR_STARTING_POWER_FTP")), float(block.power_low) * 100, 0, 300, 1, func(v): _set_block_value("power_low", v / 100.0))
+			_spin(inspector, tr("WORKOUT_EDITOR_STARTING_POWER_FTP" if block.kind in ["Warmup", "Cooldown", "Ramp"] else "WORKOUT_EDITOR_POWER_FTP"), float(block.power_low) * 100, 0, 300, 1, func(v): _set_block_value("power_low", v / 100.0))
 			if block.kind in ["Warmup", "Cooldown", "Ramp"]:
 				_spin(inspector, String(TranslationServer.translate("WORKOUT_EDITOR_ENDING_POWER_FTP")), float(block.power_high) * 100, 0, 300, 1, func(v): _set_block_value("power_high", v / 100.0))
 	inspector.add_child(_label("WORKOUT_EDITOR_TEXT_MESSAGE", 18))
@@ -323,8 +431,7 @@ func _build_inspector() -> void:
 	message_edit.placeholder_text = "WORKOUT_EDITOR_INSTRUCTION_FOR_THE_RIDER"
 	if not block.events.is_empty(): message_edit.text = str(block.events[0].message)
 	inspector.add_child(message_edit)
-	offset_spin = _spin(inspector, String(TranslationServer.translate("WORKOUT_EDITOR_AFTER_SECONDS")), float(block.events[0].time) if not block.events.is_empty() else 0.0, 0, _duration(block), 1, func(_v): pass)
-	_button(inspector, String(TranslationServer.translate("WORKOUT_EDITOR_SAVE_MESSAGE")), _save_message)
+	offset_spin = _time(inspector, tr("WORKOUT_EDITOR_AFTER_SECONDS"), float(block.events[0].time) if not block.events.is_empty() else 0.0, 0, _duration(block), func(_v): pass, true)
 
 func _set_block_value(key: String, value: Variant) -> void:
 	if selected < 0: return
@@ -335,13 +442,30 @@ func _set_block_value(key: String, value: Variant) -> void:
 
 func _save_message() -> void:
 	if selected < 0: return
-	var message := message_edit.text.strip_edges()
-	blocks[selected].events = [] if message.is_empty() else [{"time":offset_spin.value, "message":message}]
+	_commit_message()
 	_refresh()
+
+func _message_changed() -> bool:
+	if selected < 0 or selected >= blocks.size() or not is_instance_valid(message_edit): return false
+	var events: Array = blocks[selected].events
+	var message := message_edit.text.strip_edges()
+	if events.is_empty(): return not message.is_empty()
+	return message != str(events[0].message).strip_edges() or not is_equal_approx(offset_spin.value, roundf(float(events[0].time)))
+
+## Called when another block is chosen and when saving, so a message needs no button of its own.
+## The editor shows the first message of a block. Any others from a .zwo stay.
+func _commit_message() -> void:
+	if not _message_changed(): return
+	var events: Array = blocks[selected].events
+	var message := message_edit.text.strip_edges()
+	if not events.is_empty(): events.pop_front()
+	if not message.is_empty(): events.append({"time":offset_spin.value, "message":message})
+	events.sort_custom(func(a, b): return float(a.time) < float(b.time))
 
 func _move(direction: int) -> void:
 	var target := selected + direction
 	if selected < 0 or target < 0 or target >= blocks.size(): return
+	_commit_message()
 	var item := blocks[selected]
 	blocks.remove_at(selected)
 	blocks.insert(target, item)
@@ -349,6 +473,7 @@ func _move(direction: int) -> void:
 
 func _duplicate() -> void:
 	if selected < 0: return
+	_commit_message()
 	blocks.insert(selected + 1, blocks[selected].duplicate(true))
 	_select(selected + 1)
 
@@ -357,14 +482,29 @@ func _remove() -> void:
 	blocks.remove_at(selected)
 	_select(mini(selected, blocks.size() - 1))
 
+func _peak() -> float:
+	var peak := 1.5
+	for block in blocks:
+		var powers: Array = [block.get("on_power", 0), block.get("off_power", 0)] if block.kind == "IntervalsT" else [block.power_low, block.power_high]
+		for power in powers: peak = maxf(peak, float(power))
+	return peak
+
+func _level_y(power: float) -> float:
+	var h := graph.size.y - 54.0
+	return h - power / _peak() * (h - 28)
+
+func _draw_axis() -> void:
+	var font := get_theme_default_font()
+	axis.draw_string(font, Vector2(0, 14), "% FTP", HORIZONTAL_ALIGNMENT_RIGHT, axis.size.x, 14, MenuStyle.MUTED)
+	for level in range(0, floori(_peak() * 2.0) + 1):
+		axis.draw_string(font, Vector2(0, _level_y(level * 0.5) + 5), "%d" % (level * 50), HORIZONTAL_ALIGNMENT_RIGHT, axis.size.x, 15, MenuStyle.INK)
+
 func _draw_graph() -> void:
 	var h := graph.size.y - 54.0
 	var widths := _block_widths()
-	var peak := 1.5
-	for block in blocks:
-		peak = maxf(peak, maxf(float(block.get("on_power", 0)), maxf(float(block.power_low), float(block.power_high))))
-	for level in [0.5, 1.0, 1.5]:
-		var y: float = h - float(level) / peak * (h - 28)
+	var peak := _peak()
+	for level in range(1, floori(peak * 2.0) + 1):
+		var y := _level_y(level * 0.5)
 		graph.draw_line(Vector2(0, y), Vector2(graph.size.x, y), MenuStyle.LINE, 1)
 	var x := 0.0
 	var font := get_theme_default_font()
@@ -373,22 +513,17 @@ func _draw_graph() -> void:
 		var width := widths[i]
 		var low := float(block.power_low)
 		var high := float(block.power_high) if block.kind in ["Warmup", "Cooldown", "Ramp"] else low
-		var color := Color("54b87a") if block.kind == "Warmup" else Color("439ee9")
-		if block.kind == "Recovery": color = Color("9aaab9")
-		if block.kind == "Cooldown": color = Color("56b7e8")
-		if block.kind == "FreeRide": color = Color("bc8a43"); low = .45; high = .45
+		var free: bool = block.kind == "FreeRide"
+		if free: low = .45; high = .45
 		if block.kind == "IntervalsT":
-			color = Color("e5767b")
 			var duration := _duration(block)
 			var cursor := x
 			for rep in range(int(block.repeat)):
 				for pair in [[block.on_duration, block.on_power], [block.off_duration, block.off_power]]:
 					var part := width * float(pair[0]) / duration
-					var height := float(pair[1]) / peak * (h - 28)
-					graph.draw_rect(Rect2(cursor, h - height, part, height), color)
+					Intensity.draw_step(graph, Rect2(cursor, 28, part, h - 28), float(pair[1]), float(pair[1]), peak)
 					cursor += part
-		else:
-			graph.draw_colored_polygon(PackedVector2Array([Vector2(x, h), Vector2(x, h - low / peak * (h - 28)), Vector2(x + width, h - high / peak * (h - 28)), Vector2(x + width, h)]), color)
+		else: Intensity.draw_step(graph, Rect2(x, 28, width, h - 28), low, high, peak, free)
 		graph.draw_line(Vector2(x, 0), Vector2(x, graph.size.y), MenuStyle.LINE, 1)
 		if i == selected: graph.draw_rect(Rect2(x + 2, 2, width - 4, graph.size.y - 4), BLUE, false, 3)
 		graph.draw_string(font, Vector2(x + 8, h + 22), "%d · %s" % [i + 1, _display(block.kind)], HORIZONTAL_ALIGNMENT_LEFT, width - 16, 14, MenuStyle.INK)
@@ -427,13 +562,16 @@ func _load_file(path: String) -> void:
 	name_edit.text = workout.name
 	blocks = workout.blocks.duplicate(true)
 	_select(0)
-	refresh_workout_choices()
-	status.text = "WORKOUT_EDITOR_ZWO_IMPORTED"
+	save_workout() # An imported workout belongs in the list right away.
+	if current_id.is_empty(): return
+	status.text = tr("WORKOUT_EDITOR_ZWO_IMPORTED")
+	if not workout.skipped.is_empty(): status.text += " · " + tr("WORKOUT_EDITOR_ZWO_SKIPPED") % ", ".join(workout.skipped)
 
 func _escape(value: String) -> String:
 	return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&apos;")
 
 func _save_file(path: String) -> void:
+	_commit_message()
 	if not path.to_lower().ends_with(".zwo"): path += ".zwo"
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
@@ -453,6 +591,8 @@ func _save_file(path: String) -> void:
 			attrs = ' Duration="%s"' % block.duration
 		else:
 			attrs = ' Duration="%s" Power="%s"' % [block.duration, block.power_low]
+		for cadence in [["cadence", "Cadence"], ["on_cadence", "Cadence"], ["off_cadence", "CadenceResting"]]:
+			if block.has(cadence[0]): attrs += ' %s="%d"' % [cadence[1], int(block[cadence[0]])]
 		file.store_line("<%s%s>" % [kind, attrs])
 		for event in block.events:
 			file.store_line('<textevent timeoffset="%s" message="%s"/>' % [event.time, _escape(str(event.message))])

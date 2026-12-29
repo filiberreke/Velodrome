@@ -1,4 +1,5 @@
 extends RefCounted
+const Motion := preload("res://elimination_motion.gd")
 ## Six riders, three paced laps and three free laps. Fixed 120 Hz physics.
 const Visual := preload("res://derny_visual.gd")
 const STEP := 1.0 / 120.0
@@ -27,10 +28,12 @@ static func target_kmh(p: float) -> float:
 	return 45.0 + (clampf(p, 40.0, 120.0) - 70.0) / 6.0
 
 func configure(g) -> void:
-	EXIT_M = 3.0 * g.LAP; FINISH_M = 6.0 * g.LAP
+	# In het sprint-omnium hangt de afstand niet van de pistelengte af (1500 m, derny van de baan op 750 m).
+	FINISH_M = float(g.race_laps) * g.LAP; EXIT_M = FINISH_M * 0.5
 	phase = "READY"; time = 0.0; accumulator = 0.0; exit_time = -1.0
 	distance = 0.0; speed = 25.0/3.6; lane = 1.78; look_lap = 0; look_count = 0
 	events.clear(); order.clear(); rng.randomize()
+	if g.get("sprint_event") is Dictionary and g.sprint_event.has("seed"): rng.seed = int(g.sprint_event.seed)
 	for i in range(6): order.append(i)
 	# Shuffle this RNG, not global state used by other disciplines.
 	for i in range(5, 0, -1):
@@ -71,7 +74,7 @@ func _tick(g, dt: float) -> void:
 	var next_time := time + dt
 	g.clock = next_time
 	if phase == "PACED":
-		speed = lerpf(25.0, target_kmh(percent), clampf(distance / (2.5 * g.LAP), 0.0, 1.0)) / 3.6
+		speed = lerpf(25.0, target_kmh(percent), clampf(distance / (EXIT_M / 1.2), 0.0, 1.0)) / 3.6
 		distance += speed * dt / g._path_metric(distance, lane)
 		for slot in range(order.size()):
 			var i: int = order[slot]
@@ -119,18 +122,28 @@ func _free_step(g, dt: float, next_time: float) -> void:
 	for i in range(6): reductions.append(g._draft_drag_reduction(i))
 	var powers: Array[float] = g.x_ai.step_keirin(dt,next_time-exit_time,FINISH_M,old,old_speeds,prior_lanes,reductions,g.finish_times,g.ai_difficulty)
 	if not g.x_ai.all_ai: powers[0] = g._pc_power(dt)
-	# As in scratch, integrate every rider freely; AI anticipates traffic through power.
-	for i in range(6):
+	# Hele baan, zelfde zijdelingse beperking en duwlogica als bij de afvalling.
+	g.keirin_free_lanes(dt, prior_lanes)
+	# Zelfde botsregel: wie in dezelfde baan zit, houdt minstens MIN_GAP achter de voorligger.
+	var order: Array[int] = []
+	for i in range(6): order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool: return old[a] > old[b] if old[a] != old[b] else a < b)
+	var proposed: Dictionary = {}
+	for i in order:
 		if g.finish_times[i]>=0.0: continue
-		var human_player: bool = i == 0 and not g.x_ai.all_ai
-		var target: float = g.LANES[clampi(g.player_lane,0,2)] if human_player else g.x_ai.lane_targets[i]
-		g.lane_offsets[i] = move_toward(prior_lanes[i],target,g.LANE_CHANGE_MPS*dt)
 		var metric: float = g._path_metric(old[i],g.lane_offsets[i])
 		var v: float = g._next_speed(old_speeds[i],powers[i],dt,g._effective_draft_strength(i))
 		var side: Vector3 = g._at(old[i],g.lane_offsets[i])
 		var forward: Vector3 = g._at(old[i]+v*dt/metric,g.lane_offsets[i])
 		v = g._banked_speed(v,forward.y-side.y,side.y-g._at(old[i],prior_lanes[i]).y,absf(g.lane_offsets[i]-prior_lanes[i]),dt,powers[i])
 		var nd: float = old[i] + v*dt/metric
+		for j in proposed:
+			if absf(g.lane_offsets[j]-g.lane_offsets[i]) >= Motion.LATERAL_CONTACT or old[j] < old[i]: continue
+			var room: float = maxf(0.0, float(proposed[j]) - Motion.MIN_GAP/metric - old[i])
+			if nd - old[i] > room:
+				nd = old[i] + room
+				v = minf(v, room*metric/dt)
+		proposed[i] = nd
 		g.speeds[i]=v; g.distances[i]=minf(FINISH_M,nd)
 		g.ai_power_w[i]=powers[i]; g.ai_energy_j[i]=g.x_ai.wprime[i]
 		g._register_lap_crossings(i,old[i],nd-old[i],dt)

@@ -5,7 +5,7 @@ const MAX_BYTES := 100 * 1024 * 1024
 const FILES := ["personal_records.json", "time_trial_history.json", "flying_lap_records.cfg",
 	"config/rider_profile.cfg", "config/player_appearance.cfg", "config/race_difficulty.cfg",
 	"config/opponent_selection.cfg", "config/madison_progress.cfg"]
-const FOLDERS := ["activities", "training_sessions", "workouts", "omnium",
+const FOLDERS := ["activities", "training_sessions", "workouts", "omnium", "sprint_omnium",
 	"pursuit_rides", "team_pursuit_3_rides", "team_pursuit_4_rides"]
 
 static func _allowed(path: String) -> bool:

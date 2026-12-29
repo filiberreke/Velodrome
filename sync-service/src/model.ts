@@ -37,6 +37,7 @@ export const group = (change: Change): string => {
   if (change.$type === op.configuration.$type) return 'settings:' + change.value.$type.split('#')[1] +
     (change.value.$type === op.catalogRiderDelta.$type ? ':' + change.value.riderId : '')
   if (change.$type === op.omniumProgress.$type) return 'omnium:' + change.id
+  if (change.$type === op.sprintProgress.$type) return 'sprint:' + change.id
   if (change.$type === op.completedRide.$type && change.rideId !== fixtureRide.id) return 'ride:' + change.rideId
   return 'ride'
 }
@@ -58,6 +59,7 @@ export function validTrainerRide(value: unknown, key: string): ride.Main {
       (record.race?.performance.rank !== undefined && record.race.category.participants !== undefined &&
         record.race.performance.rank > record.race.category.participants) ||
       (record.omniumId && !recordId.test(record.omniumId)) ||
+      (record.sprintTournamentId && !recordId.test(record.sprintTournamentId)) ||
       (record.race?.omniumStanding && (!record.omniumId || !record.race.attemptId || !record.race.category.omniumStage ||
         record.race.omniumStanding.rank > record.race.omniumStanding.participants))) throw new Error('InvalidRide')
   return record
@@ -104,7 +106,25 @@ export function validateOperation(key: string, value: unknown): Operation {
         change.energy.some(row => !ids.has(row.riderId)) ||
         (change.status === 'completed') !== (change.stages.length === 4)) throw new Error('InvalidOmnium')
   }
+  if (change.$type === op.sprintProgress.$type) sprintState(change)
   return operation
+}
+
+export function sprintState(change: op.SprintProgress): { status: string, clock: number } {
+  if (Buffer.byteLength(change.stateJson) > 160000) throw new Error('InvalidSprint')
+  const state = JSON.parse(change.stateJson)
+  if (!state || typeof state !== 'object' ||
+      typeof state.id !== 'string' || !/^[0-9a-f]{32}$/.test(state.id) ||
+      change.id !== derive('legacy', 'race.sprintTournament', state.id) ||
+      !['active', 'paused', 'stopped', 'completed'].includes(state.status) ||
+      !['qualification', 'knockout', 'cooldown'].includes(state.phase) ||
+      (state.status === 'completed') !== (state.phase === 'cooldown') ||
+      !Number.isFinite(state.clock) || state.clock < 0 ||
+      !state.entrants || ![8, 16, 28].includes(Object.keys(state.entrants).length) ||
+      !Object.hasOwn(state.entrants, state.player) ||
+      !isDeepStrictEqual(state.journal, change.journal) ||
+      !change.journal.every(event => /^[a-f0-9]{64}$/.test(event))) throw new Error('InvalidSprint')
+  return { status: state.status, clock: state.clock }
 }
 
 export const catalogText = new Set(['name','profile','category','country','country_kit','jersey_color','jersey_secondary',

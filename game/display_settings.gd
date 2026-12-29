@@ -40,6 +40,7 @@ var keyboard_settings: Control
 var controller_test: Control
 var appearance_tabs: TabContainer
 var video_settings: VBoxContainer
+var strava_settings: VBoxContainer
 var ride_tabs: Button
 var return_to_devices := false
 var return_focus: Control
@@ -339,48 +340,11 @@ func _build_menu() -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size.x = 480
 	box.add_child(info)
-	box = VBoxContainer.new()
-	box.name = "Strava"
-	box.add_theme_constant_override("separation", 18)
-	appearance_tabs.add_child(box)
-	var account_heading := Label.new()
-	account_heading.text = "STRAVA"
-	account_heading.add_theme_color_override("font_color", MenuStyle.BLUE)
-	box.add_child(account_heading)
-	var account_status := Label.new()
-	var client = get_parent().get("strava_client")
-	var has_account := false
-	if client != null:
-		has_account = not str(client.tokens.get_value("tokens", "refresh_token", "")).is_empty() or not str(client.config.get_value("strava", "refresh_token", "")).is_empty()
-	account_status.text = "DISPLAY_SETTINGS_ACCOUNT_CONNECTED" if has_account else "DISPLAY_SETTINGS_NO_ACCOUNT_CONNECTED_YET"
-	account_status.add_theme_font_size_override("font_size", 26)
-	box.add_child(account_status)
-	var uploads := get_node("/root/ActivityUploads")
-	var automatic := CheckBox.new()
-	automatic.text = "ACTIVITY_AUTO_UPLOAD"
-	automatic.button_pressed = uploads.auto_upload
-	automatic.toggled.connect(uploads.set_auto_upload)
-	box.add_child(automatic)
-	var refresh_account := func(_message: String):
-		if not is_instance_valid(account_status): return
-		var connected: bool = client.has_account()
-		account_status.text = tr("DISPLAY_SETTINGS_ACCOUNT_CONNECTED") if connected else tr("DISPLAY_SETTINGS_NO_ACCOUNT_CONNECTED_YET")
-		if connected: account_status.text += " " + str(client.tokens.get_value("tokens", "athlete_name", ""))
-	client.status_changed.connect(refresh_account)
-	uploads.status_changed.connect(refresh_account)
-	refresh_account.call("")
-
-	var account_help := Label.new()
-	account_help.text = "SETTINGS_1_COPY_CONFIG_STRAVA_CONFIG_EXAMPLE_CFG_TO_CONFIG_STRAVA_CONFIG_CFG_2_"
-	account_help.add_theme_font_size_override("font_size", 19)
-	account_help.add_theme_color_override("font_color", MenuStyle.MUTED)
-	box.add_child(account_help)
-	var reconnect_button := Button.new()
-	reconnect_button.text = "DISPLAY_SETTINGS_RECONNECT_STRAVA" if has_account else "DISPLAY_SETTINGS_CONNECT_YOUR_STRAVA_ACCOUNT"
-	reconnect_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	MenuStyle.primary(reconnect_button)
-	reconnect_button.pressed.connect(func(): get_parent().get("strava_client").call("reconnect"))
-	box.add_child(reconnect_button)
+	strava_settings = preload("res://strava_settings.gd").new()
+	strava_settings.name = "Strava"
+	strava_settings.client = get_parent().get("strava_client")
+	strava_settings.uploads = get_node("/root/ActivityUploads")
+	appearance_tabs.add_child(strava_settings)
 	controller_test = preload("res://controller_settings.gd").new()
 	controller_test.name = "Besturing"
 	appearance_tabs.add_child(controller_test)
@@ -476,9 +440,13 @@ func _close_settings() -> void:
 		get_parent().bridge_devices.open_page()
 
 func _on_apply() -> void:
+	if not strava_settings.apply():
+		appearance_tabs.current_tab = strava_settings.get_index()
+		return
 	var video_error: Error = video_settings.apply()
 	if video_error != OK:
-		save_status.text = "VIDEO_ERROR_FOLDER" if video_error == ERR_FILE_BAD_PATH else "VIDEO_ERROR_SETTINGS"
+		save_status.text = video_settings.error_text(video_error)
+		appearance_tabs.current_tab = video_settings.get_index()
 		return
 	resolution = OPTIONS[resolution_choice.selected]
 	render_scale = float(scale_slider.value)
@@ -545,6 +513,7 @@ func toggle_menu() -> void:
 		var game := get_parent()
 		game.video.stop()
 		video_settings.refresh()
+		strava_settings.refresh()
 		var best: Dictionary = preload("res://player_profile.gd").new().all_time_power(sync_client.did()).get("1", {})
 		var power := tr("PERFORMANCE_WATTS") % float(best.watts) if best.has("watts") else "—"
 		rider_power_record.text = tr("POWER_RECORDS_PLAYER_BEST") % power

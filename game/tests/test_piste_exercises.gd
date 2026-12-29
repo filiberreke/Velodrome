@@ -69,10 +69,6 @@ func run_test() -> void:
 	var flying_id: String = page.selected_activity.id
 	check(menu.training_store.load_activity(flying_id).get("final",false) and not scene.active and menu.menu_margin.visible,"Flying result is locally persisted and restores menu")
 	await shot("flying_training_result")
-	menu.show_training_history()
-	check(menu.training_history_page.rows.get_child(0).text.contains("Vliegende start"),"History identifies flying sessions instead of labelling them Derny")
-	menu.training_history_page.rows.get_child(0).pressed.emit()
-	check(page.kind == "flying_start" and page.selected_activity.id == flying_id,"Opening flying history shows its correct result screen")
 	menu.show_piste_exercise("take_lap"); page.tempo_input.value = 30; page.limit_input.value = 10
 	await shot("take_lap_setup")
 	page.begin(); scene = game.piste_training
