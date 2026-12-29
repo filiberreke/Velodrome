@@ -8,6 +8,16 @@ const HILLS := "res://assets/flanders/"
 const BLACK_AFTER := 0.6 ## Tunnels turn pitch black where one place ends ...
 const BLACK_BEFORE := 11.0 ## ... and just behind the camera where the next one starts.
 const VIEW_M := 340.0
+## The named figures by the name of their model: size, the colours of what they pull on over
+## bare arms and legs, the scarf from the palette of crowd.gdshader, and who has a hat already.
+const WRAPS := {
+	"JournalisteRegenboog": {"sex": "f", "sleeves": "faf9f3", "trousers": "34507c", "accent": 0.55},
+	"ManGestreept": {"sex": "m", "sleeves": "172c39", "trousers": "67849a", "accent": 0.2},
+	"ManRodePolo": {"sex": "m", "sleeves": "d9644d", "trousers": "adb5b2", "accent": 0.7},
+	"OudereWoutSupporter": {"sex": "m", "accent": 0.05},
+	"StrohoedWoutSupporter": {"sex": "m", "accent": 0.05, "hat": true},
+	"JournalistGrijsModel": {"sex": "m", "accent": 0.55},
+}
 const CROWD_LODS := [[0, 0.0, 12.0], [1, 12.0, 40.0], [Crowd.FAR_LOD, 40.0, 210.0]]
 const SIMPLE_LODS := [[1, 0.0, 24.0], [Crowd.FAR_LOD, 24.0, 140.0]]
 const FLAGS := ["france", "belgium", "netherlands", "italy", "great_britain", "germany", "denmark", "switzerland", "slovenia", "spain"]
@@ -86,6 +96,7 @@ var simple := false
 var rng := RandomNumberGenerator.new()
 var materials := {}
 var figures := {}
+var _wrapped: Array[Node3D] = [] ## Of the named figures, whoever is in WRAPS.
 var sponsors: Array = SPONSORS.slice(0, 13) ## Who pays for the barriers here.
 var tree_meshes := {}
 var barrier_mesh: ArrayMesh
@@ -95,11 +106,13 @@ var reserved: Array[Vector2] = [] ## Places beside the road that spectators leav
 var _houses: Array[Array] = [] ## [to its own space, half width, depth], so that no banner hangs in a front room.
 var _grid := {} ## Road points per 8 m cell, for quick clearance checks.
 var _batches := {}
+var _poncho: StandardMaterial3D
 var _public := {} ## Spectators of this stretch, placed together on commit.
 
 func prepare(tour_route: Path, kit: Crowd, crowd_density: float, simple_graphics: bool) -> void:
 	route = tour_route
 	crowd = kit
+	crowd.outdoors = true
 	density = crowd_density
 	simple = simple_graphics
 	rng.seed = 18960419
@@ -779,9 +792,12 @@ func _person(group: Dictionary, p: Vector3, facing: Vector3, rail := false) -> v
 	if not rail and rng.randf() < 0.26: variant = "stand_m_cheer" if region % 2 else "stand_m_clap"
 	Crowd.add_to_group(group, variant, Transform3D(Basis(Vector3.UP.cross(facing), Vector3.UP, facing), p), crowd.random_look(rng))
 
-func _emit(group: Dictionary) -> void:
+## `inside` = under a roof or in the hot tub: these people do not dress for the weather.
+func _emit(group: Dictionary, inside := false) -> void:
 	if group.is_empty(): return
+	crowd.outdoors = not inside
 	crowd.emit_cells(self, group, "TourPublic", SIMPLE_LODS if simple else CROWD_LODS, 16.0)
+	crowd.outdoors = true
 
 # --- signs and figures -----------------------------------------------------------
 
@@ -831,7 +847,60 @@ func _figure(key: String, scene: PackedScene, place: Transform3D, view: float) -
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(holder)
 	figures[key] = holder
+	for part in model.find_children("*", "MeshInstance3D", true, false):
+		if not WRAPS.has(String(part.name)): continue
+		_wrapped.append(part)
+		_wrap(part)
 	return holder
+
+## Everybody along these roads in the clothes for "", "rain" or "snow".
+func dress(weather: String) -> void:
+	if weather == crowd.wear: return
+	crowd.dress(self, weather)
+	for person in _wrapped: _wrap(person)
+
+## The named figures come in summer clothes. For bad weather they get long sleeves and
+## trousers, with a poncho over it or a hat and a scarf.
+func _wrap(person: MeshInstance3D) -> void:
+	var look: Dictionary = WRAPS[String(person.name)]
+	for part in person.get_children():
+		if part.has_meta("wrap"): part.free()
+	var bad := crowd.wear != ""
+	for i in person.mesh.get_surface_count():
+		var paint := person.mesh.surface_get_material(i) as BaseMaterial3D
+		var override: Material = null
+		if not bad or not look.has("sleeves"): pass
+		elif paint.resource_name == "skin":
+			override = ShaderMaterial.new()
+			override.shader = preload("figure_wear.gdshader")
+			override.set_shader_parameter("skin", paint.albedo_color)
+			override.set_shader_parameter("sleeves", Color(look.sleeves))
+			override.set_shader_parameter("trousers", Color(look.trousers))
+		elif paint.resource_name in ["denim", "denim_cuff"]:
+			override = paint.duplicate()
+			override.albedo_color = Color(look.trousers)
+		person.set_surface_override_material(i, override)
+	# Sunglasses in her hair: not under a hat.
+	var glasses := person.get_parent().get_node_or_null("ZonnebrilEnHaaraccenten") as Node3D
+	if glasses != null: glasses.visible = not bad
+	if not bad: return
+	for piece in ["poncho", "hood"] if crowd.wear == "rain" else ["scarf", "beanie"]:
+		if look.has("hat") and piece in ["hood", "beanie"]: continue
+		var cloth := crowd.multimesh(person, crowd.wrap_mesh("wrap_%s_%s" % [look.sex, piece]), [Transform3D.IDENTITY], [[Color.WHITE, Color(0, 0.3, 0, look.accent)]], piece)
+		cloth.set_meta("wrap", true)
+		cloth.remove_from_group("stadium_people")
+		cloth.visibility_range_end = person.visibility_range_end
+		if crowd.wear == "rain": cloth.material_override = _plastic()
+
+## A poncho from a petrol station: you can still see what is under it.
+func _plastic() -> StandardMaterial3D:
+	if _poncho == null:
+		_poncho = StandardMaterial3D.new()
+		_poncho.albedo_color = Color(0.86, 0.93, 0.98, 0.42)
+		_poncho.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_poncho.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_poncho.roughness = 0.25
+	return _poncho
 
 func _facing_road(road: int, s: float, lateral: float, turn := 0.45) -> Transform3D:
 	var pose := frame(road, s, lateral, 0.0)

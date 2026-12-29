@@ -207,6 +207,18 @@ verschijnt pas na je eerste tijd; de eerste keer moet je de weg naar buiten zelf
 De sectortijden komen ook in de beschrijving voor Strava.
 Bewaard in `user://roubaix_tour.json` (met `.bak`).
 
+## Weer en publiek
+Het publiek langs de weg kleedt zich naar het weer, in Roubaix, in Vlaanderen en in de Ardennen:
+- **Droog:** T-shirts, korte broeken en rokken, zoals in het stadion.
+- **Regen** (één rit op vier): regenjassen met kap, laarzen, en zowat een op de drie met een paraplu.
+- **Sneeuw** (alleen Ardennen): dikke jassen, mutsen met een bolletje, sjaals en handschoenen, met wat sneeuw erop.
+- De vaste gasten (reporter, pizzavrienden, supporters van Wout en Lotte) krijgen lange mouwen met een doorschijnende
+  poncho, of een muts en een sjaal. Wie onder een dak staat, verkleedt zich niet. De hottub blijft de hottub.
+
+Techniek: dezelfde mensen op dezelfde plaats krijgen een andere mesh (`dress()` in `tour_kit.gd` en `crowd_kit.gd`), dus er
+komen geen draw calls bij. De kleren staan in `assets/crowd/crowd_weather.glb`, gemaakt met
+`assets/source_blender/crowd/build_crowd_weather.py`. Test: `tests/test_tour_weather.gd`.
+
 ## Weerstand
 Extra rolweerstand bovenop de gewone 0,004: Crupelandt 0,006, Nokereberg 0,007, Kwaremont 0,008,
 Paterberg 0,009, Koppenberg 0,011, Carrefour de l'Arbre 0,012, Arenberg 0,017. Dat gaat als een kleine extra

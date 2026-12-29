@@ -13,8 +13,10 @@ uniform float bounce_height = 0.06;
 uniform float bounce_share : hint_range(0.0, 1.0) = 0.55;
 uniform float wave_center = 0.0;
 uniform float wave_strength = 0.0;  // fraction of the crowd that jumps along
+uniform float snowfall : hint_range(0.0, 1.0) = 0.0;  // snow lying on hats and shoulders (crowd_kit.gd, dress)
 
 varying vec4 v_custom;
+varying float v_up;
 
 vec3 to_linear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -67,8 +69,18 @@ vec3 accent_colour(float t) {
 	return vec3(0.55, 0.25, 0.65);
 }
 
+// Raincoats: the well-known yellow, the usual colours of a shop, or the colour of the shirt.
+vec3 coat_colour(float t, vec3 shirt) {
+	if (t < 0.30) return vec3(0.97, 0.78, 0.10);
+	if (t < 0.44) return vec3(0.12, 0.34, 0.60);
+	if (t < 0.56) return vec3(0.14, 0.42, 0.28);
+	if (t < 0.68) return vec3(0.80, 0.17, 0.15);
+	return shirt;
+}
+
 void vertex() {
 	v_custom = INSTANCE_CUSTOM;
+	v_up = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 	float h = fract(sin(float(INSTANCE_ID) * 12.9898 + v_custom.r * 78.233) * 43758.5453);
 	float phase = h * 6.2831;
 	// breathing / fidgeting for everyone, bouncing for part of the crowd when it gets exciting
@@ -79,6 +91,8 @@ void vertex() {
 	float angle = atan(world_at.z, world_at.x) / 6.283185 + 0.5;
 	float circular_gap = abs(fract(angle - wave_center + 0.5) - 0.5);
 	float cheer = (1.0 - smoothstep(0.0, 0.16, circular_gap)) * wave_strength;
+	// UV.y marks umbrellas: not all at one height, and in the distance only for whoever has one.
+	if (UV.y > 0.7) VERTEX = UV.y > 0.85 && COLOR.a > 0.5 ? vec3(0.0) : VERTEX + vec3(0.0, (fract(v_custom.r * 13.7 + v_custom.a * 7.9) - 0.2) * 0.16, 0.0);
 	VERTEX.y += idle + b + 0.09 * cheer * (0.4 + 0.6 * h);
 }
 
@@ -100,7 +114,11 @@ void fragment() {
 	else if (r == 11) c = to_linear(vec3(0.72, 0.74, 0.76));
 	else if (r == 12) c = to_linear(vec3(0.80, 0.34, 0.40));
 	else if (r == 13) c = to_linear(hair_colour(v_custom.g)) * 0.7;
+	else if (r == 14 && COLOR.a < 0.5) c = UV.y > 0.55 ? to_linear(hair_colour(v_custom.g)) : shirt; // Under an umbrella: no hood.
+	else if (r == 14) c = to_linear(coat_colour(fract(v_custom.r * 5.7 + v_custom.g * 3.3), COLOR.rgb));
+	else if (r == 15) c = to_linear(accent_colour(fract(v_custom.a + 0.375 + floor(v_custom.g * 2.0) * 0.25))) * 0.8;
+	c = mix(c, vec3(0.80, 0.85, 0.92), snowfall * smoothstep(0.62, 0.92, v_up) * 0.85);
 	ALBEDO = c;
-	ROUGHNESS = (r == 9 || r == 11) ? 0.35 : 0.78;
+	ROUGHNESS = (r == 9 || r == 11) ? 0.35 : r == 14 ? 0.55 : 0.78;
 	SPECULAR = 0.3;
 }

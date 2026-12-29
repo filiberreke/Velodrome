@@ -50,6 +50,7 @@ async function serve(root: string, rendezvous: string) {
   let mediaError = ''
   let accountError = ''
   let switching = false
+  let checking = false
   let renewalFailure: {did:string,error:string,diagnostic:AuthorizationDiagnostic}|undefined
 
   const run = (manual = false) => {
@@ -84,9 +85,8 @@ async function serve(root: string, rendezvous: string) {
     if (request.method === 'GET' && request.url === '/status') {
       const did = account?.did
       const current = account ? store.projection(account.did) : undefined
-      const language = did ? store.language(did) : undefined
       return {
-        account, paused, syncing: !!progress, spaceReady, error: accountError,
+        account, paused, syncing: !!progress && !checking, spaceReady, error: accountError,
         mediaReady, mediaAuthorized, mediaError, reauthorizeSupported: true, reauthorizing: auth.reauthorizing,
         renewalFailure: renewalFailure && (!did || renewalFailure.did === did) ? renewalFailure : null, mediaPending: did ? mediaStore.count(did) : 0,
         rideConsent: did ? store.rideConsent(did) : {mode:'unset'},
@@ -94,8 +94,7 @@ async function serve(root: string, rendezvous: string) {
         pending: account ? store.pending(account.did).length : 0,
         conflicts: account ? store.conflicts(account.did) : 0,
         configuration: did ? store.configurationFields(did) : {},
-        language: language?.locale ?? null, languageConflict: language?.conflict ?? null,
-        localLanguageOnly: language?.localOnly ?? false,
+        language: did ? store.language(did) ?? null : null,
         activity: current?.deleted ? 'deleted' : did && fileKinds.every(kind => store.transfer(did,kind)) ? 'ready' : '',
       }
     }
@@ -122,7 +121,7 @@ async function serve(root: string, rendezvous: string) {
       }
       pauseRevision = data.revision
       paused = data.paused
-      if (paused) controller?.abort()
+      if (paused) { if (!checking) controller?.abort() }
       else if (progress) void progress.then(() => run())
       else run()
       return { accepted: true }
@@ -170,6 +169,19 @@ async function serve(root: string, rendezvous: string) {
     }
     if (!account || data.did !== account.did || switching) throw new RequestError(409, 'SignInAgain')
     const { did } = account
+    if (request.url === '/authorization') {
+      // The login screen keeps sync paused. Check only the saved session there; no player data is exchanged.
+      if (progress || auth.authorizationBusy || auth.reauthorizing) throw new RequestError(409, 'SyncBusy')
+      let authorization = 'unknown'
+      controller = new AbortController()
+      checking = true
+      progress = auth.authorized(did, AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]))
+        .then(valid => { authorization = valid ? 'ready' : 'needed' })
+        .catch(() => {})
+        .finally(() => { progress = undefined; controller = undefined; checking = false })
+      await progress
+      return { authorization }
+    }
     if (request.url === '/signout') {
       if (auth.authorizationBusy) throw new RequestError(409, 'SyncBusy')
       switching = true
@@ -216,39 +228,13 @@ async function serve(root: string, rendezvous: string) {
       return {accepted:true}
     }
     if (request.url === '/sync' && !paused) { run(true); return }
-    if (request.url === '/configuration-conflict') {
-      if (paused || progress) throw new RequestError(409, 'SyncBusy')
-      if (typeof data.field !== 'string' || !/^settings:(?:[a-zA-Z]+|catalogRiderDelta:[a-zA-Z_][a-zA-Z0-9_-]{0,127})$/.test(data.field) ||
-          typeof data.version !== 'string' || typeof data.id !== 'string' || !uuid.test(data.id) ||
-          !['local', 'share', 'space'].includes(data.choice)) throw new RequestError(400, 'InvalidRequest')
-      if (!store.resolveConfiguration(did, data.field, data.version, data.choice, data.id)) {
-        throw new RequestError(409, 'ConflictChanged')
-      }
-      if (data.choice === 'share') run(true)
-      return { accepted: true }
-    }
-    if (request.url === '/language-conflict') {
-      if (paused || progress) throw new RequestError(409, 'SyncBusy')
-      if (typeof data.version !== 'string' || typeof data.id !== 'string' || !uuid.test(data.id) ||
-          (data.choice !== 'local' && data.choice !== 'share' && data.choice !== 'space')) {
-        throw new RequestError(400, 'InvalidRequest')
-      }
-      if (!store.resolveLanguage(did, data.version, data.choice, data.id)) {
-        throw new RequestError(409, 'ConflictChanged')
-      }
-      if (data.choice === 'share') run(true)
-      return { accepted: true }
-    }
     if (request.url === '/change' && typeof data.id === 'string' && uuid.test(data.id)) {
       if (data.locale === 'en' || data.locale === 'nl') {
-        store.stageLanguage(did, data.locale, data.id, data.share === true)
+        store.stageLanguage(did, data.locale, data.id)
       } else if (data.configuration) {
-        if (!Array.isArray(data.basis) || data.basis.length > 256 ||
-            !data.basis.every((id: unknown) => typeof id === 'string' && uuid.test(id)) ||
-            new Set(data.basis).size !== data.basis.length) throw new RequestError(400, 'InvalidRequest')
         const validated = op.configuration.safeParse({ $type: op.configuration.$type, value: data.configuration })
         if (!validated.success) throw new RequestError(400, 'InvalidConfiguration')
-        try { store.stageConfiguration(did, validated.value.value, data.basis, data.id) }
+        try { store.stageConfiguration(did, validated.value.value, data.id) }
         catch (error) {
           if (error instanceof Error && error.message === 'InvalidConfiguration') throw new RequestError(400, 'InvalidConfiguration')
           throw error

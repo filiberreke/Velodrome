@@ -6,12 +6,6 @@ var handle: LineEdit
 var sign_in: Button
 var sign_out: Button
 var reauthorize: Button
-var presented_field := ""
-var resolve_conflict: Button
-var conflict_dialog: ConfirmationDialog
-var shown_conflict := ""
-var presented_conflict := ""
-var resolving_conflict := false
 var account_label: Label
 var account_did: Label
 var space_label: Label
@@ -56,14 +50,6 @@ func _ready() -> void:
 	local_rides_dialog = preload("res://local_ride_transfer_dialog.gd").new()
 	add_child(local_rides_dialog)
 	local_rides.pressed.connect(local_rides_dialog.open_for_current_account)
-	conflict_dialog = ConfirmationDialog.new()
-	conflict_dialog.title = "SYNC_CONFLICT_TITLE"
-	conflict_dialog.cancel_button_text = "SYNC_CONFLICT_LATER"
-	conflict_dialog.get_ok_button().hide()
-	conflict_dialog.add_button("SYNC_CONFLICT_SHARE", true, "share")
-	conflict_dialog.add_button("SYNC_CONFLICT_SPACE", true, "space")
-	conflict_dialog.custom_action.connect(_choose_conflict)
-	sync_client.add_child(conflict_dialog)
 	sync_client.changed.connect(refresh)
 	refresh()
 
@@ -122,8 +108,6 @@ func _build_status(parent: Container) -> void:
 	status_section = box.get_meta(&"section")
 	# What needs attention comes first, so it is in view without scrolling.
 	detail = _label(box, 18)
-	resolve_conflict = _button(box, "SYNC_CONFLICT_OPEN", _show_conflict)
-	resolve_conflict.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	status_tiles = HBoxContainer.new()
 	status_tiles.add_theme_constant_override("separation", 16)
 	box.add_child(status_tiles)
@@ -191,9 +175,6 @@ func _set_state(id: String, state: String) -> void:
 	rows[id].state.text = state
 	rows[id].state.add_theme_color_override("font_color", look[1])
 
-func _exit_tree() -> void:
-	if is_instance_valid(conflict_dialog): conflict_dialog.queue_free()
-
 func _label(parent: Container, font_size: int, colour := Style.INK) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", font_size)
@@ -252,15 +233,6 @@ func refresh() -> void:
 	elif handle.editable and focused == sign_out:
 		handle.grab_focus()
 	local_rides.visible = not sync_client.did().is_empty()
-	var conflict: Variant = _current_conflict()
-	var can_resolve: bool = transport and connected and not state.get("syncing", false) and conflict is Dictionary
-	resolve_conflict.visible = transport and connected and conflict is Dictionary
-	resolve_conflict.disabled = not can_resolve
-	if not transport or not connected or not conflict is Dictionary:
-		conflict_dialog.hide()
-		if not conflict is Dictionary: shown_conflict = ""
-	elif can_resolve and str(conflict.get("version", "")) != shown_conflict:
-		_show_conflict()
 	var known: String = sync_client.did()
 	var nickname: String = str(account.handle) if connected else sync_client.account_handle(known)
 	account_label.text = "@" + nickname.trim_prefix("@") if not nickname.is_empty() else (tr("SYNC_SIGNED_OUT") if known.is_empty() else known)
@@ -285,10 +257,6 @@ func refresh() -> void:
 	last_run.text = _moment(str(account.get("lastSync", ""))) if connected else "–"
 	var local_pending: Array = sync_client.local.get_value("outbox", known, []) if not known.is_empty() else []
 	pending.text = str(int(state.get("pending", 0)) + local_pending.size())
-	if conflict is Dictionary:
-		messages.append(tr("SYNC_CONFIGURATION_CONFLICT") if conflict.has("field") else tr("SYNC_CONFLICT"))
-	elif state.get("localLanguageOnly", false):
-		messages.append(tr("SYNC_LANGUAGE_LOCAL"))
 	if state.get("syncing", false): messages.append(tr("SYNC_WORKING"))
 	if not sync_client.activity_error.is_empty(): messages.append(tr("SYNC_CONFIGURATION_REJECTED"))
 	if not error.is_empty() and not sync_client.reauthorizing(): messages.append(tr(_error_text(error)))
@@ -296,7 +264,7 @@ func refresh() -> void:
 		messages.append(tr("RADIO_SYNC_PERMISSION"))
 	detail.text = "\n".join(messages)
 	detail.visible = not messages.is_empty()
-	status_section.visible = status_tiles.visible or detail.visible or resolve_conflict.visible
+	status_section.visible = status_tiles.visible or detail.visible
 
 func _refresh_rows(state: Dictionary, account: Variant) -> void:
 	# Signing in turns everything on. Only an older sync service can still report otherwise.
@@ -310,54 +278,6 @@ func _refresh_rows(state: Dictionary, account: Variant) -> void:
 func _moment(iso: String) -> String:
 	if iso in ["", "<null>"]: return tr("SYNC_NEVER")
 	return preload("res://local_time.gd").moment(iso)
-
-func _current_conflict() -> Variant:
-	var language_conflict: Variant = sync_client.status.get("languageConflict")
-	if language_conflict is Dictionary: return language_conflict
-	var preference_conflict: Dictionary = sync_client.configuration_conflict()
-	return null if preference_conflict.is_empty() else preference_conflict
-
-func _show_conflict() -> void:
-	var conflict: Variant = _current_conflict()
-	if not conflict is Dictionary: return
-	presented_conflict = str(conflict.get("version", ""))
-	presented_field = str(conflict.get("field",""))
-	if presented_conflict.is_empty(): return
-	shown_conflict = presented_conflict
-	if presented_field.is_empty():
-		conflict_dialog.dialog_text = tr("SYNC_CONFLICT_VALUES") % [
-			_language_name(str(conflict.get("local", ""))), _language_name(str(conflict.get("space", "")))]
-	else:
-		var copies := []
-		for origin in ["local","space"]:
-			var value: Dictionary = conflict[origin].duplicate(true)
-			value.erase("$type")
-			copies.append(JSON.stringify(value," ",true))
-		var caption := tr("SYNC_FIELD_CATALOG_RIDER") if presented_field.begins_with("settings:catalogRiderDelta:") else tr("SYNC_FIELD_" + presented_field.trim_prefix("settings:").to_upper())
-		conflict_dialog.dialog_text = tr("SYNC_CONFIGURATION_VALUES") % [caption,copies[0],copies[1]]
-	conflict_dialog.popup_centered()
-	conflict_dialog.get_cancel_button().grab_focus()
-
-func _choose_conflict(choice: StringName) -> void:
-	if resolving_conflict: return
-	resolving_conflict = true
-	var version := presented_conflict
-	var result: Dictionary
-	if presented_field.is_empty():
-		result = await sync_client.resolve_language_conflict(version,String(choice))
-	else:
-		result = await sync_client.action("/configuration-conflict", {"field":presented_field, "version":version,
-			"choice":String(choice),"id":sync_client._operation_id()})
-	resolving_conflict = false
-	if version != presented_conflict or not conflict_dialog.visible: return
-	if result.get("accepted", false):
-		conflict_dialog.hide()
-	else:
-		var error := "SYNC_WORKING" if result.get("error", "") == "SyncBusy" else "SYNC_CONFLICT_RETRY"
-		conflict_dialog.dialog_text += "\n" + tr(error)
-
-func _language_name(locale: String) -> String:
-	return "Nederlands" if locale == "nl" else "English"
 
 func _error_text(error: String) -> String:
 	match error:

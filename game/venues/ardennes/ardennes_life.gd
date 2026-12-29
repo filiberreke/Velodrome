@@ -265,7 +265,7 @@ func hot_tub(place: Transform3D) -> void:
 	var guests := {}
 	for item in [["stand_m_cheer", 0.0, 0.5], ["stand_m_drink", -0.9, -0.4], ["stand_f_drink", 0.9, -0.3]]:
 		world.Crowd.add_to_group(guests, item[0], Transform3D(place.basis, place * Vector3(item[1], -0.95, item[2])), world.crowd.random_look(world.rng))
-	world._emit(guests)
+	world._emit(guests, true)
 
 func spray(place: Transform3D) -> void:
 	mist = _cloud("Mist", 34, 3.0, Color(0.92, 0.96, 1.0, 0.30), 4.2, Vector3(0, 0.9, 0.5), Vector3(3.6, 0.5, 1.6))

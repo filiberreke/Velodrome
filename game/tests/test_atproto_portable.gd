@@ -188,7 +188,7 @@ func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void
 	var race_field := "settings:racePreferences"
 	var cloud_race := {"$type":Configuration.PREFIX + "racePreferences", "venueId":"velodrome",
 		"aiDifficultyPermille":700, "keirinDernyPermille":800}
-	client.status.configuration[race_field] = {"value":cloud_race, "basis":["cloud-race"], "conflict":null}
+	client.status.configuration[race_field] = {"value":cloud_race, "basis":["cloud-race"]}
 	var known: Dictionary = client.local.get_value("configuration_snapshot", account, {})
 	known.erase(race_field)
 	client.local.set_value("configuration_snapshot", account, known)
@@ -207,9 +207,8 @@ func test_automatic_sync(tournament: Dictionary, ride_entry: Dictionary) -> void
 	check(Configuration.snapshot()[race_field] == chosen_race,
 		"An older cloud snapshot cannot replace local choices while their upload is pending")
 	client.local.set_value("outbox", account, [])
-	client.status.configuration[race_field] = {"value":chosen_race, "basis":["saved-race"], "conflict":null}
+	client.status.configuration[race_field] = {"value":chosen_race, "basis":["saved-race"]}
 	client._sync_configuration(account, [])
-	check(client.configuration_conflict().is_empty(), "Automatically resolved race preferences show no conflict dialog")
 	check(client.local.get_value("outbox", account, []).is_empty(), "Accepted choices do not trigger repeated uploads")
 	client.tournaments = [tournament]
 	client._sync_followed_omniums()

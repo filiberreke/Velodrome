@@ -245,6 +245,18 @@ export class Auth {
     return { personal: new PersonalSpace(client), media: hasMediaPermissions(scope,session.did) ? new MediaSpace(client) : undefined }
   }
 
+  // False once the player has to authorize again. Throws when that is not certain, for example offline.
+  async authorized(did: string, signal: AbortSignal): Promise<boolean> {
+    try {
+      await this.spaces(did, signal)
+      return true
+    } catch (error) {
+      // The SDK removes an expired or revoked session; without one, only a new consent helps.
+      if (!await this.vault.get(did)) return false
+      throw error
+    }
+  }
+
   async signOut(did: string): Promise<void> {
     // Drop the local session even when the provider is offline.
     try { await this.oauth.revoke(did).catch(() => {}) }

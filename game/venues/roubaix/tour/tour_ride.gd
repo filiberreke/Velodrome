@@ -219,6 +219,7 @@ func _create() -> void:
 	air = Air.new()
 	add_child(air)
 	air.build(game)
+	ResourceLoader.load_threaded_request(preload("res://crowd_kit.gd").WEATHER_GLB) # Ready before the first drop.
 	commentary = Commentary.new(self)
 	sound = TourSound.new()
 	add_child(sound)
@@ -330,6 +331,7 @@ func _visit(where: String, to_way: int) -> void:
 			world = tunnel
 	convoy.route = route
 	ghost.route = route
+	_dress_public()
 	if is_instance_valid(world):
 		for item in world.sights: item.seen = false
 	for item in [streets, hills, wallonia, tunnel]:
@@ -343,6 +345,10 @@ func _visit(where: String, to_way: int) -> void:
 		"flanders", "ardennes": air.settle(outdoor, sunlight, world.paint("road"))
 		_: air.settle(null, null, null)
 	hud.redraw_map()
+
+## The public has seen the forecast: coats and umbrellas in the rain, hats and scarves in the snow.
+func _dress_public() -> void:
+	if world in [streets, hills, wallonia]: world.dress("snow" if air.snowing else "rain" if air.wet else "")
 
 ## From the end of one road straight on to the next, inside a tunnel.
 func _go(where: String, to_way: int, over := 0.0) -> void:
@@ -606,6 +612,7 @@ func _ride_out(line: float) -> void:
 	scene.session.detour = true
 	game.camera.near = 0.22
 	air.choose(int(records.data.get("rides", 0)) == 0)
+	_dress_public()
 	if indoors():
 		hud.message(tr("TOUR_OUT_GENT" if place == "gent" else "TOUR_OUT_VELODROME"), 4.0)
 		commentary.start()

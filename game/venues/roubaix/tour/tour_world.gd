@@ -11,6 +11,7 @@ const CASTLE := Vector2(718, -505) ## Straight ahead for whoever turns into the 
 const Crossing := preload("res://venues/roubaix/tour/tour_crossing.gd")
 const STARS := {30: ""}
 const GREAT := [4, 7, 8, 9, 10, 16, 18, 19] ## Three wins or more: across the street.
+const LATEST := WINNER_COUNT - 1 ## The last winner, Wout van Aert: across the last straight, so that everybody rides home under him.
 
 var own_banner: Node3D
 var streets: Route ## The same roads, with the names of Roubaix.
@@ -737,6 +738,7 @@ func winner_s(index: int) -> float:
 
 ## Station and side of a banner: not in a bend, an arch or a sign.
 func winner_place(index: int) -> Vector2:
+	if index == LATEST: return Vector2(flamme_s() + 36.0, 1.0) # Before the bend: beyond it he would hang over the side street of the cars.
 	var s := winner_s(index)
 	for blocked in [[178.0, 216.0], [streets.fork_s - 70.0, streets.fork_s - 20.0], [streets.strip.x - 40.0, streets.strip.x + 12.0], [streets.maufait_s - 8.0, streets.maufait_s + 16.0], [streets.strip.y - 12.0, streets.strip.y + 60.0], [flamme_s() - 14.0, flamme_s() + 10.0]]:
 		if s > blocked[0] and s < blocked[1]: s = blocked[1]
@@ -747,7 +749,7 @@ func _winner(index: int) -> void:
 	var s := place.x
 	var side := place.y
 	var key: String = streets.roads[Route.CITY].section(s).key
-	if index in GREAT and key in ["schuman", "lannoy", "verdun"]:
+	if index == LATEST or index in GREAT and key in ["schuman", "lannoy", "verdun"]:
 		overhead(Route.CITY, s, "winners", winner_uv(index))
 	elif key == "crupelandt": banner(Route.CITY, s, side * 7.4, "winners", winner_uv(index), Vector2(6.0, 0.75), 2.55, 48.0)
 	elif key == "schuman": banner(Route.CITY, s, side * 4.4, "winners", winner_uv(index), Vector2(4.0, 0.5), 2.9, 66.0)

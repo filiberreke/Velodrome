@@ -8,6 +8,8 @@ const LOGIN_MARK := '<path d="M14 4h5v16h-5M4 12h11M11 8l4 4-4 4"/>'
 const SWITCH_MARK := '<path d="M20.5 10A8.5 8.5 0 0 0 5 7L3 9.5M3 4v5.5h5.5M3.5 14A8.5 8.5 0 0 0 19 17l2-2.5M21 20v-5.5h-5.5"/>'
 const HELP_MARK := '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4 2.7c-.8.4-1.2 1-1.2 1.9M12 17v.1"/>'
 const KEY_MARK := '<circle cx="8" cy="16" r="4.5"/><path d="m11.2 12.8 9.3-9.3M16 8l3 3"/>'
+const WARNING_MARK := '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/>'
+const WARNING := Color("b05224")
 var sync_client: Node
 var profiles := {}
 var local_mode: CheckBox
@@ -18,6 +20,8 @@ var names: OptionButton
 var new_name: LineEdit
 var handle: LineEdit
 var account_card: Button
+var permission_box: PanelContainer
+var permission_seen := false
 var account_label: Label
 var account_handle: Label
 var avatar: TextureRect
@@ -120,6 +124,7 @@ func _ready() -> void:
 	online_options.add_theme_constant_override("separation", 10)
 	choices.add_child(online_options)
 	_build_account_card()
+	_build_permission_box()
 
 	handle = LineEdit.new()
 	handle.placeholder_text = "SYNC_HANDLE"
@@ -322,6 +327,10 @@ func _refresh() -> void:
 	account_label.text = title
 	account_handle.text = "@" + nickname if not nickname.is_empty() and not display_name.is_empty() else ""
 	account_handle.visible = not account_handle.text.is_empty()
+	# While a renewal is under way or has failed, the notice below the buttons says so.
+	permission_box.visible = online and account_card.visible and sync_client.permission_needed() \
+		and sync_client.reauth_message().is_empty()
+	if permission_box.visible: permission_seen = true
 	handle.visible = current.is_empty() or switching_account
 	sign_in_actions.visible = handle.visible
 	cancel_switch.visible = switching_account
@@ -352,6 +361,25 @@ func _refresh() -> void:
 	elif renewal_notice:
 		renewal_notice = false
 		_show_notice("")
+
+## Says before the game opens that sync has stopped, and which button gets it going again.
+func _build_permission_box() -> void:
+	permission_box = PanelContainer.new()
+	permission_box.add_theme_stylebox_override("panel", Style.panel(Style.GOLD, WARNING, 14, 14))
+	permission_box.hide()
+	online_options.add_child(permission_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	permission_box.add_child(row)
+	var mark := TextureRect.new()
+	mark.texture = Style.icon(WARNING_MARK, WARNING, 32)
+	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(mark)
+	var text := Label.new()
+	text.text = "PLAYER_PERMISSION_EXPIRED"
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
 
 func _build_account_card() -> void:
 	# The whole tile logs in with this account, exactly like the button below it.
@@ -539,6 +567,10 @@ func _continue() -> void:
 	var builders: Array[Resource] = []
 	for path in [venue.arena_path, venue.infield_path, venue.spectator_details_path]:
 		builders.append(await _load_in_background(path))
+	# A quick player can log in before the check is back. Show the notice once; the next try goes on.
+	if kind == "atproto" and sync_client.permission_needed() and not permission_seen:
+		_open_failed("")
+		return
 	await loading.stage("PLAYER_LOADING_DATA")
 	if kind == "atproto" and sync_client.did() != id:
 		_open_failed("SYNC_SIGN_IN_FAILED")

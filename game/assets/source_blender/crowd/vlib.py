@@ -13,7 +13,7 @@ def lin(c):
     return tuple(((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in c)
 
 # ------------------------------------------------------------------ region ids (crowd shader)
-SKIN, HAIR, TOP, BOTTOM, SHOE, PUPIL, WHITE, MOUTH, ACCENT, DARK, TOP2, METAL, LIPS, BROW = range(14)
+SKIN, HAIR, TOP, BOTTOM, SHOE, PUPIL, WHITE, MOUTH, ACCENT, DARK, TOP2, METAL, LIPS, BROW, COAT, ACCENT2 = range(16)
 N_REGIONS = 16
 
 class MB:

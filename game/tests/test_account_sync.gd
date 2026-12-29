@@ -134,11 +134,10 @@ func run_test() -> void:
 	client.port = original_port
 	client.gameplay = original_gameplay
 	account_page.refresh()
+	# An older sync service can still report a conflict. The last save wins, so nobody has to choose.
 	client.status["languageConflict"] = {"local": "nl", "space": "en", "version": "test-version"}
-	account_page._show_conflict()
-	check(account_page.conflict_dialog.visible and account_page.conflict_dialog.dialog_text.contains("Nederlands")
-		and account_page.conflict_dialog.dialog_text.contains("English"), "Conflict popup shows both language versions")
-	account_page.conflict_dialog.hide()
+	account_page.refresh()
+	check(client.get_children().all(func(node): return not node is Window), "No conflict popup")
 	client.status.erase("languageConflict")
 	if client.platform_available:
 		for i in range(120):

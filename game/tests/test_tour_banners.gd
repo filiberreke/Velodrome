@@ -54,5 +54,6 @@ func _town(density: float) -> void:
 		check(not over, "%s hangs over the road" % node.name)
 		check(not hidden, "%s disappears into a house (crowd %.1f)" % [node.name, density])
 	check(clothes == World.WINNER_COUNT, "Every winner has a banner (%d)" % clothes)
+	check(town.winner_place(World.LATEST).x < town.route.roads[Route.CITY].corners[16] - 10.0, "You ride under the last winner before the bend to the track")
 	town.queue_free()
 	await process_frame

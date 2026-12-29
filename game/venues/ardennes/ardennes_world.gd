@@ -1003,7 +1003,18 @@ func _square_life() -> void:
 	# Old friends: they get everywhere.
 	_figure("Reporter", load("res://assets/people/journaliste_regenboog.glb"), _facing_road(0, span.x + 6.0, 4.75, 0.4), 90.0)
 	_figure("Chihuahua", load("res://assets/people/chihuahua_lasagne.glb"), _facing_road(0, span.x + 15.0, 4.6, 0.1), 60.0)
-	_figure("Wout fan", load("res://assets/people/supporter_wout.glb"), _facing_road(0, span.y - 9.0, 4.75, 0.4), 90.0)
+	var banner := Label3D.new()
+	_figure("Wout fan", load("res://assets/people/supporter_wout.glb"), _facing_road(0, span.y - 9.0, 4.75, 0.4), 90.0).add_child(banner)
+	banner.text = "WOUT WOUT WOUT!"
+	banner.font = load(SAIRA)
+	banner.font_size = 72
+	banner.pixel_size = 0.0047
+	banner.outline_size = 0
+	banner.modulate = Color("172d40")
+	banner.double_sided = false
+	banner.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	banner.position = Vector3(0, 2.52, 0.215)
+	banner.visibility_range_end = 90.0
 	arch(0, hills.span(0, "town").from + 4.0, 4, 2, 0.0, false, "ard_arches")
 	commit("Town arch", 420.0)
 
@@ -1132,6 +1143,8 @@ func _halt() -> void:
 	commit("Waffle sign", 420.0)
 	var guests := {}
 	for x in [-1.0, 0.7]: _person(guests, track * Vector3(x, 0.98, 0.1), track.basis.z)
+	_emit(guests, true) # Behind the counter, dry.
+	guests = {}
 	for i in 9: Crowd.add_to_group(guests, ["stand_f_drink", "stand_m_drink", "stand_f_talk", "stand_m_cheer"][i % 4], Transform3D(Basis(Vector3.UP, atan2(track.basis.z.x, track.basis.z.z) + (PI if i % 3 == 0 else 0.0) + rng.randf_range(-0.5, 0.5)), track * Vector3(-5.4 + i * 1.3, 0.02, 2.5 + 0.5 * (i % 2))), crowd.random_look(rng))
 	for i in 12: _person(guests, floor * Vector3(-13.0 + i * 2.3, 0.42, 0.6 + 0.5 * (i % 2)), floor.basis.z)
 	_emit(guests)

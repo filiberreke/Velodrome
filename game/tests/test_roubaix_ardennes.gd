@@ -171,6 +171,7 @@ func _test_loop() -> void:
 		return tour.place == "ardennes", 60.0) and tour.way == Ardennes.WAY_BACK, "The cellar comes out in Villers Pratte")
 	check(seen.step < 0.8, "Without a jump (%.2f m)" % seen.step)
 	check(tour.air.snowing, "It snows")
+	check(tour.wallonia.crowd.wear == "snow", "And the public has dressed for it")
 	tour.air.snow_chance = 0.0
 	check(not game.arena.visible and tour.wallonia.visible, "Only the Ardennes are drawn")
 	check(await ride_until(func(): return tour.progress > 1090.0), "Up the Stockeu")
@@ -193,6 +194,7 @@ func _test_loop() -> void:
 func _test_flat() -> void:
 	await _ride_into_tunnel()
 	check(await ride_until(func(): return tour.place == "ardennes", 60.0) and not tour.air.snowing, "Out of the cellar, and no snow this time")
+	check(tour.wallonia.crowd.wear == ("rain" if tour.air.wet else ""), "No hats and scarves without snow")
 	tour.lane_target = -1
 	check(await ride_until(func(): return tour.way == Ardennes.WAY_VALLEY, 90.0), "Around the Stockeu")
 	check(await ride_until(func(): return tour.way == Ardennes.WAY_FLAT), "Before the Roche-aux-Faucons left, along the river")

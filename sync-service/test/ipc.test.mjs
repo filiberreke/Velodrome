@@ -90,6 +90,13 @@ test('real sidecar starts locally, enforces IPC token and ignores stale pause up
   assert.equal(wrong.status,409)
   assert.deepEqual(await wrong.json(),{error:'SignInAgain',diagnostic:{phase:'Prepare',reason:'WrongAccount'}})
   assert.equal((await change('/cancel-reauthorize',{did})).status,409)
+  // The login screen can ask while sync stays paused; without a saved session only a new consent helps.
+  assert.equal((await change('/authorization',{did:'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'})).status,409)
+  // Linux has no credential store to look in, so nothing is certain there.
+  assert.deepEqual(await change('/authorization',{did}).then(r=>r.json()),
+    {authorization:process.platform === 'win32' ? 'needed' : 'unknown'})
+  assert.equal((await status()).paused,true)
+  assert.equal((await status()).syncing,false)
   await pause(false,4)
   assert.equal((await call('/media-event',{method:'POST',body:JSON.stringify({did,event})})).status,401)
   assert.equal((await change('/media-event',{did:'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb',event})).status,409)

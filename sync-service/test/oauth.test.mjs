@@ -86,6 +86,28 @@ test('official OAuth SDK uses native public metadata, PKCE S256, PAR and bound D
   assert.equal(exchanges, 1)
 })
 
+test('the permission check tells an expired session from an unreachable provider', async t => {
+  const store = new Store(':memory:')
+  t.after(() => store.db.close())
+  const session = new Map([[did, {saved:true}]])
+  const auth = new Auth(store, asStore(session))
+  const signal = AbortSignal.timeout(1000)
+  let scope = issuedScope
+  auth.oauth.restore = async () => ({did, getTokenInfo:async () => ({scope}), signOut:async () => { session.delete(did) }, fetchHandler:fetch})
+  assert.equal(await auth.authorized(did, signal), true)
+  auth.oauth.restore = async () => { throw new TypeError('fetch failed') }
+  await assert.rejects(auth.authorized(did, signal), /fetch failed/)
+  assert.ok(session.has(did), 'Being offline does not end the session')
+  // The SDK removes a session the provider no longer accepts.
+  auth.oauth.restore = async () => { session.delete(did); throw new Error('The session was revoked') }
+  assert.equal(await auth.authorized(did, signal), false)
+  assert.equal(await auth.authorized(did, signal), false)
+  session.set(did, {saved:true})
+  scope = 'atproto'
+  auth.oauth.restore = async () => ({did, getTokenInfo:async () => ({scope}), signOut:async () => { session.delete(did) }, fetchHandler:fetch})
+  assert.equal(await auth.authorized(did, signal), false, 'A session without the required permissions has to be renewed')
+})
+
 test('granted permissions must cover the correct Space, account, collections and actions', () => {
   assert.equal(hasSyncPermissions(clientMetadata.scope, did), true)
   assert.equal(hasSyncPermissions(issuedScope, did), true)
