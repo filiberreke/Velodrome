@@ -164,7 +164,7 @@ jobs:
           "$launcher" --smoke-test > "$GITHUB_WORKSPACE/macos-startup.log" 2>&1
           cat "$GITHUB_WORKSPACE/macos-startup.log"
           grep -q 'SOFTWARETEST: bridge netjes afgesloten.' "$GITHUB_WORKSPACE/macos-startup.log"
-          grep -Eq 'Loading resource: res://main.gdc|Loading resource: res://main.gd' "$GITHUB_WORKSPACE/macos-startup.log"
+          grep -q 'Loading resource: res://player_startup.gd' "$GITHUB_WORKSPACE/macos-startup.log"
           if grep -Ei 'SCRIPT ERROR|Parse Error|Failed loading resource|Failed to load script|ERROR:' "$GITHUB_WORKSPACE/macos-startup.log"; then
             exit 1
           fi
