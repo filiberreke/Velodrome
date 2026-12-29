@@ -7,6 +7,7 @@ on:
     paths:
       - 'bridge/**'
       - 'packaging/macos-bundled/**'
+      - 'sync-service/**'
       - '.github/workflows/macos-bundled.yml'
 
 permissions:
@@ -112,6 +113,34 @@ jobs:
       - name: Verify Monterey compatibility of every packaged binary
         shell: bash
         run: python packaging/macos-bundled/verify_macos_minimum.py bundle --maximum 12.0 --report macos-compatibility.json
+      - name: Set up the ATProto runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test and bundle the private sync service
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$GITHUB_WORKSPACE/bundle/VelodromeGame.app"
+          target="$app/Contents/Resources/sync-service"
+          (
+            cd sync-service
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm test
+            npm run bundle -- "$target"
+          )
+          "$target/node" --version
+          test -x "$target/native/Velodrome OAuth.app/Contents/MacOS/VelodromeOAuth"
+          # Adding files broke the seal of the game app; sign it again (ad hoc).
+          codesign --force --sign - "$app"
+          codesign --verify "$app"
+      - name: Verify minimum macOS of the sync service
+        shell: bash
+        run: |
+          # Node.js 24 needs macOS 13.5. The game and bridge stay at Monterey (checked above).
+          python packaging/macos-bundled/verify_macos_minimum.py \
+            bundle/VelodromeGame.app/Contents/Resources/sync-service \
+            --maximum 13.5 --report macos-sync-compatibility.json
       - name: Verify native bindings, configs, signatures and startup
         shell: bash
         run: |
@@ -158,5 +187,6 @@ jobs:
             macos-startup.log
             game-build.json
             macos-compatibility.json
+            macos-sync-compatibility.json
           if-no-files-found: ignore
           retention-days: 14

@@ -2,6 +2,8 @@ VELODROME — MACOS MET BRIDGE
 
 1. Kies arm64 voor Apple Silicon of x86_64 voor Intel.
    Gebruik macOS Monterey 12.3 of nieuwer.
+   Inloggen met een ATProto-account vraagt macOS Ventura 13.5 of nieuwer;
+   lokaal spelen werkt ook op Monterey.
 2. Pak alle ZIP-lagen uit en houd de volledige map bundle bij elkaar.
 3. Open Start-Velodrome.command. Houd het Terminalvenster open en geef
    Bluetooth-toegang als macOS daarom vraagt.
