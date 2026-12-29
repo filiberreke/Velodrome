@@ -28,7 +28,10 @@ if (process.platform === 'win32') {
   const executable = path.join(bundle, 'MacOS/VelodromeOAuth')
   await mkdir(path.dirname(executable), { recursive: true })
   await cp(path.join(root, 'native/Info.plist'), path.join(bundle, 'Info.plist'))
-  execFileSync('swiftc', [path.join(root, 'native/OAuth.swift'), '-o', executable], { stdio: 'inherit' })
+  // Without -target swiftc requires the build machine's macOS version.
+  const arch = process.arch === 'arm64' ? 'arm64' : 'x86_64'
+  execFileSync('swiftc', ['-target', `${arch}-apple-macos13.5`, path.join(root, 'native/OAuth.swift'), '-o', executable],
+    { stdio: 'inherit' })
   execFileSync('codesign', ['--force', '--sign', '-', app], { stdio: 'inherit' })
 }
 console.log('Bundle ready at ' + target)
