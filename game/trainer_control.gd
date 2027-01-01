@@ -22,6 +22,7 @@ var aero_supported := false
 var road_cassette := false ## Wide gears for the climbs outside the stadium; the scene sets this every frame.
 var last_road_cassette := false
 const STALL_S := 3.0 ## The bridge drops a silent game after five seconds.
+const RECHECK_S := 0.25 ## Ask again this soon while the trainer is still changing over.
 var last_tick := -100.0
 var last_status := -100.0
 var last_heartbeat := -100.0
@@ -31,6 +32,7 @@ var last_aero := INF
 var newest_state := -1
 var armed := true
 var allow_released_session := false
+var resuming := false ## Picking up our own ride again, not starting a new one.
 var requested_erg := 0
 var last_target := -1
 var last_response := -100.0
@@ -45,6 +47,7 @@ func arm(explicit_start: bool = true) -> void:
 	armed = true
 	error = ""
 	allow_released_session = explicit_start
+	resuming = false
 
 ## Grade for the trainer from the rider's route grade. A rider of about 80 kg
 ## carries momentum through the short climb into each bend and the descent out of
@@ -133,20 +136,40 @@ func _block(reason: String, release_owned: bool = false, now: float = 0.0) -> vo
 	phase = "BLOCKED"
 	if release_owned: release(now)
 
-## The game itself stood still, for instance while it built another stadium. By now the bridge
-## may have let go of the trainer. Ask how things stand instead of claiming the old session.
+## The bridge answers at once, but the trainer needs a moment to follow: until then the mode
+## it reports is the old one. That says nothing about somebody else using the trainer.
+func _changing_over() -> bool:
+	if not state.has("target_w") or not state.has("desired_mode"): return false
+	var wanted: String = "RELEASED" if state.desired_mode == "ERG" and int(state.target_w) == 0 else str(state.desired_mode)
+	return state.get("mode", wanted) != wanted
+
+## The bridge itself let go: it heard nothing from us, or nothing from the trainer, for a few
+## seconds. Nobody else took over and nobody pressed stop, so the ride may pick up again.
+func _let_go(report: Variant) -> bool:
+	return not erg_only and armed and enabled_before and report is Dictionary and report.get("reconnect_ready", false) == true and not report.get("udp_owned", false) and not report.get("disabled", false)
+
+## The game or the bridge stood still, for instance while the game built another stadium. By now
+## the bridge may have let go of the trainer. Ask how things stand instead of claiming the old session.
 func _start_over() -> void:
 	requests.clear() # Late answers say nothing about the present.
 	pending = {}
 	state = {}
 	owned = false
 	allow_released_session = true
+	resuming = true
 	phase = "PROBE"
 	last_status = -100.0
 	last_grade = INF
 	last_push_grade = 0.0
 	last_aero = INF
 	last_target = -1
+
+## For long work in the game that cannot be split: keeps the trainer ours in the meantime.
+func sign_of_life(now: float) -> void:
+	if not owned or phase != "ACTIVE" or now - last_heartbeat < 1.0: return
+	_request("heartbeat", {}, now)
+	last_heartbeat = now
+	last_tick = now
 
 func release(now: float) -> void:
 	road_cassette = false
@@ -187,6 +210,10 @@ func handle_response(packet: Dictionary, now: float) -> void:
 		return
 	if packet.get("ok") != true:
 		var code: String = str(packet.get("code", "invalid_reply"))
+		if phase in ["PROBE", "READY", "ACTIVE"] and _let_go(packet.get("state")):
+			_start_over()
+			return
+		if phase == "RELEASING" and command != "set_target_power" and not erg_only: return # Sent before we let go.
 		# Console/another client owns control now. Never reset their session.
 		if code in ["no_lease", "control_busy", "wrong_mode"]:
 			owned = false
@@ -211,7 +238,7 @@ func handle_response(packet: Dictionary, now: float) -> void:
 		# Reset is a release, not a positive ERG target.
 		# A new race may already have armed while the previous release was pending.
 		# Continue probing instead of stranding the new race in BLOCKED.
-		if enabled_before and armed and allow_released_session:
+		if enabled_before and armed and (allow_released_session or may_resume):
 			phase = "PROBE"
 			last_status = -100.0
 			state = {}
@@ -244,11 +271,17 @@ func handle_response(packet: Dictionary, now: float) -> void:
 		last_heartbeat = now
 	elif command == "set_mode":
 		phase = "READY"
+		last_grade = INF # The trainer starts from nothing, also when the slope has not changed.
+		last_push_grade = 0.0
+		last_aero = INF
 	elif command == "status" and phase == "PROBE":
 		if not state.get("started", false): return
 		if state.get("waiting_for_feedback", false): return
 		if state.get("mode") == "RELEASED" and not state.get("release_confirmed", false): return
 		if state.get("reconnect_ready", false) and not state.get("release_confirmed", false): return
+		if not erg_only and _changing_over():
+			last_status = minf(last_status, now - 1.0 + RECHECK_S)
+			return
 		if erg_only:
 			if not state.get("power_supported", false):
 				_block(String(TranslationServer.translate("TRAINER_ERG_UNSUPPORTED")))
@@ -263,7 +296,13 @@ func handle_response(packet: Dictionary, now: float) -> void:
 		elif state.get("udp_owned", false):
 			# On a fresh race only, clear a stale lease held by our own UDP port.
 			# Never touch another controller's active session.
-			if allow_released_session and state.get("udp_owned_by_requester", false):
+			if resuming and state.get("udp_owned_by_requester", false) and state.get("desired_mode") == "SIM" and state.get("desired_sim_backend") == "simulation":
+				# Still ours: carry on without letting the resistance drop.
+				owned = true
+				allow_released_session = false
+				phase = "ACTIVE"
+				last_heartbeat = -100.0
+			elif allow_released_session and state.get("udp_owned_by_requester", false):
 				_request("set_target_power", {"watts": 0}, now, true)
 			else:
 				_block("control_busy")
@@ -274,7 +313,9 @@ func handle_response(packet: Dictionary, now: float) -> void:
 		else:
 			_block("TRAINER_MODE_KEPT")
 	elif command in ["heartbeat", "status"] and owned and phase != "SWITCHING":
-		if not state.get("udp_owned", false) or (state.get("desired_mode") == "SIM" and state.get("desired_sim_backend") != "simulation") or state.get("desired_mode") not in ["SIM", "ERG"]:
+		if _let_go(state):
+			_start_over()
+		elif not state.get("udp_owned", false) or (state.get("desired_mode") == "SIM" and state.get("desired_sim_backend") != "simulation") or state.get("desired_mode") not in ["SIM", "ERG"]:
 			owned = false
 			may_resume = false
 			_block("TRAINER_TAKEN_OVER")
@@ -317,7 +358,9 @@ func tick(enabled: bool, grade: float, aero: float, now: float, erg_watts: int =
 		elif int(pending.tries) >= 3:
 			var was_release: bool = pending.packet.command == "set_target_power"
 			pending = {}
-			_block("FTP_NO_RESPONSE_FROM_BRIDGE", owned and not was_release, now)
+			# Mid-ride the bridge may only be out of breath: from here on just ask, until it answers.
+			if not erg_only and enabled and (owned or resuming): _start_over()
+			else: _block("FTP_NO_RESPONSE_FROM_BRIDGE", owned and not was_release, now)
 		else:
 			socket.put_packet(pending.raw) # Identical id, content and source port.
 			pending.tries += 1

@@ -2,7 +2,7 @@ import { currentDatetimeString, lexToJson } from '@atproto/lex'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { group, hash, op, uuid, validateOperation, validateCatalogDelta, sprintState, type Change, type Operation, type FileKind, type ride } from './model.js'
+import { group, hash, op, uuid, validateOperation, validateCatalogDelta, validateSegmentTimes, sprintState, type Change, type Operation, type FileKind, type ride } from './model.js'
 
 type Head = { rev: string, state: Uint8Array }
 type Group = ReturnType<typeof group>
@@ -16,7 +16,10 @@ export type RideConsentMode = 'new' | 'all' | 'manual'
 type RideConsent = {mode: 'new', token: string} | {mode: 'all' | 'manual' | 'unset'}
 type RideJob = {automatic: number, consent: string | null}
 type PowerRecords = Extract<Configuration, { $type: typeof op.riderPowerRecords.$type }>
+type SegmentTimes = Extract<Configuration, { $type: typeof op.riderSegmentTimes.$type }>
 const powerField = 'settings:riderPowerRecords'
+const segmentFields = 'settings:riderSegmentTimes:'
+const segmentPlaces = 10
 
 function bestEffort(candidate: op.PowerEffort, previous: op.PowerEffort): boolean {
   if (candidate.averagePowerMilliwatts !== previous.averagePowerMilliwatts) {
@@ -42,6 +45,20 @@ function mergePowerRecords(values: (Configuration | null | undefined)[]): PowerR
   return { $type:op.riderPowerRecords.$type,
     resetAtMs, efforts: [...efforts.values()].sort((a,b) => a.durationSeconds - b.durationSeconds),
   }
+}
+
+// Every computer adds its own rides, so no save may drop the times of another one.
+// The same ride always has the same moment and duration, wherever it was saved.
+function mergeSegmentTimes(values: (Configuration | null | undefined)[]): SegmentTimes | null {
+  const snapshots = values.filter((value): value is SegmentTimes => value?.$type === op.riderSegmentTimes.$type)
+  if (!snapshots.length) return null
+  const identity = (time: op.SegmentTime) => time.recordedAtMs + ':' + time.durationMs
+  const times = new Map<string, op.SegmentTime>()
+  for (const { times: rides } of snapshots) for (const time of rides) if (!times.has(identity(time))) times.set(identity(time), time)
+  const fastest = [...times.values()].sort((a, b) => a.durationMs - b.durationMs || a.recordedAtMs - b.recordedAtMs)
+    .slice(0, segmentPlaces)
+  const best = snapshots.find(({ times: [first], bestSplitsMs }) => first && bestSplitsMs.length && identity(first) === identity(fastest[0]))
+  return { $type: op.riderSegmentTimes.$type, segmentId: snapshots[0].segmentId, times: fastest, bestSplitsMs: best?.bestSplitsMs ?? [] }
 }
 
 // The last save wins, so concurrent changes to a setting need no user decision.
@@ -186,6 +203,7 @@ export class Store {
     if (field === powerField) {
       return {value: heads.length ? mergePowerRecords(heads.map(valueOf)) : null, basis}
     }
+    if (field.startsWith(segmentFields)) return {value: mergeSegmentTimes(heads.map(valueOf)), basis}
     const value = valueOf(latest(heads))
     // An unlocked exercise stays unlocked, whichever device saved last.
     if (value?.$type === op.madisonProgress.$type && !value.progress.advancedUnlocked && heads.some(row => {
@@ -203,10 +221,12 @@ export class Store {
 
   stageConfiguration(did: string, value: Configuration, id: string): void {
     if (value.$type === op.catalogRiderDelta.$type) validateCatalogDelta(value)
+    if (value.$type === op.riderSegmentTimes.$type) validateSegmentTimes(value)
     this.transaction(() => {
       const field = group(op.configuration.$build({ value }))
       const state = this.configuration(did, field)
       if (field === powerField) value = mergePowerRecords([state.value, value])
+      if (field.startsWith(segmentFields)) value = mergeSegmentTimes([state.value, value])!
       if (state.basis.length <= 1 && isDeepStrictEqual(state.value, value)) return
       // A new save replaces every version received so far, including older concurrent ones.
       this.appendChange(did, op.configuration.$build({ value }), id)

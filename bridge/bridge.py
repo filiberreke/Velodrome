@@ -18,7 +18,7 @@ from selection import select_device, select_left_ride
 from device_search import Discovery, DeviceSearch, RETRY_SECONDS
 from hr_bridge import HeartRateState, HeartRateUDPProtocol, HR_PORT
 from ant_worker import AntWorker
-from platform_support import console_input, bridge_log_path, install_shutdown_handler, check_platform_runtime
+from platform_support import console_input, bridge_log_path, install_shutdown_handler, check_platform_runtime, keep_responsive
 
 from device_registry import DeviceRegistry
 
@@ -36,6 +36,10 @@ from udp_commands import CommandProtocol, HOST as COMMAND_HOST, PORT as COMMAND_
 
 
 class Sender:
+    # Some trainers send one measurement a second, and a busy computer delivers it a little late.
+    # That is no lost signal yet: at 1.0 s the game saw a dropout every few seconds.
+    VALID_SECONDS = 2.0
+
     def __init__(self):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.latest = {}
@@ -56,7 +60,7 @@ class Sender:
 
     async def publish(self):
         while True:
-            valid = (self.connected and time.monotonic() - self.last_received < 1.0
+            valid = (self.connected and time.monotonic() - self.last_received < self.VALID_SECONDS
                      and "power_w" in self.latest and "speed_kmh" in self.latest)
             self.send({"type": "telemetry", "valid": valid,
                        "power_w": self.latest.get("power_w"),
@@ -381,6 +385,7 @@ async def combined_console(combined):
 
 async def main(args):
     install_shutdown_handler()
+    keep_responsive()
     if getattr(args, 'software_test', False):
         print('SOFTWARETEST: geen Bluetooth, ANT+ of trainersturing gestart.', flush=True)
         try:

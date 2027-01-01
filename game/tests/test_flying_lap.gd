@@ -25,7 +25,7 @@ func check(condition: bool, message: String) -> void:
 func run() -> void:
 	var record_path := ProjectSettings.globalize_path(RECORD_PATH)
 	DirAccess.remove_absolute(record_path)
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		for with_leadout in [false, true]:
 			test_race(venue_id, with_leadout, true)
 		test_race(venue_id, true, true, true, 1200.0)

@@ -4,7 +4,7 @@ Branch: `feature/multiple-venues`.
 
 ## Wedstrijden starten
 
-Kies een wedstrijdvorm en daarna bij **Locatie** de tegel **Vélodrome**, **Gent** of **Roubaix**. Iedere tegel toont een Godot-overzicht en de naam van de piste. De actieve tegel staat in kleur. De andere tegels zijn grijs. Bij individuele en ploegenachtervolging staat de keuze bij de tegenstander en sterkte. Het menu bewaart de locatiekeuze.
+Kies een wedstrijdvorm en daarna bij **Locatie** de tegel **Vélodrome**, **Gent**, **Roubaix** of **Berlin**. Iedere tegel toont een Godot-overzicht en de naam van de piste. De actieve tegel staat in kleur. De andere tegels zijn grijs. Bij individuele en ploegenachtervolging staat de keuze bij de tegenstander en sterkte. Het menu bewaart de locatiekeuze.
 
 Een nieuw omnium heeft dezelfde tegels bij de spelinstellingen. De locatie blijft instelbaar totdat de eerste discipline begint. Daarna is ze vastgelegd voor het hele toernooi, inclusief hervatten, afbreken/opnieuw proberen en archiveren.
 
@@ -19,6 +19,7 @@ Kies de locatie bij de voorbereiding van vrij rijden, dernytraining, vliegende s
 | Vélodrome | 250 m | 2 ronden | 4 ronden | 16 ronden |
 | Gent | 1000/6 m | 3 ronden | 6 ronden | 24 ronden |
 | Roubaix | 500 m | 1 ronde | 2 ronden | 8 ronden |
+| Berlin | 250 m | 2 ronden | 4 ronden | 16 ronden |
 
 Vrij ingestelde wedstrijden gebruiken het gekozen aantal ronden. Puntenkoers en temporace behouden hun sprintmomenten in ronden. Keirin telt drie ronden achter de derny en drie vrije ronden; afvalling gebruikt twee ronden per afvalling. Een verkort omnium gebruikt één ronde per afvalling en twee slotronden voor het laatste tweetal. De overige omniumafstanden blijven in meters gelijk aan het gekozen format: bijvoorbeeld 5 km scratch = 20 ronden op Vélodrome en 30 op Gent.
 
@@ -34,5 +35,6 @@ Gent gebruikt zijn eigen jury, rondenteller, tv-box, eigen introtraject en uitga
 
 - [Integratie, tests en actuele screenshots](WEDSTRIJDEN.md).
 - [Gent: inrichting en ontwerpweergave](gent/GODOT.md).
+- [Berlin: maten, indeling en de gang voor de latere route](berlin/ontwerp.md).
 - [Oorspronkelijke analyse en bouwbrief](gent/ontwerp.md), [fotobronnen](gent/referenties.md), [historische uitvoeringstaken](taken.md).
 - [FPS-vergelijking](PERFORMANCE.md): meting vóór de wedstrijdintegratie op een software-renderer; geen voorspelling voor een laptop-GPU.

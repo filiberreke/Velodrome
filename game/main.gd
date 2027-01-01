@@ -767,6 +767,7 @@ var lap_notice: String = ""
 var udp := PacketPeerUDP.new()
 var bridge_bind_error: Error = OK
 var race_overlay
+const GEARS_MAX := 24 ## On the road outside; the track has twelve.
 var trainer_gear := "—"
 # Bridge v0.13.1 optional fields: null means unavailable, independent of KICKR valid.
 var trainer_selected_gear: Variant = null
@@ -1809,7 +1810,7 @@ static func _bridge_optional_integer(value: Variant, minimum: int = 1, maximum: 
 
 func _apply_bridge_optional_fields(packet: Dictionary) -> void:
 	# These fields can change at 10 Hz without a new FTMS sample or valid KICKR.
-	trainer_selected_gear = _bridge_optional_integer(packet.get("gear"), 1, 12)
+	trainer_selected_gear = _bridge_optional_integer(packet.get("gear"), 1, GEARS_MAX)
 	trainer_heart_rate_bpm = _bridge_optional_integer(packet.get("heart_rate_bpm"))
 	trainer_gear = _gear_from_packet(packet)
 	last_bridge_telemetry = _now_s()
@@ -2473,6 +2474,9 @@ func _elimination_player_effort() -> float:
 		return 0.0
 	return elimination_push.seconds_left(0, _push_clock())
 
+func trainer_gap_is_brief() -> bool:
+	return trainer_control.owned and trainer_control.armed and last_telemetry >= 0.0 and _now_s() - last_telemetry <= TrainerSignal.CONTROL_HOLD_SECONDS
+
 func _update_trainer_control() -> void:
 	if race_mode == 2 and DisplayServer.get_name() == "headless" and not trainer_virtual:
 		return
@@ -2486,17 +2490,18 @@ func _update_trainer_control() -> void:
 	var live: bool = connected and trainer_ready
 	# Ignore very brief invalid samples only for an already active, owned session.
 	# The bridge retains its independent three-second safety watchdog.
-	var transient_gap: bool = racing and not live and trainer_control.owned and trainer_control.armed and last_telemetry >= 0.0 and _now_s() - last_telemetry <= TrainerSignal.CONTROL_HOLD_SECONDS
+	var transient_gap: bool = racing and not live and trainer_gap_is_brief()
 	var active: bool = racing and (live or transient_gap)
-	# Loss of the whole UDP stream releases our load. Remember only that
-	# release, so fresh telemetry can resume this race through the normal probe.
-	# Invalid trainer samples, command errors and another controller never re-arm.
-	if racing and not active and last_bridge_telemetry < 0.0 and trainer_control.owned and trainer_control.armed:
+	# Loss of the signal releases our load, whether the bridge fell silent or only the trainer.
+	# Remember that release, so fresh telemetry can resume this race through the normal probe,
+	# as in a training. Command errors and another controller never re-arm.
+	if racing and not active and trainer_control.owned and trainer_control.armed:
 		trainer_telemetry_resume = true
 	if trainer_telemetry_resume:
-		if not racing or not trainer_control.error.is_empty() or (last_bridge_telemetry >= 0.0 and not live):
+		if not racing or not trainer_control.error.is_empty():
 			trainer_telemetry_resume = false
-		elif live and trainer_control.phase != "RELEASING" and trainer_control.may_resume and trainer_control.state.get("mode") == "RELEASED" and trainer_control.state.get("release_confirmed", false) and not trainer_control.state.get("udp_owned", false):
+		elif live and trainer_control.phase != "RELEASING" and trainer_control.may_resume and not trainer_control.state.get("udp_owned", false):
+			# The probe itself waits until the trainer has really let go; nobody asks for its state before that.
 			trainer_control.arm(false)
 			trainer_telemetry_resume = false
 	# Existing ERG sessions are preserved by the client's initial status check.
@@ -2918,6 +2923,11 @@ func _update_visuals(dt: float) -> void:
 			camera.position = Vector3(10, 12, -40) if venue.id == "gent" else Vector3(19, 13, 35)
 			camera.look_at(Vector3(-4.5, 1.0, -7) if venue.id == "gent" else Vector3(0, 1.0, 0))
 		camera.fov = 68.0
+		if venue.id == "berlin" and is_instance_valid(arena):
+			var view: Dictionary = arena.menu_view()
+			camera.position = view.position
+			camera.look_at(view.target)
+			camera.fov = view.fov
 		camera.rotation.z = 0.0
 		return
 	for i in range(rider_count):
@@ -4230,7 +4240,7 @@ func _update_hud() -> void:
 
 static func _gear_from_packet(packet: Dictionary) -> String:
 	if packet.has("gear"):
-		var value: Variant = _bridge_optional_integer(packet["gear"], 1, 12)
+		var value: Variant = _bridge_optional_integer(packet["gear"], 1, GEARS_MAX)
 		return str(value) if value != null else "—"
 	# Preserve legacy display-only gear labels when no canonical gear is present.
 	var label: Variant = packet.get("gear_label")
@@ -5222,7 +5232,7 @@ func _take_elimination_photo(rider: int, line_m: float) -> void:
 func _elimination_box_target(rider: int) -> Vector3:
 	if venue.outdoor and is_instance_valid(arena):
 		return arena.infield.waiting_spots[rider % arena.infield.waiting_spots.size()]
-	if venue.id == "gent" and is_instance_valid(arena):
+	if venue.id in ["gent", "berlin"] and is_instance_valid(arena):
 		var cabins: Array = arena.infield.cabins
 		if not cabins.is_empty(): return cabins[rider % cabins.size()].to_global(Vector3(0.0, .15, 2.1))
 	var row: Node = arena.find_child("Rennersboxen", true, false) if arena != null else null
@@ -5265,6 +5275,8 @@ func _venue_exit_waypoints(rider: int, target: Vector3) -> PackedVector3Array:
 		return PackedVector3Array([infield.to_global(Vector3(0.0, 0.135, 5.65)), infield.entry_points[slot], infield.slot_approaches[slot], target])
 	if venue.id == "gent":
 		return PackedVector3Array([Vector3(-10.9, 0.15, 0.0), Vector3(-10.5, 0.15, target.z), target])
+	if venue.id == "berlin":
+		return arena.infield.way_to_box(target)
 	return PackedVector3Array()
 
 ## Uitbollen na het afvallen: eerst omhoog sturen en snelheid verliezen, het peloton laten wegrijden, en pas als

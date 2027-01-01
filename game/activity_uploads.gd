@@ -188,28 +188,34 @@ func finish_race(id: String, result: Dictionary, description: String) -> bool:
 	entry.description = description
 	return _checkpoint(entry)
 
+## A copy from another computer never goes by itself, but the rider may ask for it: that computer
+## may not have had Strava. Strava recognises the same FIT if it did get there after all.
 func can_upload(entry: Dictionary) -> bool:
-	return not entry.is_empty() and not entry.get("demo", false) and not entry.get("synced_test_activity", false) and not entry.get("synced_activity", false) and not entry.get("local_transfer", false) and entry.get("final", true) and entry.get("status") != "uploaded" and FileAccess.file_exists(store.path(str(entry.get("id", "")), "fit"))
+	return not entry.is_empty() and not entry.get("demo", false) and not entry.get("synced_test_activity", false) and not entry.get("local_transfer", false) and entry.get("final", true) and entry.get("status") != "uploaded" and FileAccess.file_exists(store.path(str(entry.get("id", "")), "fit"))
 
-func request_upload(id: String) -> void:
+## Without an account the wish is saved with the ride; it goes as soon as Strava is connected.
+## `connect_now` = false: only save it, for instance on leaving a tournament.
+func request_upload(id: String, connect_now: bool = true) -> void:
 	var entry := store.load_activity(id)
 	if entry.get("status") == "uploaded":
 		status_changed.emit(tr("ACTIVITY_UPLOADED")); return
 	if not can_upload(entry):
 		status_changed.emit(tr("ACTIVITY_NO_DATA") if entry.is_empty() or not FileAccess.file_exists(store.path(id, "fit")) else tr("ACTIVITY_UNAVAILABLE")); return
-	if manual.has(id):
+	var account: bool = client.has_account()
+	var able: bool = account and not entry.get("needs_auth", false)
+	if manual.has(id) and able:
 		status_changed.emit(tr("ACTIVITY_UPLOAD_QUEUED")); return
 	if busy and client.upload_path == store.path(id, "fit"):
 		status_changed.emit(tr("ACTIVITY_UPLOADING")); return
 	# A saved FIT can be uploaded explicitly even when excluded from auto-upload.
-	if entry.status == "unavailable": entry.status = "pending"
+	if entry.status == "unavailable" or not account and entry.status == "failed": entry.status = "pending"
 	entry["manual_upload"] = true
 	if not store.save(entry):
 		status_changed.emit(tr("ACTIVITY_SAVE_FAILED")); return
-	manual.append(id)
+	if account and not manual.has(id): manual.append(id)
 	changed.emit(id)
-	status_changed.emit(tr("ACTIVITY_UPLOAD_QUEUED"))
-	if not client.has_account() or entry.get("needs_auth", false): client.reconnect()
+	status_changed.emit(tr("ACTIVITY_UPLOAD_QUEUED" if account else "ACTIVITY_WAITS_FOR_ACCOUNT"))
+	if not able and connect_now: client.reconnect()
 	elapsed = 60.0
 
 func _process(delta: float) -> void:

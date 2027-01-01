@@ -21,11 +21,11 @@ func _initialize() -> void: call_deferred("run_test")
 
 func run_test() -> void:
 	check(Game.UDP_PORT == 51723, "Existing UDP port unchanged")
-	for gear in range(1, 13):
-		check(Game._bridge_optional_integer(gear, 1, 12) == gear, "All specified SIM gears accepted")
-		check(Game._bridge_optional_integer(float(gear), 1, 12) == gear, "Integral JSON floats accepted")
-	for invalid in [null, false, true, 0, -1, 13, 4.5, "4", [], {}, INF, NAN]:
-		check(Game._bridge_optional_integer(invalid, 1, 12) == null, "Invalid gear unavailable")
+	for gear in range(1, 25): # Twelve on the track, twenty-four on the road.
+		check(Game._bridge_optional_integer(gear, 1, Game.GEARS_MAX) == gear, "All specified SIM gears accepted")
+		check(Game._bridge_optional_integer(float(gear), 1, Game.GEARS_MAX) == gear, "Integral JSON floats accepted")
+	for invalid in [null, false, true, 0, -1, 25, 4.5, "4", [], {}, INF, NAN]:
+		check(Game._bridge_optional_integer(invalid, 1, Game.GEARS_MAX) == null, "Invalid gear unavailable")
 	for invalid in [null, false, 0, -10, 143.5, "143", INF, NAN, [], {}]:
 		check(Game._bridge_optional_integer(invalid) == null, "Invalid heart rate unavailable")
 	var game := Protocol.new(); root.add_child(game)
@@ -57,7 +57,7 @@ func run_test() -> void:
 	game._process_bridge_packet({"type": "telemetry", "valid": true, "power_w": null, "speed_kmh": null, "cadence_rpm": null, "sample_id": null})
 	check(game.watts == 0.0 and game.cadence == -1.0 and game.trainer_speed_kmh == -1.0, "Null numeric KICKR fields safe")
 	check(game.trainer_selected_gear == null and game.trainer_heart_rate_bpm == null, "Missing optional fields unavailable")
-	game._process_bridge_packet({"type": "telemetry", "valid": true, "power_w": -20, "speed_kmh": "bad", "cadence_rpm": [], "gear": 13, "heart_rate_bpm": 100.5})
+	game._process_bridge_packet({"type": "telemetry", "valid": true, "power_w": -20, "speed_kmh": "bad", "cadence_rpm": [], "gear": 25, "heart_rate_bpm": 100.5})
 	check(game.watts == 0.0 and game.trainer_speed_kmh == -1.0 and game.cadence == -1.0 and game.trainer_selected_gear == null and game.trainer_heart_rate_bpm == null, "Malformed numeric fields rejected without unsafe casts")
 	game._process_bridge_packet({"type": "telemetry", "valid": false, "gear": 6, "heart_rate_bpm": 160})
 	var last_received: float = game.last_bridge_telemetry

@@ -31,7 +31,7 @@ func fixture(venue_id: String = "velodrome"):
 	return game
 
 func run() -> void:
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		var game = fixture(venue_id)
 		check(game.rider_count == 2 and game.race_laps == 3, "Sprint always has two riders and three laps")
 		check(is_equal_approx(game._race_length(), 3.0 * game.LAP), "Distance follows the selected venue")

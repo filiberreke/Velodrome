@@ -555,7 +555,9 @@ func _run_dog(dt: float, ride: Node, here: Dictionary) -> void:
 func _run_eddy(dt: float, ride: Node) -> void:
 	var total := route.total(ride.way)
 	if eddy_state == 0:
-		if eddy.progress == INF: return
+		if eddy.progress == INF: # Not on this road.
+			eddy.node.hide()
+			return
 		if ride.progress > eddy.progress - 26.0:
 			eddy_state = 1
 			eddy.speed = 2.0

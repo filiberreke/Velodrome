@@ -398,6 +398,11 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         raw, endpoint = sender.sock.sent[-1]
         self.assertEqual(endpoint, ('127.0.0.1', 51723))
         result = json.loads(raw)
+        for age, valid in ((1.3, True), (1.9, True), (2.2, False)):  # One measurement a second, a little late.
+            sender.last_received = time.monotonic() - age
+            with patch('asyncio.sleep', side_effect=once_sleep):
+                with self.assertRaises(asyncio.CancelledError): await sender.publish()
+            self.assertIs(json.loads(sender.sock.sent[-1][0])['valid'], valid, age)
         self.assertEqual(set(result), {'type', 'valid', 'power_w', 'speed_kmh', 'cadence_rpm', 'sample_id', 'power_sample_id', 'power_age_s', 'heart_rate_bpm', 'gear'})
         self.assertEqual(result['power_sample_id'], 0)
         self.assertIsNone(result['power_age_s'])

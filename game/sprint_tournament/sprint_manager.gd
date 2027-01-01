@@ -26,7 +26,7 @@ func _commit(candidate: Dictionary) -> bool:
 func begin(setup: Dictionary, roster: Array, seed: int) -> bool:
 	if not state.active.is_empty() or roster.size() not in [8, 16, 28]:
 		return false
-	if setup.get("venue") not in ["gent", "velodrome", "roubaix"] or setup.get("discipline") not in ["flying_200", "flying_lap"]:
+	if setup.get("venue") not in preload("res://venues/venue_catalog.gd").available_ids() or setup.get("discipline") not in ["flying_200", "flying_lap"]:
 		return false
 	if not setup.get("wins") is Dictionary:
 		return false

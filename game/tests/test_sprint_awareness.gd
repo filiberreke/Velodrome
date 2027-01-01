@@ -197,7 +197,7 @@ func lead_attack(venue_id: String, profile: int, watching: bool, dt: float = 0.1
 func run() -> void:
 	check_visibility(); check_glances(); check_shoulder(); check_pose()
 	await check_runtime_pose()
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		for profile in [1, 2, 3]:
 			for watching in [false, true]: lead_attack(venue_id, profile, watching)
 	for profile in [1, 2, 3]:

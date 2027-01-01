@@ -60,11 +60,13 @@ voor routehelling, lifecycle en tests. Hardwarewerking blijft te bevestigen.
 
 `set_grade` accepteert optioneel `cassette`: `"track"` (standaard, ook bij weglaten)
 of `"road"`. Status adverteert `road_cassette_supported=true` en toont `cassette`.
-Beide cassettes hebben 12 versnellingen. De factoren staan in `simulation_config.json`:
-`gear_factors` (0,84 tot 1,59) en `road_gear_factors` (0,25 tot 1,36). Op een Zwift Ride
-met 42x14 is dat een verzet van 2,5 tot 4,8 en van 0,75 tot 4,1. Bij een wissel kiest de
+De piste heeft 12 versnellingen, de weg 24 (sinds 1/1/2027, daarvoor 12); `gears` in de status
+zegt hoeveel er nu zijn. De factoren staan in `simulation_config.json`: `gear_factors` (0,84 tot
+1,59) en `road_gear_factors` (0,2 tot 2, 12 tot 24 waarden). Op een Zwift Ride met 42x14 is dat een
+verzet van 2,5 tot 4,8 en van 0,6 tot 6,0. Hoger dan 2 kan niet: Cw groeit met de derde macht en
+past dan niet meer in het FTMS-veld. Bij een wissel kiest de
 bridge de versnelling die het dichtst bij de huidige ligt; versnelling 4 op de piste wordt
-10 op de weg. Een ongeldige waarde geeft `invalid_grade`, zonder gedeeltelijke wijziging.
+17 op de weg. Een ongeldige waarde geeft `invalid_grade`, zonder gedeeltelijke wijziging.
 
 ## Transport en envelope
 
@@ -287,7 +289,7 @@ geen authenticatie tegen lokale processen.
 ## Bestaande berichten
 
 Telemetrie op 127.0.0.1:51723 en interne HR op 51724 veranderen niet. Geen ERG-
-statusvelden toegevoegd aan telemetrie: gebruik status op 51725. gear blijft 1..12
+statusvelden toegevoegd aan telemetrie: gebruik status op 51725. gear is 1..12 op de piste en 1..24 op de weg
 in actieve SIM, anders null; Ride-knopberichten blijven behouden.
 
 

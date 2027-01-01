@@ -105,7 +105,7 @@ func simulate(venue_id: String, profile: int, strategy: String, sample: int, str
 	results[-1].merge({"setup_seconds":setup_seconds,"sprint_descent_m":sprint_descent_m})
 	game.free()
 func run() -> void:
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		for profile in [1, 2, 3]:
 			for strategy in ["steady", "early_attack", "follow", "late_start"]:
 				for sample in range(3): simulate(venue_id, profile, strategy, sample)
@@ -113,7 +113,7 @@ func run() -> void:
 	# Difficulty extremes must keep both tactics and physical budgets functional.
 	for strength in [40.0, 120.0]:
 		for profile in [1, 2, 3]: simulate("velodrome", profile, "steady", 1, strength)
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		var venue_rows: Array = results.filter(func(row): return row.venue == venue_id)
 		check(venue_rows.any(func(row): return row.setup_seconds > 0.0 and row.sprint_descent_m > 0.5), "Real venue geometry produces a high approach and descent in " + venue_id)
 		var leader = fixture(venue_id, 2, 1)

@@ -9,9 +9,12 @@ const RACE := "race_difficulty.cfg"
 const OPPONENT := "opponent_selection.cfg"
 const MADISON := "madison_progress.cfg"
 const POWER_FIELD := "settings:riderPowerRecords"
+const SEGMENT_FIELD := "settings:riderSegmentTimes:"
+const SEGMENT_TYPE := PREFIX + "riderSegmentTimes"
 const CatalogDelta := preload("res://rider_catalog_delta.gd")
 
 static func field_for(value: Dictionary) -> String:
+	if value.get("$type") == SEGMENT_TYPE: return SEGMENT_FIELD + str(value.get("segmentId", ""))
 	return CatalogDelta.FIELD + str(value.get("riderId", "")) if value.get("$type") == CatalogDelta.TYPE else "settings:" + str(value.get("$type", "")).get_slice("#", 1)
 
 static func load_file(filename: String) -> ConfigFile:
@@ -92,6 +95,31 @@ static func power_snapshot(records: Dictionary, reset_at_ms: int) -> Dictionary:
 		if local_date.length() == 10: effort.localDate = local_date
 		efforts.append(effort)
 	return {"$type":PREFIX + "riderPowerRecords", "resetAtMs":reset_at_ms, "efforts":efforts}
+
+## The ranking of one segment outside, ridden with a trainer; {} without a time.
+static func segment_snapshot(records: RefCounted, segment: String) -> Dictionary:
+	var rides: Array[Dictionary] = []
+	for entry: Dictionary in records.times("trainer", segment):
+		var ride := {"durationMs":clampi(roundi(float(entry.seconds) * 1000.0), 1, 86400000), "recordedAtMs":maxi(0, int(entry.get("unix", 0))) * 1000,
+			"averagePowerMilliwatts":clampi(roundi(float(entry.get("watts", 0.0)) * 1000.0), 0, 10000000),
+			"bidon":bool(entry.get("bidon", false)), "wet":bool(entry.get("wet", false))}
+		if entry.has("kmh"): ride.averageSpeedMmPerSecond = clampi(roundi(float(entry.kmh) / 3.6 * 1000.0), 0, 100000)
+		rides.append(ride)
+	if rides.is_empty(): return {}
+	var splits := []
+	for seconds in records.data.get("splits", {}).get("trainer", {}).get(segment, []):
+		splits.append(clampi(roundi(float(seconds) * 1000.0), splits[-1] if not splits.is_empty() else 0, 86400000))
+	return {"$type":SEGMENT_TYPE, "segmentId":segment, "times":rides, "bestSplitsMs":splits if splits.size() <= 400 else []}
+
+## Takes over the rides of another computer. True when the ranking changed.
+static func receive_segment(records: RefCounted, value: Dictionary) -> bool:
+	var rides := []
+	for ride: Dictionary in value.get("times", []):
+		var entry := {"seconds":float(ride.durationMs) / 1000.0, "watts":roundf(float(ride.averagePowerMilliwatts) / 1000.0),
+			"unix":int(float(ride.recordedAtMs) / 1000.0), "bidon":bool(ride.get("bidon", false)), "wet":bool(ride.get("wet", false))}
+		if ride.has("averageSpeedMmPerSecond"): entry.kmh = snappedf(float(ride.averageSpeedMmPerSecond) * 3.6 / 1000.0, 0.01)
+		rides.append(entry)
+	return records.receive("trainer", str(value.get("segmentId", "")), rides, value.get("bestSplitsMs", []).map(func(ms): return float(ms) / 1000.0))
 
 static func apply(field: String, value: Dictionary) -> bool:
 	if field.begins_with(CatalogDelta.FIELD):

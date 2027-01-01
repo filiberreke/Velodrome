@@ -170,6 +170,50 @@ test('power snapshots combine saved durations across installations and honor the
   assert.equal(first.configuration(did,field).value.efforts[0].averagePowerMilliwatts,320000)
 })
 
+test('segment times of every computer are kept, fastest first, with the splits of the very best', async t => {
+  const first = new Store(':memory:')
+  const second = new Store(':memory:')
+  t.after(() => { first.db.close(); second.db.close() })
+  const space = new TestSpace()
+  const field = 'settings:riderSegmentTimes:stockeu'
+  const time = (durationMs, recordedAtMs) => ({durationMs, recordedAtMs, averagePowerMilliwatts:300000, averageSpeedMmPerSecond:4000, bidon:false, wet:false})
+  const save = (store, times, bestSplitsMs = [], segmentId = 'stockeu') => store.stageConfiguration(did,
+    op.riderSegmentTimes.$build({segmentId, times, bestSplitsMs}), randomUUID())
+  const seconds = store => store.configuration(did, field).value.times.map(row => row.durationMs)
+  save(first, [time(150000, 1), time(160000, 2)], [0, 3000, 6000])
+  save(first, [time(90000, 3)], [], 'redoute')
+  save(second, [time(140000, 4)], [0, 2500, 5200])
+  await sync(first, space, deadline)
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  for (const store of [first, second]) {
+    assert.deepEqual(seconds(store), [140000, 150000, 160000])
+    assert.deepEqual(store.configuration(did, field).value.bestSplitsMs, [0, 2500, 5200])
+    assert.equal(store.conflicts(did), 0)
+  }
+  assert.deepEqual(second.configuration(did, 'settings:riderSegmentTimes:redoute').value.times, [time(90000, 3)], 'Each segment is a group of its own')
+  assert.equal(first.configuration(other, field).value, null)
+  save(first, first.configuration(did, field).value.times, [0, 2500, 5200])
+  await sync(first, space, deadline)
+  assert.equal(first.configuration(did, field).basis.length, 1, 'The merged list becomes one head')
+  save(second, Array.from({length:10}, (_, i) => time(130000 + i, 10 + i)), [0, 2000])
+  await sync(second, space, deadline)
+  await sync(first, space, deadline)
+  assert.equal(seconds(first).length, 10)
+  assert.equal(seconds(first).at(-1), 130009, 'Only the ten fastest remain')
+  save(first, [time(150000, 1)])
+  assert.equal(seconds(first).at(-1), 130009, 'An older list drops nothing')
+  await sync(first, space, deadline)
+  const count = space.operations.size
+  save(first, [time(150000, 1)])
+  await sync(first, space, deadline)
+  assert.equal(space.operations.size, count, 'An older list on another computer changes nothing')
+  for (const wrong of [{segmentId:'../x', times:[time(1, 1)], bestSplitsMs:[]}, {segmentId:'stockeu', times:[], bestSplitsMs:[]},
+    {segmentId:'stockeu', times:[time(2, 1), time(1, 1)], bestSplitsMs:[]}, {segmentId:'stockeu', times:[time(2, 1)], bestSplitsMs:[5, 4]}]) {
+    assert.throws(() => first.stageConfiguration(did, op.riderSegmentTimes.$build(wrong), randomUUID()), /InvalidConfiguration/)
+  }
+})
+
 const raceField = 'settings:racePreferences'
 const preferences = (venueId, aiDifficultyPermille = 700, keirinDernyPermille = 800) =>
   op.racePreferences.$build({venueId, aiDifficultyPermille, keirinDernyPermille})

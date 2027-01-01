@@ -39,7 +39,7 @@ func run_test() -> void:
 	game.trainer_control.owned = true
 	game._process_bridge_packet({"type": "telemetry", "valid": false})
 	game._update_trainer_control()
-	check(not game.trainer_telemetry_resume, "Live stream with invalid trainer data does not auto re-arm")
+	check(not game.trainer_telemetry_resume, "One invalid packet does not interrupt the session")
 	game.trainer_telemetry_resume = true
 	game.trainer_control.error = "control_busy"
 	game._update_trainer_control()

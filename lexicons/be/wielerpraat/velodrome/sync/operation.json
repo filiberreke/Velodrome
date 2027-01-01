@@ -151,6 +151,7 @@
             "#riderProfile",
             "#riderPhysiology",
             "#riderPowerRecords",
+            "#riderSegmentTimes",
             "#riderAppearance",
             "#presentation",
             "#racePreferences",
@@ -293,6 +294,77 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 10
+        }
+      }
+    },
+    "riderSegmentTimes": {
+      "type": "object",
+      "description": "Fastest rides with a trainer over one timed segment, or one whole ride, on the roads outside the stadiums. Each segment is a field group of its own.",
+      "required": [
+        "segmentId",
+        "times",
+        "bestSplitsMs"
+      ],
+      "properties": {
+        "segmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "times": {
+          "type": "array",
+          "maxLength": 10,
+          "description": "Fastest first.",
+          "items": {
+            "type": "ref",
+            "ref": "#segmentTime"
+          }
+        },
+        "bestSplitsMs": {
+          "type": "array",
+          "maxLength": 400,
+          "description": "Elapsed time of the fastest ride at the start and after every 10 m. Empty for whole rides.",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400000
+          }
+        }
+      }
+    },
+    "segmentTime": {
+      "type": "object",
+      "required": [
+        "durationMs",
+        "recordedAtMs",
+        "averagePowerMilliwatts"
+      ],
+      "properties": {
+        "durationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        },
+        "recordedAtMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "averagePowerMilliwatts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "averageSpeedMmPerSecond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "bidon": {
+          "type": "boolean",
+          "description": "A bidon from the roadside halved the bite of the surface."
+        },
+        "wet": {
+          "type": "boolean"
         }
       }
     },

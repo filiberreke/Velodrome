@@ -211,7 +211,7 @@ func receive(packet: Dictionary, now: float) -> void:
 	var hr_value: Variant = packet.get("heart_rate_bpm", packet.get("hr_bpm", null))
 	heart_rate_bpm = float(hr_value) if (hr_value is int or hr_value is float) and is_finite(float(hr_value)) and float(hr_value) > 0 else -1.0
 	var reported_gear: Variant = packet.get("gear")
-	gear = int(reported_gear) if (reported_gear is int or reported_gear is float) and is_finite(float(reported_gear)) and float(reported_gear) >= 1 and float(reported_gear) <= 12 else -1
+	gear = int(reported_gear) if (reported_gear is int or reported_gear is float) and is_finite(float(reported_gear)) and float(reported_gear) >= 1 and float(reported_gear) <= 24 else -1
 	var rpm: Variant = packet.get("cadence_rpm")
 	cadence_rpm = float(rpm) if (rpm is int or rpm is float) and is_finite(float(rpm)) and float(rpm) >= 0.0 else -1.0
 	var sample_clock: float = session_now(maxf(last_sample,signal_state.resumed_at))
@@ -429,7 +429,7 @@ func select_test(twenty: bool) -> void:
 	_refresh()
 
 func _twenty_fresh(now: float) -> bool:
-	return live(now) and now - last_sample >= 0.0 and now - last_sample <= TrainerSignal.LIVE_SECONDS
+	return live(now) and now - last_sample >= 0.0 and now - last_sample <= TrainerSignal.SAMPLE_SECONDS
 
 func _begin_twenty() -> void:
 	result_view_restored = false

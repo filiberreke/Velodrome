@@ -8,8 +8,10 @@ var game: Game
 var server := PacketPeerUDP.new()
 var sample := 0
 var signal_ok := true
+const CHANGE_MS := 300 ## The bridge answers at once; the trainer follows a moment later.
+var change_at := 0
 ## Same rules as the real bridge: gears exist only in active SIM mode.
-var bridge := {"started": true, "disabled": false, "simulation_supported": true, "aero_scale_supported": true, "power_supported": true,
+var bridge := {"target_w": 0, "started": true, "disabled": false, "simulation_supported": true, "aero_scale_supported": true, "power_supported": true,
 	"mode": "SIM", "desired_mode": "SIM", "desired_sim_backend": "resistance", "udp_owned": false, "release_confirmed": false}
 var gear := 4
 
@@ -20,24 +22,30 @@ func check(value: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func gears() -> bool: return bridge.mode == "SIM" and bridge.desired_mode == "SIM"
+
 func answer() -> void:
+	if change_at > 0 and Time.get_ticks_msec() >= change_at:
+		change_at = 0
+		bridge.mode = "RELEASED" if bridge.desired_mode == "ERG" else "SIM"
+		bridge.release_confirmed = bridge.mode == "RELEASED"
 	while server.get_available_packet_count() > 0:
 		var request: Dictionary = JSON.parse_string(server.get_packet().get_string_from_utf8())
 		var reply := {"type": "ack", "ok": true, "v": 1, "id": request.id}
 		match String(request.command):
 			"set_mode":
-				bridge.mode = request.mode; bridge.desired_mode = request.mode
-				bridge.udp_owned = false; bridge.release_confirmed = false
+				bridge.desired_mode = request.mode; bridge.udp_owned = false
+				change_at = Time.get_ticks_msec() + CHANGE_MS
 			"set_grade":
 				if bridge.desired_mode == "SIM":
 					bridge.udp_owned = true; bridge.desired_sim_backend = "simulation"
 				else:
 					reply.type = "error"; reply.ok = false; reply.code = "wrong_mode"
 			"set_target_power":
-				bridge.mode = "RELEASED"; bridge.desired_mode = "ERG"
-				bridge.udp_owned = false; bridge.release_confirmed = true
+				bridge.desired_mode = "ERG"; bridge.udp_owned = false
+				change_at = Time.get_ticks_msec() + CHANGE_MS
 			"shift":
-				if bridge.desired_mode == "SIM": gear = clampi(gear + int(request.direction), 1, 12)
+				if gears(): gear = clampi(gear + int(request.direction), 1, 12)
 				else: reply.type = "error"; reply.ok = false; reply.code = "wrong_mode"
 		reply.state = bridge.duplicate(true)
 		server.set_dest_address("127.0.0.1", server.get_packet_port())
@@ -48,7 +56,7 @@ func ride(seconds: float, tick: Callable) -> void:
 	while Time.get_ticks_msec() < until:
 		sample += 1
 		game._process_bridge_packet({"type": "telemetry", "valid": signal_ok, "power_w": 180, "speed_kmh": 0.0, "cadence_rpm": 80,
-			"sample_id": sample, "gear": gear if bridge.desired_mode == "SIM" else null})
+			"sample_id": sample, "gear": gear if gears() else null})
 		tick.call()
 		OS.delay_msec(10)
 		answer()
@@ -156,6 +164,11 @@ func _run() -> void:
 	else: check(false, "Gear in the bar below the rollers")
 	_test_buttons(controller)
 	signal_ok = false
+	await ride(0.02, rollers)
+	signal_ok = true
+	await ride(2.0, rollers)
+	await shifts("on the rollers after a single missed packet")
+	signal_ok = false
 	await ride(1.5, rollers)
 	signal_ok = true
 	await ride(2.0, rollers)
@@ -172,6 +185,11 @@ func _run() -> void:
 	await ride(1.5, line)
 	check(game.trainer_control.phase == "ACTIVE", "Trainer has resistance in the heat (%s)" % game.trainer_control.phase)
 	await shifts("in the heat")
+	signal_ok = false
+	await ride(1.5, line)
+	signal_ok = true
+	await ride(2.5, line)
+	await shifts("in the heat after a lost signal")
 	controller.leave(game)
 	print("SPRINT_GEARS_OK" if failures == 0 else "SPRINT_GEARS_FAILED %d" % failures)
 	server.close()

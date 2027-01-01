@@ -45,7 +45,7 @@ func lines() -> void:
 
 func run() -> void:
 	lines()
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		for profile in [1, 2, 3]:
 			for lane in [0, 1, 2, 3, 5, 10]: ride_past(venue_id, profile, lane, 180.0)
 	print("SPRINT_PASSING checks=", checks, " failures=", failures)

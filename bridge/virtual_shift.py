@@ -1,4 +1,4 @@
-"""Opt-in 12-gear controller, independent of the game button mapping."""
+"""Opt-in gear controller (12 on the track, more on the road), independent of the game button mapping."""
 import asyncio
 import time
 import json
@@ -33,10 +33,15 @@ class VirtualShifter:
     def __init__(self, config_path=CONFIG_PATH):
         self.levels, self.initial_gear = load_config(config_path)
         self.gear = self.initial_gear
+        self.gears = len(self.levels)
         self.enabled = True
         self.last_button_at = 0.0
-        self.target = self.levels[self.gear - 1]
+        self.target = self._level()
         self.current = None
+
+    def _level(self):
+        # Without grade simulation there are only twelve levels: spread the gears over them.
+        return self.levels[round((self.gear - 1) * (len(self.levels) - 1) / (self.gears - 1))]
 
     def on_button(self, button, announce=True):
         # Each pressed-edge is handled once by ride_loop. All left paddles down;
@@ -48,18 +53,20 @@ class VirtualShifter:
         if now - self.last_button_at < 0.18:
             return False
         self.last_button_at = now
-        new_gear = max(1, min(len(self.levels), self.gear + direction))
+        new_gear = max(1, min(self.gears, self.gear + direction))
         if new_gear == self.gear:
             return False
         self.gear = new_gear
-        self.target = self.levels[self.gear - 1]
+        self.target = self._level()
         if announce:
-            print(f'SCHAKELVERZOEK {self.gear}/12 -> gewenst FTMS niveau {self.target:.1f} (nog niet bevestigd)')
+            print(f'SCHAKELVERZOEK {self.gear}/{self.gears} -> gewenst FTMS niveau {self.target:.1f} (nog niet bevestigd)')
         return True
 
-    def select_gear(self, gear):
+    def select_gear(self, gear, gears=None):
+        if gears is not None:
+            self.gears = gears
         self.gear = gear
-        self.target = self.levels[gear - 1]
+        self.target = self._level()
 
     async def tick(self, controller):
         if not self.enabled:
@@ -71,7 +78,7 @@ class VirtualShifter:
                 return
             next_level = self.current + max(-STEP_PER_COMMAND, min(STEP_PER_COMMAND, self.target - self.current))
         next_level = max(MIN_LEVEL, min(MAX_LEVEL, next_level))
-        print(f'FTMS VERZEND weerstand {next_level:.1f} (doel: {self.target:.1f}, versnelling {self.gear}/12)', flush=True)
+        print(f'FTMS VERZEND weerstand {next_level:.1f} (doel: {self.target:.1f}, versnelling {self.gear}/{self.gears})', flush=True)
         await controller.set_level(next_level)
         self.current = next_level
         print(f'FTMS BEVESTIGD weerstand {next_level:.1f} (Control Point succes; fysieke weerstand nog te beoordelen)', flush=True)
@@ -79,4 +86,4 @@ class VirtualShifter:
     def reset_local(self):
         self.current = None
         self.gear = self.initial_gear
-        self.target = self.levels[self.gear - 1]
+        self.target = self._level()

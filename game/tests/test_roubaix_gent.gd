@@ -13,6 +13,19 @@ var game: Node3D
 var scene: Node3D
 var menu
 
+## The song of the yacht: swells, has the road to itself, and fades. `behind` = metres past it.
+var music := {"seconds": 0.0, "full": 0.0, "beside": 0.0, "others": -99.0, "jump": 0.0, "level": -60.0, "file": ""}
+func _listen(tour: Node3D, behind: float, full: Vector2) -> void:
+	var voice: AudioStreamPlayer = tour.sound.voices.song
+	if voice.volume_db > -40.0: music.seconds += DT
+	if voice.volume_db > -0.5: music.full += DT
+	if behind > full.x and behind < full.y:
+		music.beside = minf(music.beside, voice.volume_db)
+		music.file = voice.stream.resource_path.get_file() if voice.stream != null else "nothing"
+		for key in ["crowd", "cobbles", "helicopter"]: music.others = maxf(music.others, tour.sound.voices[key].volume_db)
+	if voice.volume_db > -50.0: music.jump = maxf(music.jump, absf(voice.volume_db - music.level)) # Never a jump.
+	music.level = voice.volume_db
+
 func check(ok: bool, message: String) -> void:
 	if ok: return
 	failures += 1
@@ -140,6 +153,7 @@ func run() -> void:
 		if tour.place != "flanders": return true
 		watch_bridge.call()
 		seen.pad = minf(seen.pad, tour.air.helicopter.position.distance_to(pad))
+		_listen(tour, tour.progress - tour.hills.yacht_s, Vector2(-45.0, 15.0))
 		var bike: Vector3 = tour.hills.yacht.affine_inverse() * tour.route.at(1, tour.progress, tour.lateral)
 		if absf(bike.z) < 60.0: seen.berth = minf(seen.berth, absf(bike.x) - 8.5)
 		return tour.progress > tour.hills.yacht_s + 160.0), "Past the yacht of the GO")
@@ -149,7 +163,9 @@ func run() -> void:
 	# Where the towpath ends: a drawbridge that the yacht can pass, closed whenever somebody rides over it.
 	check(await ride_until(func():
 		watch_bridge.call()
+		_listen(tour, tour.progress - tour.hills.yacht_s, Vector2(-45.0, 15.0))
 		return tour.progress > bridge.middle + 60.0 or tour.place != "flanders", 60.0), "Over the drawbridge")
+	if tour.sound.enabled: check(music.file == "tour_dambiance_nl.mp3" and music.seconds > 22.0 and music.seconds < 60.0 and music.full > 2.0 and music.beside > -0.5 and music.others < -18.0 and music.jump < 2.5 and tour.sound.hush == 1.0 and not tour.sound.voices.song.playing, "The yacht plays its song in Dutch: %s" % music)
 	check(seen.open == 1.0 and seen.scraped == 0, "It stood open for the sailing boat (%.2f, %d)" % [seen.open, seen.scraped])
 	check(seen.danger == 0, "And lay flat in time for everybody (%d)" % seen.danger)
 	check(await ride_until(func(): return bridge.lifted >= 1.0, 60.0) and tour.progress < bridge.middle + 420.0, "Behind the race it opens again")
@@ -168,7 +184,7 @@ func run() -> void:
 	check(speeds.size() == scene.session.laps.size() and speeds.min() > 14.0 and speeds.max() < 60.0, "The history shows a believable speed for every lap (%s)" % str(speeds))
 	menu.exercise_page.show_tab(1)
 	var palmares = menu.exercise_page.cobble_ranking
-	check(palmares.visible and palmares.regions.get_child_count() == 4, "The palmares lists cobbles, climbs and rides")
+	check(palmares.visible and palmares.regions.get_child_count() == 5, "The palmares lists cobbles, climbs and rides")
 	palmares.show_region("flanders")
 	check(palmares.cards.size() == 5 and palmares.rows.get_child_count() > 0, "Five climbs in Flanders")
 	check(game.camera.environment == null and game.stadium_sun.visible, "The stadium has its own light back")

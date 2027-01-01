@@ -352,6 +352,15 @@ func _black_hole(road: int, s: float, end: float, half: float, height: float) ->
 	var floor_up := Vector3.UP * (0.43 + Path.ROAD_Y)
 	out.quad(a.origin - x + floor_up, a.origin + x + floor_up, b.origin + x + floor_up, b.origin - x + floor_up, Vector3.UP, Color.BLACK)
 	out.quad(a.origin - x + up, a.origin + x + up, b.origin + x + up, b.origin - x + up, Vector3.DOWN, Color.BLACK)
+	# This box is a little wider than the tunnel. Seen from inside, nothing shows past its edges.
+	var base := a.origin + Vector3.UP * (0.4 - Path.ROAD_Y)
+	half -= 0.01
+	height -= 0.01
+	for side in [-1.0, 1.0]:
+		var z: Vector3 = a.basis.x * side
+		out.quad(base + z * half, base + z * (half + 0.4), base + z * (half + 0.4) + Vector3.UP * (height + 0.5), base + z * half + Vector3.UP * (height + 0.5), -back, Color.BLACK)
+		out.triangle(base + z * half + Vector3.UP * (height - 0.5), base + z * half + Vector3.UP * height, base + z * (half - 0.6) + Vector3.UP * height, -back, Color.BLACK)
+	out.quad(base - a.basis.x * half + Vector3.UP * height, base + a.basis.x * half + Vector3.UP * height, base + a.basis.x * half + Vector3.UP * (height + 0.5), base - a.basis.x * half + Vector3.UP * (height + 0.5), -back, Color.BLACK)
 
 ## Railway on a dike with a brick wall. `pose` stands at its foot, +z towards the riders;
 ## `mouths` are the places along x where roads go under it.

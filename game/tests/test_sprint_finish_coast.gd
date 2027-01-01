@@ -26,7 +26,7 @@ func run() -> void:
 	catalog.store = game.rider_catalog_store
 	catalog.load_catalog()
 	var men: Array = catalog.entries.filter(func(rider: Dictionary) -> bool: return rider.category == "men")
-	for venue in ["velodrome", "gent", "roubaix"]:
+	for venue in ["velodrome", "gent", "roubaix", "berlin"]:
 		game._reset()
 		game._use_venue(venue)
 		var controller := preload("res://sprint_tournament/sprint_controller.gd").new()

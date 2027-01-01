@@ -24,15 +24,15 @@ class RoadCassette(unittest.IsolatedAsyncioTestCase):
 
     def test_change_keeps_the_feel_and_returns(self):
         self.grade(2, cassette='road')
-        self.assertEqual((self.c.shifter.gear, self.c.status()['gear_factor']), (10, 1))
+        self.assertEqual((self.c.shifter.gear, self.c.status()['gear_factor']), (17, 1))
         self.grade(3, cassette='road')
-        self.assertEqual(self.c.shifter.gear, 10)
+        self.assertEqual(self.c.shifter.gear, 17)
         self.grade(0)
         self.assertEqual((self.c.shifter.gear, self.c.status()['gear_factor']), (4, 1))
 
     def test_lowest_gear_makes_stockeu_rideable(self):
         self.grade(18, cassette='road')
-        for i in range(15):
+        for i in range(25):
             with patch('virtual_shift.time.monotonic', return_value=100 + i):
                 self.c.on_button('SHIFT_DOWN_LEFT')
         self.assertEqual(self.c.shifter.gear, 1)
@@ -46,6 +46,37 @@ class RoadCassette(unittest.IsolatedAsyncioTestCase):
         self.c.accept('set_mode', {'mode': 'SIM'})
         self.grade(10, cassette='road')
         self.assertEqual(self.c.shifter.gear, 2)
+
+    def test_24_gears_up_to_the_ftms_limit(self):
+        self.grade(-8, cassette='road')
+        self.assertEqual(self.c.status()['gears'], 24)
+        for i in range(25):
+            with patch('virtual_shift.time.monotonic', return_value=100 + i):
+                self.c.on_button('SHIFT_UP_RIGHT')
+        self.assertEqual((self.c.shifter.gear, self.c.status()['gear_factor'], self.c.selected_gear()), (24, 2, 24))
+        steps = [b / a for a, b in zip(self.c.road.factors, self.c.road.factors[1:])]
+        self.assertTrue(all(1.09 < step < 1.12 for step in steps), steps)
+
+    def test_track_keeps_twelve(self):
+        self.grade(0, cassette='road')
+        self.c.shifter.select_gear(24)
+        self.grade(0)
+        self.assertEqual((self.c.shifter.gear, self.c.status()['gears']), (12, 12))
+        with patch('virtual_shift.time.monotonic', return_value=100):
+            self.c.on_button('SHIFT_UP_RIGHT')
+        self.assertEqual(self.c.shifter.gear, 12)
+
+    async def test_resistance_levels_survive_24_gears(self):
+        # The console or a trainer without simulation falls back to twelve levels.
+        self.grade(0, cassette='road')
+        levels = []
+        for gear in range(1, 25):
+            self.c.shifter.select_gear(gear)
+            levels.append(self.c.shifter.target)
+        self.assertEqual((levels[0], levels[-1]), (1.5, 5.0))
+        self.assertEqual(levels, sorted(levels))
+        self.c.accept('set_mode', {'mode': 'SIM'})
+        self.assertEqual(self.c.selected_gear(), None if self.c.mode != 'SIM' else 24)
 
     def test_invalid_is_atomic(self):
         for value in ('gravel', None, 1, [], {}):
@@ -69,5 +100,5 @@ class RoadCassette(unittest.IsolatedAsyncioTestCase):
             await self.c.tick(controller, sender)
             self.assertLessEqual(abs(self.c.road.factor - previous), .0501)
             previous = self.c.road.factor
-        self.assertAlmostEqual(self.c.road.factor, .25)
-        self.assertAlmostEqual(self.c.status()['confirmed_simulation']['grade_pct'], 2.5, delta=.05)
+        self.assertAlmostEqual(self.c.road.factor, .2)
+        self.assertAlmostEqual(self.c.status()['confirmed_simulation']['grade_pct'], 2.0, delta=.05)

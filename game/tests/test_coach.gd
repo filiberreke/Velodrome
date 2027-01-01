@@ -34,7 +34,7 @@ func run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	await process_frame
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		game._set_menu_visible(false)
 		check(game._use_venue(venue_id), "Venue " + venue_id)
 		for mode in [4, 5, 7, 9, 12]:

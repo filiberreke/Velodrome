@@ -62,7 +62,7 @@ func escape(venue_id: String, profile: int, sample: int, kick_w: float, sustaine
 	game.free()
 
 func run() -> void:
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		for profile in [1, 2, 3]:
 			for sample in range(3):
 				escape(venue_id, profile, sample, 1000.0, 600.0)

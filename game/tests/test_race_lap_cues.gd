@@ -21,7 +21,7 @@ func set_progress(g, value: float) -> void:
 	if g.race_mode==5:g.team_race.progress[0]=value
 
 func passages() -> void:
-	for venue in ["gent","velodrome","roubaix"]:
+	for venue in ["gent","velodrome","roubaix","berlin"]:
 		for mode in [0,1,2,3,4,5,7,8,11]:
 			var g=setup_race(venue,mode)
 			var signals=Signals.new();root.add_child(signals);signals.set_process(false)
@@ -67,7 +67,7 @@ func passages() -> void:
 	g.free()
 
 func flying() -> void:
-	for venue in ["gent","velodrome","roubaix"]:
+	for venue in ["gent","velodrome","roubaix","berlin"]:
 		var g=setup_race(venue,9);g.race_laps=1;g.start_state="RUN_UP";g.flying_start.length_m=g.flying_start.lap_run_up_length(g.LAP)
 		var signals=Signals.new();root.add_child(signals);signals.set_process(false)
 		for distance in [40.01,40.0,0.1]:

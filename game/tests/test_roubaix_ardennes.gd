@@ -128,7 +128,7 @@ func run() -> void:
 	check(speeds.size() == scene.session.laps.size() and speeds.min() > 14.0 and speeds.max() < 60.0, "The history shows a believable speed for every lap (%s)" % str(speeds))
 	menu.exercise_page.show_tab(1)
 	var palmares = menu.exercise_page.cobble_ranking
-	check(palmares.visible and palmares.regions.get_child_count() == 4 and palmares.region == "ardennes" and palmares.cards.size() == 6, "The palmares lists the climbs of the Ardennes")
+	check(palmares.visible and palmares.regions.get_child_count() == 5 and palmares.region == "ardennes" and palmares.cards.size() == 6, "The palmares lists the climbs of the Ardennes")
 	palmares.show_region("rides")
 	check(palmares.cards.has("luik") and palmares.cards.has("valley") and palmares.cards.has("flat"), "And the whole rides")
 	var worst := 0.0

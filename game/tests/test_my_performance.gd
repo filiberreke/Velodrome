@@ -55,10 +55,12 @@ func test_power_windows() -> Array[Dictionary]:
 	var mid_sample := Metrics.best_average_power(irregular)
 	check(is_equal_approx(mid_sample.get("5", -1.0), 370.0), "Best window can start between two samples")
 	irregular[3].power_held = true
-	check(Metrics.best_average_power(irregular).is_empty(), "Held readings interrupt the power window")
+	check(is_equal_approx(Metrics.best_average_power(irregular).get("5", -1.0), 370.0), "A held reading of a few seconds is filled in")
 	irregular[3].erase("power_held")
 	irregular.remove_at(3)
-	check(Metrics.best_average_power(irregular).is_empty(), "A gap interrupts the power window")
+	check(is_equal_approx(Metrics.best_average_power(irregular).get("5", -1.0), 370.0), "And so is a missing one")
+	for i in range(3, irregular.size()): irregular[i].time_s += 1.6
+	check(Metrics.best_average_power(irregular).is_empty(), "A dropout of more than five seconds interrupts the power window")
 	check(Metrics.best_average_power(SAMPLES).is_empty(), "Short rides do not get estimates for longer windows")
 	var coasting := [{"time_s":0.0,"power_w":0}, {"time_s":2.0,"power_w":0},
 		{"time_s":4.0,"power_w":0}, {"time_s":5.0,"power_w":0}]

@@ -40,7 +40,7 @@ func _run() -> void:
 			check(roundi(base.seconds * 1000.0) == result.ms, "Deterministic reference " + venue)
 			check(result.split_ms > 0 and result.split_ms < result.ms, "Interpolated closing split " + venue)
 		check(is_equal_approx(qualifier.distances[0], 200.0), "Exact timed distance " + venue)
-		var total := 875.0 if venue == "velodrome" else 3500.0 / 6.0 if venue == "gent" else 1000.0
+		var total := 875.0 if venue in ["velodrome", "berlin"] else 3500.0 / 6.0 if venue == "gent" else 1000.0
 		check(is_equal_approx(qualifier._training_distance(), total), "Run-up plus timed distance " + venue)
 		check(qualifier._at(qualifier._rider_distance(0, 200.0), qualifier.LANES[0]).is_equal_approx(qualifier._at(0.0, qualifier.LANES[0])), "Finish at painted line " + venue)
 		if "--calibration" in OS.get_cmdline_user_args():

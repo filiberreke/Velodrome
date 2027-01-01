@@ -5,19 +5,28 @@ extends VBoxContainer
 const Records := preload("res://venues/roubaix/tour/tour_records.gd")
 const Roubaix := preload("res://venues/roubaix/tour/tour_route.gd")
 const Path := preload("res://venues/roubaix/tour/tour_path.gd")
+const Berlin := preload("res://venues/berlin_city/berlin_city_route.gd")
+const Flanders := preload("res://venues/flanders/flanders_route.gd")
 const Hud := preload("res://venues/roubaix/tour/tour_hud.gd")
 const Style := preload("res://menu_theme.gd")
 const NAMES := {"crupelandt": "Espace Charles Crupelandt", "arbre": "Carrefour de l'Arbre", "arenberg": "Trouée d'Arenberg",
 	"kwaremont": "Oude Kwaremont", "paterberg": "Paterberg", "koppenberg": "Koppenberg", "nokere": "Nokereberg", "tiegem": "Tiegemberg",
-	"redoute": "La Redoute", "rosier": "Col du Rosier", "rosier_top": "Col du Rosier · 300 m", "stockeu": "Stockeu", "faucons": "Roche-aux-Faucons", "ambleve": "L'Amblève"}
-const STARS := {"crupelandt": 1, "arbre": 5, "arenberg": 5, "kwaremont": 4, "paterberg": 5, "koppenberg": 5, "nokere": 2, "tiegem": 2, "redoute": 5, "rosier": 4, "rosier_top": 3, "stockeu": 5, "faucons": 4, "ambleve": 1}
-const TITLES := {"roubaix": "TOUR_REGION_ROUBAIX", "flanders": "TOUR_REGION_FLANDERS", "ardennes": "TOUR_REGION_ARDENNES", "rides": "TOUR_REGION_RIDES"}
+	"redoute": "La Redoute", "rosier": "Col du Rosier", "rosier_top": "Col du Rosier · 300 m", "stockeu": "Stockeu", "faucons": "Roche-aux-Faucons", "ambleve": "L'Amblève",
+	"juni": "Straße des 17. Juni", "allee": "Karl-Marx-Allee", "charlie": "Checkpoint Charlie"}
+const STARS := {"crupelandt": 1, "arbre": 5, "arenberg": 5, "kwaremont": 4, "paterberg": 5, "koppenberg": 5, "nokere": 2, "tiegem": 2, "redoute": 5, "rosier": 4, "rosier_top": 3, "stockeu": 5, "faucons": 4, "ambleve": 1, "juni": 2, "allee": 2, "charlie": 1}
+const TITLES := {"roubaix": "TOUR_REGION_ROUBAIX", "flanders": "TOUR_REGION_FLANDERS", "ardennes": "TOUR_REGION_ARDENNES", "berlin_city": "TOUR_REGION_BERLIN", "rides": "TOUR_REGION_RIDES"}
 ## Whole rides: where they lie, and which way of that place.
-const RIDES := {"city": ["roubaix", Roubaix.WAY_CITY], "hell": ["roubaix", Roubaix.WAY_HELL], "gent": ["flanders", 0], "home": ["flanders", 1], "ardennes": ["ardennes", 0], "luik": ["ardennes", 2], "doyenne": ["ardennes", 1], "valley": ["ardennes", 3], "flat": ["ardennes", 5], "hills": ["ardennes", 7]}
+const RIDES := {"city": ["roubaix", Roubaix.WAY_CITY], "hell": ["roubaix", Roubaix.WAY_HELL], "gent": ["flanders", 0], "home": ["flanders", 1], "ardennes": ["ardennes", 0], "luik": ["ardennes", 2], "doyenne": ["ardennes", 1], "valley": ["ardennes", 3], "flat": ["ardennes", 5], "hills": ["ardennes", 7], "berlin": ["berlin_city", 0],
+	"grand": ["flanders", Flanders.WAY_GRAND], "retour": ["flanders", Flanders.WAY_NORTH], "weerom": ["flanders", Flanders.WAY_CENTRUM], "ronde": ["flanders", Flanders.WAY_ROUND],
+	"velodrom": ["berlin_city", Berlin.WAY_VELODROM], "heimweg": ["berlin_city", Berlin.WAY_FROM_HOME], "kiez": ["berlin_city", Berlin.WAY_CIRCLE]}
+## Rides that go through more than one place.
+const LONG := {"grand": [["roubaix", Roubaix.WAY_GENT], ["flanders", Flanders.WAY_GRAND], ["ardennes", 0]],
+	"retour": [["ardennes", 1], ["flanders", Flanders.WAY_NORTH], ["roubaix", Roubaix.WAY_HOME]],
+	"weerom": [["roubaix", Roubaix.WAY_GENT], ["flanders", Flanders.WAY_CENTRUM], ["roubaix", Roubaix.WAY_HOME]]}
 ## Why there may be no time although you rode there.
-const NOTES := {"rosier": "TOUR_NOTE_ROSIER", "rosier_top": "TOUR_NOTE_ROSIER_TOP", "flat": "TOUR_NOTE_FLAT", "hills": "TOUR_NOTE_FLAT"}
+const NOTES := {"rosier": "TOUR_NOTE_ROSIER", "rosier_top": "TOUR_NOTE_ROSIER_TOP", "flat": "TOUR_NOTE_FLAT", "hills": "TOUR_NOTE_FLAT", "berlin": "TOUR_NOTE_BERLIN", "grand": "TOUR_NOTE_CENTRUM", "weerom": "TOUR_NOTE_CENTRUM", "retour": "TOUR_NOTE_RETOUR", "ronde": "TOUR_NOTE_RONDE", "velodrom": "TOUR_NOTE_VELODROM", "heimweg": "TOUR_NOTE_FROM_VELODROM", "kiez": "TOUR_NOTE_FROM_VELODROM"}
 ## How each stadium lets you out, and what you can win there.
-const DOORS := [["ROUBAIX", "TOUR_DOOR_ROUBAIX", "wins", false], ["TOUR_TOWN_GENT", "TOUR_DOOR_GENT", "wins_gent", false], ["VÉLODROME", "TOUR_DOOR_VELODROME", "wins_velodrome", true]]
+const DOORS := [["ROUBAIX", "TOUR_DOOR_ROUBAIX", "wins", "stone"], ["TOUR_TOWN_GENT", "TOUR_DOOR_GENT", "wins_gent", "stone"], ["VÉLODROME", "TOUR_DOOR_VELODROME", "wins_velodrome", "boar"], ["TOUR_ARRIVE_BERLIN_CITY", "TOUR_DOOR_BERLIN", "wins_berlin", "bun"]]
 const HEADINGS := ["#", "TOUR_COLUMN_TIME", "TOUR_COLUMN_POWER", "TOUR_COLUMN_SPEED", "TOUR_COLUMN_DATE"]
 const LIME := Color("cedc28")
 const GOLD := Color("face16")
@@ -29,6 +38,7 @@ var chosen := ""
 var cards := {} ## key -> Button
 var regions: HBoxContainer
 var modes: HBoxContainer
+var company: CheckButton ## Riders, motorbikes and the car of the race director: with you, or not.
 var list: VBoxContainer
 var doors: VBoxContainer
 var map: Control
@@ -67,6 +77,16 @@ func _ready() -> void:
 	regions.add_theme_constant_override("separation", 12)
 	top.add_child(regions)
 	top.add_spacer(false)
+	company = CheckButton.new()
+	company.text = "TOUR_COMPANY"
+	company.tooltip_text = "TOUR_COMPANY_TIP"
+	company.add_theme_font_size_override("font_size", 20)
+	company.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	company.toggled.connect(_set_company)
+	top.add_child(company)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 18
+	top.add_child(gap)
 	modes = HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 12)
 	top.add_child(modes)
@@ -169,6 +189,12 @@ func dress(button: Button, on: bool, padding := 16) -> void:
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(state, Color.WHITE if on else Style.NAVY)
 
+## Kept with the times, so it follows the player. Counts from the next ride.
+func _set_company(on: bool) -> void:
+	records.refresh()
+	records.data["alone"] = not on
+	records.save()
+
 func _ridden(where: String, by: String) -> Array:
 	return (Records.RIDES if where == "rides" else Records.REGIONS[where]).filter(func(key: String) -> bool: return not records.times(by, key).is_empty())
 
@@ -176,6 +202,7 @@ func refresh() -> void:
 	if list == null: return
 	records.refresh()
 	filled = records.has_times()
+	company.set_pressed_no_signal(not bool(records.data.get("alone", false)))
 	for i in HEADINGS.size(): headings.get_child(i).text = tr(HEADINGS[i]) # In the language of today.
 	var known := []
 	for by in ["trainer", "pc"]:
@@ -280,7 +307,8 @@ func select(key: String) -> void:
 		for drawing in cards[other].find_children("*", "Control", true, false): drawing.queue_redraw()
 	title.text = _name(key)
 	var length := _length(key)
-	if STARS.has(key) and region != "roubaix":
+	if STARS.has(key) and region == "berlin_city": facts.text = "%d m" % roundi(length) # Flat, and proud of it.
+	elif STARS.has(key) and region != "roubaix":
 		var slope := _slope(key)
 		facts.text = "%d m   ·   " % roundi(length) + tr("TOUR_FACTS_CLIMB") % [_number(slope.x, 1), _number(slope.y, 0)]
 	elif STARS.has(key): facts.text = tr("TOUR_FACTS_COBBLES") % roundi(length)
@@ -316,7 +344,7 @@ func _row(parent: Node, values: Array, size: int, tint: Color) -> void:
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cell.clip_text = true
 
-## Three stadiums, three secrets. Whoever reads this has found the first one alone.
+## Four stadiums, four secrets. Whoever reads this has found the first one alone.
 func _fill_doors() -> void:
 	_clear(doors)
 	_label(doors, tr("TOUR_DOORS"), 23, Style.NAVY, true)
@@ -330,9 +358,8 @@ func _fill_doors() -> void:
 			if years.is_empty():
 				_draw_track(icon, Vector2(23, 21))
 				return
-			icon.draw_set_transform(Vector2(23, 17 if not item[3] else 21), 0.0, Vector2.ONE * 0.225)
-			if item[3]: Hud.draw_boar(icon, Vector2.ZERO)
-			else: Hud.draw_stone(icon, Vector2.ZERO))
+			icon.draw_set_transform(Vector2(23, 21 if item[3] == "boar" else 17), 0.0, Vector2.ONE * 0.225)
+			Hud.draw_prize(item[3], icon, Vector2.ZERO))
 		var words := VBoxContainer.new()
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_theme_constant_override("separation", -3)
@@ -361,9 +388,12 @@ func _span(key: String) -> Dictionary:
 
 func _length(key: String) -> float:
 	if key in ["flat", "hills"]: return _route("ardennes").progress_of(4, _route("ardennes").gate_s, RIDES[key][1]) # Up to the sign.
-	if not STARS.has(key): return _route(_place(key)).total(RIDES[key][1])
+	if key == "berlin": return _route("berlin_city").round_m # One lap.
+	if not STARS.has(key): return _parts(key).reduce(func(sum: float, part: Array) -> float: return sum + _route(part[0]).total(part[1]), 0.0)
 	var item := _span(key)
 	return item.to - item.from
+
+func _parts(key: String) -> Array: return LONG.get(key, [RIDES[key]] if RIDES.has(key) else [])
 
 ## Height along a climb or a whole ride.
 func _level(key: String, s: float) -> float:
@@ -371,6 +401,18 @@ func _level(key: String, s: float) -> float:
 	if STARS.has(key):
 		var item := _span(key)
 		return route.roads[item.road].y(clampf(item.from + s, item.from, item.to))
+	if LONG.has(key): # Where one place ends the next one begins, at the same height.
+		var shift := 0.0
+		for part in LONG[key]:
+			var land := _route(part[0])
+			var size := land.total(part[1])
+			var there := func(at: float) -> float:
+				var spot := land.locate(clampf(at, 0.0, size - 0.01), part[1])
+				return land.roads[spot.road].y(spot.s)
+			if s <= size or part == LONG[key][-1]: return there.call(s) + shift - there.call(0.0)
+			shift += there.call(size) - there.call(0.0)
+			s -= size
+	if key == "berlin": s += route.in_m
 	var spot := route.locate(clampf(s, 0.0, route.total(RIDES[key][1]) - 0.01), RIDES[key][1])
 	return route.roads[spot.road].y(spot.s)
 
@@ -437,7 +479,7 @@ func _survey(size: Vector2) -> Dictionary:
 	var lines := {}
 	var home := Vector2(58, size.y * 0.30)
 	var ghent := Vector2(size.x * 0.53, size.y * 0.46)
-	var pratte := Vector2(size.x - 78, size.y * 0.44)
+	var pratte := Vector2(size.x - 248, size.y * 0.44)
 	var city := _route("roubaix")
 	var by := size.y * 0.80 / 1000.0
 	for road in [Roubaix.CITY, Roubaix.HELL, Roubaix.TO_GENT, Roubaix.FROM_GENT]: # North is on the right here.
@@ -450,7 +492,25 @@ func _survey(size: Vector2) -> Dictionary:
 	var back: PackedVector2Array = lines["roubaix %d" % Roubaix.FROM_GENT]
 	lines["flanders 0"] = _lay("flanders", 0, back[0], ghent + Vector2(-20, -5), -34.0, 0.7) # Two tunnels side by side.
 	lines["flanders 1"] = _lay("flanders", 1, ghent + Vector2(-20, 7), out[-1], 38.0, 0.7)
+	# Around the track, and back to the start before the border.
+	var flanders := _route("flanders")
+	var on := func(road: int, s: float) -> Vector2: return _on_line(lines["flanders %d" % road], s / flanders.roads[road].length)
+	var past := PackedVector2Array()
+	var leaves: Vector2 = on.call(0, flanders.city_s)
+	var joins: Vector2 = on.call(1, flanders.city_join_s)
+	for i in 41: # Above the name of the town, and down on the other side.
+		var t := i / 40.0
+		past.append(leaves.bezier_interpolate(ghent + Vector2(-34, -62), ghent + Vector2(64, -58), joins, t))
+	lines["flanders 4"] = past
+	lines["flanders 7"] = PackedVector2Array([on.call(1, flanders.again_s), lines["flanders 0"][0]])
 	lines["ardennes 0"] = _lay("ardennes", 0, ghent + Vector2(20, -5), pratte + Vector2(-16, -10), -38.0, 0.8)
+	lines["flanders 3"] = PackedVector2Array([on.call(1, flanders.south_s), lines["ardennes 0"][0]])
+	var north := _piece(lines["flanders 0"], 0.0, flanders.city_s / flanders.roads[0].length) # All of that, the other way.
+	north.append_array(past)
+	north.append_array(_piece(lines["flanders 1"], flanders.city_join_s / flanders.roads[1].length, flanders.south_s / flanders.roads[1].length))
+	north.append(lines["flanders 3"][1])
+	north.reverse()
+	lines["flanders 8"] = north
 	lines["ardennes 1"] = _lay("ardennes", 1, pratte + Vector2(-16, 10), ghent + Vector2(20, 7), 26.0, 0.6)
 	var hills := _route("ardennes")
 	var share := func(road: int, s: float) -> Vector2: return _on_line(lines["ardennes %d" % road], s / hills.roads[road].length)
@@ -458,7 +518,22 @@ func _survey(size: Vector2) -> Dictionary:
 	lines["ardennes 3"] = _lay("ardennes", 3, share.call(1, hills.valley_s), share.call(1, hills.valley_join_s), 10.0, 0.52)
 	lines["ardennes 4"] = _lay("ardennes", 4, share.call(1, hills.flat_s), share.call(1, hills.lap_in), 0.0, 0.46)
 	lines["ardennes 5"] = PackedVector2Array([share.call(4, hills.gate_s), pratte + Vector2(0, 8)])
-	return {"lines": lines, "stadiums": [[home, "ROUBAIX", -20], [ghent, tr("TOUR_TOWN_GENT"), -22], [pratte, "VILLERS PRATTE", -42]]}
+	# Through the metro to Berlin: the streets of the round, north at the top. The tunnels are left
+	# out: the metro ends where the round is nearest.
+	var berlin := _route("berlin_city")
+	var there := Vector2(size.x - 98, size.y * 0.50)
+	var streets := PackedVector2Array()
+	for i in 141: streets.append(there + (berlin.roads[1].at(berlin.roads[1].length * i / 140.0) - Vector2(240, 45)) * 0.082)
+	var west := Vector2(INF, 0)
+	for point in streets: if point.x < west.x: west = point
+	lines["berlin_city 1"] = streets
+	var hall: Vector2 = there + (berlin.HALL - Vector2(240, 45)) * 0.082
+	for item in [[Berlin.VELODROM, berlin.velodrom_s], [Berlin.FROM_VELODROM, berlin.join_s]]: # The two halves of one drive.
+		var end := _on_line(streets, item[1] / berlin.roads[1].length)
+		lines["berlin_city %d" % item[0]] = PackedVector2Array([end, hall]) if item[0] == Berlin.VELODROM else PackedVector2Array([hall, end])
+	for road in [9, 10]: lines["ardennes %d" % road] = PackedVector2Array([pratte + Vector2(18, 0), west]) # The same line, there and back.
+	for road in [0, 2]: lines["berlin_city %d" % road] = PackedVector2Array([west - Vector2(0, 1), west + Vector2(0, 1)])
+	return {"lines": lines, "stadiums": [[home, "ROUBAIX", -20], [ghent, tr("TOUR_TOWN_GENT"), -22], [pratte, "VILLERS PRATTE", -42], [hall, "", 0]], "city": [there + Vector2(-32, -20), tr("TOUR_ARRIVE_BERLIN_CITY")]}
 
 func _draw_map() -> void:
 	var skin := Style.logo_card(Color("e4efdc"), Style.NAVY, 3, Style.LOGO_BLUE, 16, 6)
@@ -466,13 +541,13 @@ func _draw_map() -> void:
 	var plan := _survey(map.size)
 	var lit := []
 	if not chosen.is_empty() and not STARS.has(chosen):
-		for part in _route(_place(chosen)).ways[RIDES[chosen][1]]: lit.append("%s %d" % [_place(chosen), part[0]])
+		for item in _parts(chosen):
+			for part in _route(item[0]).ways[item[1]]: lit.append([item[0], part])
 	for wide in [[9.0, Style.NAVY], [5.0, Color.WHITE]]:
 		for key in plan.lines: map.draw_polyline(plan.lines[key], wide[1], wide[0], true)
 	for key in lit: # A whole ride: only the parts of each road that belong to it.
-		var path: Path.Road = _route(_place(chosen)).roads[int(key.get_slice(" ", 1))]
-		for part in _route(_place(chosen)).ways[RIDES[chosen][1]]:
-			if "%s %d" % [_place(chosen), part[0]] == key: map.draw_polyline(_piece(plan.lines[key], part[1] / path.length, part[2] / path.length), Style.TRACK_GOLD, 6.0, true)
+		var path: Path.Road = _route(key[0]).roads[key[1][0]]
+		map.draw_polyline(_piece(plan.lines["%s %d" % [key[0], key[1][0]]], key[1][1] / path.length, key[1][2] / path.length), Style.TRACK_GOLD, 6.0, true)
 	numbers.clear()
 	for key in Records.SECTORS:
 		var item := _span(key)
@@ -484,6 +559,7 @@ func _draw_map() -> void:
 		_draw_track(map, stadium[0])
 		map.draw_string_outline(Style.display(), stadium[0] + Vector2(-90, stadium[2]), stadium[1], HORIZONTAL_ALIGNMENT_CENTER, 180, 18, 8, Color("e4efdc"))
 		map.draw_string(Style.display(), stadium[0] + Vector2(-90, stadium[2]), stadium[1], HORIZONTAL_ALIGNMENT_CENTER, 180, 18, Style.NAVY)
+	map.draw_string(Style.display(), plan.city[0] + Vector2(-90, 0), plan.city[1], HORIZONTAL_ALIGNMENT_CENTER, 180, 18, Style.NAVY)
 	for key in numbers: if key != chosen: _draw_number(map, numbers[key], key, 12.0)
 	if numbers.has(chosen): _draw_number(map, numbers[chosen], chosen, 15.0)
 

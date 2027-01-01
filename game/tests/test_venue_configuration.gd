@@ -15,7 +15,7 @@ func run() -> void:
 	var venue = Catalog.default_venue()
 	check(venue.id == "velodrome" and venue.display_name == "Vélodrome", "Named default venue")
 	check(venue.validation_errors().is_empty(), "Default venue validates")
-	check(Catalog.available_ids() == PackedStringArray(["velodrome", "gent", "roubaix"]), "All playable venues are exposed")
+	check(Catalog.available_ids() == PackedStringArray(["velodrome", "gent", "roubaix", "berlin"]), "All playable venues are exposed")
 	check(Catalog.find("gent").id == "gent" and Catalog.find("missing") == null, "Gent has its own profile and missing venues do not alias Vélodrome")
 	venue.stand_tiers[0]["rows"] = 99
 	venue.palette["navy"] = "ffffff"
@@ -40,6 +40,11 @@ func run() -> void:
 	check(is_equal_approx(roubaix.track_outer_offset_m - roubaix.apron_width_m, 8.25), "Roubaix riding surface is 8.25 m wide")
 	check(roubaix.straight_bank_deg == 12.0 and roubaix.corner_bank_deg == 31.0, "Roubaix banking spans 12 to 31 degrees")
 	check_geometry(roubaix)
+	var berlin = Catalog.find("berlin")
+	check(berlin.validation_errors().is_empty() and not berlin.outdoor, "Berlin has a valid indoor profile")
+	check(berlin.lap_length_m == 250.0 and is_equal_approx(berlin.track_outer_offset_m - berlin.apron_width_m, 7.5), "Berlin: 250 m, 7.5 m of wood")
+	check(berlin.straight_bank_deg == 13.0 and berlin.corner_bank_deg == 45.0, "Berlin banking spans 13 to 45 degrees")
+	check_geometry(berlin)
 	# A synthetic short profile tests the geometry machinery, not an approved
 	# reconstruction of Gent. Radius/width/transition need a separate art review.
 	var short = Catalog.default_venue()

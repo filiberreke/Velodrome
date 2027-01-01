@@ -40,6 +40,19 @@ async def console_input(prompt):
         loop.remove_reader(descriptor)
 
 
+def keep_responsive():
+    """The bridge needs little time, but in time: go before a game or video encoder that uses it all."""
+    if sys.platform == "win32":
+        import ctypes
+        try:
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.GetCurrentProcess.restype = ctypes.c_void_p
+            kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+            kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x00008000)  # ABOVE_NORMAL_PRIORITY_CLASS
+        except (AttributeError, OSError) as exc:
+            print("Prioriteit van de bridge niet verhoogd:", exc)
+
+
 def install_shutdown_handler():
     if sys.platform == "darwin":
         loop = asyncio.get_running_loop()

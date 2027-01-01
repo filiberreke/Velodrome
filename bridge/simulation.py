@@ -15,6 +15,7 @@ PUSH_GRADE_MAX = 1.5
 PUSH_GRADE_RATE = 5.0
 PUSH_DURATION_MAX_MS = 5000
 CASSETTES = ('track', 'road')
+ROAD_GEARS_MAX = 24
 CONFIG_PATH = Path(__file__).with_name('simulation_config.json')
 
 def finite_number(value, minimum, maximum):
@@ -65,10 +66,11 @@ class RoadSimulation:
     def __init__(self, clock=time.monotonic, config_path=CONFIG_PATH):
         config = json.loads(Path(config_path).read_text(encoding='utf-8'))
         self.cassettes = {}
-        for cassette, key, lowest in (('track', 'gear_factors', 0.5), ('road', 'road_gear_factors', 0.2)):
+        # 2 is the highest factor that fits FTMS: the wind coefficient grows with its cube.
+        for cassette, key, lowest, most in (('track', 'gear_factors', 0.5, 12), ('road', 'road_gear_factors', 0.2, ROAD_GEARS_MAX)):
             factors = config.get(key)
-            if not isinstance(factors, list) or len(factors) != 12 or any(not finite_number(x, lowest, 2) for x in factors):
-                raise ValueError(f'simulation_config: twaalf {key} van {lowest}..2 vereist')
+            if not isinstance(factors, list) or not 12 <= len(factors) <= most or any(not finite_number(x, lowest, 2) for x in factors):
+                raise ValueError(f'simulation_config: {key} vereist 12 tot {most} waarden van {lowest}..2')
             if any(b <= a for a, b in zip(factors, factors[1:])):
                 raise ValueError(f'simulation_config: {key} moeten strikt oplopen')
             self.cassettes[cassette] = factors
@@ -92,7 +94,7 @@ class RoadSimulation:
         return self.cassettes[self.cassette]
 
     def change_cassette(self, cassette, gear):
-        # Track gears stay close together; climbs need a far lower first gear.
+        # Track gears stay close together; climbs need a far lower first gear, descents a higher last one.
         # Returns the gear that feels most like the current one.
         if cassette == self.cassette:
             return gear

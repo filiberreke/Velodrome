@@ -64,7 +64,7 @@ func run() -> void:
 	game._reset()
 	check(game._use_venue("velodrome"), "Switch away from previous event outside race")
 	game._restart_same_race()
-	check(game.venue.id == "roubaix", "Restart restores stored venue even after another stadium was loaded")
+	check(game.venue.id == Venues.available_ids()[-1], "Restart restores stored venue even after another stadium was loaded")
 	game._reset()
 	var page = menu.tournament_page
 	page.manager.store.folder = "user://multiple_venue_omnium"

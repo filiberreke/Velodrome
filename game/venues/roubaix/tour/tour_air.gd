@@ -7,6 +7,10 @@ const DRY := {"top": Color("77a9c2"), "horizon": Color("e4ede9"), "sun": 0.45}
 const SNOW := {"top": Color("8b98a6"), "horizon": Color("cbd4dc"), "sun": 0.17}
 const SNOW_CHANCE := 0.25 ## In the Ardennes: one ride in four.
 const WET := {"top": Color("5d6d78"), "horizon": Color("b4bdc0"), "sun": 0.12}
+## Berlin after sunset: the sky over the lamps, dry and in the rain.
+const EVENING := {"top": Color("0b1334"), "horizon": Color("5a4a6e"), "sun": 0.30}
+const EVENING_WET := {"top": Color("10131f"), "horizon": Color("3b394a"), "sun": 0.22}
+var evening := false ## Set by tour_ride before settle().
 var game: Node3D
 var environment: Environment ## Sky, sun and road surface of the place you are in; null = indoors.
 var sun: DirectionalLight3D
@@ -116,6 +120,14 @@ func _make_snow() -> void:
 	add_child(flakes)
 	flakes.top_level = true
 
+## Back from Berlin: the same weather as when you left.
+func return_to_ardennes(snow: bool) -> void:
+	if snow:
+		snowing = true
+		wet = true
+		amount = 1.0
+	_painted = -1.0
+
 ## The weather of the hills: it is there as soon as you leave the tunnel.
 func enter_ardennes() -> void:
 	snowing = randf() < snow_chance
@@ -157,12 +169,13 @@ func _paint(value: float) -> void:
 	if environment == null or not is_instance_valid(sun) or is_equal_approx(value, _painted): return
 	_painted = value
 	var sky: ProceduralSkyMaterial = environment.sky.sky_material
-	var grey: Dictionary = SNOW if snowing else WET
-	sky.sky_top_color = DRY.top.lerp(grey.top, value)
-	sky.sky_horizon_color = DRY.horizon.lerp(grey.horizon, value)
+	var dry: Dictionary = EVENING if evening else DRY
+	var grey: Dictionary = SNOW if snowing else EVENING_WET if evening else WET
+	sky.sky_top_color = dry.top.lerp(grey.top, value)
+	sky.sky_horizon_color = dry.horizon.lerp(grey.horizon, value)
 	sky.ground_horizon_color = sky.sky_horizon_color
-	if environment != game.stadium_environment: sky.ground_bottom_color = sky.sky_horizon_color.darkened(0.06) # Seen over the edge of the hills.
-	sun.light_energy = lerpf(DRY.sun, grey.sun, value)
+	if environment != game.stadium_environment: sky.ground_bottom_color = sky.sky_horizon_color.darkened(0.06 if not evening else 0.7) # Seen over the edge of the hills.
+	sun.light_energy = lerpf(dry.sun, grey.sun, value)
 	road.set_shader_parameter("wet", value * (0.45 if snowing else 1.0))
 	road.set_shader_parameter("snow", value if snowing else 0.0)
 
@@ -190,7 +203,7 @@ func follow(dt: float, ride: Node) -> void:
 	var ahead: Dictionary = ride.route.locate(clampf(ride.progress + 84.0, 0.0, ride.route.total(ride.way)), ride.way)
 	var rider: Vector3 = ride.route.at(here.road, here.s)
 	var p: Vector3 = ride.route.at(ahead.road, ahead.s, -15.0 + 9.0 * sin(clock * 0.23))
-	var wanted := Vector3(p.x, maxf(p.y, rider.y) + 19.5 + 55.0 * exp(-ride.tour_clock / 2.2) + 2.0 * sin(clock * 0.31), p.z)
+	var wanted := Vector3(p.x, maxf(p.y, rider.y) + (19.5 if not evening else 44.0) + 55.0 * exp(-ride.tour_clock / 2.2) + 2.0 * sin(clock * 0.31), p.z)
 	# On the way back from Ghent it calls at the yacht of the GO, and in the Ardennes at his chalet.
 	var visit := 0.0
 	var grounded := 0.0

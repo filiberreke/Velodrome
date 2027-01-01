@@ -1,0 +1,31 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://venues/venue_definition.gd" id="1"]
+
+[resource]
+resource_name = "Berlin"
+script = ExtResource("1")
+id = "berlin"
+display_name = "Berlin"
+lap_length_m = 250.0
+bend_radius_m = 20.5
+transition_m = 44.0
+apron_width_m = 0.78
+track_outer_offset_m = 8.28
+apron_bank_deg = 12.0
+straight_bank_deg = 13.0
+corner_bank_deg = 45.0
+finish_straight_clearance_m = 2.0
+arena_path = "res://venues/berlin/berlin_arena.gd"
+infield_path = "res://venues/berlin/berlin_infield.gd"
+stand_rim_offset_m = 8.4
+seat_spacing_m = 0.76
+palette = {"navy": "1d2733", "navy_dark": "10151c", "navy_mid": "2c3947", "turquoise": "31c48d", "gold": "e8a03a", "orange": "e36a24", "concrete": "8f918f"}
+race_ambient_energy = 0.2
+training_ambient_energy = 0.62
+track_light_energy = 3.1
+track_light_range_m = 34.0
+track_light_attenuation = 0.9
+track_light_specular = 0.12
+scenery = PackedStringArray("berlin_round_hall", "berlin_spoke_roof", "berlin_single_tier_stands", "berlin_video_wall", "berlin_ceiling_flags", "berlin_stairs_and_tunnel", "berlin_rider_boxes", "berlin_party_infield", "berlin_six_days_branding")
+shared_actors = {"race_official": "res://assets/crowd/velodrome_official.glb", "race_official_fallback": "res://assets/crowd/flag_official.glb", "broadcast_suite": "res://assets/broadcast/euromax_cycling_box.glb"}

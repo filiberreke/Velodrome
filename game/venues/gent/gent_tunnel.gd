@@ -127,6 +127,9 @@ func animate(dt: float, _scene: Node) -> void:
 ## The camera stays below this height.
 func ceiling(_p: Vector3) -> float: return INF
 
+## 0..1: how close behind the rider the camera has to stay here; the passage under a track is low.
+func lowness(progress: float, way: int) -> float: return smoothstep(8.0, 20.0, progress if way != WAY_IN else route.total(way) - progress)
+
 func _construct(scene: Node) -> void:
 	var arena: Node3D = game.arena
 	# The closed floors make way for floors with two openings in them.

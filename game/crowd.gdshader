@@ -15,8 +15,13 @@ uniform float wave_center = 0.0;
 uniform float wave_strength = 0.0;  // fraction of the crowd that jumps along
 uniform float snowfall : hint_range(0.0, 1.0) = 0.0;  // snow lying on hats and shoulders (crowd_kit.gd, dress)
 
+uniform float house_light : hint_range(0.0, 1.0) = 1.0;  // public in a dark hall: brightness from `house_to` metres up
+uniform float house_from = 0.0;  // ... below this height the lamps over the track still reach them
+uniform float house_to = 1.0;
+
 varying vec4 v_custom;
 varying float v_up;
+varying float v_house;
 
 vec3 to_linear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -88,6 +93,7 @@ void vertex() {
 	float jumper = step(1.0 - bounce_share, fract(h * 7.31));
 	float b = pow(max(0.0, sin(TIME * (5.5 + h * 2.0) + phase)), 2.0) * excitement * bounce_height * jumper;
 	vec3 world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_house = mix(1.0, house_light, smoothstep(house_from, house_to, world_at.y));
 	float angle = atan(world_at.z, world_at.x) / 6.283185 + 0.5;
 	float circular_gap = abs(fract(angle - wave_center + 0.5) - 0.5);
 	float cheer = (1.0 - smoothstep(0.0, 0.16, circular_gap)) * wave_strength;
@@ -118,7 +124,7 @@ void fragment() {
 	else if (r == 14) c = to_linear(coat_colour(fract(v_custom.r * 5.7 + v_custom.g * 3.3), COLOR.rgb));
 	else if (r == 15) c = to_linear(accent_colour(fract(v_custom.a + 0.375 + floor(v_custom.g * 2.0) * 0.25))) * 0.8;
 	c = mix(c, vec3(0.80, 0.85, 0.92), snowfall * smoothstep(0.62, 0.92, v_up) * 0.85);
-	ALBEDO = c;
+	ALBEDO = c * v_house;
 	ROUGHNESS = (r == 9 || r == 11) ? 0.35 : r == 14 ? 0.55 : 0.78;
 	SPECULAR = 0.3;
 }

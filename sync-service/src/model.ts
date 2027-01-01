@@ -35,7 +35,8 @@ export const maxBlobSize = 50 * 1024 * 1024
 export const group = (change: Change): string => {
   if (change.$type === op.language.$type) return 'language'
   if (change.$type === op.configuration.$type) return 'settings:' + change.value.$type.split('#')[1] +
-    (change.value.$type === op.catalogRiderDelta.$type ? ':' + change.value.riderId : '')
+    (change.value.$type === op.catalogRiderDelta.$type ? ':' + change.value.riderId :
+      change.value.$type === op.riderSegmentTimes.$type ? ':' + change.value.segmentId : '')
   if (change.$type === op.omniumProgress.$type) return 'omnium:' + change.id
   if (change.$type === op.sprintProgress.$type) return 'sprint:' + change.id
   if (change.$type === op.completedRide.$type && change.rideId !== fixtureRide.id) return 'ride:' + change.rideId
@@ -75,6 +76,7 @@ export function validateOperation(key: string, value: unknown): Operation {
   }
   const { change } = operation
   if (change.$type === op.configuration.$type && change.value.$type === op.catalogRiderDelta.$type) validateCatalogDelta(change.value)
+  if (change.$type === op.configuration.$type && change.value.$type === op.riderSegmentTimes.$type) validateSegmentTimes(change.value)
   if (change.$type === op.completedRide.$type && (
         ![change.rideId, change.fitId, change.samplesId].every(id => recordId.test(id)) ||
         new Set([change.rideId, change.fitId, change.samplesId]).size !== 3 ||
@@ -125,6 +127,14 @@ export function sprintState(change: op.SprintProgress): { status: string, clock:
       !isDeepStrictEqual(state.journal, change.journal) ||
       !change.journal.every(event => /^[a-f0-9]{64}$/.test(event))) throw new Error('InvalidSprint')
   return { status: state.status, clock: state.clock }
+}
+
+export function validateSegmentTimes(value: op.RiderSegmentTimes): void {
+  if (!/^[a-z][a-z0-9_]{0,31}$/.test(value.segmentId) || !value.times.length ||
+      value.times.some((time, index) => index > 0 && time.durationMs < value.times[index - 1].durationMs) ||
+      value.bestSplitsMs.some((split, index) => index > 0 && split < value.bestSplitsMs[index - 1])) {
+    throw new Error('InvalidConfiguration')
+  }
 }
 
 export const catalogText = new Set(['name','profile','category','country','country_kit','jersey_color','jersey_secondary',

@@ -33,6 +33,19 @@ func _watch_motorbike(dt: float) -> void:
 func _own_name_shown() -> bool:
 	return game.bikes[0].get_children().any(func(part: Node) -> bool: return part is Label3D and part.visible)
 
+## The song of the château: swells, has the road to itself, and fades. `behind` = metres past it.
+var music := {"seconds": 0.0, "full": 0.0, "beside": 0.0, "others": -99.0, "jump": 0.0, "level": -60.0, "file": ""}
+func _listen(tour: Node3D, behind: float, full: Vector2) -> void:
+	var voice: AudioStreamPlayer = tour.sound.voices.song
+	if voice.volume_db > -40.0: music.seconds += 1.0 / 30.0
+	if voice.volume_db > -0.5: music.full += 1.0 / 30.0
+	if behind > full.x and behind < full.y:
+		music.beside = minf(music.beside, voice.volume_db)
+		music.file = voice.stream.resource_path.get_file() if voice.stream != null else "nothing"
+		for key in ["crowd", "cobbles", "helicopter"]: music.others = maxf(music.others, tour.sound.voices[key].volume_db)
+	if voice.volume_db > -50.0: music.jump = maxf(music.jump, absf(voice.volume_db - music.level)) # Never a jump.
+	music.level = voice.volume_db
+
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
@@ -192,6 +205,7 @@ func run_test() -> void:
 		var here: Dictionary = tour.route.locate(tour.progress, tour.hell)
 		var now: Vector3 = tour.global_transform * tour.route.at(here.road, here.s, tour.lateral)
 		if tour.outside: seen.jump = maxf(seen.jump, now.distance_to(seen.last))
+		if here.road == Route.HELL: _listen(tour, here.s - tour.route.castle_s, Vector2(-15.0, 95.0))
 		if barrier.waiting(tour.progress, tour.speed):
 			seen.waited += 1.0 / 30.0
 			if seen.clock == 0.0: seen.clock = tour.tour_clock
@@ -204,6 +218,7 @@ func run_test() -> void:
 		if barrier.shut > 0.6 and absf(tour.progress - barrier.middle) < barrier.ARM_AT + 0.8: seen.through += 1
 		seen.last = now
 		return not tour.outside), "The long loop comes back to the track as well")
+	if tour.sound.enabled: check(music.file == "tour_dambiance_fr.mp3" and music.seconds > 22.0 and music.seconds < 60.0 and music.full > 2.0 and music.beside > -0.5 and music.others < -18.0 and music.jump < 2.5 and tour.sound.hush == 1.0 and not tour.sound.voices.song.playing, "The château plays its song in French: %s" % music)
 	check(seen.trains > 60 and seen.waited > 4.0 and seen.waited < 30.0, "The race waits for the train (%.1f s)" % seen.waited)
 	check(seen.under == 0 and seen.through == 0, "Nobody on the rails, nobody through the barrier, and the clock stands still (%d, %d)" % [seen.under, seen.through])
 	check(int(tour.records.data.get("trains", 0)) == trains + 1 and barrier.state == barrier.OPEN and barrier.shut == 0.0, "Afterwards the road is open again")

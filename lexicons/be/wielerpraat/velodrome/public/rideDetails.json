@@ -39,7 +39,8 @@
           "enum": [
             "velodrome",
             "gent",
-            "roubaix"
+            "roubaix",
+            "berlin"
           ]
         },
         "lapLengthMm": {

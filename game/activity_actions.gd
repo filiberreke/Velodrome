@@ -40,10 +40,12 @@ func _refresh() -> void:
 	var available := not entry.is_empty() and FileAccess.file_exists(uploads.store.path(activity_id, "fit"))
 	export.visible = available
 	upload.visible = uploads.can_upload(entry)
-	upload.disabled = (entry.get("status") in ["submitting", "processing"] and not entry.get("needs_auth", false)) or uploads.manual.has(activity_id)
+	upload.disabled = not entry.get("needs_auth", false) and (entry.get("status") in ["submitting", "processing"] or uploads.manual.has(activity_id))
 	view.visible = entry.get("status") == "uploaded" and not str(entry.get("activity_id", "")).is_empty()
 	if entry.get("needs_auth", false):
 		status.text = tr("ACTIVITY_RECONNECT"); return
+	if upload.visible and entry.get("manual_upload", false) and entry.get("status") == "pending" and not uploads.client.has_account():
+		status.text = tr("ACTIVITY_WAITS_FOR_ACCOUNT"); return
 	if entry.get("status") == "unavailable" and upload.visible:
 		status.text = tr("ACTIVITY_PENDING"); return
 	status.text = tr("ACTIVITY_" + str(entry.get("status", "pending")).to_upper()) if available or view.visible else tr("ACTIVITY_UNAVAILABLE") if entry.get("status") == "unavailable" else tr("ACTIVITY_NO_DATA")

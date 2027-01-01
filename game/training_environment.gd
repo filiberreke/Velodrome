@@ -154,9 +154,11 @@ func _enter_training_venue() -> void:
 	for path in ["LevendigMiddenterrein", "EuroMaxCyclingCommentaryBox", "VelodromeStadiumShow"]:
 		var node: Node3D = game.arena.get_node_or_null(path)
 		if node != null: _hide(node)
-	if game.venue.id == "gent":
+	if game.venue.id in ["gent", "berlin"]:
 		for child in game.arena.infield.get_children():
 			if child is Node3D and not child.has_meta("training_floor"): _hide(child)
+		if game.venue.id == "berlin":
+			for beam: Node3D in game.arena.roof.beams: _hide(beam)
 	elif game.venue.outdoor:
 		for path in ["RoubaixInfield", "BroadcastDeck"]:
 			_hide(game.arena.get_node(path))

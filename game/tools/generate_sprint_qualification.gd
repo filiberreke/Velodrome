@@ -1,5 +1,6 @@
 extends SceneTree
 ## godot --headless --path game --script res://tools/generate_sprint_qualification.gd
+## Add `-- --venue=berlin` to measure one venue and keep the other times in the file as they are.
 
 const Catalog := preload("res://rider_catalog.gd")
 const Qualification := preload("res://sprint_tournament/sprint_qualification.gd")
@@ -22,7 +23,12 @@ func _generate() -> void:
 	root.add_child(simulation)
 	var artifact := {"version": Qualification.VERSION, "reference_strength": Qualification.REFERENCE_STRENGTH, "riders": {}, "calibration": {}}
 	var samples := 0
-	for venue: String in Venues.available_ids():
+	var venues: Array = Array(Venues.available_ids())
+	for argument in OS.get_cmdline_user_args():
+		if not argument.begins_with("--venue="): continue
+		venues = [argument.trim_prefix("--venue=")]
+		artifact = JSON.parse_string(FileAccess.get_file_as_string(Qualification.BASICS_PATH))
+	for venue: String in venues:
 		artifact.calibration[venue] = {}
 		for discipline: String in DISCIPLINES:
 			for rider in riders:
@@ -45,10 +51,18 @@ func _generate() -> void:
 		push_error("Could not write " + Qualification.BASICS_PATH)
 		quit(1)
 		return
-	file.store_string(JSON.stringify(artifact, "\t") + "\n")
+	file.store_string(JSON.stringify(_whole(artifact), "\t") + "\n")
 	file.close()
 	simulation.queue_free()
 	quit()
+
+## Milliseconds read back from the file are floats; write them as whole numbers again.
+static func _whole(value: Variant) -> Variant:
+	if value is Dictionary:
+		var result := {}
+		for key: String in value: result[key] = value[key] if key == "reference_strength" else _whole(value[key])
+		return result
+	return int(value) if value is float and value == floorf(value) and absf(value) >= 1.0 else value
 
 func _calibrate(simulation: Node, references: Dictionary, venue: String, discipline: String) -> float:
 	var numerator := 0.0

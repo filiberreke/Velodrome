@@ -52,7 +52,7 @@ func run() -> void:
 	menu.workout_play_page.set_process(false)
 	await process_frame
 
-	for id in ["gent", "roubaix", "velodrome"]:
+	for id in ["gent", "roubaix", "berlin", "velodrome"]:
 		game.trainer_seen = false
 		menu.show_derny()
 		await process_frame

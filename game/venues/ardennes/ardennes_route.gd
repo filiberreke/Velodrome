@@ -19,9 +19,16 @@ const WAY_FLAT := 4 ## Through the valley and around, lap after lap.
 const WAY_GATE := 5 ## The same, into the stadium.
 const WAY_HILLS := 6 ## Over the Stockeu and then the river road.
 const WAY_HILLS_GATE := 7
+const METRO := 9 ## Right in town, into the only metro line of Villers Pratte: to Berlin ...
+const FROM_METRO := 10 ## ... and back out of the same door, up to the road into the Vélodrome.
+const YARD := 11 ## There the vehicles leave you.
+const WAY_BERLIN := 8
+const WAY_FROM_BERLIN := 9
+const METRO_M := 46.0 ## From the turn-off to its door.
 const TO_GENT := [WAY_BACK, WAY_VALLEY] ## Ways that end in the tunnel to Ghent.
 const IN_TOWN := [WAY_FLAT, WAY_GATE, WAY_HILLS, WAY_HILLS_GATE] ## Ways along the river road.
-const LEG_HOME := {WAY_GATE: "flat", WAY_HILLS_GATE: "hills"} ## Their times are taken round by round.
+const CHOOSE_M := 70.0 ## Before that tunnel: which lane, to the track or through the city?
+const LEG_HOME := {WAY_GATE: "flat", WAY_HILLS_GATE: "hills", WAY_FROM_BERLIN: "berlin"} ## Their times are taken round by round.
 var fork_s := 0.0 ## On BACK.
 var join_s := 0.0 ## On OUT.
 var valley_s := 0.0 ## On BACK: left of the Stockeu.
@@ -29,6 +36,8 @@ var valley_join_s := 0.0 ## On BACK as well, below the descent.
 var flat_s := 0.0 ## On BACK: the way home along the river.
 var gate_s := 0.0 ## On FLAT: straight on into the stadium.
 var lap_in := 0.0 ## On BACK: here another lap begins.
+var metro_s := 0.0 ## On BACK: to Berlin.
+var metro_join_s := 0.0 ## On OUT: from Berlin.
 
 func map() -> Data: return ARDENNES
 
@@ -99,6 +108,40 @@ func _diversion() -> void:
 	park.sections = [{"key": "plaza", "from": 0.0, "to": park.length, "half": 2.8, "crr": 0.0, "bank": 0.0}]
 	roads.append(park)
 	more_cars.append({"road": GATE, "s": s, "to": PARKING})
+	_metro()
+
+## A town with one metro line, and that line has one other stop. The road out of the hall bends to
+## the left here; whoever keeps right rides straight on, through the door.
+func _metro() -> void:
+	metro_s = 146.0
+	var on := roads[BACK].along(metro_s - 6.0)
+	var start := roads[BACK].at(metro_s)
+	var down := Road.new([[start, 0], [start + on * 20.0, 300], [start + on * (METRO_M + 52.0), 0]])
+	down.heights = PackedFloat32Array([roads[BACK].y(metro_s), roads[BACK].y(metro_s)])
+	down.sections = [{"key": "plaza", "from": 0.0, "to": METRO_M, "half": 3.6, "crr": 0.0, "bank": 0.0}, {"key": "tunnel", "from": METRO_M, "to": down.length, "half": 3.0, "crr": 0.0, "bank": 0.0}]
+	roads.append(down)
+	# Back: the same tunnel and the same door, and then over the forecourt to the other door of the
+	# hall, where the road from Ghent ends as well.
+	var about: float = roads[OUT].sections[-1].from - 26.0
+	var home := roads[OUT].at(about)
+	var up := Road.new([[down.points[-1], 0], [down.at(METRO_M - 19.0), 100], [home - roads[OUT].along(about) * 15.0, 100], [home, 0]])
+	up.heights = PackedFloat32Array([roads[BACK].y(metro_s), roads[OUT].y(about)])
+	up.sections = [{"key": "tunnel", "from": 0.0, "to": 52.0, "half": 3.0, "crr": 0.0, "bank": 0.0}, {"key": "plaza", "from": 52.0, "to": up.length, "half": 3.6, "crr": 0.0, "bank": 0.0}]
+	roads.append(up)
+	metro_join_s = _meet(OUT, about, FROM_METRO)
+	# The vehicles leave before that: across the road from Ghent, to the one past the Vélodrome.
+	var off := 62.0
+	var yard := Road.new([[up.at(off), 0], [up.at(off + 24.0), 40], [roads[DRIVE].at(104.0), 60], [roads[DRIVE].at(196.0), 0]])
+	yard.heights = PackedFloat32Array([roads[OUT].y(about), roads[OUT].y(about)])
+	yard.sections = [{"key": "plaza", "from": 0.0, "to": yard.length, "half": 3.0, "crr": 0.0, "bank": 0.0}]
+	roads.append(yard)
+	more_cars.append({"road": FROM_METRO, "s": off, "to": YARD})
+	ways[WAY_BERLIN] = [[BACK, 0.0, metro_s], [METRO, 0.0, down.length]]
+	ways[WAY_FROM_BERLIN] = [[FROM_METRO, 0.0, up.length], [OUT, metro_join_s, roads[OUT].length]]
+	# The first turn-off comes first in the list.
+	forks.push_front({"way": WAY_BACK, "s": metro_s, "to": WAY_BERLIN, "ahead_left": "TOUR_METRO_FORK_LEFT", "ahead_right": "TOUR_METRO_FORK_RIGHT", "took_left": "TOUR_METRO_TOOK_LEFT", "took_right": "TOUR_METRO_TOOK_RIGHT"})
+	_parting(METRO, BACK, metro_s, 1.0, 17.0)
+	_joining(FROM_METRO, OUT, metro_join_s, 1.0)
 
 func muddy_verge(road: int) -> bool: return road < DRIVE
 

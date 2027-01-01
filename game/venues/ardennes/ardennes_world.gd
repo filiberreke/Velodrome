@@ -91,6 +91,9 @@ func plan(way: int) -> void:
 			_plan(tasks, Ardennes.VALLEY, 0.0, near)
 			_plan(tasks, Ardennes.LOOP, 0.0, INF)
 			_plan(tasks, Ardennes.OUT, ardennes.join_s - near, INF)
+		Ardennes.WAY_FROM_BERLIN:
+			_plan(tasks, Ardennes.BACK, 0.0, near)
+			_plan(tasks, Ardennes.OUT, ardennes.metro_join_s - near, INF)
 		Ardennes.WAY_FLAT, Ardennes.WAY_GATE, Ardennes.WAY_HILLS, Ardennes.WAY_HILLS_GATE:
 			_plan(tasks, Ardennes.BACK, 0.0, ardennes.flat_s + near)
 			_plan(tasks, Ardennes.VALLEY, 0.0, INF)
@@ -110,7 +113,10 @@ func _choose_places() -> void:
 	monument_s = hills.span(Ardennes.BACK, "stockeu").to + 34.0
 	chalet_s = hills.span(Ardennes.OUT, "circuit").from + 250.0
 	halt_s = hills.span(Ardennes.VALLEY, "ravel").from + 330.0
-	for x in [-5.0, 5.0]: reserved.append(p2(route.at(Ardennes.BACK, ardennes.valley_s - 36.0, x)))
+	for x in [-5.0, 5.0]:
+		reserved.append(p2(route.at(Ardennes.BACK, ardennes.valley_s - 36.0, x)))
+		reserved.append(p2(route.at(Ardennes.BACK, ardennes.metro_s - 36.0, x)))
+	sight(route.at(Ardennes.METRO, Ardennes.METRO_M, -6.0) + Vector3.UP * 5.0, 60.0)
 	for k in 12: reserved.append(p2(route.at(Ardennes.BACK, route.roads[Ardennes.BACK].sections[-1].from - 17.0 + k * 1.4, 4.6)))
 	var at := frame(Ardennes.OUT, chalet_s, 88.0)
 	var toward: Vector3 = (route.at(Ardennes.OUT, chalet_s - 70.0) - at.origin) * Vector3(1, 0, 1)
@@ -165,9 +171,9 @@ func _extras(road: int) -> Array:
 		Ardennes.OUT:
 			return [[0.0, _ends.bind(0)], [0.0, _portal_out], [70.0, _signs.bind(0)], [hills.span(road, "redoute").from + 1.0, _climb_arches.bind(0)], [marks.viaduct, _viaduct], [hills.span(road, "foot").from + 20.0, _zoo], [hills.span(road, "redoute").from + 260.0, _names],
 				[bar_s, _champagne], [marks.attic - 60.0, attic.build.bind(self)], [hills.span(road, "fagnes").from + 5.0, _milestones.bind(road)], [chalet_s - 130.0, _chalet], [marks.fall - 90.0, _waterfall], [hills.span(road, "circuit").from + 30.0, _circuit_start],
-				[hills.span(road, "town").from + 5.0, _abbey], [hills.span(road, "town").from + 140.0, _square_life], [last - 170.0, _velodrome], [last - 170.0, _cars_road], [last - 170.0, _signs.bind(3)], [ardennes.join_s - 60.0, _wedge.bind(1)], [ardennes.join_s - 60.0, _rosier_arch]]
+				[hills.span(road, "town").from + 5.0, _abbey], [hills.span(road, "town").from + 140.0, _square_life], [last - 170.0, _velodrome], [last - 170.0, _cars_road], [last - 170.0, _signs.bind(3)], [ardennes.metro_join_s - 70.0, _metro_exit], [ardennes.join_s - 60.0, _wedge.bind(1)], [ardennes.join_s - 60.0, _rosier_arch]]
 		Ardennes.BACK:
-			return [[0.0, _velodrome], [80.0, _signs.bind(1)], [180.0, _town_exit], [ardennes.valley_s - 60.0, _valley_signpost], [ardennes.flat_s - 60.0, _flat_signpost], [last - 80.0, _side_street], [hills.span(road, "stockeu").from + 1.0, _climb_arches.bind(1)], [monument_s, _monument], [ardennes.fork_s - 30.0, _wedge.bind(0)], [ardennes.fork_s - 60.0, _signpost], [last - 200.0, _ends.bind(1)], [last - 200.0, _signs.bind(2)], [hills.span(road, "faucons").from - 30.0, _figures.bind(1)]]
+			return [[0.0, _velodrome], [61.0, _metro_station], [80.0, _signs.bind(1)], [180.0, _town_exit], [ardennes.valley_s - 60.0, _valley_signpost], [ardennes.flat_s - 60.0, _flat_signpost], [last - 80.0, _side_street], [hills.span(road, "stockeu").from + 1.0, _climb_arches.bind(1)], [monument_s, _monument], [ardennes.fork_s - 30.0, _wedge.bind(0)], [ardennes.fork_s - 60.0, _signpost], [last - 200.0, _ends.bind(1)], [last - 200.0, _signs.bind(2)], [hills.span(road, "faucons").from - 30.0, _figures.bind(1)]]
 		Ardennes.VALLEY:
 			return [[0.0, _wedge.bind(2)], [70.0, _railway_signs], [halt_s - 20.0, _halt], [last - 150.0, _wedge.bind(3)]]
 		Ardennes.FLAT:
@@ -283,7 +289,7 @@ func _verges(road: int, a: float, b: float, mud := 0.2, paved := false) -> void:
 					if k < 7: away = minf(away, reach - 0.1 * (7 - k))
 					var p := route.at(road, s, side * away)
 					if k == 0: p.y -= 0.03
-					elif paved and road != Ardennes.OUT: p.y -= 0.06 if road == Ardennes.DRIVE else 0.035 # Never over the road that it leaves.
+					elif paved and road != Ardennes.OUT: p.y -= 0.06 if road in [Ardennes.DRIVE, Ardennes.FROM_METRO] else 0.035 # Never over the road that it leaves.
 					if k > 0 and side > 0.0 and road == Ardennes.BACK and s > turning.x and s < turning.y: p.y -= 0.16 # Here the side street crosses it.
 					if k == 8: p.y = hills.land(p2(p)) - 0.4
 					elif drop > 0.0 and k > 1: p.y = lerpf(p.y, minf(p.y, hills.land(p2(p)) + 0.3), drop * smoothstep(1.0, 4.0, away - half))
@@ -1098,6 +1104,75 @@ func _side_street() -> void:
 	var s: float = route.roads[Ardennes.BACK].sections[-1].from - 24.0
 	_board(Ardennes.BACK, s, 5.7, Vector2(1.9, 0.9), Color("f2c52e"), [["→  VOITURES", 0.50, 58, SAIRA, INK], ["MOTOS  ·  TV", 0.20, 46, SAIRA, INK]], 1.7)
 	commit("Side street", 300.0)
+	# One tunnel, two lanes. In the dark they part.
+	_gantry(Ardennes.BACK, route.roads[Ardennes.BACK].sections[-1].from - Ardennes.CHOOSE_M, [Color("243b55"), "↑  GAND-PISTE", "LE KUIPKE", 100], [Color("123a7c"), "GAND-CENTRE  ↗", "ROUBAIX PAR LES MONTS", 92])
+
+# --- the metro ------------------------------------------------------------------------------------------------
+
+## Every town dreams of a metro. This one got a line, with one other stop. Nobody asked where.
+## One door for whoever leaves and whoever comes back.
+func _metro_station() -> void:
+	var road := Ardennes.METRO
+	var length := route.roads[road].length
+	ribbon(road, 0.5, Ardennes.METRO_M, -0.012)
+	_wedge(7, true)
+	_verges(road, 0.0, Ardennes.METRO_M - 0.6, 0.0, true)
+	for side in [-1.0, 1.0]:
+		_kerb(road, 4.0 if side < 0.0 else Ardennes.METRO_M - 14.0, Ardennes.METRO_M - 0.6, side, 2.2) # On the right the way back bends off.
+		people(road, 4.0, Ardennes.METRO_M - 3.0, side, 0.55, 1, 0.75, false, 0.1)
+	commit("Metro road", 420.0)
+	tube(road, Ardennes.METRO_M, length + 44.0, 3.9, 4.1, true, length + BLACK_AFTER) # Dark from this side only: see _black_hole.
+	ribbon(road, Ardennes.METRO_M, length + BLACK_AFTER)
+	commit("Metro tunnel", 260.0)
+	_metro_house(frame(road, Ardennes.METRO_M, 0.0, -Path.ROAD_Y).rotated_local(Vector3.UP, PI), 98.0, "LIGNE 1  :  BERLIN  ·  DIRECT")
+	commit("Metro station", 700.0)
+	_gantry(Ardennes.BACK, ardennes.metro_s - 36.0, [Color("123a7c"), "↖  STOCKEU", "GAND  ·  LIÈGE  ·  AMBLÈVE"], [Color("1f4f9e"), "BERLIN  ↗", "MÉTRO  ·  742 km  ·  4 min"])
+	_board(road, 36.0, 6.4, Vector2(2.6, 1.5), Color("f2efe6"), [["PROCHAIN MÉTRO", 1.10, 62, SAIRA, INK], ["22 MARS 1987", 0.68, 84, SAIRA, WINE], ["vélos : maintenant", 0.28, 50, SAIRA, INK]], 1.7) # On the left runs the road to Liège.
+
+## Out of the metro and over the forecourt to the hall; the vehicles go straight on, past it.
+func _metro_exit() -> void:
+	var road := Ardennes.FROM_METRO
+	var length := route.roads[road].length
+	ribbon(road, 60.0, length - 0.5, -0.024) # Under the two roads that it touches.
+	_wedge(8, true)
+	_verges(road, 60.0, length, 0.0, true)
+	for side in [-1.0, 1.0]: people(road, 58.0, length - 6.0, side, 0.55, 2, 0.8, false)
+	var yard := Ardennes.YARD
+	var s := 6.0
+	while s < route.roads[yard].length - 4.0: # Not where it runs over another road.
+		var mine := Vector2(s + 2.0, INF)
+		for other in [road, Ardennes.OUT, Ardennes.DRIVE]: mine.y = minf(mine.y, ardennes._distance(yard, mine.x, other) - route.half_width(other, ardennes.beside(yard, mine.x, other)))
+		if mine.y > -0.6: ribbon(yard, s, s + 4.0, 0.004)
+		s += 4.0
+	commit("Metro back road", 420.0)
+	_board(road, 78.0, -6.4, Vector2(2.6, 1.2), Color("0062c5"), [["VÉLODROME  ↑", 0.76, 84, SAIRA], ["Berlin, c'était bien ?", 0.28, 48, SAIRA]], 1.7) # Left: on the right everybody leaves for Liège.
+
+## Sandstone, slate and one blue lamp. `pose`: middle of the door, +z towards the street.
+func _metro_house(pose: Transform3D, deep: float, line: String) -> void:
+	const HALF := 3.9
+	const TOP := 4.1
+	const WIDE := 8.2
+	const TALL := 8.4
+	var out := batch("plain")
+	var z := pose.basis.z
+	var stone := Color("c9b48a")
+	var blue := Color("1f4f9e")
+	for item in [[-WIDE, -HALF, -1.0, TOP], [HALF, WIDE, -1.0, TOP], [-WIDE, WIDE, TOP, TALL]]:
+		out.quad(pose * Vector3(item[0], item[2], 0), pose * Vector3(item[1], item[2], 0), pose * Vector3(item[1], item[3], 0), pose * Vector3(item[0], item[3], 0), z, stone)
+	for side in [-1.0, 1.0]:
+		out.quad(pose * Vector3(side * WIDE, -1.0, 0), pose * Vector3(side * WIDE, -1.0, -deep), pose * Vector3(side * WIDE, TALL, -deep), pose * Vector3(side * WIDE, TALL, 0), pose.basis.x * side, stone.darkened(0.12))
+		out.quad(pose * Vector3(side * (WIDE + 0.4), TALL - 0.1, 0.4), pose * Vector3(side * (WIDE + 0.4), TALL - 0.1, -deep), pose * Vector3(0, TALL + 4.4, -deep), pose * Vector3(0, TALL + 4.4, 0.4), pose.basis.x * side + Vector3.UP, SLATE_BLUE)
+		out.block(pose * Transform3D(Basis.IDENTITY, Vector3(side * (HALF + 0.35), 0, 0.12)), Vector3(0.7, TOP + 0.4, 0.5), Color("efe6cd"))
+		for k in int(deep / 9.0): out.quad(pose * Vector3(side * (WIDE + 0.03), 3.0, -4.0 - k * 9.0), pose * Vector3(side * (WIDE + 0.03), 3.0, -7.0 - k * 9.0), pose * Vector3(side * (WIDE + 0.03), 6.4, -7.0 - k * 9.0), pose * Vector3(side * (WIDE + 0.03), 6.4, -4.0 - k * 9.0), pose.basis.x * side, Color("3a4a56"))
+	out.triangle(pose * Vector3(-WIDE, TALL, 0), pose * Vector3(WIDE, TALL, 0), pose * Vector3(0, TALL + 4.2, 0), z, stone.lightened(0.06))
+	out.triangle(pose * Vector3(-WIDE, TALL, -deep), pose * Vector3(WIDE, TALL, -deep), pose * Vector3(0, TALL + 4.2, -deep), -z, stone.darkened(0.1))
+	out.quad(pose * Vector3(-WIDE, -1.0, -deep), pose * Vector3(WIDE, -1.0, -deep), pose * Vector3(WIDE, TALL, -deep), pose * Vector3(-WIDE, TALL, -deep), -z, stone.darkened(0.14))
+	out.block(pose * Transform3D(Basis.IDENTITY, Vector3(0, TOP, 0.12)), Vector3(HALF * 2.0 + 1.4, 0.5, 0.5), Color("efe6cd"))
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(0, 4.85, 0.1)), Vector2(12.6, 2.4), blue, [["MÉTRO", 1.42, 290, SAIRA], [line, 0.40, 100, SAIRA, YELLOW]])
+	_panel(pose * Transform3D(Basis.IDENTITY, Vector3(0, 8.6, 0.1)), Vector2(2.0, 2.0), blue, [["U", 1.0, 340, SAIRA]])
+	for x in [-6.1, 6.1]: # A lamp beside the door.
+		out.bar(pose * Vector3(x, 0, 1.6), pose * Vector3(x, 3.0, 1.6), 0.10, Color("2b3a34"))
+		batch("lamps").block(pose * Transform3D(Basis.IDENTITY, Vector3(x, 3.0, 1.6)), Vector3(0.42, 0.42, 0.42), Color("fff0c4"))
 
 # --- the railway of long ago --------------------------------------------------------------------------------
 

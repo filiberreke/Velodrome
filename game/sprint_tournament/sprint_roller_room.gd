@@ -15,6 +15,7 @@ func build(venue_id: String, snapshot: Dictionary) -> void:
 		"gent": ["556863", "a5a393", "3e4845"],
 		"velodrome": ["315979", "a5b2b7", "384a55"],
 		"roubaix": ["496472", "b6ad98", "575c57"],
+		"berlin": ["8a1550", "a9acab", "3a3d40"],
 	}.get(venue_id, ["315979", "a5b2b7", "384a55"])
 	kit.box("Floor", Vector3(0, -0.05, 2.5), Vector3(14, 0.10, 11), kit.mat(colours[2]), self)
 	kit.box("BackWall", Vector3(0, 2.2, 5.75), Vector3(14, 4.4, 0.16), kit.mat(colours[1]), self)

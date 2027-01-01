@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(HERE, "../roubaix_tour"))
 from make_textures import SAIRA, INTER, ARCHIVO, fit, pave
 
 GAME = os.path.join(HERE, "../../..")
-OUT = sys.argv[1]
+OUT = sys.argv[1] if len(sys.argv) > 1 else HERE
 INK, WHITE = (24, 25, 27), (246, 244, 234)
 SLATE, PRONO = (80, 82, 106), (242, 58, 20)
 r = random.Random(2003)
@@ -280,4 +280,5 @@ def walls():
     atlas.save(os.path.join(OUT, "works_walls.png"))
 
 
-signs(); boards(); walls()
+if __name__ == "__main__":  # ../berlin/make_art.py borrows the logo.
+    signs(); boards(); walls()

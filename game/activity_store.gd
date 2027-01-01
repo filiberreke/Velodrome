@@ -146,8 +146,8 @@ func samples_for(id: String) -> Array:
 	if not rows.is_empty():
 		if id.begins_with("erg_") or id.begins_with("ftp_"):
 			Metrics.restore_trainer_distances(rows)
-		return rows
-	return Metrics.fit_samples(path(id, "fit"))
+		return Metrics.filled(rows)
+	return Metrics.filled(Metrics.fit_samples(path(id, "fit")))
 
 func best_power_for(entry: Dictionary) -> Dictionary:
 	if entry.get("best_power_w_version") == Analysis.VERSION:

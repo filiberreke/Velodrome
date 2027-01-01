@@ -189,7 +189,8 @@ func run_test() -> void:
 	var measured: Dictionary = uploads.store.load_activity(measured_id)
 	check(not measured.is_empty() and measured.venue_id == "gent" and measured.result.rank == 3 and measured.participants == 8,
 		"Imported measured race retains venue and placing")
-	check(not uploads.can_upload(measured),"Private ride import cannot enter the Strava queue")
+	check(measured.status == "unavailable" and not measured.get("manual_upload", false) and uploads.can_upload(measured),
+		"A downloaded ride never enters the Strava queue by itself; the rider may ask for it")
 	check(uploads.store.all().filter(func(row: Dictionary): return row.id == measured_id).size() == 1,
 		"Repeated import creates one archived ride")
 	check(FileAccess.get_file_as_bytes(uploads.store.path(measured_id,"fit")) == fit,"Keep measured FIT unchanged")

@@ -3,6 +3,7 @@ extends RefCounted
 const FIELDS := ["game_speed_kmh", "power_w", "heart_rate_bpm", "cadence_rpm"]
 const POWER_WINDOWS := [5, 30, 60, 120, 480, 1200]
 const POWER_MAX_GAP_S := 2.0
+const FILL_MAX_S := 5.0 ## Longest hole between two measurements that is filled in.
 const TIME_EPSILON := 0.000001
 
 static func trainer_distance_delta(previous: Dictionary, seconds: float) -> float:
@@ -24,8 +25,62 @@ static func restore_trainer_distances(rows: Array) -> bool:
 		rows[i].distance_m = distance
 	return true
 
+## A trainer that skips a measurement now and then still measured the ride. Holes of a few seconds
+## are filled in between the measurements on either side, never higher than the highest of the two.
+## A longer dropout stays a dropout. The saved recording itself does not change.
+static func filled(samples: Array) -> Array:
+	if not _has_short_hole(samples): return samples
+	var result := []
+	var last := -1
+	for i in range(samples.size()):
+		if not _valid_power(samples[i]) or _sample_seconds(samples[i]) < 0: continue
+		if last >= 0 and _fills(samples[last], samples[i], i - last):
+			for between in range(last + 1, i): _fill(result, samples[last], samples[i], samples[between])
+			_fill(result, samples[last], samples[i], samples[i])
+		else: result.append_array(samples.slice(last + 1, i + 1))
+		last = i
+	result.append_array(samples.slice(last + 1))
+	return result
+
+static func _has_short_hole(samples: Array) -> bool:
+	var last := -1
+	for i in range(samples.size()):
+		if not _valid_power(samples[i]) or _sample_seconds(samples[i]) < 0: continue
+		if last >= 0 and _fills(samples[last], samples[i], i - last): return true
+		last = i
+	return false
+
+static func _fills(from: Dictionary, to: Dictionary, steps: int) -> bool:
+	var seconds := _sample_seconds(to) - _sample_seconds(from)
+	if steps == 1 and seconds <= POWER_MAX_GAP_S + TIME_EPSILON: return false
+	return seconds > 0 and seconds <= FILL_MAX_S + TIME_EPSILON and from.get("power_virtual", false) == to.get("power_virtual", false)
+
+## Adds `sample` to the list, after a row for every whole second that is missing before it.
+static func _fill(result: Array, from: Dictionary, to: Dictionary, sample: Dictionary) -> void:
+	var until := _sample_seconds(sample)
+	while until - _sample_seconds(result[-1]) > POWER_MAX_GAP_S + TIME_EPSILON:
+		result.append(_between(from, to, _sample_seconds(result[-1]) + 1.0, {}))
+	if is_same(sample, to): result.append(sample)
+	elif until >= _sample_seconds(from) and until <= _sample_seconds(to): result.append(_between(from, to, until, sample))
+
+static func _between(from: Dictionary, to: Dictionary, time: float, sample: Dictionary) -> Dictionary:
+	var share := (time - _sample_seconds(from)) / (_sample_seconds(to) - _sample_seconds(from))
+	var row := from.duplicate()
+	row.merge(sample, true)
+	row.time_s = time
+	row.power_filled = true
+	row.erase("power_held")
+	for field in ["power_w", "cadence_rpm", "distance_m", "game_speed_kmh"]:
+		if field in ["distance_m", "game_speed_kmh"] and sample.has(field): continue
+		if _number(from.get(field)) and _number(to.get(field)): row[field] = lerpf(float(from[field]), float(to[field]), share)
+	if sample.get("heart_rate_bpm") == null and from.get("heart_rate_bpm") != null: row.heart_rate_bpm = from.heart_rate_bpm
+	return row
+
+static func _number(value: Variant) -> bool: return (value is int or value is float) and is_finite(float(value)) and float(value) >= 0
+
 static func summary(samples: Array) -> Dictionary:
 	var result := {}
+	samples = filled(samples)
 	if samples.is_empty(): return result
 	var first: Dictionary = samples[0]
 	var last: Dictionary = samples[-1]
@@ -52,8 +107,9 @@ static func summary(samples: Array) -> Dictionary:
 	return result
 
 ## Integrate the last observed power up to the next reading. Start a new run
-## at missing or held readings instead of counting a gap as measured effort.
+## at a real dropout instead of counting it as measured effort.
 static func best_average_power(samples: Array, windows: Array = POWER_WINDOWS) -> Dictionary:
+	samples = filled(samples)
 	var best := {}
 	var times := PackedFloat64Array()
 	var energy := PackedFloat64Array()

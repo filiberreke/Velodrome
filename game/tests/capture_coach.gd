@@ -19,7 +19,7 @@ func capture() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	await process_frame
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		game._use_venue(venue_id)
 		game.race_mode = 7
 		game.race_laps = 4

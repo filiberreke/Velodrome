@@ -1,5 +1,11 @@
 {
 	"calibration": {
+		"berlin": {
+			"flying_200": 0.4345,
+			"flying_lap": 0.43037,
+			"standing_1000": 0.44426,
+			"standing_4000": 0.40405
+		},
 		"gent": {
 			"flying_200": 0.39883,
 			"flying_lap": 0.40204,
@@ -22,6 +28,38 @@
 	"reference_strength": 100.0,
 	"riders": {
 		"omnium_arg_122": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "66798b43185168ad7997e50f0e2644717cbbf63e3ec653b74a2ac552d58936a5",
+					"ms": 11846,
+					"reserve": 0.316329,
+					"split_ms": 5885
+				},
+				"flying_lap": {
+					"fingerprint": "1824bc179dda00aa461885d18df78aea8c12c2ff18a458731f7599774de2990b",
+					"ms": 14971,
+					"reserve": 0.318881,
+					"split_ms": 11857
+				},
+				"standing_1000": {
+					"constant_ms": 75529,
+					"fingerprint": "bea05ed7e23ed21f23214590af443fa1cfde1fdc6305f871944bfc3107b80990",
+					"ms": 75069,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75069,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363065,
+					"fingerprint": "f5ad2f99b180a3cb32d69f3c6996219f06123506e790f64a92fe2bec10193509",
+					"ms": 360865,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 360865,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "7cfe22b23e46557ab7894ec2b08ab265a2bd8e1ea3cab8371b9f0f916754d07d",
@@ -120,6 +158,38 @@
 			}
 		},
 		"omnium_arg_221": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "c725cc604f12aa35460092a40756174c16b6effd4e8deccf1acee6b9d89a58fe",
+					"ms": 13942,
+					"reserve": 0.115533,
+					"split_ms": 6960
+				},
+				"flying_lap": {
+					"fingerprint": "0689d2016870cbc6049dcd0465ca03449b184ec2aff70897ad59884dddf7adf2",
+					"ms": 17616,
+					"reserve": 0.11567,
+					"split_ms": 13937
+				},
+				"standing_1000": {
+					"constant_ms": 97636,
+					"fingerprint": "57b0d8b92fee9d1ad350f17f09d7206b402cb486d63afc4f41db64826778caa3",
+					"ms": 94792,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 94792,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 448941,
+					"fingerprint": "2a68de271c8fd444afc0aaa6f961fa16005037cc8016e29b6c3ef473360f8299",
+					"ms": 445955,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 445955,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "b12784cb4e88ab3f7fe23371a756d7cd12b99507e4b230784ef98117b2e3ace9",
@@ -218,6 +288,38 @@
 			}
 		},
 		"omnium_aus_114": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "47a931512e23c0b4d72658669604dc9568ccd1753f9c0ee850e4887801d0b6b3",
+					"ms": 10953,
+					"reserve": 0.120489,
+					"split_ms": 5462
+				},
+				"flying_lap": {
+					"fingerprint": "a11c8aa4ee22adb3da061b78dd4ec692aa9a17356d7afea0e80ccad90d751b60",
+					"ms": 13852,
+					"reserve": 0.120774,
+					"split_ms": 10947
+				},
+				"standing_1000": {
+					"constant_ms": 77664,
+					"fingerprint": "ec90904ad5f8d8bb168b59efe43ff52e0ed21d035a124fe822b37f6a2031f5d8",
+					"ms": 75778,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75778,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 367875,
+					"fingerprint": "ebfd129f0778d7579e7e0062295ae380c934cdd7496822a55291c6a8585e9940",
+					"ms": 365578,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 365578,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "7d92214d4129917a7a58f8b286628d4d82ecf302b3ee7896ef04daff8fcf7e68",
@@ -316,6 +418,38 @@
 			}
 		},
 		"omnium_aus_213": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "c3a643b356db5546bf36fc0976202e6d97cbec0ca89bbbbd36673274ae03c658",
+					"ms": 13797,
+					"reserve": 0.117254,
+					"split_ms": 6868
+				},
+				"flying_lap": {
+					"fingerprint": "4d734c2ac7582a4fb3aa703497b86ea3cf3c3057ddd77218d65a3a097a23dd2d",
+					"ms": 17434,
+					"reserve": 0.117724,
+					"split_ms": 13805
+				},
+				"standing_1000": {
+					"constant_ms": 93986,
+					"fingerprint": "6c98b0935db41135c3d77a2ed0f3fb88c22778aa83c417aaad407972d45b44d6",
+					"ms": 92847,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92847,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 419956,
+					"fingerprint": "d2a5e639ae04a87e206cf5634769fe340273a288ea89d1a0cef0626f3d942f9d",
+					"ms": 417547,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 417547,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "3da6797449cfa2ec5df298dcad52ba7ab538fbe075aa3051ec5ddf92f3907c5d",
@@ -414,6 +548,38 @@
 			}
 		},
 		"omnium_aut_112": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "eaf4ceb97fb358501fac2b279bdba9f8b3b8ef3843e9e40f5dc94fb12d267cba",
+					"ms": 13178,
+					"reserve": 0.33722,
+					"split_ms": 6560
+				},
+				"flying_lap": {
+					"fingerprint": "eded31fe1e28d35049354ae398eb43d5b5438cb545bc12d627e252514f5e1e4e",
+					"ms": 16629,
+					"reserve": 0.339099,
+					"split_ms": 13191
+				},
+				"standing_1000": {
+					"constant_ms": 81029,
+					"fingerprint": "e3c5a4c7741a0e7ef7c4ec401868bafb7e54cf0cf6f941cda673946fcbbc5e19",
+					"ms": 80972,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80972,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363058,
+					"fingerprint": "d1360740373aac0e4cfdf98bf90c2e16fcf7b0f0c243e55fe18c8b35d8fc75de",
+					"ms": 361568,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361568,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "10a15945aa2132622a4c8a2cf0760c066f97d78ca116d2ef9ec49f016e914f64",
@@ -512,6 +678,38 @@
 			}
 		},
 		"omnium_aut_219": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "bd0a3e2cc1d20d3b8a6bee7e09aac8a2f4379205af4a6f761b7cc09731b28ee6",
+					"ms": 14395,
+					"reserve": 0.114769,
+					"split_ms": 7194
+				},
+				"flying_lap": {
+					"fingerprint": "1d1ff2616ffa2b2175203616c698dd3fab5b9cfa9b8b856f571459b87c8c2e65",
+					"ms": 18168,
+					"reserve": 0.114889,
+					"split_ms": 14392
+				},
+				"standing_1000": {
+					"constant_ms": 98265,
+					"fingerprint": "5d4818e25a49c36c8ed164a8f75e8a51a55579c6bdbb93dffecee9c951987ce6",
+					"ms": 96693,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 96693,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 437112,
+					"fingerprint": "8153c3c8169fc9ad065cde6c6617fd6cfe6bafd14eca32163ce683f56e7b5d45",
+					"ms": 434420,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 434420,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "7a387e46a208e9806cb93de44c558e77957be0bb754b48a0d23163198b45c63e",
@@ -610,6 +808,38 @@
 			}
 		},
 		"omnium_bel_101": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "01c33568f4ad84afc8042a226e9d6824799c6675759cc712e9f0ed827f5b56ab",
+					"ms": 11686,
+					"reserve": 0.345597,
+					"split_ms": 5806
+				},
+				"flying_lap": {
+					"fingerprint": "c984f09bf39aa00578911489217e2d426e3dc5afd1272da9499d31bb77df37e5",
+					"ms": 14766,
+					"reserve": 0.348069,
+					"split_ms": 11697
+				},
+				"standing_1000": {
+					"constant_ms": 73273,
+					"fingerprint": "76df863b7698dfa90bee4d43ed12f80f0333eff9f5517934872b4d5224dec697",
+					"ms": 72986,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 72986,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 351558,
+					"fingerprint": "91df445908cb9d5ee902e7a9151b8324bf20354960369983105fa465f7aa1a82",
+					"ms": 349499,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 349499,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "dbd8c28a8bdb3eac46ccad1e6796356c33308f30a3d90a32badc5f8a79830748",
@@ -708,6 +938,38 @@
 			}
 		},
 		"omnium_bel_206": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "f37df6fe0219dc01ab050a83a304e6071d72ffed6db4a3d62d12d4d519a9761d",
+					"ms": 12629,
+					"reserve": 0.171499,
+					"split_ms": 6272
+				},
+				"flying_lap": {
+					"fingerprint": "fcafbc9c430b5fb272ec35446dc7c4a6e7ae8c2d86ed4a8e05b017243e47da1f",
+					"ms": 15969,
+					"reserve": 0.174506,
+					"split_ms": 12641
+				},
+				"standing_1000": {
+					"constant_ms": 85565,
+					"fingerprint": "af9f9b7d512baed61eab72e4017237d23b66880d15d408c8fbfe2301b8b43bcc",
+					"ms": 84517,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84517,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 400780,
+					"fingerprint": "0c2248ee06df0bf1a126089358b5d18c8e12aa84f3e819c97c3c5e8442886eb0",
+					"ms": 398231,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 398231,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "f9b7095e5d1359334950db922d560f084bbb7ad5a2a37cd1bf3d6581ed4ba228",
@@ -806,6 +1068,38 @@
 			}
 		},
 		"omnium_chn_116": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "0b8e3372cca03e010c1b64a7ee4e3fca9ab18167e1585823f48ef8686678353c",
+					"ms": 13180,
+					"reserve": 0.327958,
+					"split_ms": 6560
+				},
+				"flying_lap": {
+					"fingerprint": "3563074a8ffeed450e2b35eba6e78709df56294a9510bc1b28c1bf72e964753e",
+					"ms": 16633,
+					"reserve": 0.329862,
+					"split_ms": 13193
+				},
+				"standing_1000": {
+					"constant_ms": 81347,
+					"fingerprint": "0c5d708995c2011b79b65e8240f9f205aea08b4ad44c284d58d01b0d6b167e0e",
+					"ms": 81264,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81264,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364358,
+					"fingerprint": "d3b180ab1201854ddcf7bdf32d26c54f82adf231cd9c67832f48a9104107a652",
+					"ms": 362842,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362842,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "f6736c29e33a43c5c88b7272c04e580e335726ac673d372d60b4b9d579008cb5",
@@ -904,6 +1198,38 @@
 			}
 		},
 		"omnium_chn_211": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "4932f7d376a06416fe1ed5c3b72f29903699e3f24092cd8648970ac9ddd30fed",
+					"ms": 13740,
+					"reserve": 0.123427,
+					"split_ms": 6833
+				},
+				"flying_lap": {
+					"fingerprint": "20862566065e86e96b885592346c774a29276391428a77e52c405f42e6189c5a",
+					"ms": 17363,
+					"reserve": 0.124679,
+					"split_ms": 13751
+				},
+				"standing_1000": {
+					"constant_ms": 92980,
+					"fingerprint": "35ff653013e43668f6a1bdb51b063f289e2c238a8c0439ed3f9ce125aa4b4067",
+					"ms": 91940,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91940,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 415966,
+					"fingerprint": "52b3a90c0d3793c819525bc971734e83e9263d88ea117335d5256aab9138088e",
+					"ms": 413611,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 413611,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "e5dac7940c3ae13cc7c9a0815f809c1136a164e44db5d241cdb9476ccd18fd3c",
@@ -1002,6 +1328,38 @@
 			}
 		},
 		"omnium_col_223": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "f9c476558caf9a256dd58ce8418b26bfc465076fe28eb752ef66910b7848d311",
+					"ms": 13175,
+					"reserve": 0.116546,
+					"split_ms": 6574
+				},
+				"flying_lap": {
+					"fingerprint": "6392b6d52faa1f0f705b54297fc951ae1ff650df63a8ae0c03aeb601ea993008",
+					"ms": 16653,
+					"reserve": 0.116756,
+					"split_ms": 13170
+				},
+				"standing_1000": {
+					"constant_ms": 92700,
+					"fingerprint": "0ad280c915de788d58f5ecc341b7ea6e163e2b4521f763a4f5a96947e9bac229",
+					"ms": 90917,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90917,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 430384,
+					"fingerprint": "f043c5f5c9515c5845b6a10197267e83a69b0f39f62e221744aa063895d32b98",
+					"ms": 427446,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 427446,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "22fdf227f4fa4599f4eeaa54d21093e2219ef3630849b08d9ba5f2966c31a598",
@@ -1100,6 +1458,38 @@
 			}
 		},
 		"omnium_cze_109": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "a9d16d6701dd24208c5a4e31c489b3b341ab952f931e7e1f5cb88b2014d41b93",
+					"ms": 11803,
+					"reserve": 0.313407,
+					"split_ms": 5864
+				},
+				"flying_lap": {
+					"fingerprint": "4ab683cf1c232db2ef6fe821ebc510da771749fe5c288a88184a54d49dc0e830",
+					"ms": 14915,
+					"reserve": 0.315973,
+					"split_ms": 11814
+				},
+				"standing_1000": {
+					"constant_ms": 75139,
+					"fingerprint": "7138bce9e6be2f34cc23dddcd57f8652eee931ca50ab2b3e0c72a463e78e8693",
+					"ms": 74722,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74722,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358485,
+					"fingerprint": "10bd4acae6f4d3257c1c934ae651b90fec2e71df24575be9fc756ca00cf6cbed",
+					"ms": 356372,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 356372,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "d45d71ee605d18e5cc7db6edb09eb9234d803dd7711b6ca11a81e508b0c9d26c",
@@ -1198,6 +1588,38 @@
 			}
 		},
 		"omnium_cze_207": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "f9771276c4c2f20d7e238f68a31170c33c1822c9a6881c172b782bcfed509ad2",
+					"ms": 13678,
+					"reserve": 0.148968,
+					"split_ms": 6801
+				},
+				"flying_lap": {
+					"fingerprint": "aa05ce916633c4d662d626d9abc16a48578546643ed2956f2e9142736c4841b4",
+					"ms": 17280,
+					"reserve": 0.151637,
+					"split_ms": 13692
+				},
+				"standing_1000": {
+					"constant_ms": 91151,
+					"fingerprint": "540b519a359abdf126352b9ed41be9fcca1b3b82f89b4c64b436e8bf4500a11e",
+					"ms": 90281,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 90281,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 408597,
+					"fingerprint": "083b1ae08ce6b87eca988781c0277138a7c03c50a4c0712125731b4edaf87af4",
+					"ms": 406376,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 406376,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "e55b76f420fa953e1d839221b5c13387ccdcf0f6d6acec99446ff2116e2b190a",
@@ -1296,6 +1718,38 @@
 			}
 		},
 		"omnium_den_106": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "b8b7e41b97fe93543ad2760cd562975017d5e8c0cbdd2120b232cbae7bc00788",
+					"ms": 13210,
+					"reserve": 0.362973,
+					"split_ms": 6578
+				},
+				"flying_lap": {
+					"fingerprint": "d79a38923846c8876de28cea2fb4ce5747b60240a11fb6297ad42d052c1fe478",
+					"ms": 16665,
+					"reserve": 0.364778,
+					"split_ms": 13223
+				},
+				"standing_1000": {
+					"constant_ms": 80120,
+					"fingerprint": "87fc87fc4810b60c51776f5781b93a33b20235a229db35aa16d2c45192680798",
+					"ms": 80118,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80118,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 357045,
+					"fingerprint": "a2c4dcc8e879e91de3f224d695a891144a2b3b863d22e9c2c99bf32fe174c450",
+					"ms": 355721,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 355721,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "102e6ad79bffb922745d3f73a59071ee982207bdce8d600ebb8104db54a7257b",
@@ -1394,6 +1848,38 @@
 			}
 		},
 		"omnium_den_202": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "15b6cc28f4bcf5dc79460326bd566aa3baf62668f84bc2e007da2266d2a6b2fd",
+					"ms": 12191,
+					"reserve": 0.118156,
+					"split_ms": 6081
+				},
+				"flying_lap": {
+					"fingerprint": "dbb694c32f2eacc07e676be7d69f82003eaece81bb833dd71b24d4a2e1705680",
+					"ms": 15411,
+					"reserve": 0.118286,
+					"split_ms": 12185
+				},
+				"standing_1000": {
+					"constant_ms": 85862,
+					"fingerprint": "2e81ab037a6222ea71ee6aff77078e2b6161c968f4897bad9d394e57f07c44d2",
+					"ms": 84152,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 84152,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 400563,
+					"fingerprint": "903dcc47b9eac0bb4cc5275b8cf74e91d55f80d8ace4898207c41eeb3dfb2562",
+					"ms": 397860,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 397860,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "075018e0496c066578123b518a1bed0f2858a172c2266c07f167696787737539",
@@ -1492,6 +1978,38 @@
 			}
 		},
 		"omnium_esp_103": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "ce9120e101d89b4b8ee86df6b15835a59fe9c70d5b4242b0fffbe51681d50134",
+					"ms": 11691,
+					"reserve": 0.315258,
+					"split_ms": 5808
+				},
+				"flying_lap": {
+					"fingerprint": "c335d374e69edf80a63c88be4b3621e46df3e4d5d766a47957769d89d6412351",
+					"ms": 14774,
+					"reserve": 0.317416,
+					"split_ms": 11702
+				},
+				"standing_1000": {
+					"constant_ms": 74450,
+					"fingerprint": "265e53138eff82772786999e2f8c08d28f6ec2e718673107318473df66b8598f",
+					"ms": 74024,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74024,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 356534,
+					"fingerprint": "5fd846faf98954129eadcf3ed9a2d70ebc1ef9ba19ae47de100eeebac359ae3a",
+					"ms": 354385,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 354385,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "382bdce7082a93f3b10ce13f0ea2bb1eadd6cbf3dc4e392e0121ea8af6877477",
@@ -1590,6 +2108,38 @@
 			}
 		},
 		"omnium_esp_212": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "5d792d697aa6a62c20adab7f988646a3b8cec19599a9066fd3840d4e99d6b44b",
+					"ms": 13048,
+					"reserve": 0.116834,
+					"split_ms": 6511
+				},
+				"flying_lap": {
+					"fingerprint": "cec0550cbc23cbe0aa89c2087a924ed93170ca3bbb01a98a0b4b93cbd1b42cf5",
+					"ms": 16489,
+					"reserve": 0.116952,
+					"split_ms": 13041
+				},
+				"standing_1000": {
+					"constant_ms": 91640,
+					"fingerprint": "0685a6a16ab2e739dfc048034466df6c85fec3993e8396194ca857366989e822",
+					"ms": 89354,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89354,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 424376,
+					"fingerprint": "aba356a544e0426b706124326a415da834ad0320347da499981a3f2105dd314a",
+					"ms": 421492,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 421492,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "766730f561f9000f8eef194784544436186a2a440e69a7f27b7939aeaf3aa2c2",
@@ -1688,6 +2238,38 @@
 			}
 		},
 		"omnium_fra_107": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "dde3b38bf1e75bef4e608a5160d77721755bcfd17eb5cc597939f567d5ac2f1b",
+					"ms": 11621,
+					"reserve": 0.286554,
+					"split_ms": 5773
+				},
+				"flying_lap": {
+					"fingerprint": "a019bb4ebfc2c28e238c2ce43dbddb6df5bd60d75b11ea685f06550e3fb9cdeb",
+					"ms": 14685,
+					"reserve": 0.288878,
+					"split_ms": 11631
+				},
+				"standing_1000": {
+					"constant_ms": 74924,
+					"fingerprint": "5261ca68b0cf79264635467fe811170c090e3f20eb6e4a6a01ff852ec5df0000",
+					"ms": 74362,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74362,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 356591,
+					"fingerprint": "fb8902782b1b17788027f5d82dfbd8c8b1c76b91589decffc8c45357bc836c4e",
+					"ms": 354449,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 354449,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "0170478a02cba960016697f60b0c1901f009e4da9062ad0516bc42c1aca6cb7b",
@@ -1786,6 +2368,38 @@
 			}
 		},
 		"omnium_fra_203": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "cfda238facae26561bb17079e77d0395913b5a33d79a9f50fba7a0e5d3fe7478",
+					"ms": 12597,
+					"reserve": 0.203795,
+					"split_ms": 6258
+				},
+				"flying_lap": {
+					"fingerprint": "a58efb363b7c6b1657a22c30bb53e1436746343245cf7e409d76a9766d4b78bc",
+					"ms": 15924,
+					"reserve": 0.206712,
+					"split_ms": 12610
+				},
+				"standing_1000": {
+					"constant_ms": 84140,
+					"fingerprint": "86673611e59b52fdc199a5d616b163730c04d0390037c389aa4a18e954164ac0",
+					"ms": 83229,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83229,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 394790,
+					"fingerprint": "cc4a59f69198c184c2b48b84a394d69ed94e6d8929d6b1c94f22c227287bdf3a",
+					"ms": 392333,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 392333,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "ad4dfcba4c78370e60bb31750bd1088b21c9ccd2ee962cbfe8574f4aaccc42e7",
@@ -1884,6 +2498,38 @@
 			}
 		},
 		"omnium_gbr_105": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "78ece8d86d9475f9e905566af704b12d91185038b58a18419cc26aa57c245c49",
+					"ms": 12885,
+					"reserve": 0.286845,
+					"split_ms": 6413
+				},
+				"flying_lap": {
+					"fingerprint": "a3092762959b39bd194a4dfc30e80390b7ab7d52f2a9b8eafb66c1f36cb50672",
+					"ms": 16262,
+					"reserve": 0.289312,
+					"split_ms": 12898
+				},
+				"standing_1000": {
+					"constant_ms": 80734,
+					"fingerprint": "7d04be63e69e075ad71cf06a144bd3fe61b567628c7e06407fdf55ef422edb3a",
+					"ms": 80511,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80511,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 360249,
+					"fingerprint": "0c7f8d216574c691ca2f7c5ff3931c08b9be3ad0f53a5e3461795eb477d9aa0f",
+					"ms": 358662,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358662,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "085b51524b8fb6ca5a93f1fa85a69c95d76ef4b3167ff77264468f44bfa144a0",
@@ -1982,6 +2628,38 @@
 			}
 		},
 		"omnium_gbr_200": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "201b004dd2a6bf8fd59c9d6e4a7a2b6c6aa5319b4a2586e8548c1b49055a1649",
+					"ms": 13568,
+					"reserve": 0.259174,
+					"split_ms": 6750
+				},
+				"flying_lap": {
+					"fingerprint": "4df68685e8bcd56a3d6274cf53506bf05f0512619a62a2d9aac3b8802d5da90a",
+					"ms": 17130,
+					"reserve": 0.261613,
+					"split_ms": 13581
+				},
+				"standing_1000": {
+					"constant_ms": 86612,
+					"fingerprint": "ee6f97ec932f497690211f7aa088057b6a5a4b7f3635a972b5144730e307adce",
+					"ms": 86204,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86204,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 390294,
+					"fingerprint": "78c5cde8b597d9816e44e2ef64fea08d637e490bded8b922c5d1117a0ce3595e",
+					"ms": 388396,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 388396,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "6a9f6db3490cfd4cac9e4c13884ddce319362a6daa8c371a290f21a178fd2eab",
@@ -2080,6 +2758,38 @@
 			}
 		},
 		"omnium_ger_102": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "c88712ecd99c30c0be7f2750d4ffec69e429057390e9ac3ed01150c8165ed17b",
+					"ms": 13126,
+					"reserve": 0.322313,
+					"split_ms": 6535
+				},
+				"flying_lap": {
+					"fingerprint": "a1169566b99621029f13896306f0c158b14aec5099d36b5936c0f8f774644b38",
+					"ms": 16560,
+					"reserve": 0.324245,
+					"split_ms": 13139
+				},
+				"standing_1000": {
+					"constant_ms": 80770,
+					"fingerprint": "c7f39b59181bdfa5346fd376efec078f33ff417df6261df1da39d2efd7616255",
+					"ms": 80736,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80736,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 358016,
+					"fingerprint": "3eef8034b507fb659f9540fda4379810f7402df65f3d589a2dc5053012dc85f9",
+					"ms": 356623,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 356623,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "04b8e7fd3cc9f65f5960d4f2645e7e5803b35bfe63298ed4a0a911ecf415534f",
@@ -2178,6 +2888,38 @@
 			}
 		},
 		"omnium_ger_215": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "a9cd244638f72c5d383f6276d126c263e8426aab2d22b5986470e972a0ded384",
+					"ms": 13970,
+					"reserve": 0.115418,
+					"split_ms": 6981
+				},
+				"flying_lap": {
+					"fingerprint": "6124ef4972e733567a814b656709e389416030c71454688d1822bc7106ed6daf",
+					"ms": 17635,
+					"reserve": 0.115527,
+					"split_ms": 13967
+				},
+				"standing_1000": {
+					"constant_ms": 95530,
+					"fingerprint": "fa8731992c87bd2872b589f2a0332bdff3550ed8d5d03227ec7cb7405fca2c1d",
+					"ms": 94224,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 94224,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 426151,
+					"fingerprint": "379a7ecfe3b61c9e31aa42fffdcd3ba2385c3d7104a92c73dec65059677a2c6c",
+					"ms": 423635,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 423635,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "d62624ebf2c6c3793121bdec585a84520f6babee8bdbd0d20681d96511b785e6",
@@ -2276,6 +3018,38 @@
 			}
 		},
 		"omnium_irl_120": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "db8634c4ff885e98d5a78c615ff2973edfa21a2603bc63ae813409daddb08b90",
+					"ms": 11772,
+					"reserve": 0.297503,
+					"split_ms": 5847
+				},
+				"flying_lap": {
+					"fingerprint": "dd9f90c76dcc29e94fa3b8bfea4e3737e47c151fd4fdd0a069b7489fe1b5e173",
+					"ms": 14878,
+					"reserve": 0.300178,
+					"split_ms": 11783
+				},
+				"standing_1000": {
+					"constant_ms": 75729,
+					"fingerprint": "4e38faae67b8983d133303cbdc86f07db257db0394bae9f172be9b845d98ee9a",
+					"ms": 75178,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75178,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363425,
+					"fingerprint": "45aa8884a7ad1f8748ab4d03a573e18ed10a935e239e0121823049aec6bfbc02",
+					"ms": 361178,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361178,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "21c577732acf8650dcba8cb485747689b4d052001ed544274b987a9ea8bd5c36",
@@ -2374,6 +3148,38 @@
 			}
 		},
 		"omnium_irl_204": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "7c945ba8dcb7aa27ad0cd4da34250303e82cc255a71429f0b55635b73c6db66c",
+					"ms": 12605,
+					"reserve": 0.194661,
+					"split_ms": 6261
+				},
+				"flying_lap": {
+					"fingerprint": "eba0cae334f86cfc914e5a593d9ee03de82614a0dc643853dfc529ce98ebc86b",
+					"ms": 15936,
+					"reserve": 0.197605,
+					"split_ms": 12617
+				},
+				"standing_1000": {
+					"constant_ms": 84542,
+					"fingerprint": "eee4a50c61d703184780df0bf4f364bb35cf1ea7ca47bef3b0c181b6d0ac1e77",
+					"ms": 83578,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83578,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 396456,
+					"fingerprint": "d6dde1b4eda79e3907bde742cc708c1ccbac61c0d987234ab6558ca7389058ac",
+					"ms": 393970,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 393970,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "b9088ff7a35766268bf3c25e6521ec8e7291306c9d0276b1c212403ac084501a",
@@ -2472,6 +3278,38 @@
 			}
 		},
 		"omnium_ita_104": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "ff333e39e39dcdb70ff4be077db6c15b1715688c964032d4e9c45ca5feaa6398",
+					"ms": 13045,
+					"reserve": 0.320192,
+					"split_ms": 6493
+				},
+				"flying_lap": {
+					"fingerprint": "ef7972099aeac83d0f0afee25ba2bd8944601ee54c363f8cb8930da8034dbcdf",
+					"ms": 16461,
+					"reserve": 0.322138,
+					"split_ms": 13058
+				},
+				"standing_1000": {
+					"constant_ms": 80571,
+					"fingerprint": "72cfacf04715cfc835209eccf680e68e969200f05503b421af2eeb13e5e5d6f1",
+					"ms": 80482,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80482,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 359250,
+					"fingerprint": "edefd3eae8fdddf97ce3a27e7061f780e84b993e09edadece3cbbcd69c8e907b",
+					"ms": 357777,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 357777,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "cb5a73340eae079c5d7ff13166384e7a9dfee466796f8156190c5792252bf41d",
@@ -2570,6 +3408,38 @@
 			}
 		},
 		"omnium_ita_205": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "d760629101cd3dbe90c05c3fe1d69558270d12f6fae42c6952ec67f783dc264b",
+					"ms": 12433,
+					"reserve": 0.117746,
+					"split_ms": 6203
+				},
+				"flying_lap": {
+					"fingerprint": "11c1cf7e4a4a27bee074b4923c0ead396ab80b4d037c9f9e7b45da870894d9ba",
+					"ms": 15715,
+					"reserve": 0.11795,
+					"split_ms": 12426
+				},
+				"standing_1000": {
+					"constant_ms": 87512,
+					"fingerprint": "9361996d607369da993dac1471bb554917c8dd2406c213989ead508c6d66645d",
+					"ms": 85634,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85634,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 407359,
+					"fingerprint": "375ff69a449e7c6f9b1bd71a3c9cb9ef678d0c729383b4d5f36cfa6da2975eeb",
+					"ms": 404577,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 404577,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "43dcb138d7bc05d44145d7dc7a96b3de3cd818e15a2e4a24109bb2564f038762",
@@ -2668,6 +3538,38 @@
 			}
 		},
 		"omnium_jpn_110": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "f573cc90053e1637045f0e7009ef4d643b0996b4b32483e43acae87c0b505e6a",
+					"ms": 13052,
+					"reserve": 0.301609,
+					"split_ms": 6496
+				},
+				"flying_lap": {
+					"fingerprint": "e6cf9b60eff0eb55a31fbcbeea487c637aff9b69bf0142b3854d52dd820caead",
+					"ms": 16472,
+					"reserve": 0.303606,
+					"split_ms": 13065
+				},
+				"standing_1000": {
+					"constant_ms": 81359,
+					"fingerprint": "d335bc737df66dfd7d8eefe7b381388ffbb5c25d297fe3d4892e35e9d9f4ec63",
+					"ms": 81178,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81178,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363567,
+					"fingerprint": "b522807b96ce5074409c9b69169b78412b9ca7dc2e2e8759fa5acb3e2073ecb5",
+					"ms": 361989,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361989,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "d513898fdb19ce129d40f8f87aee1a201fb9ef6dc480b2a6f69319d4881dd836",
@@ -2766,6 +3668,38 @@
 			}
 		},
 		"omnium_jpn_201": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "dbfd401b6a6f1623deb916ea65ebabc45ba581fdd950a72acb3f78d88529cda2",
+					"ms": 12570,
+					"reserve": 0.230524,
+					"split_ms": 6245
+				},
+				"flying_lap": {
+					"fingerprint": "12b94bb53fa01597190c5c387d2467a24a93f1be3a2152ca9de9a228302093eb",
+					"ms": 15887,
+					"reserve": 0.232912,
+					"split_ms": 12582
+				},
+				"standing_1000": {
+					"constant_ms": 82975,
+					"fingerprint": "d70c83a116b07c8969e4e85d450b05f7d22a3508db14fd2a18db04297b40a138",
+					"ms": 82187,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82187,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 390075,
+					"fingerprint": "819d699211f6ccfbebe45b4cce2c7751d636d05bcaee5ec798d57fa2d0d2204b",
+					"ms": 387676,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 387676,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "92d7edd5f5528168fb8cb7dff43cfb5b84e17080b4f8de7bf7ce906a5df38976",
@@ -2864,6 +3798,38 @@
 			}
 		},
 		"omnium_kaz_119": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "e0f7198cff4118e15da7e1a0eca1985bce101730240b45427452180f82634c6b",
+					"ms": 11769,
+					"reserve": 0.301459,
+					"split_ms": 5847
+				},
+				"flying_lap": {
+					"fingerprint": "f7b5730811a367312113a2cd126a53b9e87beecedd9f72b50b28155ebd084e68",
+					"ms": 14874,
+					"reserve": 0.304109,
+					"split_ms": 11780
+				},
+				"standing_1000": {
+					"constant_ms": 75475,
+					"fingerprint": "9cee1ac92c1dc3f07541fb5bc23b9ac93c6f856592bf6b69fe5d754d6559e3ec",
+					"ms": 74975,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74975,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 361423,
+					"fingerprint": "1c251a72e02e491c35121190a72ac56fbd2018aeee644b05521bc1f6f3ba050f",
+					"ms": 359226,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 359226,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "7a58fc1b3d4be2d735b7ce47d8236f81951f649f1930d2b4ec68f4997cf49d58",
@@ -2962,6 +3928,38 @@
 			}
 		},
 		"omnium_kaz_220": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "18ed85e45162a9175202c1abfa9ff32a761f60e2b4639bbf008661132f83576a",
+					"ms": 13428,
+					"reserve": 0.116199,
+					"split_ms": 6701
+				},
+				"flying_lap": {
+					"fingerprint": "1869eb84beeedc2e039892dbb7e862fdf769903c41be69daf4532fc1fe820d3b",
+					"ms": 16971,
+					"reserve": 0.116316,
+					"split_ms": 13422
+				},
+				"standing_1000": {
+					"constant_ms": 94393,
+					"fingerprint": "9854da14267c81db805d3db1a2385e50b1f01a918d5f96fa83e188e3d6341d03",
+					"ms": 92438,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 92438,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 437352,
+					"fingerprint": "02f6ac3e9bd3b795bfa94e2701f4c63f614f2e8e0627b177e8ba2de7219eaf55",
+					"ms": 434334,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 434334,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "a535f40c62917243468c1dc6f8d220cf3fc9c99f4ed96efeef08232fdc1f0c5d",
@@ -3060,6 +4058,38 @@
 			}
 		},
 		"omnium_mex_121": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "6f18e8d0d60fee67391d21a1186a50379230a8da3102c6214fb6baac038dcf81",
+					"ms": 10855,
+					"reserve": 0.120735,
+					"split_ms": 5411
+				},
+				"flying_lap": {
+					"fingerprint": "6ffe485b137dbde0932d42eee62cf6056fe63832cfeccddca438a35ebfaee0c9",
+					"ms": 13733,
+					"reserve": 0.120939,
+					"split_ms": 10848
+				},
+				"standing_1000": {
+					"constant_ms": 77627,
+					"fingerprint": "227f6c06df47cefc58b0a12c4d929300aed7d103a2b157b5d1424147cafe8e7c",
+					"ms": 75729,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75729,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372741,
+					"fingerprint": "b8b5a190bac56e4d7d9ae07637e4241e0fef5239257f0821034b9432f68c2ec8",
+					"ms": 370429,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 370429,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "7123f338b2d860b7d3d3fbdc230a4f494ede6e5f4bd18b0705ab129f53e3702f",
@@ -3158,6 +4188,38 @@
 			}
 		},
 		"omnium_mex_210": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "c2f9cb197d1272e5143d96d33872eb3d5e6669c662004b183073412b07b0f678",
+					"ms": 12706,
+					"reserve": 0.128256,
+					"split_ms": 6309
+				},
+				"flying_lap": {
+					"fingerprint": "dd1ef311fb2e467412dc6ca6dbe1f77d0d505d98f229fced4a72748a3b8181a9",
+					"ms": 16074,
+					"reserve": 0.129924,
+					"split_ms": 12716
+				},
+				"standing_1000": {
+					"constant_ms": 88190,
+					"fingerprint": "ffc5d7845c1c8aaec7633d884878e3ca139586b98172a750477a2db518b2cdaa",
+					"ms": 86858,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86858,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 411714,
+					"fingerprint": "0f64b61977a82fbb1dd3eb85893d60133e027f4392db73246e7c7c1e7fba7bea",
+					"ms": 409005,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 409005,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "d4d60e745dceb950f411174d6c55bf4ccfcf9e7f2f63348cacf7dc9b9fab5d0b",
@@ -3256,6 +4318,38 @@
 			}
 		},
 		"omnium_ned_108": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "15ac388310412177b7dc7fa631dafc38ff81ca7d6b0735959c168d83849e0fb4",
+					"ms": 10934,
+					"reserve": 0.120527,
+					"split_ms": 5453
+				},
+				"flying_lap": {
+					"fingerprint": "abd9bd82f6cb6cda919385760fda0b2ce9e21abf8d5feded1725f6705ddbdecf",
+					"ms": 13827,
+					"reserve": 0.120813,
+					"split_ms": 10928
+				},
+				"standing_1000": {
+					"constant_ms": 77433,
+					"fingerprint": "5d9ba1fec43db5a531e1fa11886828970062a8f647269fe1e514592d68e46455",
+					"ms": 75726,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75726,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 365871,
+					"fingerprint": "34fdb450651e61944684e40115f496fbf42d3de85946de534087fef06a63ee7e",
+					"ms": 363529,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 363529,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "105c525a9842dd75ca7126ded3d6db454bb5686e0f499e2d97c9d8743a6a24ee",
@@ -3354,6 +4448,38 @@
 			}
 		},
 		"omnium_ned_217": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "75dfc506fbc8ee03eca0f18b416a4c94b8d44fd9c67bc6d479af0c1313d28a4d",
+					"ms": 12375,
+					"reserve": 0.117757,
+					"split_ms": 6174
+				},
+				"flying_lap": {
+					"fingerprint": "adcdf6ccde7908b775193a2bbf7b702c3a230b5d69144ff32b5da966b8d9b262",
+					"ms": 15643,
+					"reserve": 0.117987,
+					"split_ms": 12369
+				},
+				"standing_1000": {
+					"constant_ms": 87120,
+					"fingerprint": "5efa41bdc9dc51d831f6da8bbee320a53644a854c02bb000345bae65f2f64b34",
+					"ms": 85264,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 85264,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 405656,
+					"fingerprint": "7daad3d733fc84d7294144b85418aeb8e262ce854a09ff7d47b195e623e3bcce",
+					"ms": 402888,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 402888,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "71b049dc2b878a1759a6b6aa1d9db8b5c48253ad7c21854ef508e59b14fd0548",
@@ -3452,6 +4578,38 @@
 			}
 		},
 		"omnium_nzl_113": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "50a300e3c1744c5446bc73436f588c1118fbaf8eec21d2ea2026a356bf565ddc",
+					"ms": 11769,
+					"reserve": 0.290823,
+					"split_ms": 5847
+				},
+				"flying_lap": {
+					"fingerprint": "0b4b97590d584ad5fb66d397efd06aea5fa8ce7bdd56156324e8df8d0e698357",
+					"ms": 14874,
+					"reserve": 0.293533,
+					"split_ms": 11780
+				},
+				"standing_1000": {
+					"constant_ms": 75764,
+					"fingerprint": "c2957d75be7ff65fa70ef6d7c4207632c134b58d6ba9ce84c526f8ce4927bab6",
+					"ms": 75236,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75236,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 361134,
+					"fingerprint": "39700714ab08e4df40d462fe441222c594cc128a777b73b637dbb93d8dbf56ab",
+					"ms": 358947,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358947,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "63bacef1a85238dce5cc31751af7faca93c4c01d923bb855cc7fa0428568117f",
@@ -3550,6 +4708,38 @@
 			}
 		},
 		"omnium_nzl_214": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "08accb0e719894053696ad1b7a2c354cfe4bb921a54510f365bb987ea55d9394",
+					"ms": 12873,
+					"reserve": 0.117138,
+					"split_ms": 6419
+				},
+				"flying_lap": {
+					"fingerprint": "d27a640e79e9fce01c35e36419dc3a0e94a9b2be3f290c6fb209d13d1b812544",
+					"ms": 16278,
+					"reserve": 0.117387,
+					"split_ms": 12872
+				},
+				"standing_1000": {
+					"constant_ms": 90633,
+					"fingerprint": "f7ca780a10dd93c9b8414953acfd9b781347bb665e68f014654d17c06a7bed1e",
+					"ms": 89044,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89044,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 421743,
+					"fingerprint": "08065676d7fe631a3c347cab92f0e08debd677ca6f7933c7150533ee731d4b32",
+					"ms": 418907,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 418907,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "0c1d861930c4d668d86448389c2e0474e8f2e495a076a6e81f37b280963124d8",
@@ -3648,6 +4838,38 @@
 			}
 		},
 		"omnium_pol_111": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "fb6e2f0ff9a4f65bf30b026e57b3f5e304eed699cd0cc2ca92a40c2c1cdcfce2",
+					"ms": 10903,
+					"reserve": 0.120655,
+					"split_ms": 5436
+				},
+				"flying_lap": {
+					"fingerprint": "10b24f02a57b1b2924f3d0bf41a2ca069d98a0ad1794ca7231ff7c339e59148f",
+					"ms": 13792,
+					"reserve": 0.120798,
+					"split_ms": 10897
+				},
+				"standing_1000": {
+					"constant_ms": 77648,
+					"fingerprint": "739934a8b26df836f68515601459bdea3ab612126aa20f243826348d169c778b",
+					"ms": 75771,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75771,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 370275,
+					"fingerprint": "8c884bd9d1e1852968b25b5a76fee56db539d02b10a7ac7eda431dafcc92decd",
+					"ms": 367957,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 367957,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "5c43a560dfd4a7a6613fd7f259d6412fc22d42d6f03bd0d63252b81a15986109",
@@ -3746,6 +4968,38 @@
 			}
 		},
 		"omnium_pol_218": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "f3220cfee95594162f79d780d4042e8d16025653cd660539a4c49677b617da97",
+					"ms": 14304,
+					"reserve": 0.114959,
+					"split_ms": 7148
+				},
+				"flying_lap": {
+					"fingerprint": "247aa5dc317898b4644dd01bbaa839c76b4e32d4202455ebd42232d426496566",
+					"ms": 18053,
+					"reserve": 0.115105,
+					"split_ms": 14300
+				},
+				"standing_1000": {
+					"constant_ms": 97674,
+					"fingerprint": "4238170abb7aa68b55773198602e42dc2a8983e422034691acb1bf6b0180fe57",
+					"ms": 96169,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 96169,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 434779,
+					"fingerprint": "a39151397fcb6e91681686cdc41e1dbff81de29804af01537e7647268c65af65",
+					"ms": 432124,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 432124,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "5bd8a4a869bdbfe9bdb31dab28b26e88bec04bc1f856ba2afebcf1f95d918b6b",
@@ -3844,6 +5098,38 @@
 			}
 		},
 		"omnium_por_100": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "b178e95b9e790bafafa450ce4a1d12cad1efe9dd71214478e631da6086b247c9",
+					"ms": 11349,
+					"reserve": 0.260582,
+					"split_ms": 5637
+				},
+				"flying_lap": {
+					"fingerprint": "d0370d712dc7068cfeaea25a3d9f79ae1c8ab6b8e886a10ebe02d50f9dc0072e",
+					"ms": 14344,
+					"reserve": 0.263573,
+					"split_ms": 11360
+				},
+				"standing_1000": {
+					"constant_ms": 74001,
+					"fingerprint": "b63f6ee34c50e8f88b86cd55565de6797f35926b646d0152769c31d4c9f1adb2",
+					"ms": 73338,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 73338,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 351387,
+					"fingerprint": "4c85f2d3d7537858836f680f60a1cff4feb74bed3ac420d64aeb597c26c40d02",
+					"ms": 349246,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 349246,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "7c123dc993cab04d7507c3063f593cbf6e45c08b4cc107034d716a6be13e9689",
@@ -3942,6 +5228,38 @@
 			}
 		},
 		"omnium_por_208": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "136cfa9f8f64810f9bd48194347a7d9d0631a4a59d28b5d695805caaaf133f60",
+					"ms": 12676,
+					"reserve": 0.138269,
+					"split_ms": 6293
+				},
+				"flying_lap": {
+					"fingerprint": "8a29bba473d29e061a014e01e7bec309e437bca4d9c00f4860a8fc0e8e7278f4",
+					"ms": 16033,
+					"reserve": 0.140305,
+					"split_ms": 12687
+				},
+				"standing_1000": {
+					"constant_ms": 87323,
+					"fingerprint": "e96e93650529bdd372b9fefaa2cbd018c2185b9383d46fe2cfeb476bd9256985",
+					"ms": 86064,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86064,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 407984,
+					"fingerprint": "434619156ca0a7d4a2743715a4d10dd9acc7f5b8f50a6dc3fbf88ff2b54164b4",
+					"ms": 405331,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 405331,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "61b56acfd36c5658401b19681f1ef97c2f40eff41ff5828f310a894d46227aea",
@@ -4040,6 +5358,38 @@
 			}
 		},
 		"omnium_sui_118": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "308a7d2ec9f64af4e57c6519d318e1883e7596db3dc52458f1c8da76fd926ab5",
+					"ms": 13224,
+					"reserve": 0.329213,
+					"split_ms": 6583
+				},
+				"flying_lap": {
+					"fingerprint": "e763ef915bcc19b5b57229ff9c3683f3628e917c204c75ce37e85db8552feeb4",
+					"ms": 16687,
+					"reserve": 0.331479,
+					"split_ms": 13237
+				},
+				"standing_1000": {
+					"constant_ms": 81528,
+					"fingerprint": "a74608f2fabb8b99e5f8ea7ecdd7be56c3a446bf7db8234ef8e14e579b3de5c9",
+					"ms": 81456,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81456,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364618,
+					"fingerprint": "a4ba2230d101ca07d83acba5f3ad89a3dc9a18f714c9c94381b6caf2b03d9634",
+					"ms": 363119,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 363119,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "7d985c82f3a0827f37c9b793f41b5a1e1a8105c0522b27fc403cf46f37436f18",
@@ -4138,6 +5488,38 @@
 			}
 		},
 		"omnium_sui_209": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "1c3a63b51b91acdc4740ebe1a0d524027f505b1123d9363f735cd3efa32016d2",
+					"ms": 13702,
+					"reserve": 0.133386,
+					"split_ms": 6812
+				},
+				"flying_lap": {
+					"fingerprint": "362cdab027a360618b8aaad8dbfc28abf01a9d8d394fca276c050f2688939334",
+					"ms": 17312,
+					"reserve": 0.135222,
+					"split_ms": 13714
+				},
+				"standing_1000": {
+					"constant_ms": 92045,
+					"fingerprint": "b629f246f801752948921cb4950574711e4eb6679b7aba1c94cdc374686b255e",
+					"ms": 91082,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91082,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 412138,
+					"fingerprint": "4eda34b713065e0bfdc2d1d94745b3428dc4c9033cf79d96eae9f19b551f5bac",
+					"ms": 409852,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 409852,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "37239e0b321dec0ebb8c11dfaed5c5d297126c2db01b26ced2ac25f5630e4e62",
@@ -4236,6 +5618,38 @@
 			}
 		},
 		"omnium_tur_117": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "a03e87000d034b2c378630ce17353ced18f26b9a482984c48f73396b02b47fb0",
+					"ms": 10921,
+					"reserve": 0.120591,
+					"split_ms": 5444
+				},
+				"flying_lap": {
+					"fingerprint": "c48c04ad0d6e105713376a1e5d80ba41c6190f95358c4372b06c1c4f53c56c17",
+					"ms": 13816,
+					"reserve": 0.120872,
+					"split_ms": 10915
+				},
+				"standing_1000": {
+					"constant_ms": 77884,
+					"fingerprint": "4c38585dc762539a5899ebeb1118fd97d459884050e4381d746f9c32e1120d30",
+					"ms": 75935,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75935,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372373,
+					"fingerprint": "8ee8ce39aa96f2152eaf1c2305df9cabcaad2a888300969bb4c8722b4aaa186f",
+					"ms": 370099,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 370099,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "232228e9a153e556c4381c23a2a37fe1eb3ee07b7c9a2f9d50158dd9f31fbfa1",
@@ -4334,6 +5748,38 @@
 			}
 		},
 		"omnium_tur_222": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "7f021f94f480f5dcab59a3bbd928bb5e17413d637c22530b8d807d18c4f91f61",
+					"ms": 13605,
+					"reserve": 0.115939,
+					"split_ms": 6789
+				},
+				"flying_lap": {
+					"fingerprint": "9b8db714448051ce2173ac5058a2418f464ff822a218c04bf0ecbb8f5abc7b7b",
+					"ms": 17194,
+					"reserve": 0.116139,
+					"split_ms": 13600
+				},
+				"standing_1000": {
+					"constant_ms": 95582,
+					"fingerprint": "fb62129743e8021b30958388299760e8996545807e737aaf7282dc54c8b412e6",
+					"ms": 93514,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 93514,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 442231,
+					"fingerprint": "eaf5030a66f4ac9e972c215fff81a10dcc08d1fb07a0fab6d15463a10bec8a5a",
+					"ms": 439158,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 439158,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "ecf6a081da9a295d20b0b6c08154ee8ce7be9ba792497ce8fea60fb7df2021e9",
@@ -4432,6 +5878,38 @@
 			}
 		},
 		"omnium_usa_123": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "8c82c86e1febfbd4c58fe6ef77d19d56854276ac7d484c6f48c58057f22d7e64",
+					"ms": 10932,
+					"reserve": 0.120619,
+					"split_ms": 5451
+				},
+				"flying_lap": {
+					"fingerprint": "b3b8daefe62a5c45d4dd0ead023290ee5b4790e76b90d743e5d5a5f8b42b2227",
+					"ms": 13827,
+					"reserve": 0.120719,
+					"split_ms": 10926
+				},
+				"standing_1000": {
+					"constant_ms": 77730,
+					"fingerprint": "af9fceaa2b3b0c59b02dd0867d88e908148e2cf7fa6c46e376ff4b84daea4ef7",
+					"ms": 75808,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75808,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 369575,
+					"fingerprint": "fb329366bd6b21ac519603fb166d0afddf2b18b8d97c1186c9512edb4371029f",
+					"ms": 367288,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 367288,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "69bc93447c3970bec193b5f9c4a48e58ee5a1eb09bd8401cd5ed9d8bc5cd3676",
@@ -4530,6 +6008,38 @@
 			}
 		},
 		"omnium_usa_216": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "0b1b499d47a98babc63e5e67070d304ef90c085cf62219f6b7673ad477c3af8c",
+					"ms": 13429,
+					"reserve": 0.116184,
+					"split_ms": 6702
+				},
+				"flying_lap": {
+					"fingerprint": "d5f510de5d2e7a4e2f6ffa4dc13b57a66469a23cee60bf6f70c2f1c361bf3b6b",
+					"ms": 16970,
+					"reserve": 0.116404,
+					"split_ms": 13423
+				},
+				"standing_1000": {
+					"constant_ms": 94175,
+					"fingerprint": "e6c9f210ac8cf59ef61fef2cff6c508a68822d189f828aa561ddc0bcae664716",
+					"ms": 91665,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 91665,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 434812,
+					"fingerprint": "bafe3a09232b50074dabe8e36356fc45bad46a7351f84e97cd17bb2fcdf03615",
+					"ms": 431877,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 431877,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "a8ffee3174a2bad0349263d802ad386f00103f2b296423d8857ba5681e8d2b91",
@@ -4628,6 +6138,38 @@
 			}
 		},
 		"omnium_ven_115": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "0129758bf33c91f8f132c0a2d616bbe860b4f380240eb5d742b43457239b0dad",
+					"ms": 11732,
+					"reserve": 0.307526,
+					"split_ms": 5828
+				},
+				"flying_lap": {
+					"fingerprint": "086bbbdc6d983a2b8ba297dc273eb42ce5f0a479b0299a1506c6fb8f14ceeff4",
+					"ms": 14828,
+					"reserve": 0.310152,
+					"split_ms": 11743
+				},
+				"standing_1000": {
+					"constant_ms": 75080,
+					"fingerprint": "58fcd34d18ea52d5991e6625fd22ac1e569255606d73e43a2857066ae183e8aa",
+					"ms": 74619,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74619,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 360723,
+					"fingerprint": "eaed4363637119576cdff2bdfe945ede4c0432e588e3c79697ba660506af1fd3",
+					"ms": 358522,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 358522,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "5d8b09640d7e94f08383277256304ce48448a6fed00016a325d414a4ba17eb99",
@@ -4726,6 +6268,38 @@
 			}
 		},
 		"sprint_124": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "6cb58ba334aedf794d09c5af34be838002dcce3557a0b59cdaaa5f58ed6e5f4e",
+					"ms": 11737,
+					"reserve": 0.118803,
+					"split_ms": 5857
+				},
+				"flying_lap": {
+					"fingerprint": "960f3760ba7e5300f0a80a599c5b72b97613408ab0df3eadc8186fcb028edc18",
+					"ms": 14833,
+					"reserve": 0.119124,
+					"split_ms": 11731
+				},
+				"standing_1000": {
+					"constant_ms": 82155,
+					"fingerprint": "3e9741ee86679a2023c18203a31d47043d661a453680cc8fd42de456d654fefb",
+					"ms": 79748,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 79748,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 380465,
+					"fingerprint": "434d48602f2147bcbcd143cf34f3ff7209b680968bb8cb632eb7932154b2f1f3",
+					"ms": 378359,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 378359,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "e4a6bee8d427d4bd872585ca635fef3a4d9d82e05fc0ac09fc6b6a35cf9726b2",
@@ -4824,6 +6398,38 @@
 			}
 		},
 		"sprint_125": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "c7a6432a10522c493e42d29dcc4713376b2a3c29591a28f13163e2f1ad7c702e",
+					"ms": 10784,
+					"reserve": 0.120935,
+					"split_ms": 5377
+				},
+				"flying_lap": {
+					"fingerprint": "eb6e522750836ae7031717b37c0e6319e77cf42152e0b7dc9b254f2747dd5bf0",
+					"ms": 13640,
+					"reserve": 0.121052,
+					"split_ms": 10778
+				},
+				"standing_1000": {
+					"constant_ms": 76647,
+					"fingerprint": "929e7cb5a57da88a2c21f5f8ae5b804534ba87209dbe0927cc09963da9476754",
+					"ms": 74982,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 74982,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 364535,
+					"fingerprint": "f63c7f790d37aaa2fca0aaf80c183936cb9fa6bccd031d00a1fa01a727a42a54",
+					"ms": 362182,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 362182,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "a8b1149bb0281b2619ef75e7dc6b306aff7044f5b9ab69fa4f7a02a05b9d26f6",
@@ -4922,6 +6528,38 @@
 			}
 		},
 		"sprint_126": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "c4d701ab02a79833641b8a5fdce6ddd9ab127e5c62ac6133997d75855c655f1f",
+					"ms": 12225,
+					"reserve": 0.118069,
+					"split_ms": 6101
+				},
+				"flying_lap": {
+					"fingerprint": "023a629e0b189d860891e1c02a37713348029dea3280005a442b1fc944a26944",
+					"ms": 15446,
+					"reserve": 0.118189,
+					"split_ms": 12219
+				},
+				"standing_1000": {
+					"constant_ms": 85254,
+					"fingerprint": "cffef941bc38dd60e721fb5260f7ba24dafe3d129ea50c7ee0bf68d4bbbb614c",
+					"ms": 82556,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82556,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 392088,
+					"fingerprint": "fd9de10bc945908ae0c1ff711889784de41e496ef755b22eb7d0c5a0fd874487",
+					"ms": 390281,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 390281,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "8541aafb163618e4d02689733ae9b2df946ab1a733c21960853fb90873582a77",
@@ -5020,6 +6658,38 @@
 			}
 		},
 		"sprint_127": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "7c4a54944483629a68e282f5ab5f206ae8a5b3e7b67521ca13532c7a1bdfb570",
+					"ms": 10785,
+					"reserve": 0.123861,
+					"split_ms": 5356
+				},
+				"flying_lap": {
+					"fingerprint": "a2ba4d9098aafcbaf21a82091fe44ee302b83d86f9727a736b7c3fdf5c4fd754",
+					"ms": 13657,
+					"reserve": 0.124823,
+					"split_ms": 10792
+				},
+				"standing_1000": {
+					"constant_ms": 76657,
+					"fingerprint": "dd04f513830d4793410dbe394fc68021b6f1f7d328c74bd7694248de1fbf51bc",
+					"ms": 75134,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75134,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 368526,
+					"fingerprint": "e8acd64d8503de8f04f8da14ca9ebf96216fbc5a6c7817ba782fc4f203d8ac40",
+					"ms": 366094,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 366094,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "c59da25af909f185e214f5ef14dabd7097ed80f56210c768caa6efea5ac9e10c",
@@ -5118,6 +6788,38 @@
 			}
 		},
 		"sprint_128": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "72e1d8c7597883780b8286c793ab04d0eaf3ad110c777a04a45790824f21babc",
+					"ms": 11053,
+					"reserve": 0.120214,
+					"split_ms": 5514
+				},
+				"flying_lap": {
+					"fingerprint": "129d60e35fece9eb45eaaaf7af5a79e83bdde821f01d7deeaa64b27c8ddf5625",
+					"ms": 13973,
+					"reserve": 0.120386,
+					"split_ms": 11048
+				},
+				"standing_1000": {
+					"constant_ms": 77734,
+					"fingerprint": "2f3e0aafe332798aa4c9f36485ad192f0b7afbdc6302b76d18e960f6a03d06a1",
+					"ms": 75812,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 75812,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 363323,
+					"fingerprint": "cc04ce6928a38c4ad85d38c10f27f3138b7ca609e56021c0f0403172be2773ba",
+					"ms": 361061,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 361061,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "812f11fbc86bc172bcdf044de76f806a02406f84e3af385a29bd63bf2f9c0cca",
@@ -5216,6 +6918,38 @@
 			}
 		},
 		"sprint_129": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "2bfbb656849614a32982ade6ae1200bc31994cc124e8f273dcb100684b193c35",
+					"ms": 10998,
+					"reserve": 0.120413,
+					"split_ms": 5482
+				},
+				"flying_lap": {
+					"fingerprint": "f7a08d59f87f7ec86002cd9d0885bae67cfe1021a71c18b18e96b636ea7672b4",
+					"ms": 13913,
+					"reserve": 0.12074,
+					"split_ms": 10990
+				},
+				"standing_1000": {
+					"constant_ms": 78627,
+					"fingerprint": "cb9ee7fc2238c5b4d15681eeb673c0e653f743673cfc5e26b83489fad8dd05f5",
+					"ms": 76662,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 76662,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 377129,
+					"fingerprint": "73aa846f811ffbe25725fc6d3234dfde99961b98a859f463a1c4d6373d2d3018",
+					"ms": 374786,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 374786,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "1d0b8fdac180c77a252f3812e6a5e711637a63364af885a89a347ffc1fa3e200",
@@ -5314,6 +7048,38 @@
 			}
 		},
 		"sprint_154": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "94b21ac60ca83bf7100acc373febbc46ac1c06f6f327718a970e556469f3d53d",
+					"ms": 12076,
+					"reserve": 0.118438,
+					"split_ms": 6021
+				},
+				"flying_lap": {
+					"fingerprint": "777f593047412cb7004eee6e0ec5d9bd184aa962267d3651e28a5d62ebecde7b",
+					"ms": 15272,
+					"reserve": 0.118526,
+					"split_ms": 12069
+				},
+				"standing_1000": {
+					"constant_ms": 85839,
+					"fingerprint": "fa3c02ac9153cf695d3f951617acd5e0caf19c32b5cf6b1883bc53f8cc35fe30",
+					"ms": 83820,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83820,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 406083,
+					"fingerprint": "306c23f08874b8b4b86f0e14810d5d797bad67be96d5fc9930a501dac2958cfd",
+					"ms": 403357,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 403357,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "85d126c43f996161516a02745f45ea70dc2b9ba841f2cc74ebfa5ae891c8cd2f",
@@ -5412,6 +7178,38 @@
 			}
 		},
 		"sprint_155": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "62a2769cf1f55862283f6c0aa2b7d87902ab1fd06e1ee289ac63d2f49e4a2347",
+					"ms": 13144,
+					"reserve": 0.116617,
+					"split_ms": 6560
+				},
+				"flying_lap": {
+					"fingerprint": "9fff8c02bf10925c765027c5fa4b5a22914ae7a96cf0290debe3be73b6e1a91a",
+					"ms": 16609,
+					"reserve": 0.116728,
+					"split_ms": 13139
+				},
+				"standing_1000": {
+					"constant_ms": 91854,
+					"fingerprint": "64144cc59995d82891afd7272e60203ca38129c300663d8405ac8a53337ab050",
+					"ms": 89031,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 89031,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 422279,
+					"fingerprint": "5fdce1139f4ab4fe71568c72614804ee5dfdf679978c08161446c392676c70af",
+					"ms": 419834,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 419834,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "25ddeb22d87f03763819d7781605b73e1c5a93d1c824ae6511a8a17ba8c488a8",
@@ -5510,6 +7308,38 @@
 			}
 		},
 		"sprint_156": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "681c414a82655eaad98a8ac5457f12499750c9662e78a8c8861bfc1273112637",
+					"ms": 11633,
+					"reserve": 0.124492,
+					"split_ms": 5775
+				},
+				"flying_lap": {
+					"fingerprint": "e6a090b52c009575b587d5f4288c6db5265afa7ddaf4405f3190df556abc6d46",
+					"ms": 14728,
+					"reserve": 0.125676,
+					"split_ms": 11641
+				},
+				"standing_1000": {
+					"constant_ms": 82300,
+					"fingerprint": "1bbd3cd1e938b8b4af63dc11f87db33759bd0dc700a4bca10b97b868eac7f16a",
+					"ms": 80763,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 80763,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 393267,
+					"fingerprint": "ad64ca9b37af09db41654836d20111f223230d008220d9da7ba1e015db908925",
+					"ms": 390586,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 390586,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "e991e8d55d883affad0ea765f4f12bb209c0f5b5b2cc5094820750a3af573eb7",
@@ -5608,6 +7438,38 @@
 			}
 		},
 		"sprint_157": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "02b666bb50e41c98a082fc2c3d5befda1cbd68b783f5acaeaf43c0cc30f46e68",
+					"ms": 11921,
+					"reserve": 0.118642,
+					"split_ms": 5944
+				},
+				"flying_lap": {
+					"fingerprint": "9a3d7f04a9b9b013fa3872b2d3a2a56d38d15205907d11c6a8924479e9fb1ff2",
+					"ms": 15075,
+					"reserve": 0.118773,
+					"split_ms": 11914
+				},
+				"standing_1000": {
+					"constant_ms": 84612,
+					"fingerprint": "d44aff9fd05f349f8e833533d858b111eb3dc544f592fc82e43f5d173d3b1e21",
+					"ms": 82523,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 82523,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 399411,
+					"fingerprint": "afed92979e7b2ded2f93b798e520883310e9bccf86fea8b4415062689a86567a",
+					"ms": 396772,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 396772,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "ec59fcd203d45a7c35cbe53189bedea99ceae5fc107563504cbb0c01dd7449c3",
@@ -5706,6 +7568,38 @@
 			}
 		},
 		"sprint_158": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "aa7bfb1554ff5e685cc475e1d6c6ebc66b8615592f25dc962ed0ee81fdbffe7c",
+					"ms": 11954,
+					"reserve": 0.118664,
+					"split_ms": 5956
+				},
+				"flying_lap": {
+					"fingerprint": "f7eec30a5af1100e30c4f320c6889995be871bd7eadae5f26950253e9e032b25",
+					"ms": 15128,
+					"reserve": 0.118979,
+					"split_ms": 11953
+				},
+				"standing_1000": {
+					"constant_ms": 85415,
+					"fingerprint": "0ff564b121968cf8f59ad2345ff8a84dfda134aae0978809106db2fd8b84f9aa",
+					"ms": 83667,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 83667,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 407704,
+					"fingerprint": "4fb90241611970b5a3f75a0867563ae78d2dcbe5d6cb32ffa147e38c1d14cdcd",
+					"ms": 404889,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 404889,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "89eeb73c1af1993b9632c41f7ab2899095d32e4703320590c9a116bb9395ee0d",
@@ -5804,6 +7698,38 @@
 			}
 		},
 		"sprint_159": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "897f02c2f2348d6cf5d7df3343bd0178f8ca2f93b716f0dadb0e3eb33b32334c",
+					"ms": 12562,
+					"reserve": 0.117604,
+					"split_ms": 6264
+				},
+				"flying_lap": {
+					"fingerprint": "dc34443821c3a2ac1a003e80fe5f0598e650beb675e314d7f6fcf278eab8b51b",
+					"ms": 15885,
+					"reserve": 0.117757,
+					"split_ms": 12555
+				},
+				"standing_1000": {
+					"constant_ms": 89195,
+					"fingerprint": "19f2b7739da7c47ee0c69943e083c7cc1f9e5d214ef7e3e05ccc7f0add7c78a1",
+					"ms": 86722,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 86722,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 420618,
+					"fingerprint": "b319a3276f1c9d9820efcf4f4322981825e8d4984d82d5f2a5547abcaa2cc96e",
+					"ms": 417960,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 417960,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "297203f1b321ffaf9d4c25939c33b4da438329894d6d5041b0526d9c6dab9a66",
@@ -5902,6 +7828,38 @@
 			}
 		},
 		"sprint_160": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "dd135a88a84962becafde7b7e5ca42db7348f74b486e8bfb7c5757bf4089c5a0",
+					"ms": 11738,
+					"reserve": 0.119016,
+					"split_ms": 5853
+				},
+				"flying_lap": {
+					"fingerprint": "8a70fefad8180c7108c9f6e72f1fcc1b62b6c798b9c65c5e13e052849ed0704b",
+					"ms": 14845,
+					"reserve": 0.11917,
+					"split_ms": 11732
+				},
+				"standing_1000": {
+					"constant_ms": 83340,
+					"fingerprint": "590af05b2af30f27918e84534804799d05b5750eeea219c383e883afbecaf286",
+					"ms": 81527,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 81527,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 394048,
+					"fingerprint": "a3fe53afca090a17edcece7875f5290b2f2726371d5db75d0e2d9c4cda5d32ee",
+					"ms": 391389,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 391389,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "61db56394ba216427c6fac98ddc04f2ad9a0ec5912746298a366e4aa43762c68",
@@ -6000,6 +7958,38 @@
 			}
 		},
 		"sprint_161": {
+			"berlin": {
+				"flying_200": {
+					"fingerprint": "fdd2fdb1e420a8837717fa977b6683ea08eea6fd7de2fa6473c112d052cdb773",
+					"ms": 11411,
+					"reserve": 0.119566,
+					"split_ms": 5693
+				},
+				"flying_lap": {
+					"fingerprint": "14e009a7aae61a81bf41aba47abcbd99b72b82da7d247d4f810a65a55601c7be",
+					"ms": 14424,
+					"reserve": 0.119712,
+					"split_ms": 11406
+				},
+				"standing_1000": {
+					"constant_ms": 80085,
+					"fingerprint": "84a01e90f183ea734d7ad7965ee5e6f02c4b35e3d5a56d4175892ed661608f19",
+					"ms": 78344,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 78344,
+					"tactic": "start_sprint"
+				},
+				"standing_4000": {
+					"constant_ms": 372774,
+					"fingerprint": "c751b0f76e15832d2be287cfc87b38ce0a28dd301758c53d7baf22ac5675129f",
+					"ms": 370340,
+					"reserve": 0.02,
+					"split_ms": 0,
+					"start_sprint_ms": 370340,
+					"tactic": "start_sprint"
+				}
+			},
 			"gent": {
 				"flying_200": {
 					"fingerprint": "2653882e9e3367194e3525d2d2c585b1b67120d9037f3dcca8b92889693bd8e7",

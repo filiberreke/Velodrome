@@ -2,7 +2,7 @@ extends RefCounted
 
 const Metrics := preload("res://activity_metrics.gd")
 const Library := preload("res://workout_library.gd")
-const VERSION := 4
+const VERSION := 5 # 5: short holes in the power are filled in, also in older rides.
 const WINDOWS := [1, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300, 480, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200]
 const POWER_BANDS := [0.55, 0.75, 0.90, 1.05, 1.20, 1.50]
 const HR_BANDS := [0.60, 0.70, 0.80, 0.90]
@@ -35,6 +35,7 @@ static func power_comparison_percent(watts: Variant, previous_best: Variant) -> 
 	return float(watts) / float(previous_best) * 100.0
 
 static func calculate(entry: Dictionary, samples: Array) -> Dictionary:
+	samples = Metrics.filled(samples)
 	var out := Metrics.summary(samples)
 	var refs := references(entry)
 	var ftp := float(refs.get("ftp_w", 0))
@@ -134,6 +135,7 @@ static func _signal(samples: Array, field: String, reference: float, bands: Arra
 	return {"energy":energy, "covered":covered, "zones":zones, "fourth":fourth, "windows":windows}
 
 static func laps(entry: Dictionary, samples: Array) -> Array:
+	samples = Metrics.filled(samples)
 	var official: Array = entry.get("lap_times_s", [])
 	var recorded: Array = entry.get("laps", [])
 	var result := []

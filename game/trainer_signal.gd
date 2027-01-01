@@ -1,6 +1,7 @@
 extends RefCounted
 ## Shared race/training signal timings. Session time freezes after the hold window.
 const LIVE_SECONDS := 1.0
+const SAMPLE_SECONDS := 2.0 ## Some trainers send one measurement a second, not always on time.
 const HOLD_SECONDS := 10.0
 const CONTROL_HOLD_SECONDS := .5
 var last_valid := -100.0

@@ -2,6 +2,8 @@ extends "res://venues/roubaix/tour/tour_kit.gd"
 ## Everything beside the road from Roubaix to Ghent and back: hills with their crowds,
 ## villages, the river, the old city with its three towers and the hall around the track.
 const Flanders := preload("res://venues/flanders/flanders_route.gd")
+const Centre := preload("res://venues/flanders/gent_centre.gd")
+const Heist := preload("res://venues/flanders/gent_heist.gd")
 const TERRAIN := preload("res://assets/flanders/terrain.glb")
 const CHUNK := 60.0
 const YELLOW := Color("face16")
@@ -15,13 +17,20 @@ const HELIPAD := Vector3(0, 9.3, -49.0) ## On the yacht, see build_landmarks.py.
 var yacht_s := INF
 var yacht: Transform3D
 var drawbridge: Node3D
+var centre: Centre ## The old city of Ghent, past the track.
+var heist: Heist ## ... and what happens there.
 var planned := {}
 var _trees := {} ## Trees of the fields, by road and stretch.
 
+## `way` = a way through these hills; what is built are the roads it takes, in that order.
 func plan(way: int) -> void:
+	if way > Flanders.WAY_BACK and not route.ways.is_empty():
+		for road in [Flanders.OUT, Flanders.BACK] if way != Flanders.WAY_SOUTH else [Flanders.BACK]: plan(road)
+		return
 	if planned.has(way): return
 	if planned.is_empty():
 		hills = route as Flanders
+		centre = Centre.new(self)
 		var list := hills.data.trees
 		for i in range(0, list.size(), 5):
 			var key := Vector2i(int(list[i + 3]), int(list[i + 4] / CHUNK))
@@ -46,14 +55,16 @@ func plan(way: int) -> void:
 			s = e
 	tasks.append_array([_climb_arches.bind(way), _figures.bind(way), _signs.bind(way)])
 	if way == Flanders.WAY_OUT:
-		tasks.append_array([_kwaremont_village, _paterberg_top, _hall, _towers, _cars_road])
+		tasks.append_array([_kwaremont_village, _paterberg_top, _hall, _cars_road])
+		tasks.append_array(centre.tasks())
+		tasks.append(_thief)
 	else:
 		var canal := hills.span(Flanders.BACK, "canal")
 		yacht_s = canal.from + 300.0
 		yacht = frame(Flanders.BACK, yacht_s, YACHT_OUT)
 		yacht.origin.y = hills.roads[Flanders.BACK].y(yacht_s) - 1.1
 		sight(yacht.origin + Vector3.UP * 6.5, 135.0)
-		tasks.append_array([_nokere_village, _yacht, _drawbridge, _south_fork])
+		tasks.append_array([_nokere_village, _yacht, _drawbridge, _south_fork, centre.junction, centre.another_round])
 	for i in 5: tasks.append(_farms.bind(way, i))
 
 func paint(key: String) -> Material:
@@ -81,7 +92,30 @@ func _land() -> void:
 		tile.material_override = paint("woods" if woods else "land")
 		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tile.visibility_range_end = 1500.0
+		if woods: _clear_wood(tile)
 	add_child(land)
+
+## The road through the old city came later than the map: no wood where the city stands now.
+func _clear_wood(tile: MeshInstance3D) -> void:
+	const BARE := 34.0
+	const AGAIN_TALL := 62.0
+	if hills.city_s <= 0.0: return
+	var box := tile.transform * tile.get_aabb()
+	var streets := PackedVector2Array()
+	var line := hills.roads[Flanders.CENTRUM].points
+	for i in range(0, line.size(), 16): if Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(AGAIN_TALL).has_point(line[i]): streets.append(line[i])
+	if streets.is_empty(): return
+	var arrays := tile.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		var p := tile.transform * vertices[i]
+		var near := INF
+		for q in streets: near = minf(near, q.distance_to(p2(p)))
+		if near < AGAIN_TALL: vertices[i].y += (lerpf(hills.land(p2(p)) - 3.0, p.y, smoothstep(BARE, AGAIN_TALL, near)) - p.y)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	tile.mesh = mesh
 
 func _water() -> void:
 	var out := batch("water")
@@ -433,7 +467,21 @@ func _drawbridge() -> void:
 	drawbridge.build(self, at)
 	sight(frame(Flanders.BACK, at, 0.0).origin + Vector3.UP * 6.0, 150.0)
 
+func _thief() -> void:
+	heist = Heist.new()
+	add_child(heist)
+	heist.build(self)
+	heist.reset()
+
+## All the hills once more: the bottles are full again, and the gentleman comes back for the next panel.
+func new_round() -> void:
+	for post in helpers:
+		post.given = false
+		post.bottle.show()
+	if is_instance_valid(heist): heist.reset(false)
+
 func animate(dt: float, ride: Node) -> void:
+	if is_instance_valid(heist): heist.animate(dt, ride)
 	if ride.way == Flanders.WAY_BACK and is_instance_valid(drawbridge): drawbridge.animate(dt, ride)
 
 func bridge_rings(ride: Node) -> bool: return ride.way == Flanders.WAY_BACK and is_instance_valid(drawbridge) and drawbridge.ringing()
@@ -597,8 +645,6 @@ func _cow() -> ArrayMesh:
 
 ## Houses with stepped gables; the ridge runs away from the street.
 func _gables(road: int, from: float, to: float, side: float, away: float) -> void:
-	var fronts := batch("gent_fronts")
-	var walls := batch("facades")
 	var s := from
 	while s < to - 4.0:
 		var wide := minf(rng.randf_range(5.4, 6.6), to - s)
@@ -608,20 +654,25 @@ func _gables(road: int, from: float, to: float, side: float, away: float) -> voi
 		var o := route.at(road, middle, side * away) + Vector3.UP * 0.1
 		var x := Vector3.UP.cross(z) * wide * 0.5
 		if not is_free(p2(o - z * 9.0 + x), away - 0.6) or not is_free(p2(o - z * 9.0 - x), away - 0.6) or not is_free(p2(o), away - 0.6): continue
-		var k := rng.randi_range(0, 7)
-		var tall := rng.randf_range(11.0, 13.4)
-		var uv := Rect2((k % 4) * 0.25 + 0.001, (k / 4) * 0.5 + 0.001, 0.248, 0.498)
-		var tint := Color.WHITE.darkened(rng.randf() * 0.12)
-		fronts.quad(o - x, o + x, o + x + Vector3.UP * tall, o - x + Vector3.UP * tall, z, tint, uv)
-		var eave := Vector3.UP * tall * 0.60
-		var ridge := Vector3.UP * tall * 0.955
-		var back := o - z * 10.0
-		var skin := cell(GABLE, Rect2(0.03, 0.03, 0.9, 0.9))
-		var front := o - z * 0.05
-		for e in [-1.0, 1.0]:
-			walls.quad(front + x * e, back + x * e, back + x * e + eave, front + x * e + eave, x * e, tint, skin)
-			walls.quad(front + x * e + eave, back + x * e + eave, back + ridge, front + ridge, x * e + Vector3.UP * 3.0, tint, cell(TILES if k % 3 else SLATE, Rect2(0.02, 0.02, 0.96, 0.8)))
-		walls.quad(back + x, back - x, back - x + eave, back + x + eave, -z, tint, skin)
+		_gable(o, x, z)
+
+## One of them: `o` = middle of its front on the ground, `x` = half its width, `z` = towards the street.
+func _gable(o: Vector3, x: Vector3, z: Vector3, higher := 0.0) -> void:
+	var walls := batch("facades")
+	var k := rng.randi_range(0, 7)
+	var tall := rng.randf_range(11.0, 13.4) + higher
+	var uv := Rect2((k % 4) * 0.25 + 0.001, (k / 4) * 0.5 + 0.001, 0.248, 0.498)
+	var tint := Color.WHITE.darkened(rng.randf() * 0.12)
+	batch("gent_fronts").quad(o - x, o + x, o + x + Vector3.UP * tall, o - x + Vector3.UP * tall, z, tint, uv)
+	var eave := Vector3.UP * tall * 0.60
+	var ridge := Vector3.UP * tall * 0.955
+	var back := o - z * 10.0
+	var skin := cell(GABLE, Rect2(0.03, 0.03, 0.9, 0.9))
+	var front := o - z * 0.05
+	for e in [-1.0, 1.0]:
+		walls.quad(front + x * e, back + x * e, back + x * e + eave, front + x * e + eave, x * e, tint, skin)
+		walls.quad(front + x * e + eave, back + x * e + eave, back + ridge, front + ridge, x * e + Vector3.UP * 3.0, tint, cell(TILES if k % 3 else SLATE, Rect2(0.02, 0.02, 0.96, 0.8)))
+	walls.quad(back + x, back - x, back - x + eave, back + x + eave, -z, tint, skin)
 
 ## Pavement, but not across the mouth of another road.
 func _kerb(road: int, a: float, b: float, side: float, width: float) -> void:
@@ -695,73 +746,6 @@ func _bunting(road: int, s: float) -> void:
 		var q := pose.origin + pose.basis.x * u1 + Vector3.UP * (5.4 + u1 * u1 * 0.02)
 		for facing in [pose.basis.z, -pose.basis.z]: out.triangle(p, q, (p + q) * 0.5 - Vector3.UP * 0.5, facing, YELLOW if i % 2 else INK)
 
-## Saint Nicholas, the Belfry and Saint Bavo stand in one line, as they really do.
-func _towers() -> void:
-	var square := _square()
-	var stone := Color("b0a48a")
-	var up := Vector3.UP
-	for item in [[0.10, "nicholas"], [0.50, "belfry"], [0.93, "bavo"]]:
-		var out := batch("plain")
-		var s := lerpf(square.x, square.y, item[0])
-		var z: Vector3 = route.right(0, s)
-		var place := Transform3D(Basis(up.cross(z), up, z), route.at(0, s, -36.0))
-		var wide := 11.0
-		var tall := 42.0
-		match item[1]:
-			"nicholas":
-				tall = 38.0
-				out.block(place * Transform3D(Basis.IDENTITY, Vector3(0, -1, -22.0)), Vector3(17.0, 20.0, 34.0), stone.darkened(0.06))
-				for side in [-1.0, 1.0]: out.quad(place * Vector3(side * 8.7, 18.9, -5), place * Vector3(side * 8.7, 18.9, -39), place * Vector3(0, 28.0, -39), place * Vector3(0, 28.0, -5), place.basis.x * side + up, Color("565d66"))
-				out.triangle(place * Vector3(-8.5, 19, -5), place * Vector3(8.5, 19, -5), place * Vector3(0, 28, -5), place.basis.z, stone)
-				_spire(place * Transform3D(Basis.IDENTITY, Vector3(0, tall, 0)), 8.6, 13.0, Color("565d66"))
-				for x in [-1.0, 1.0]:
-					for y in [-1.0, 1.0]:
-						var corner := place * Transform3D(Basis.IDENTITY, Vector3(x * 5.4, 0, y * 5.4))
-						out.block(corner, Vector3(2.5, tall + 3.0, 2.5), stone.lightened(0.05))
-						_spire(corner * Transform3D(Basis.IDENTITY, Vector3(0, tall + 3.0, 0)), 2.8, 6.0, Color("565d66"))
-			"belfry":
-				wide = 10.0
-				tall = 54.0
-				out.block(place * Transform3D(Basis.IDENTITY, Vector3(12.5, -1, -3.0)), Vector3(17.0, 15.0, 15.0), stone.lightened(0.08))
-				for side in [-1.0, 1.0]: out.quad(place * Vector3(4.0, 13.9, -3.0 + side * 7.7), place * Vector3(21.2, 13.9, -3.0 + side * 7.7), place * Vector3(21.2, 22.0, -3.0), place * Vector3(4.0, 22.0, -3.0), place.basis.z * side + up, Color("4d545d"))
-				out.triangle(place * Vector3(21.0, 14, -10.5), place * Vector3(21.0, 14, 4.5), place * Vector3(21.0, 22, -3), place.basis.x, stone.lightened(0.08))
-				for x in [-1.0, 1.0]:
-					for y in [-1.0, 1.0]: _spire(place * Transform3D(Basis.IDENTITY, Vector3(x * 4.6, tall, y * 4.6)), 1.8, 7.0, stone)
-				_spire(place * Transform3D(Basis.IDENTITY, Vector3(0, tall, 0)), 8.6, 12.0, Color("4d545d"))
-				out.block(place * Transform3D(Basis.IDENTITY, Vector3(0, tall + 8.0, 0)), Vector3(3.4, 5.0, 3.4), stone.lightened(0.1))
-				_spire(place * Transform3D(Basis.IDENTITY, Vector3(0, tall + 13.0, 0)), 4.0, 11.0, Color("4d545d"))
-				# The gilded dragon keeps watch over the city, and today over the race.
-				var perch := place * Vector3(0, tall + 23.6, 0)
-				var gold := Color("f0c23c")
-				var d := route.direction(0, s)
-				out.bar(perch, perch + up * 1.0, 0.3, gold)
-				out.bar(perch + up * 1.0 - d * 1.9, perch + up * 1.5 + d * 1.2, 0.75, gold)
-				out.bar(perch + up * 1.5 + d * 1.2, perch + up * 2.6 + d * 2.1, 0.45, gold)
-				out.bar(perch + up * 1.0 - d * 1.9, perch + up * 2.2 - d * 3.4, 0.28, gold)
-				for facing in [z, -z]: out.triangle(perch + up * 1.5 + d * 0.9, perch + up * 1.4 - d * 1.1, perch + up * 3.6 - d * 1.0, facing, gold)
-			"bavo":
-				wide = 13.0
-				tall = 52.0
-				out.block(place * Transform3D(Basis.IDENTITY, Vector3(0, -1, -26.0)), Vector3(20.0, 24.0, 40.0), stone.darkened(0.03))
-				for side in [-1.0, 1.0]: out.quad(place * Vector3(side * 10.2, 22.9, -6), place * Vector3(side * 10.2, 22.9, -46), place * Vector3(0, 32.0, -46), place * Vector3(0, 32.0, -6), place.basis.x * side + up, Color("565d66"))
-				for x in [-1.0, 1.0]:
-					for y in [-1.0, 1.0]:
-						var corner := place * Transform3D(Basis.IDENTITY, Vector3(x * 6.2, 0, y * 6.2))
-						out.block(corner, Vector3(2.8, tall + 1.0, 2.8), stone.lightened(0.05))
-						_spire(corner * Transform3D(Basis.IDENTITY, Vector3(0, tall + 1.0, 0)), 2.6, 5.5, stone.lightened(0.1))
-		out.block(place * Transform3D(Basis.IDENTITY, Vector3(0, -1, 0)), Vector3(wide, tall + 1.0, wide), stone)
-		for facing in 4:
-			var turn := place * Transform3D(Basis(up, facing * PI * 0.5), Vector3.ZERO)
-			for band in 4:
-				var y0 := 6.0 + band * (tall - 8.0) / 4.0
-				var y1 := y0 + (tall - 8.0) / 4.0 - 2.6
-				for x in [-0.21, 0.21]:
-					var c := wide * float(x)
-					out.quad(turn * Vector3(c - 0.8, y0, wide * 0.5 + 0.04), turn * Vector3(c + 0.8, y0, wide * 0.5 + 0.04), turn * Vector3(c + 0.8, y1, wide * 0.5 + 0.04), turn * Vector3(c - 0.8, y1, wide * 0.5 + 0.04), turn.basis.z, Color("3a4046"))
-				out.block(turn * Transform3D(Basis.IDENTITY, Vector3(0, y1 + 1.3, wide * 0.5)), Vector3(wide + 0.3, 0.4, 0.4), stone.lightened(0.14))
-		if item[1] == "belfry": out.block(place * Transform3D(Basis.IDENTITY, Vector3(0, tall - 9.0, wide * 0.5 + 0.1)), Vector3(3.8, 3.8, 0.2), gold_leaf())
-		commit("Tower " + item[1], 1500.0)
-
 func gold_leaf() -> Color: return Color("e9c95a")
 
 func _plaza(road: int, a: float, b: float) -> void:
@@ -828,6 +812,11 @@ func _hall() -> void:
 		out.triangle(pose * Vector3(middle, 11.8, 0), arc.call(i, 0.0), arc.call(i + 1, 0.0), z, Color("e4dcc8"))
 		out.quad(arc.call(i, 0.4), arc.call(i + 1, 0.4), arc.call(i + 1, -62.0), arc.call(i, -62.0), arc.call(i, 0.0) - pose * Vector3(middle, 11.8, 0.0) + arc.call(i + 1, 0.0) - pose * Vector3(middle, 11.8, 0.0), Color("7e8b92") if i % 2 else Color("879499"))
 	for x in [LOW, HIGH]: out.quad(pose * Vector3(x, -1, 0), pose * Vector3(x, -1, -62), pose * Vector3(x, 12, -62), pose * Vector3(x, 12, 0), pose.basis.x * signf(x), Color("a5634c"))
+	# The boiler house at the back: the tunnel out starts there.
+	var shed := pose * Transform3D(Basis.IDENTITY, Vector3(17.0, 0, -68.6))
+	wall.block(shed, Vector3(11.0, 6.6, 14.4), tint, brick)
+	out.block(shed * Transform3D(Basis.IDENTITY, Vector3(0, 6.6, 0)), Vector3(11.5, 0.4, 14.9), Color("77716a"))
+	out.block(shed * Transform3D(Basis.IDENTITY, Vector3(-3.4, 6.6, -3.0)), Vector3(1.3, 7.5, 1.3), Color("9a5a45"))
 	commit("Kuipke", 900.0)
 	for line in [["'t KUIPKE", 15.2, 560, Color("243b55")], ["GENT  ·  166⅔ m  ·  SINDS 1922", 12.7, 190, Color("b3342c")]]:
 		var label := Label3D.new()
@@ -859,16 +848,18 @@ func _ends(way: int) -> void:
 	var sections := route.roads[way].sections
 	var first: Dictionary = sections[0]
 	var last: Dictionary = sections[-1]
-	tube(way, -44.0, first.to, 3.9, 4.1, true, -BLACK_BEFORE)
+	# Behind the hall runs a street: there the darkness has to stay inside.
+	tube(way, -44.0 if way == Flanders.WAY_OUT else -13.0, first.to, 3.9, 4.1, true, -BLACK_BEFORE)
 	ribbon(way, -BLACK_BEFORE, 0.0)
 	commit("Tunnel start %d" % way, 240.0)
-	tube(way, last.from, last.to + 44.0, 3.9, 4.1, true, last.to + BLACK_AFTER)
+	tube(way, last.from, last.to + (44.0 if way == Flanders.WAY_BACK else 1.4), 3.9, 4.1, true, last.to + BLACK_AFTER)
 	ribbon(way, last.to, last.to + BLACK_AFTER)
 	commit("Tunnel end %d" % way, 240.0)
 	var wall: Transform3D
 	if way == Flanders.WAY_OUT: wall = frame(way, first.to, 0.0, -Path.ROAD_Y)
 	else: wall = frame(way, last.from, 0.0, -Path.ROAD_Y).rotated_local(Vector3.UP, PI)
-	railway(wall, [0.0], -150.0, 150.0, Color("c8a028") if way == Flanders.WAY_OUT else Color("2467a8"))
+	if way == Flanders.WAY_OUT: _panel(wall * Transform3D(Basis.IDENTITY, Vector3(0, 4.95, 0.35)), Vector2(7.4, 1.5), Color("173f95"), [["ROUBAIX", 0.90, 190, SAIRA], ["L'ENFER VOUS ATTEND", 0.30, 72, SAIRA, YELLOW]])
+	railway(wall, [0.0] if way == Flanders.WAY_OUT else [0.0, hills.again_beside], -150.0, 150.0, Color("c8a028") if way == Flanders.WAY_OUT else Color("2467a8"))
 	commit("Railway %d" % way, 1100.0)
 
 ## Foot of the railway bridge over the road to the Ardennes, +z towards the riders.

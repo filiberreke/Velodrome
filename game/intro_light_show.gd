@@ -110,5 +110,8 @@ func stop() -> void:
 func configure_venue() -> void:
 	stop()
 	var compact: bool = game.venue.id == "gent"
+	if game.venue.id == "berlin": # From the rig over the track, below the flat steel roof.
+		for i in spots.size(): spots[i].position = Vector3(-21.0 if i % 2 == 0 else 21.0, 13.4, -36.0 + float(i / 2) * 36.0)
+		return
 	for i in spots.size():
 		spots[i].position = Vector3((-18.0 if i % 2 == 0 else 18.0) if compact else (-24.0 if i % 2 == 0 else 24.0), 14.8 if compact else 21.0, (-28.0 if compact else -40.0) + float(i / 2) * (28.0 if compact else 40.0))

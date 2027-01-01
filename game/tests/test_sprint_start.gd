@@ -29,7 +29,7 @@ func run() -> void:
 	live.race_mode = 4
 	check(not live._duel_waits_for_player(), "A pursuit keeps its fixed start")
 	live.queue_free()
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		for profile in [1, 2, 3]:
 			for sample in range(3):
 				var label := "%s profile=%d seed=%d" % [venue_id, profile, sample]

@@ -7,6 +7,7 @@ const PHOTOS := {
 	"velodrome": preload("res://assets/venues/velodrome-overview.jpg"),
 	"gent": preload("res://assets/venues/gent-overview.jpg"),
 	"roubaix": preload("res://assets/venues/roubaix-overview.png"),
+	"berlin": preload("res://assets/venues/berlin-overview.jpg"),
 }
 const SATURATION := "shader_type canvas_item; uniform float saturation = 1.0; void fragment() { vec4 p = texture(TEXTURE, UV); float gray = dot(p.rgb, vec3(0.2126, 0.7152, 0.0722)); COLOR = vec4(mix(vec3(gray), p.rgb, saturation), p.a); }"
 var tile_size := Vector2(252, 174)

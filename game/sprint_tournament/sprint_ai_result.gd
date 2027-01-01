@@ -1,7 +1,8 @@
 extends RefCounted
 
 # Medians at 100%, normalized from 18 headless H2H calibration runs.
-const REFERENCE_SECONDS := {"gent": 69.84, "velodrome": 100.17, "roubaix": 140.17}
+# Berlin was added later: Vélodrome times 1.0148, the ratio of the medians in one and the same run.
+const REFERENCE_SECONDS := {"gent": 69.84, "velodrome": 100.17, "roubaix": 140.17, "berlin": 101.65}
 
 static func calculated(tournament: Dictionary, heat: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()

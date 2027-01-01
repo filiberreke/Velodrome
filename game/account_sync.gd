@@ -6,6 +6,7 @@ const Ride := preload("res://atproto_ride.gd")
 const Configuration := preload("res://atproto_configuration.gd")
 const OmniumStore := preload("res://omnium/omnium_store.gd")
 const SprintStore := preload("res://sprint_tournament/sprint_store.gd")
+const SegmentRecords := preload("res://venues/roubaix/tour/tour_records.gd")
 const CONFIG := "user://atproto-sync.cfg"
 const Storage := preload("res://player_storage.gd")
 var config_path := Storage.shared_path("atproto-sync.cfg")
@@ -35,6 +36,7 @@ var automatic_retry_at := 0
 var omnium_retry_at := 0
 var omnium_scan_needed := true
 var sprint_scan_needed := true
+var segments_seen := "" ## Local file and cloud versions that are known to be the same.
 var sprint_retry_at := 0
 var auto_candidates: Array[String] = []
 var seen_imports := {}
@@ -389,7 +391,9 @@ func _sync_configuration(account: String, pending: Array) -> void:
 	var snapshot := Configuration.snapshot() if configuration_enabled() else {}
 	var known: Dictionary = local.get_value("configuration_snapshot",account,{})
 	var remote: Dictionary = status.get("configuration",{})
-	if configuration_enabled(): _sync_power_configuration(remote.get(Configuration.POWER_FIELD, {}), pending)
+	if configuration_enabled():
+		_sync_power_configuration(remote.get(Configuration.POWER_FIELD, {}), pending)
+		_sync_segment_times(remote)
 	if catalog_enabled():
 		var catalog := Configuration.CatalogDelta.new().snapshot()
 		if catalog.has("error"):
@@ -454,6 +458,41 @@ func _sync_power_configuration(remote: Dictionary, pending: Array) -> void:
 	if published == null and candidate.efforts.is_empty() and candidate.resetAtMs == 0: return
 	if basis.size() > 1 or JSON.stringify(candidate) != JSON.stringify(published):
 		queue_change({"configuration":candidate, "basis":basis})
+
+## Segment times are added together: every computer keeps its own rides and gets those of the others.
+func _sync_segment_times(remote: Dictionary) -> void:
+	var path := SegmentRecords.PATH
+	var seen := [did(), FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0]
+	for field in remote:
+		if field.begins_with(Configuration.SEGMENT_FIELD): seen.append([field, remote[field].get("basis", [])])
+	if JSON.stringify(seen) == segments_seen: return # The menu asks every other second.
+	var records := SegmentRecords.new()
+	var received: Array[String] = []
+	for field in remote:
+		var value: Variant = remote[field].get("value")
+		if field.begins_with(Configuration.SEGMENT_FIELD) and value is Dictionary and Configuration.receive_segment(records, value): received.append(field)
+	if not received.is_empty():
+		if not records.save(): return
+		configuration_applied.emit(received[0])
+		return # Next time with what has just been saved.
+	var pending: Array = local.get_value("outbox", did(), [])
+	var blocked: Dictionary = local.get_value("configuration_rejected", did(), {})
+	var complete := true
+	for segment in SegmentRecords.SECTORS + SegmentRecords.RIDES:
+		var field: String = Configuration.SEGMENT_FIELD + segment
+		var snapshot := Configuration.segment_snapshot(records, segment)
+		if snapshot.is_empty(): continue
+		if pending.any(func(row): return Configuration.field_for(row.get("configuration", {})) == field):
+			complete = false
+			continue
+		var candidate: Dictionary = JSON.parse_string(JSON.stringify(snapshot))
+		if JSON.stringify(blocked.get(field)) == JSON.stringify(candidate): continue
+		var published: Dictionary = remote.get(field, {})
+		var basis: Array = published.get("basis", [])
+		if basis.size() <= 1 and JSON.stringify(candidate) == JSON.stringify(published.get("value")): continue
+		complete = false
+		if not queue_change({"configuration":candidate, "basis":basis}): return
+	if complete: segments_seen = JSON.stringify(seen)
 
 func _set_initial_ride_account(account: String) -> void:
 	if account.is_empty() or local.has_section_key("ride_sync", "initial_account"): return

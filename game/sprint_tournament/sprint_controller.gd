@@ -245,7 +245,8 @@ func recovery_tick(game: Node, delta: float) -> bool:
 	var trainer = game.trainer_control
 	if on_rollers() and game.trainer_ready and not trainer.armed and trainer.error.is_empty() and trainer.phase != "RELEASING":
 		trainer.arm()
-	trainer.tick(state != "preparing" and game.trainer_ready, 0.0, 1.0, game._now_s())
+	# Eén gemist pakket is nog geen signaalverlies: laat de weerstand en de versnelling dan staan.
+	trainer.tick(state != "preparing" and (game.trainer_ready or game.trainer_gap_is_brief()), 0.0, 1.0, game._now_s())
 	session.tick(game, delta, false)
 	if on_rollers():
 		# Op tv rijdt iedereen mee: ook wie zelf in POV reed, of in een vorige herhaling uitgeschakeld was.
@@ -547,8 +548,9 @@ func _publish_session(game: Node, uploads: Node, id: String, had_session: bool) 
 	if id.is_empty():
 		Notice.show_message(game, uploads, "SPRINT_STRAVA_NODATA")
 		return
-	Notice.show_message(game, uploads, "SPRINT_STRAVA_QUEUED")
-	uploads.request_upload(id)
+	# Zonder gekoppeld account blijft de vraag bij de rit staan; ze vertrekt zodra Strava gekoppeld is.
+	uploads.request_upload(id, false)
+	Notice.show_message(game, uploads, "SPRINT_STRAVA_QUEUED" if uploads.client.has_account() else "SPRINT_STRAVA_LATER")
 
 # ---------- studio-zinnen (EuroMax Cycling) ----------
 ## De zin na een manche, afhankelijk van de stand in de reeks: de stand-up van de reporter, of na de finale het slot

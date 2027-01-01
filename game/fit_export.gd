@@ -79,6 +79,8 @@ static func heart_rate_value(value: Variant) -> int:
 static func build(samples: Array[Dictionary], start_unix: int, with_gps: bool, location: Dictionary = {}, laps: Array = []) -> PackedByteArray:
     if samples.size() < 2:
         return PackedByteArray()
+    # Strava and others see the same ride as the game: without the holes of a hesitating sensor.
+    samples = Array(preload("res://activity_metrics.gd").filled(samples), TYPE_DICTIONARY, "", null)
     var fields_file := [[0, 1, 0x00], [1, 2, 0x84], [2, 2, 0x84], [4, 4, 0x86]]
     var fields_record := [[253, 4, 0x86], [5, 4, 0x86], [6, 2, 0x84], [7, 2, 0x84], [4, 1, 0x02], [3, 1, 0x02]]
     if with_gps:

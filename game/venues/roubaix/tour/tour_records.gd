@@ -5,9 +5,11 @@ extends RefCounted
 const PATH := "user://roubaix_tour.json"
 const KEEP := 10
 const SPLIT_M := 10.0
-const SECTORS := ["crupelandt", "arbre", "arenberg", "kwaremont", "paterberg", "koppenberg", "nokere", "tiegem", "redoute", "rosier", "rosier_top", "stockeu", "faucons", "ambleve"]
-const REGIONS := {"roubaix": ["crupelandt", "arbre", "arenberg"], "flanders": ["kwaremont", "paterberg", "koppenberg", "nokere", "tiegem"], "ardennes": ["redoute", "rosier", "rosier_top", "stockeu", "faucons", "ambleve"]}
-const RIDES := ["city", "hell", "gent", "home", "ardennes", "luik", "doyenne", "valley", "flat", "hills"] ## Whole rides, from the track to the track; the last two per round.
+const SECTORS := ["crupelandt", "arbre", "arenberg", "kwaremont", "paterberg", "koppenberg", "nokere", "tiegem", "redoute", "rosier", "rosier_top", "stockeu", "faucons", "ambleve", "juni", "allee", "charlie"]
+const REGIONS := {"roubaix": ["crupelandt", "arbre", "arenberg"], "flanders": ["kwaremont", "paterberg", "koppenberg", "nokere", "tiegem"], "ardennes": ["redoute", "rosier", "rosier_top", "stockeu", "faucons", "ambleve"], "berlin_city": ["juni", "allee", "charlie"]}
+const RIDES := ["city", "hell", "gent", "home", "ardennes", "luik", "doyenne", "valley", "velodrom", "heimweg", "kiez", "grand", "retour", "weerom", "ronde", "flat", "hills", "berlin"] ## Whole rides, from the track to the track; the last four per round.
+const THROUGH_BERLIN := ["velodrom", "heimweg", "kiez"] ## Only timed when you ride no extra rounds there.
+const THROUGH_FLANDERS := ["gent", "home", "ardennes", "grand", "retour", "weerom"] ## The same, over the hills of Flanders.
 var path := PATH
 var data := {}
 
@@ -76,6 +78,34 @@ func has_times() -> bool:
 		for key in SECTORS:
 			if not times(mode, key).is_empty(): return true
 	return false
+
+# --- the same rider on another computer -------------------------------------------------
+
+static func _identity(entry: Dictionary) -> String: return "%d/%d" % [int(entry.get("unix", 0)), roundi(float(entry.get("seconds", 0.0)) * 1000.0)]
+
+## Adds the times of another computer to a list; nothing that is already here gets lost.
+## `others` are entries as add() stores them. True when something changed.
+func receive(mode: String, key: String, others: Array, splits := []) -> bool:
+	var before := times(mode, key)
+	var known := {}
+	var list := before.duplicate()
+	for entry in before: known[_identity(entry)] = true
+	for entry: Dictionary in others:
+		var seconds := float(entry.get("seconds", 0.0))
+		if known.has(_identity(entry)) or not is_finite(seconds) or seconds <= 0.0: continue
+		known[_identity(entry)] = true
+		list.append(entry)
+	list.sort_custom(func(a, b): return float(a.seconds) < float(b.seconds) if float(a.seconds) != float(b.seconds) else int(a.get("unix", 0)) < int(b.get("unix", 0)))
+	if list.size() > KEEP: list.resize(KEEP)
+	var changed := list.size() != before.size() or range(list.size()).any(func(i): return _identity(list[i]) != _identity(before[i]))
+	var own: Array = data.get("splits", {}).get(mode, {}).get(key, [])
+	if not list.is_empty() and not others.is_empty() and _identity(list[0]) == _identity(others[0]):
+		var same_best := not before.is_empty() and _identity(before[0]) == _identity(list[0])
+		if not same_best or own.is_empty() and not splits.is_empty(): # The live gap and the ghost follow the very best ride.
+			_branch(["splits", mode])[key] = splits.duplicate()
+			changed = true
+	if changed: _branch(["times", mode])[key] = list
+	return changed
 
 func win(year: String, list := "wins") -> void:
 	var wins := _branch([list])

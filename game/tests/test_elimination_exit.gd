@@ -19,7 +19,7 @@ func check(value: bool, message: String) -> void:
 
 func run() -> void:
 	var only := OS.get_environment("ELIMINATION_EXIT_VENUE")
-	for venue in ["velodrome", "gent", "roubaix"]:
+	for venue in ["velodrome", "gent", "roubaix", "berlin"]:
 		if only.is_empty() or venue == only: await race(venue, int(OS.get_environment("ELIMINATION_EXIT_COUNT")) if OS.has_environment("ELIMINATION_EXIT_COUNT") else 12)
 	print("Elimination exit: ", failures, " failures")
 	quit(1 if failures else 0)

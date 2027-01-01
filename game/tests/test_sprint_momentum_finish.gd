@@ -56,7 +56,7 @@ func run() -> void:
 	var ai := SprintAI.new()
 	ai.reset([0, 3], [1.0, 1.0], [1.18, 1.18])
 	check(not ai._can_finish_from_momentum(100.0, 2.0, [650.0, 648.0], [11.0, 14.0], [1.18, 1.18], [-1.0, -1.0]), "Enough energy cannot justify cutting through an occupied passing corridor")
-	for venue_id in ["velodrome", "gent", "roubaix"]:
+	for venue_id in ["velodrome", "gent", "roubaix", "berlin"]:
 		for remaining in [100.0, 150.0]: arriving(venue_id, false, remaining)
 		arriving(venue_id, true, 100.0)
 		full_race(venue_id)

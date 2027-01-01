@@ -355,6 +355,7 @@ func focus_keys() -> Array:
 func sample(time: float) -> Dictionary:
 	if game.venue.outdoor: return _outdoor_sample(time)
 	if game.venue.id == "gent": return _gent_sample(time)
+	if game.venue.id == "berlin": return _berlin_sample(time)
 	if game.arena.simple_infield:
 		return chase_pose()
 	var close := _close_pose()
@@ -421,6 +422,33 @@ func _gent_sample(time: float) -> Dictionary:
 	eye = close.position.lerp(eye, opening).lerp(chase.position, reveal)
 	target = close.target.lerp(target, opening).lerp(chase.target, reveal)
 	return {"position": eye, "target": target, "fov": lerpf(68.0, chase.fov, reveal)}
+
+## Eye and target per leg: over the first bend, across the stairs into the infield, below the
+## flags to the stage and the big screen, and back to the straight.
+const BERLIN_FLIGHT := [
+	[Vector3(25, 9.6, -33), Vector3(1, -1.5, -42)], [Vector3(4, 9.2, -57), Vector3(0, -0.5, -26)],
+	[Vector3(0, 6.6, -42), Vector3(0, 4.2, -4)], [Vector3(1, 6.6, -14), Vector3(0, 5.4, 30)],
+	[Vector3(-1, 6.4, 14), Vector3(1, 5.4, 48)], [Vector3(9, 7.0, 31), Vector3(30, 4.0, 22)],
+]
+
+func _berlin_sample(time: float) -> Dictionary:
+	if game.arena.simple_infield: return chase_pose()
+	if time <= WELCOME_END: return _close_pose()
+	if game.race_mode in [4, 5] and time >= OPPONENT_START and time <= OPPONENT_END: return opponent_pose()
+	var close := _close_pose()
+	var chase := chase_pose()
+	# A cut from the presenter to what he sees: turning away from the cabin would only show seats.
+	var legs := [[close.position, Vector3(0, 1, -12)]] + BERLIN_FLIGHT
+	var place := clampf((time - WELCOME_END) / (duration - 3.5 - WELCOME_END), 0.0, 1.0) * (legs.size() - 1)
+	var i := mini(int(place), legs.size() - 2)
+	var part := place - i
+	var pose := []
+	for k in 2:
+		var before: Vector3 = legs[maxi(i - 1, 0)][k]
+		var after: Vector3 = legs[mini(i + 2, legs.size() - 1)][k]
+		pose.append((legs[i][k] as Vector3).cubic_interpolate(legs[i + 1][k], before, after, part))
+	var reveal := smooth_phase(clampf((time - (duration - 4.0)) / 4.0, 0.0, 1.0))
+	return {"position": pose[0].lerp(chase.position, reveal), "target": pose[1].lerp(chase.target, reveal), "fov": lerpf(lerpf(64.0, 72.0, smooth_phase(place)), chase.fov, reveal)}
 
 func _outdoor_sample(time: float) -> Dictionary:
 	var chase := chase_pose()

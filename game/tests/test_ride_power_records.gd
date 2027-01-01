@@ -70,17 +70,17 @@ func run() -> void:
 	var periods_after_capture := store.power_records.periods(started + 300)
 	check(entry.best_power_w["120"] == 320 and periods_after_capture[2]["120"].id == "ride",
 		"Finalizing the ride immediately checks all its saved durations, independently of FIT export")
-	# One short interruption must preserve the valid runs on either side.
+	# A long interruption must preserve the valid runs on either side.
 	var interrupted: Array[Dictionary] = []
-	for second in range(122):
-		interrupted.append({"time_s":second, "power_w":400 if second <= 60 else 500})
+	for second in range(128):
+		if second <= 60 or second >= 67: interrupted.append({"time_s":second, "power_w":400 if second <= 60 else 500})
 	interrupted.insert(61, {"time_s":60.5, "power_w":2000, "power_held":true})
 	var mixed := metadata.duplicate()
 	mixed.id = "mixed_ride"
 	mixed.power_source = "mixed"
 	var mixed_entry := store.capture(mixed, interrupted)
 	check(mixed_entry.best_power_w["60"] == 500 and not mixed_entry.best_power_w.has("90"),
-		"Mixed rides keep valid efforts but never span even a short held interval")
+		"Mixed rides keep valid efforts but never span a dropout of more than five seconds")
 	check(store.power_records.periods(started + 300)[2]["60"].id == "mixed_ride"
 		and store.power_records.periods(started + 300)[2]["120"].id == "ride",
 		"An interruption permits shorter records without replacing longer measured records")

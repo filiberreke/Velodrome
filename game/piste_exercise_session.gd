@@ -22,7 +22,8 @@ var last_fraction := 1.0
 var laps: Array[Dictionary] = []
 var lap_started_s := 0.0
 var lap_started_j := 0.0
-var detour := false ## This lap went through the streets of Roubaix.
+var detour := false ## This lap went over the road ...
+var detour_leg := "" ## ... and this is which one; empty in Roubaix.
 func running() -> bool: return phase == "RIDE"
 static func title(mode: String) -> String:
 	return {"flying_start":String(TranslationServer.translate("RACE_MENU_FLYING_START")),"take_lap":String(TranslationServer.translate("RACE_MENU_GAIN_A_LAP")),"free_ride":String(TranslationServer.translate("RACE_MENU_FREE_TRAINING"))}.get(mode,String(TranslationServer.translate("MENU_TRACK_TRAINING")))
@@ -33,7 +34,7 @@ func start(mode: String, at: float, pack_kmh: float, seconds: float) -> void:
 	kind = mode; origin = at; target_kmh = pack_kmh; time_limit = seconds
 	phase = "RIDE"; reason = ""; elapsed = 0; peak_w = 0; energy_j = 0
 	entry_kmh = 0; gained_m = 0; successful = false; last_fraction = 1
-	laps.clear(); lap_started_s = 0; lap_started_j = 0; detour = false
+	laps.clear(); lap_started_s = 0; lap_started_j = 0; detour = false; detour_leg = ""
 func _add_lap(crossing: float, joules: float, extra: Dictionary = {}) -> void:
 	var seconds := crossing-lap_started_s
 	laps.append({"lap":laps.size()+1,"seconds":seconds,"elapsed_s":crossing,"mean_power_w":(joules-lap_started_j)/maxf(.001,seconds)}.merged(extra))
@@ -42,7 +43,7 @@ func _add_lap(crossing: float, joules: float, extra: Dictionary = {}) -> void:
 func relocate(at: float, lap_m: float, leg: String) -> void:
 	LAP = lap_m
 	_add_lap(elapsed,energy_j,{"tour":true,"leg":leg})
-	detour = false
+	detour = false; detour_leg = ""
 	origin = at-laps.size()*LAP
 func stop(message: String) -> void:
 	if not running(): return
@@ -61,8 +62,8 @@ func observe(dt: float, before: float, after: float, speed_before: float, speed_
 		if after > before:
 			for number in range(maxi(1,floori((before-origin)/LAP)+1),floori((after-origin)/LAP)+1):
 				var crossing := previous_elapsed+dt*(origin+number*LAP-before)/(after-before)
-				_add_lap(crossing,energy_j-maxf(0,power)*(elapsed-crossing),{"tour":true} if detour else {})
-				detour = false
+				_add_lap(crossing,energy_j-maxf(0,power)*(elapsed-crossing),{} if not detour else {"tour":true} if detour_leg.is_empty() else {"tour":true,"leg":detour_leg})
+				detour = false; detour_leg = ""
 		return
 	var previous := progress(before,pack_before)
 	var current := progress(after,pack_after)

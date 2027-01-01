@@ -167,7 +167,7 @@ class CombinedMode:
                 'road_cassette_supported': True, 'cassette': self.road.cassette,
                 'aero_scale_supported': True, 'aero_scale': self.aero_scale,
                 'grade_pct': self.grade_pct, 'grade_ramp_pct_per_s': self.road.rate,
-                'gear_factor': self.road.factors[self.shifter.gear - 1],
+                'gear_factor': self.road.factors[self.shifter.gear - 1], 'gears': self.shifter.gears,
                 'effective_grade_pct': round(effective_grade, 2),
                 'confirmed_simulation': self.road.confirmed() if self.mode == 'SIM' and self.sim_backend == 'simulation' else None,
                 'udp_owned': self.owner is not None,
@@ -240,7 +240,8 @@ class CombinedMode:
                 raise CommandError('invalid_grade', str(exc)) from exc
             self.grade_pct, self.road.rate, self.aero_scale = grade, rate, aero
             if cassette != self.road.cassette:
-                self.shifter.select_gear(self.road.change_cassette(cassette, self.shifter.gear))
+                gear = self.road.change_cassette(cassette, self.shifter.gear)
+                self.shifter.select_gear(gear, len(self.road.factors))
                 log.info('Cassette=%s versnelling=%s', cassette, self.shifter.gear)
             self.push_grade_pct = extra
             self.push_until = self.clock() + duration / 1000 if duration else 0.0
