@@ -23,6 +23,7 @@ var percent: Label3D
 var progress_bar: MeshInstance3D
 var question: Label3D
 var dishes: Array[Node3D] = []
+const TOWER := Vector2(-155.0, -84.0) ## From the gate of the radio station: along the road, and away from it.
 var beacon: MeshInstance3D
 var smoke: Array[CPUParticles3D] = []
 var potatoes: MultiMesh
@@ -627,8 +628,8 @@ func _media() -> void:
 	_flat("works_signs", hall * _at(-6.0, 3.0, 8.14), Vector2(16.0, 2.0), sign_uv(5))
 	world.batch("plain").block(hall * _at(10.0, 0, 8.6), Vector3(7.0, 3.6, 1.4), Color("e9ecee"))
 	world.batch("plain").block(hall * _at(10.0, 0, 9.32), Vector3(4.4, 2.9, 0.06), Color("22303c"))
-	# The tower: you have seen it since you left the woods.
-	var foot := here * _at(-25.0, 0.0, -30.0)
+	# The tower stands across the river and is no taller than it must be, so that you see its top when you ride by.
+	var foot := here * _at(TOWER.x, -0.6, TOWER.y) * Transform3D(Basis.from_scale(Vector3.ONE * 0.62), Vector3.ZERO)
 	var grey := Color("c3bfb4")
 	_lathe(foot, [[5.6, -2.0, grey], [5.2, 0.5, grey], [3.0, 3.5, grey], [2.5, 14.0, grey], [2.1, 40.0, grey]], 20)
 	_lathe(foot * _at(0, 40.0, 0), [[2.1, 0.0, grey], [8.4, 4.2, grey.lightened(0.08)], [8.8, 4.8, blue], [8.8, 5.6, blue], [8.5, 5.7, Color("2a3f52")], [8.5, 7.6, Color("3a566e")], [8.9, 7.7, grey.lightened(0.1)], [8.6, 8.4, grey.lightened(0.1)], [4.0, 9.6, grey], [3.2, 9.7, grey], [3.0, 13.0, grey], [1.0, 13.4, grey]], 26)

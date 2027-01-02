@@ -9,6 +9,8 @@ const TILE := 20 ## Cells of the land in one patch of distant woods.
 const REACH := 14.5 ## Half the width of the strip that holds a stream.
 const PIECE := 40 ## Points of a stream in one mesh.
 const KAYAKS := 4
+const CAVERS := 3 ## ... and so many who come out of the cave when you ride past it.
+const OUT_OF_CAVE := [15.5, 12.8, 10.2] ## Seconds before you are there: then they start, 26 m inside the hill.
 const CREWS := [["#e8432e", "#f2c52e"], ["#f2c52e", "#1f5fc4"], ["#2aa06a", "#e8432e"], ["#ec622a", "#f4f1e8"]]
 
 var world: Node3D
@@ -19,8 +21,10 @@ var rivers: Array[Dictionary] = []
 var kayaks: Array[Node3D] = []
 var paddles: Array[Node3D] = []
 var afloat: Array[Dictionary] = [] ## {river, at, speed}; empty = ashore.
+var _loud := {} ## Road and place -> how loud the water is there.
 var clock := 0.0
 var next_launch := 0.0
+var cavers_out := 0
 var clear := 0.0 ## Seconds that you have had a paddler in plain view; only then somebody mentions him.
 
 func build(owner_world: Node3D) -> void:
@@ -33,8 +37,8 @@ func build(owner_world: Node3D) -> void:
 		river.runs = PackedFloat32Array([0.0])
 		for i in range(1, item.course.size()): river.runs.append(river.runs[-1] + item.course[i].distance_to(item.course[i - 1]))
 		rivers.append(river)
-	for i in KAYAKS:
-		kayaks.append(_kayak(CREWS[i]))
+	for i in KAYAKS + CAVERS:
+		kayaks.append(_kayak(CREWS[i % CREWS.size()]))
 		afloat.append({})
 
 ## What still has to be made, a bit at a time: called when the planning starts.
@@ -87,6 +91,14 @@ func roadside(road: int, a: float, b: float, near := 0.0) -> void:
 					if kind != Ardennes.LEVEL and rng.randf() < 0.16:
 						var p := route.at(road, s, side * (half + rng.randf_range(4.0, 9.0)))
 						if world.is_free(world.p2(p), half + 2.8): boulders.append(_boulder(p, rng.randf_range(0.5, 1.3)))
+				Ardennes.SHADE: # Tall trunks, and the river glitters in between.
+					for row in 4:
+						if rng.randf() > 0.52: continue
+						var p := route.at(road, s + rng.randf_range(-2.4, 2.4), side * (half + 4.6 + row * 6.4 + rng.randf_range(-2.2, 2.2)))
+						if world.is_free(world.p2(p), half + 3.4) and dry(p, 6.0): (spruces if rng.randf() < 0.10 else oaks).append(world._ground(p) - Vector3.UP * 0.2)
+					if rng.randf() < 0.45:
+						var p := route.at(road, s, side * (half + rng.randf_range(2.6, 7.0)))
+						if world.is_free(world.p2(p), half + 2.2): ferns.append(p - Vector3.UP * 0.05)
 				Ardennes.VALE: # An open view, with an alder now and then.
 					if rng.randf() < 0.13:
 						var p := route.at(road, s, side * rng.randf_range(12.0, 17.0))
@@ -94,7 +106,7 @@ func roadside(road: int, a: float, b: float, near := 0.0) -> void:
 					if rng.randf() < 0.3:
 						var p := route.at(road, s, side * rng.randf_range(half + 2.4, 13.0))
 						if world.is_free(world.p2(p), half + 2.2): ferns.append(p - Vector3.UP * 0.05)
-				Ardennes.HEATH, Ardennes.MEADOW:
+				Ardennes.HEATH, Ardennes.MEADOW, Ardennes.SLOPE:
 					if rng.randf() < (0.10 if kind == Ardennes.HEATH else 0.035):
 						var p := route.at(road, s, side * rng.randf_range(15.0, 38.0))
 						if world.is_free(world.p2(p), 13.0): (spruces if kind == Ardennes.HEATH and rng.randf() < 0.6 else oaks).append(p - Vector3.UP * 0.1)
@@ -239,6 +251,8 @@ func _far(x0: int, z0: int) -> void:
 				(dark if stand > -0.1 else light).append(pose)
 	world.scatter(far_mesh("far_spruce"), dark, "Woods far", 640.0)
 	world.scatter(far_mesh("far_beech"), light, "Woods far", 640.0)
+	world.curtain.grow("far_spruce", dark)
+	world.curtain.grow("far_beech", light)
 
 # --- streams ------------------------------------------------------------------------------------------
 
@@ -256,7 +270,7 @@ func _stream(river: Dictionary, from: int, to: int) -> void:
 		ahead = ahead.normalized()
 		var across := Vector3(-ahead.z, 0, ahead.x)
 		var wide: float = river.wide[i]
-		var now := {"left": [], "right": [], "y": o.y, "o": o, "x": across, "wide": wide, "white": river.white[i], "run": river.runs[i], "fizz": _fizz(o)}
+		var now := {"left": [], "right": [], "y": o.y, "o": o, "x": across, "wide": wide, "white": river.white[i], "run": river.runs[i], "fizz": _fizz(o), "dark": smoothstep(30.0, 14.0, river.runs[i]) if river.open[i] == 3 else 0.0}
 		for side in ["left", "right"]:
 			var sign := -1.0 if side == "left" else 1.0
 			var row := []
@@ -270,6 +284,7 @@ func _stream(river: Dictionary, from: int, to: int) -> void:
 			for side in ["left", "right"]:
 				var a: Array = before[side]
 				var b: Array = now[side]
+				if river.open[i] & (1 if side == "left" else 2) or river.open[i - 1] & (1 if side == "left" else 2): continue # Here another stream comes in.
 				for k in 4:
 					if k < 1:
 						var tone := Color("b3aa96").lerp(Color("8c8474"), rng.randf())
@@ -280,12 +295,13 @@ func _stream(river: Dictionary, from: int, to: int) -> void:
 						if side == "left": quad.reverse()
 						world._patch(grass, quad[0], quad[1], quad[2], quad[3])
 		# Boulders in the bed, most of them where the water falls.
-		if rng.randf() < 0.30 + 0.6 * river.white[i]:
+		if river.open[i] != 3 and rng.randf() < 0.30 + 0.6 * river.white[i]:
 			var aside := rng.randf_range(-1.0, 1.0)
 			aside = signf(aside) * lerpf(absf(aside), 1.0, 0.45) * (wide + 0.5)
 			rocks.append(_boulder(o + across * aside - Vector3.UP * 0.12, rng.randf_range(0.35, 0.95)))
 			now.white = maxf(now.white, 0.34)
-		if river.white[i] > 0.9 and rng.randf() < 0.7: # The sill it falls over is of rock.
+		if river.open[i] == 3: pass # Inside the hill.
+		elif river.white[i] > 0.9 and rng.randf() < 0.7: # The sill it falls over is of rock.
 			for side in [-1.0, 1.0]: rocks.append(_boulder(o + across * side * (wide + rng.randf_range(0.2, 1.2)) + Vector3.UP * 0.05, rng.randf_range(0.6, 1.1)))
 		elif rng.randf() < 0.07: rocks.append(_boulder(o + across * (wide + rng.randf_range(1.0, 4.0)) * (1.0 if rng.randf() < 0.5 else -1.0) + Vector3.UP * 0.35, rng.randf_range(0.3, 0.8)))
 		if not before.is_empty(): _water(water, before, now)
@@ -313,7 +329,7 @@ func _water(out: Kit.Batch, a: Dictionary, b: Dictionary) -> void:
 			out.vertices.append(p[i])
 			out.normals.append(normal)
 			out.uvs.append(uv[i])
-			out.colors.append(Color(white[i], a.fizz if i < 2 else b.fizz, 0))
+			out.colors.append(Color(white[i], a.fizz if i < 2 else b.fizz, a.dark if i < 2 else b.dark))
 
 ## Point of a stream and its direction, `at` metres from its start.
 func on_stream(river: Dictionary, at: float) -> Transform3D:
@@ -324,6 +340,28 @@ func on_stream(river: Dictionary, at: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP.cross(d).normalized(), d.cross(Vector3.UP.cross(d).normalized()), d), p)
 
 ## How well you hear the water from the road: 0 to 1.
+## What you hear of the water, 0..1 each: how it babbles, and how it rushes. By the distance to the stream, and
+## by how white it is there; the waterfall along the river road you hear from around the bend.
+func water(here: Dictionary) -> Vector2:
+	var key := Vector2i(here.road, int(here.s / 10.0))
+	if not _loud.has(key):
+		var me := route.at(here.road, key.y * 10.0 + 5.0)
+		var calm := 0.0
+		var wild := 0.0
+		for river in rivers:
+			for i in range(0, river.course.size(), 4):
+				if river.open[i] == 3: continue
+				var away: float = Vector2(river.course[i].x - me.x, river.course[i].z - me.z).length() - river.wide[i]
+				if away > 75.0: continue
+				var near := pow(clampf(1.0 - away / 75.0, 0.0, 1.0), 1.6)
+				calm = maxf(calm, near)
+				wild = maxf(wild, 0.4 * near * smoothstep(0.25, 1.0, river.white[i]))
+		if here.road == Ardennes.FLAT:
+			var falls: Array = route.data.marks.fall_at
+			wild = maxf(wild, 1.5 * pow(clampf(1.0 - Vector2(falls[0] - me.x, falls[2] - me.z).length() / 150.0, 0.0, 1.0), 1.3))
+		_loud[key] = Vector2(maxf(calm, murmur(here)), minf(wild, 1.0))
+	return _loud[key]
+
 func murmur(here: Dictionary) -> float:
 	if route.roads[here.road].section(here.s).key == "bridge": return 1.0
 	return 0.55 if route.lie(here.road, here.s, 1.0) == Ardennes.VALE or route.lie(here.road, here.s, -1.0) == Ardennes.VALE else 0.0
@@ -387,7 +425,8 @@ func _kayak(crew: Array) -> Node3D:
 	return node
 
 func reset() -> void:
-	for i in KAYAKS:
+	cavers_out = 0
+	for i in kayaks.size():
 		afloat[i] = {}
 		kayaks[i].hide()
 	next_launch = 0.0
@@ -400,11 +439,13 @@ func animate(dt: float, ride: Node) -> void:
 	if clock > next_launch:
 		next_launch = clock + 3.0
 		_launch(here)
+	_explore(here, ride.speed)
 	var in_view := false
-	for i in KAYAKS:
+	for i in kayaks.size():
 		if afloat[i].is_empty(): continue
 		var boat: Dictionary = afloat[i]
 		boat.at += boat.speed * dt
+		if is_same(boat.river, rivers[-1]) and boat.at > boat.river.runs[-1] - 3.0: _into_the_light(boat)
 		var pose := on_stream(boat.river, boat.at)
 		var falls: float = pose.basis.z.y
 		boat.speed = move_toward(boat.speed, 2.3 - falls * 6.0, dt * 1.5)
@@ -418,7 +459,7 @@ func animate(dt: float, ride: Node) -> void:
 		paddles[i].rotation = Vector3(0.0, 0.42 * cos(stroke), 0.52 * sin(stroke))
 		var gone: float = kayaks[i].position.distance_to(route.at(here.road, here.s))
 		in_view = in_view or _in_view(kayaks[i], here, ride.game.camera)
-		if gone > 330.0 or boat.at > boat.river.runs[-1] - 60.0:
+		if gone > 330.0 or boat.at > boat.river.runs[-1] - 60.0 and not is_same(boat.river, rivers[-1]):
 			afloat[i] = {}
 			kayaks[i].hide()
 	var before := clear
@@ -437,6 +478,32 @@ func _by_the_water(road: int, s: float, water: Vector3) -> bool:
 	if route.roads[road].section(s).key in ["tunnel", "plaza", "town"]: return false
 	var side := signf((water - route.at(road, s)).dot(route.at(road, s, 1.0) - route.at(road, s)))
 	return route.lie(road, s, side) == Ardennes.VALE
+
+## A guided tour under the ground: three of them paddle out of the cave, one after the other, and go down the river.
+func _explore(here: Dictionary, speed: float) -> void:
+	if here.road != Ardennes.FLAT or world.snow > 0.3: return
+	var ahead: float = (world.river.cave_s - here.s) / maxf(speed, 4.0)
+	if here.s > world.river.cave_s + 400.0 or ahead > 60.0: cavers_out = 0
+	if cavers_out >= CAVERS or ahead < 2.0 or ahead > OUT_OF_CAVE[cavers_out]: return
+	var i := KAYAKS + cavers_out
+	cavers_out += 1
+	var start := 16.0
+	afloat[i] = {"river": rivers[-1], "at": start, "speed": 2.4, "pitch": 0.0, "y": on_stream(rivers[-1], start).origin.y, "heading": Vector3.ZERO}
+	kayaks[i].show()
+	if cavers_out == 1: world.life.events.append("cave")
+
+## Where the underground stream ends: on along the river itself.
+func _into_the_light(boat: Dictionary) -> void:
+	var p := on_stream(boat.river, boat.at).origin
+	for river in rivers:
+		if river.road != Ardennes.FLAT or is_same(river, rivers[-1]): continue
+		var best := INF
+		for k in river.course.size():
+			var away: float = river.course[k].distance_squared_to(p)
+			if away < best:
+				best = away
+				boat.at = river.runs[k]
+		boat.river = river
 
 func _launch(here: Dictionary) -> void:
 	if world.snow > 0.3: return # Even they stay at home.

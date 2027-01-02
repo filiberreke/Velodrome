@@ -259,8 +259,8 @@ func _border(road: int, a: float, b: float) -> void:
 		people(road, a, b, side, 0.7, 1, 0.55 if near_wall < 130.0 else 0.3)
 		pavement(road, a, b, side, 1.9)
 	if near_wall < 150.0:
-		terrace_row(road, a + (16.0 if near_wall < 60.0 and road == Flanders.OUT else 0.0), b - (16.0 if near_wall < 60.0 and road == Flanders.BACK else 0.0), 1.0, 7.4, 2, 0.1)
-		terrace_row(road, a + (16.0 if near_wall < 60.0 and road == Flanders.OUT else 0.0), b - (16.0 if near_wall < 60.0 and road == Flanders.BACK else 0.0), -1.0, 7.4, 2, 0.1)
+		terrace_row(road, a + (16.0 if near_wall < 60.0 and road == Flanders.OUT else 0.0), b - (16.0 if near_wall < 60.0 and road == Flanders.BACK else 0.0), 1.0, 7.4, 2) # The shops in facades.png are French.
+		terrace_row(road, a + (16.0 if near_wall < 60.0 and road == Flanders.OUT else 0.0), b - (16.0 if near_wall < 60.0 and road == Flanders.BACK else 0.0), -1.0, 7.4, 2)
 
 func _open_road(road: int, a: float, b: float, crowd_per_m: float) -> void:
 	ribbon(road, a, b)
@@ -654,14 +654,17 @@ func _gables(road: int, from: float, to: float, side: float, away: float) -> voi
 		var o := route.at(road, middle, side * away) + Vector3.UP * 0.1
 		var x := Vector3.UP.cross(z) * wide * 0.5
 		if not is_free(p2(o - z * 9.0 + x), away - 0.6) or not is_free(p2(o - z * 9.0 - x), away - 0.6) or not is_free(p2(o), away - 0.6): continue
-		_gable(o, x, z)
+		_gable(o, x, z, neighbour(road, middle, side, 0.25, GABLE_SHOPS, 8))
 
-## One of them: `o` = middle of its front on the ground, `x` = half its width, `z` = towards the street.
-func _gable(o: Vector3, x: Vector3, z: Vector3, higher := 0.0) -> void:
+const GABLE_SHOPS := 12 ## In gent_fronts.png; after them come eight houses without a shop.
+
+## One of them: `o` = middle of its front on the ground, `x` = half its width, `z` = towards the street, `who` as
+## tenant() says it.
+func _gable(o: Vector3, x: Vector3, z: Vector3, who: int, higher := 0.0) -> void:
 	var walls := batch("facades")
-	var k := rng.randi_range(0, 7)
+	var k := who if who >= 0 else GABLE_SHOPS - 1 - who
 	var tall := rng.randf_range(11.0, 13.4) + higher
-	var uv := Rect2((k % 4) * 0.25 + 0.001, (k / 4) * 0.5 + 0.001, 0.248, 0.498)
+	var uv := Rect2((k % 4) * 0.25 + 0.001, (k / 4) * 0.2 + 0.0004, 0.248, 0.1992)
 	var tint := Color.WHITE.darkened(rng.randf() * 0.12)
 	batch("gent_fronts").quad(o - x, o + x, o + x + Vector3.UP * tall, o - x + Vector3.UP * tall, z, tint, uv)
 	var eave := Vector3.UP * tall * 0.60

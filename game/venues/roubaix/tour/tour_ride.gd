@@ -1344,6 +1344,9 @@ func _present_rider(dt: float) -> void:
 	var forward := (route.at(here.road, here.s + 0.9, lateral) - route.at(here.road, here.s - 0.9, lateral)).normalized()
 	var rough := route.crr(here.road, here.s) / 0.006 * clampf(speed / 9.0, 0.0, 1.0)
 	var shake := (0.006 * sin(progress * 8.1) + 0.004 * sin(progress * 14.7)) * minf(rough, 2.4)
+	var bars := route.rattle(here.road, here.s) * clampf(speed / 7.0, 0.0, 1.0)
+	shake += bars * (0.012 * sin(progress * 23.0) + 0.007 * sin(progress * 41.0))
+	rough = maxf(rough, bars * 2.0)
 	lean = lerpf(lean, clampf(atan(speed * speed * route.curvature(here.road, here.s) / 9.81), -0.62, 0.62), 1.0 - exp(-6.0 * dt))
 	var left := route.total(way) - progress
 	var banked := place == "roubaix" or (indoors() and way != Tunnel.WAY_IN)

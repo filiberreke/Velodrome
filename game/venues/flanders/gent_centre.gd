@@ -381,7 +381,7 @@ func _row(a: Vector3, b: Vector3, tall := 0.0) -> void:
 	var length := a.distance_to(b)
 	while s < length - 4.0:
 		var wide := minf(world.rng.randf_range(5.6, 7.0), length - s)
-		world._gable(a + along * (s + wide * 0.5), -along * wide * 0.5, z, tall)
+		world._gable(a + along * (s + wide * 0.5), -along * wide * 0.5, z, Kit.tenant(floori((s + wide * 0.5) / Kit.PLOT_M), 0.25, world.GABLE_SHOPS, 8, roundi(a.x)), tall)
 		s += wide
 
 ## Across the water: the Graslei, where the corn came in. And behind it, on its own island, the castle.

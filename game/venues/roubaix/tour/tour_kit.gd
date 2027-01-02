@@ -104,6 +104,7 @@ var flag_cloth: PlaneMesh
 var sights: Array[Dictionary] = [] ## Worth turning your head for: {at, reach, seen}. See tour_ride.
 var reserved: Array[Vector2] = [] ## Places beside the road that spectators leave open.
 var _houses: Array[Array] = [] ## [to its own space, half width, depth], so that no banner hangs in a front room.
+var residents := {} ## Road and side -> [metres, who lives there], see neighbour().
 var _grid := {} ## Road points per 8 m cell, for quick clearance checks.
 var _batches := {}
 var _poncho: StandardMaterial3D
@@ -236,13 +237,17 @@ func ribbon(road: int, from: float, to: float, y := 0.0, half := -1.0, offset :=
 		var points := []
 		for k in 5:
 			var across: float = [-1.0, -0.5, 0.0, 0.5, 1.0][k] * w
-			points.append([route.at(road, s, offset + across) + Vector3.UP * y, Vector2(s, across), Color(pave, w / 12.0, dirt, 1.0 if line else 0.0)])
+			points.append([route.at(road, s, offset + across) + Vector3.UP * y, Vector2(s, across), Color(pave, w / 12.0, dirt, _marking(road, s) if line else 0.0)])
 		return points
 	var before: Array = row.call(0)
 	for i in range(1, count + 1):
 		var after: Array = row.call(i)
 		for k in 4: _patch(out, before[k], before[k + 1], after[k + 1], after[k])
 		before = after
+
+## Paint on the asphalt: 1 = a broken line in the middle; 0.7 = the same and a line along both edges; 0.8 = these
+## and an unbroken one in the middle.
+func _marking(_road: int, _s: float) -> float: return 1.0
 
 func _patch(out: Batch, a: Array, b: Array, c: Array, d: Array) -> void:
 	var normal := (c[0] - a[0] as Vector3).cross(b[0] - d[0]).normalized()
@@ -416,15 +421,43 @@ func railway(pose: Transform3D, mouths: Array, left: float, right: float, train:
 
 # --- buildings --------------------------------------------------------------
 
-## facades.png holds 4 x 4 cells of 7.5 m; row 3: gable brick, tiles, slate, mill.
+## facades.png holds 4 x 5 cells of 7.5 m; row 3: gable brick, tiles, slate, mill; row 4: more shops.
 static func cell(index: int, trim := Rect2(0, 0, 1, 1)) -> Rect2:
-	var origin := Vector2(index % 4, index / 4) * 0.25
-	return Rect2(origin + trim.position * 0.25 + Vector2(0.0008, 0.0008), trim.size * 0.25 - Vector2(0.0016, 0.0016))
+	const SIZE := Vector2(0.25, 0.2)
+	return Rect2((Vector2(index % 4, index / 4) + trim.position) * SIZE + Vector2(0.0008, 0.0008), trim.size * SIZE - Vector2(0.0016, 0.0016))
 
 const GABLE := 12
 const TILES := 13
 const SLATE := 14
 const MILL := 15
+const SHOPS: Array[int] = [7, 8, 10, 11, 16, 17, 18, 19] ## Baker, pub, bicycles, chips, butcher, tobacconist, hairdresser, chemist.
+const HOMES: Array[int] = [0, 1, 2, 3, 4, 5, 6, 9]
+const PLOT_M := 4.2 ## No house is narrower, so that two neighbours never share a plot.
+
+## Who lives on a plot along the street: a shop, 0 .. shops - 1, or below zero a house without one, -1 .. -homes.
+## It follows from the place alone, for the houses are built in pieces and in any order. From one house to the next
+## the plot counts on by one, two or three, and then neighbours are never the same. Of every eight plots
+## share * 8 hold a shop, and every kind of shop has its turn before one comes back.
+static func tenant(plot: int, share: float, shops: int, homes: int, start := 0) -> int:
+	var block := floori(plot / 8.0)
+	var mine := posmod(plot, 8)
+	var first := posmod(hash([block, start]), 8)
+	var open := false
+	var before := 0
+	for k in roundi(share * 8.0):
+		var place := (first + k * 3) % 8
+		if place == mine: open = true
+		elif place < mine: before += 1
+	if open: return posmod((block * roundi(share * 8.0) + before) * 5 + start, shops)
+	return -1 - posmod(plot * 3 + block + start, homes)
+
+## The same for a house in the middle of `s` metres along a road. Written down for the tests.
+func neighbour(road: int, s: float, side: float, share: float, shops: int, homes: int) -> int:
+	var kind := tenant(floori(s / PLOT_M), share, shops, homes, road * 7 + (3 if side > 0.0 else 0))
+	var street := Vector2i(road, 1 if side > 0.0 else -1)
+	if not residents.has(street): residents[street] = []
+	residents[street].append([s, kind])
+	return kind
 
 ## Terraced house; `place` = middle of its front on the pavement, +z towards the street.
 func house(place: Transform3D, width: float, floors: int, front: int, depth := 9.0) -> void:
@@ -475,10 +508,8 @@ func terrace_row(road: int, from: float, to: float, side: float, offset: float, 
 		for corner in [p - d * width * 0.5, p + d * width * 0.5, p - z * depth - d * width * 0.5, p - z * depth + d * width * 0.5]:
 			ok = ok and is_free(Vector2(corner.x, corner.z), 6.0 if offset > 8.0 else offset - 0.8)
 		if not ok: continue
-		var front := rng.randi_range(0, 6)
-		if front == 6 and rng.randf() < 0.6: front = 0
-		if rng.randf() < 0.10: front = 9
-		if rng.randf() < shops: front = [7, 8, 10, 11][rng.randi_range(0, 3)]
+		var who := neighbour(road, s - width * 0.5, side, shops, SHOPS.size(), HOMES.size())
+		var front := SHOPS[who] if who >= 0 else HOMES[-1 - who]
 		house(Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), p), width, floors + (1 if rng.randf() < 0.22 else 0), front, depth)
 
 ## Flat-roofed block (school, flats, mill) with a repeated facade cell.

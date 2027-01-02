@@ -127,18 +127,44 @@ def boards():
     atlas.save(os.path.join(OUT, "hill_boards.png"))
 
 
+def home(d, n, wall, stone, frame, glass, top):
+    """A ground floor without a shop: front door, two tall windows with curtains, a plinth of blue stone and a bicycle against the wall now and then."""
+    d.rectangle([6, top - 40, 505, top - 29], fill=stone)
+    d.rectangle([6, 978, 505, 1023], fill=(112, 116, 120))
+    flip = n % 2 == 1; X = lambda a, b: (512 - b, 512 - a) if flip else (a, b)
+    paint = [(34, 66, 54), (120, 36, 40), (40, 56, 96), (70, 50, 38), (224, 218, 204), (28, 32, 36), (92, 112, 124), (150, 108, 50)][n % 8]
+    for cx in (96, 236):
+        a, b = X(cx - 44, cx + 44)
+        d.rectangle([a - 9, top - 14, b + 9, 966], fill=stone); d.rectangle([a, top - 2, b, 956], fill=frame)
+        for k in (0, 1):
+            d.rectangle([a + 5 + k * 44, top + 3, a + 40 + k * 44, top + 30], fill=glass); d.rectangle([a + 5 + k * 44, top + 36, a + 40 + k * 44, 951], fill=glass)
+        for q, s in ((a + 5, 1), (b - 5, -1)): d.polygon([(q, top + 3), (q + s * 30, top + 3), (q + s * 12, 951), (q, 951)], fill=(222, 218, 206))
+        if n % 3 == 0:
+            d.rectangle([a - 2, 940, b + 2, 958], fill=(96, 66, 46))
+            for k in range(8): d.ellipse([a + k * 11, 926 + (k * 5) % 8, a + 13 + k * 11, 940 + (k * 5) % 8], fill=[(206, 58, 62), (80, 118, 56), (236, 232, 220)][(k + n) % 3])
+    a, b = X(360, 460); shade = tuple(int(c * .7) for c in paint)
+    d.rectangle([a - 12, top - 20, b + 12, 1023], fill=stone); d.rectangle([a, top - 6, b, 1023], fill=paint)
+    if n % 4 == 0: d.pieslice([a - 12, top - 62, b + 12, top + 24], 180, 360, fill=stone); d.pieslice([a, top - 50, b, top + 16], 180, 360, fill=glass)
+    d.rectangle([a + 8, top, b - 8, top + 28], fill=glass); d.rectangle([a + 12, top + 40, b - 12, top + 92], outline=shade, width=4); d.rectangle([a + 12, top + 102, b - 12, 1006], outline=shade, width=4)
+    k = a + 14 if flip else b - 14; d.ellipse([k - 5, top + 92, k + 5, top + 102], fill=(220, 190, 96)); d.rectangle([a - 18, 1012, b + 18, 1023], fill=(150, 152, 152))
+
+
 def fronts():
-    """Eight gables from Ghent, 512 x 1024 each: 6 m wide, 12 m high. Sky is transparent."""
-    atlas = Image.new("RGBA", (2048, 2048), (0, 0, 0, 0))
+    """Twenty gables from Ghent, 512 x 1024 each: 6 m wide, 12 m high. Twelve shops, and eight houses where people
+    just live. Sky is transparent."""
+    atlas = Image.new("RGBA", (2048, 5120), (0, 0, 0, 0))
     r = random.Random(1540)
     skins = [((150, 74, 52), (226, 214, 188)), ((206, 196, 170), (240, 234, 218)), ((122, 58, 44), (214, 200, 172)), ((186, 160, 118), (236, 226, 202)),
-             ((164, 88, 58), (230, 220, 198)), ((92, 84, 80), (206, 198, 182)), ((196, 178, 140), (238, 230, 212)), ((138, 66, 50), (222, 208, 182))]
+             ((164, 88, 58), (230, 220, 198)), ((92, 84, 80), (206, 198, 182)), ((196, 178, 140), (238, 230, 212)), ((138, 66, 50), (222, 208, 182)),
+             ((176, 104, 70), (236, 226, 204)), ((224, 216, 198), (178, 170, 152)), ((108, 62, 52), (216, 204, 180)), ((170, 148, 112), (240, 232, 212)),
+             ((214, 204, 180), (156, 148, 132)), ((156, 82, 60), (228, 216, 192)), ((196, 168, 118), (240, 230, 206)), ((98, 88, 82), (212, 204, 188)),
+             ((232, 226, 212), (168, 160, 146)), ((130, 62, 46), (224, 210, 184)), ((180, 120, 84), (238, 228, 206)), ((148, 138, 124), (230, 222, 204))]
     for n, (wall, stone) in enumerate(skins):
         cell = Image.new("RGBA", (512, 1024), (0, 0, 0, 0))
         d = ImageDraw.Draw(cell)
-        eave = 400 if n % 3 != 1 else 440
+        eave = 400 if n % 3 != 1 or n >= 12 else 440
         d.rectangle([6, eave, 505, 1023], fill=wall)
-        if n in (1, 5):  # bell gable
+        if n in (1, 5, 9, 14, 17):  # bell gable
             pts = [(6, eave)]
             for i in range(25):
                 t = i / 24
@@ -177,16 +203,26 @@ def fronts():
                 d.line([cx - w / 2 + 8, y + h * .42, cx - 8, y + 10], fill=(96, 116, 130), width=4)
         for y in (eave + 18, eave + 222): d.rectangle([6, y - 6, 505, y + 5], fill=stone)
         top = 1023 - 176
-        shop = [(24, 60, 48), (120, 30, 36), (30, 48, 104), (60, 44, 34)][n % 4]
+        if n >= 12:
+            home(d, n, wall, stone, frame, glass, top)
+            atlas.paste(cell, ((n % 4) * 512, (n // 4) * 1024)); continue
+        shop = [(24, 60, 48), (120, 30, 36), (30, 48, 104), (60, 44, 34)][n % 4] if n < 8 else [(38, 64, 84), (196, 132, 30), (122, 42, 84), (34, 34, 40)][n - 8]
         d.rectangle([6, top - 34, 505, 1023], fill=shop)
-        name = ["FRITUUR", "BRUIN CAFÉ", "FIETSEN", "CUBERDONS", "BAKKER", "'T SPINNEWIEL", "WIELERCAFÉ", "MOSTERD"][n]
+        name = ["FRITUUR", "BRUIN CAFÉ", "FIETSEN", "CUBERDONS", "BAKKER", "'T SPINNEWIEL", "WIELERCAFÉ", "MOSTERD", "BOEKEN", "KAASHUIS", "KAPPER", "PLATENZAAK"][n]
         d.text((256, top - 14), name, font=fit(d, name, ARCHIVO, 40, 440), fill=(240, 224, 170), anchor="mm")
         d.rectangle([34, top + 14, 304, 1000], fill=(74, 88, 96)); d.rectangle([40, top + 20, 298, 994], fill=(214, 190, 128))
+        if n >= 8:  # Books, cheese, wigs and records.
+            for q in range(6):
+                x, y = 50 + q * 42, 990
+                if n == 8: d.rectangle([x, y - 62 + q * 7 % 24, x + 14, y], fill=[(140, 40, 44), (38, 74, 110), (52, 96, 70)][q % 3]); d.rectangle([x + 16, y - 50, x + 30, y], fill=[(206, 150, 70), (90, 60, 90)][q % 2])
+                elif n == 9: d.pieslice([x - 4, y - 40, x + 38, y + 20], 180 + 40 * (q % 2), 360, fill=[(226, 168, 50), (240, 214, 140)][q % 2])
+                elif n == 10 and q % 2 == 0: d.ellipse([x + 6, y - 64, x + 42, y - 22], fill=(228, 190, 160)); d.pieslice([x, y - 74, x + 48, y - 24], 180, 360, fill=[(60, 40, 30), (176, 110, 50), (150, 50, 36)][q // 2]); d.rectangle([x + 16, y - 24, x + 32, y], fill=(238, 234, 222))
+                elif n == 11: d.ellipse([x, y - 44 - 40 * (q % 2), x + 38, y - 6 - 40 * (q % 2)], fill=(28, 28, 32)); d.ellipse([x + 12, y - 32 - 40 * (q % 2), x + 26, y - 18 - 40 * (q % 2)], fill=[(206, 60, 50), (226, 180, 60), (70, 130, 160)][q % 3])
         d.rectangle([160, top + 14, 168, 1000], fill=shop)
         d.rectangle([346, top + 14, 470, 1023], fill=frame); d.rectangle([356, top + 24, 460, 1023], fill=tuple(int(c * .7) for c in shop))
         d.rectangle([370, top + 34, 446, top + 92], fill=glass)
         atlas.paste(cell, ((n % 4) * 512, (n // 4) * 1024))
-    atlas.resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, "gent_fronts.png"))
+    atlas.resize((1024, 2560), Image.LANCZOS).save(os.path.join(OUT, "gent_fronts.png"))
 
 
 flag(); arches(); boards(); fronts()

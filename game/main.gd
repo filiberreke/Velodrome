@@ -903,6 +903,7 @@ func _ready() -> void:
 	setup_panel.show_hub()
 	bridge_devices = preload("res://bridge_devices.gd").new()
 	add_child(bridge_devices)
+	add_child(preload("res://stadium_atmosphere.gd").new()) # Public, speaker and music during races; only listens.
 
 func _build_stadium() -> void:
 	var existing := get_children()

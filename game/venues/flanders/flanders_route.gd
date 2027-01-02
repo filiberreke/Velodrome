@@ -25,7 +25,7 @@ const DARK_M := 11.0 ## A tunnel starts this far before its darkness, see BLACK_
 const UNDER_M := 46.0 ## From the turn-off to that bridge.
 const WEDGE_M := 34.0 ## Between two roads that part or meet there is no room for a verge.
 ## How the land lies beside a road, only for the Ardennes; see ardennes_valleys.py.
-enum {OPEN, LEVEL, BANK, ROCK, VALE, HEATH, MEADOW}
+enum {OPEN, LEVEL, BANK, ROCK, VALE, HEATH, MEADOW, SLOPE, SHADE}
 const Data := preload("res://venues/flanders/flanders_data.gd")
 var data: Data
 var south_s := 0.0 ## On BACK.

@@ -42,7 +42,7 @@ func _init(world: World) -> void:
 	flamingos_s = w.by(-560, 331)
 	giraffes_s = w.by(-668, 270)
 	lion_s = w.by(-687, 176)
-	stand_s = w.by(-592, 0)
+	stand_s = lion_s + 128.5 # Near enough for one visit beside you. Eleven rows of trees before the old place.
 	cinema_s = w.by(724, -70)
 	clock_s = w.by(424, -57)
 	bollen_s = w.by(1166, -64)
@@ -66,6 +66,7 @@ func reserve() -> void:
 		for lateral in [9.0, 13.0, 17.0]: w.keep_free(w.p2(w.route.at(Berlin.ROUND, bear_s + 6.0 + k, lateral)))
 	for item in [[bollen_s, 1.0], [lion_s, 1.0], [bear_s - 9.0, -1.0], [bear_s, -1.0], [bear_s - 6.0, 1.0], [bear_s + 3.0, 1.0], [bear_s + 11.0, 1.0]]: # The queue is planned as well; and who sees a lion coming, steps aside.
 		for k in range(-4, 5): w.reserved.append(w.p2(w.route.at(Berlin.ROUND, item[0] + k, item[1] * (w.route.half_width(Berlin.ROUND, item[0]) + 1.2))))
+	for k in range(4, 15): w.reserved.append(w.p2(w.route.at(Berlin.ROUND, lion_s + k, w.route.half_width(Berlin.ROUND, lion_s) + 1.0))) # He needs room to start.
 	for k in range(-22, 15): w.reserved.append(w.p2(w.route.at(Berlin.ROUND, stand_s + k, w.route.half_width(Berlin.ROUND, stand_s) + 0.8))) # berlin_city_fans.gd puts its own people here.
 	for z in range(-190, 60, 6): w.keep_free(Vector2(516, z)) # The S-Bahn crosses the road at Alexanderplatz.
 	for x in [-34, -10, 14]: # Towers of Potsdamer Platz.
@@ -100,7 +101,7 @@ func along(road: int) -> Array:
 func _list(road: int) -> Array:
 	match road:
 		Berlin.ROUND:
-			return [[gate_s - 20.0, zoo_gate], [elephants_s - 20.0, elephants], [flamingos_s - 20.0, flamingos], [giraffes_s - 20.0, giraffes], [lion_s - 20.0, lion_rock], [w.by(-687, 60), currywurst], [w.by(-560, 0), column],
+			return [[gate_s - 20.0, zoo_gate], [elephants_s - 20.0, elephants], [flamingos_s - 20.0, flamingos], [giraffes_s - 20.0, giraffes], [lion_s - 20.0, lion_rock], [lion_s, currywurst], [w.by(-560, 0), column],
 				[w.by(-330, 0), juni_signs], [w.by(-240, 0), tor], [w.by(30, 0), pariser_platz], [w.by(140, 0), alex_signs], [w.by(330, 0), fountain], [w.by(350, 0), clock], [w.by(400, -40), sbahn_bridge], [w.by(570, -70), allee_signs], [w.by(640, -70), cinema], [w.by(760, -70), frankfurter_tor],
 				[w.by(944, -100), berg_signs], [w.by(944, -200), velodrom], [w.by(1166, -200), bollen], [w.by(1166, -20), club], [w.by(1166, 40), gallery], [w.by(1166, 180), oberbaum], [w.by(1000, 395), ubahn], [bear_s - 30.0, two_bears], [w.by(640, 420), charlie_signs], [w.by(480, 400), checkpoint], [w.by(150, 400), potsdamer_platz], [w.by(60, 400), home_signs], [w.berlin.fork_s - 50.0, _tunnel_signs]] + zoo.along()
 	return []

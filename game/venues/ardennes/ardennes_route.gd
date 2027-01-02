@@ -27,6 +27,7 @@ const WAY_FROM_BERLIN := 9
 const METRO_M := 46.0 ## From the turn-off to its door.
 const TO_GENT := [WAY_BACK, WAY_VALLEY] ## Ways that end in the tunnel to Ghent.
 const IN_TOWN := [WAY_FLAT, WAY_GATE, WAY_HILLS, WAY_HILLS_GATE] ## Ways along the river road.
+const GRID_M := 3.0 ## Length of a cattle grid, at both ends of the safari park.
 const CHOOSE_M := 70.0 ## Before that tunnel: which lane, to the track or through the city?
 const LEG_HOME := {WAY_GATE: "flat", WAY_HILLS_GATE: "hills", WAY_FROM_BERLIN: "berlin"} ## Their times are taken round by round.
 var fork_s := 0.0 ## On BACK.
@@ -36,6 +37,7 @@ var valley_join_s := 0.0 ## On BACK as well, below the descent.
 var flat_s := 0.0 ## On BACK: the way home along the river.
 var gate_s := 0.0 ## On FLAT: straight on into the stadium.
 var lap_in := 0.0 ## On BACK: here another lap begins.
+var park := Vector2.ZERO ## On FLAT: the safari park, from the first cattle grid to the last.
 var metro_s := 0.0 ## On BACK: to Berlin.
 var metro_join_s := 0.0 ## On OUT: from Berlin.
 
@@ -49,6 +51,7 @@ func _connect() -> void:
 	valley_join_s = _meet(BACK, data.marks.valley_join, VALLEY)
 	flat_s = data.marks.flat
 	gate_s = data.marks.gate
+	park = Vector2(data.marks.safari, data.marks.safari_end)
 	lap_in = _meet(BACK, data.marks.lap_in, FLAT)
 	ways[WAY_VALLEY] = [[BACK, 0.0, valley_s], [VALLEY, 0.0, roads[VALLEY].length], [BACK, valley_join_s, roads[BACK].length]]
 	ways[WAY_LOOP] = [[BACK, 0.0, fork_s], [LOOP, 0.0, roads[LOOP].length], [OUT, join_s, roads[OUT].length]]
@@ -143,6 +146,9 @@ func _metro() -> void:
 	_parting(METRO, BACK, metro_s, 1.0, 17.0)
 	_joining(FROM_METRO, OUT, metro_join_s, 1.0)
 
+func rattle(road: int, s: float) -> float:
+	return 1.0 if road == FLAT and (s > park.x and s < park.x + GRID_M + 1.0 or s > park.y and s < park.y + GRID_M + 1.0) else 0.0 # Both wheels.
+
 func muddy_verge(road: int) -> bool: return road < DRIVE
 
 func reach(road: int, s: float, lateral: float) -> float:
@@ -150,9 +156,10 @@ func reach(road: int, s: float, lateral: float) -> float:
 	var key: String = roads[road].section(s).key
 	if key == "bridge": return 4.0
 	if key == "town": return 9.0
-	return 10.0 if lie(road, s, lateral) == VALE else 14.0
+	return 10.0 if lie(road, s, lateral) in [VALE, SHADE] else 14.0
 
-## What lies beside the road here: OPEN, LEVEL (woods), BANK, ROCK, VALE, HEATH or MEADOW.
+## What lies beside the road here: OPEN, LEVEL (woods), BANK, ROCK, VALE, HEATH, MEADOW, SLOPE (a meadow
+## uphill) or SHADE (thin woods, with the river behind them).
 func lie(road: int, s: float, side: float) -> int:
 	if road >= data.roads.size(): return OPEN
 	var list: PackedByteArray = data.roads[road].lie[1 if side > 0.0 else 0]

@@ -95,6 +95,12 @@ func _look_around() -> void:
 	if seen.has("leo was"): seen["leap"] = maxf(float(seen.get("leap", 0.0)), leo.distance_to(seen["leo was"]))
 	seen["leo was"] = leo
 	if (leo - here).length() < 4.5: seen["beside"] = float(seen.get("beside", 0.0)) + DT
+	if life.leo_state == life.CHASE: # He comes beside you, and does not drop back to do it again.
+		var ahead: float = tour.progress - tour.route.lap_start(tour.way) - life.leo_s
+		if not seen.get("is beside", false) and ahead < 1.6:
+			seen["is beside"] = true
+			seen["visits"] = int(seen.get("visits", 0)) + 1
+		elif ahead > 4.0: seen["is beside"] = false
 	for mover in tour.convoy.everyone():
 		if mover.away: continue
 		_keep("leo and race", leo.distance_to(mover.node.global_position))
@@ -240,7 +246,8 @@ func _test_ride() -> void:
 			var spot := birds.get_instance_transform(i).origin / Vector3(small.pond.half.x, 1.0, small.pond.half.y)
 			check(Vector2(spot.x, spot.z).length() < 0.97 and absf(spot.y) < 0.1, "The ducks are on the pond")
 	for item in ["leo", "roar", "near", "sausage", "supper"]: check(heard.has(item), "Leo: %s" % item)
-	check(float(seen.get("chase", 0.0)) > 12.0, "He runs along for a while (%.0f s)" % seen.get("chase", 0.0))
+	check(float(seen.get("chase", 0.0)) > 7.0, "He runs along for a while (%.0f s)" % seen.get("chase", 0.0))
+	check(int(seen.get("visits", 0)) == 1, "Once beside you, and then to the sausages (%d times)" % int(seen.get("visits", 0)))
 	check(float(seen.get("beside", 0.0)) > 3.0, "And comes beside you (%.0f s)" % seen.get("beside", 0.0))
 	check(closest.get("leo and the fans", 0.0) > 2.0 and seen.get("runners", 0.0) > 4.0 and seen.get("leap", 9.0) < 0.8, "They make way at the sausage stand, and he runs there without a jump (%.1f m, %.1f m/s, %.2f m)" % [closest.get("leo and the fans", 0.0), seen.get("runners", 0.0), seen.get("leap", 9.0)])
 	check(tour.capital.life.fans.material.shader.code.contains("float calm"), "Their legs are in the shader of the crowd")

@@ -8,6 +8,10 @@ const Life := preload("res://venues/ardennes/ardennes_life.gd")
 const Attic := preload("res://venues/ardennes/ardennes_attic.gd")
 const Nature := preload("res://venues/ardennes/ardennes_nature.gd")
 const Works := preload("res://venues/ardennes/ardennes_works.gd")
+const River := preload("res://venues/ardennes/ardennes_river.gd")
+const Safari := preload("res://venues/ardennes/ardennes_safari.gd")
+const Jump := preload("res://venues/ardennes/ardennes_jump.gd")
+const Curtain := preload("res://venues/ardennes/ardennes_curtain.gd")
 const LAND := preload("res://assets/ardennes/terrain.glb")
 const FOLDER := "res://assets/ardennes/"
 const BAR := preload("res://scenes/bars/SjampanjeBar.tscn")
@@ -28,6 +32,10 @@ var life: Life
 var attic: Attic
 var nature: Nature ## Woods, rocks and streams.
 var works: Works ## The industrial estate on the flat road.
+var river: River ## The winners, the waterfall and the cave along the Amblève.
+var safari: Safari ## The ponies and the safari park.
+var jump: Jump ## Bicycles that come over instead of along.
+var curtain: Curtain ## Keeps what the woods hide out of the picture.
 var snow := -1.0
 var later: Array[Callable] = [] ## Roads you may still choose: built while you ride.
 var _planned := {}
@@ -36,8 +44,8 @@ var helipad := Vector3(28, 4.0, 0.5) ## On the chalet; see build_ardennes.py.
 var halt_s := 0.0 ## The old station beside the way around the Stockeu.
 var chalet_s := 0.0
 var bar_s := 0.0
-var fall: Transform3D
 var monument_s := 0.0
+const PAINT_EDGE_M := 0.35 ## Between the outermost letter and the grass.
 var hut_name: Label3D
 
 func plan(way: int) -> void:
@@ -50,6 +58,18 @@ func plan(way: int) -> void:
 			var key := Vector2i(int(list[i + 3]), int(list[i + 4] / CHUNK))
 			if not _trees.has(key): _trees[key] = []
 			_trees[key].append(Vector3(list[i], list[i + 2], list[i + 1]))
+		curtain = Curtain.new()
+		add_child(curtain)
+		curtain.build(self)
+		river = River.new()
+		add_child(river)
+		river.build(self)
+		safari = Safari.new()
+		add_child(safari)
+		safari.build(self)
+		jump = Jump.new()
+		add_child(jump)
+		jump.build(self)
 		_choose_places()
 		life = Life.new()
 		add_child(life)
@@ -61,6 +81,9 @@ func plan(way: int) -> void:
 		works = Works.new()
 		add_child(works)
 		works.build(self)
+		river.clear_views()
+		safari.clear_views()
+		jump.clear_views()
 		tasks.append_array([_land, life.build.bind(self)])
 	var first := planned.is_empty()
 	planned[way] = true
@@ -122,9 +145,6 @@ func _choose_places() -> void:
 	var toward: Vector3 = (route.at(Ardennes.OUT, chalet_s - 70.0) - at.origin) * Vector3(1, 0, 1)
 	chalet = Transform3D(Basis(Vector3.UP.cross(toward.normalized()), Vector3.UP, toward.normalized()), at.origin)
 	chalet.origin.y = maxf(hills.land(p2(at.origin)), route.at(Ardennes.OUT, chalet_s).y - 3.0) + 1.5
-	var here := frame(Ardennes.OUT, hills.data.marks.fall, -25.0)
-	var out: Vector3 = route.right(Ardennes.OUT, hills.data.marks.fall)
-	fall = Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), here.origin - Vector3.UP * 1.4)
 	for spot in [[Ardennes.OUT, bar_s, 9.0], [Ardennes.OUT, bar_s + 9.0, 9.0], [Ardennes.OUT, bar_s - 9.0, 9.0], [Ardennes.BACK, monument_s, -7.5], [Ardennes.OUT, hills.data.marks.attic, -9.0], [Ardennes.OUT, hills.data.marks.attic + 7.0, -9.0], [Ardennes.OUT, hills.data.marks.attic - 7.0, -9.0]]:
 		reserved.append(p2(route.at(spot[0], spot[1], spot[2])))
 		for k in 5: keep_free(p2(route.at(spot[0], spot[1] + (k - 2) * 2.0, spot[2])))
@@ -134,7 +154,6 @@ func _choose_places() -> void:
 	for k in 14: keep_free(p2(route.at(Ardennes.OUT, zoo - 14.0 + k * 2.4, 13.0)))
 	sight(route.at(Ardennes.OUT, bar_s + 1.0, 9.0) + Vector3.UP * 1.5, 42.0)
 	sight(chalet.origin + Vector3.UP * 5.0, 150.0)
-	sight(fall.origin + Vector3.UP * 7.0, 95.0)
 	var square := _square_span()
 	sight(route.at(Ardennes.OUT, (square.x + square.y) * 0.5, -60.0) + Vector3.UP * 9.0, 92.0)
 	sight(route.at(Ardennes.BACK, monument_s, -7.5) + Vector3.UP * 2.0, 40.0)
@@ -147,8 +166,6 @@ func _choose_places() -> void:
 		var s: float = hills.data.marks.attic - 15.6 + k * 2.4
 		for lateral in [-4.0, -5.2]: reserved.append(p2(route.at(Ardennes.OUT, s, lateral)))
 		keep_free(p2(route.at(Ardennes.OUT, s, -8.0)))
-	for x in range(-24, 25, 4): # The view of the waterfall stays open.
-		for z in [6, 13]: keep_free(p2(fall * Vector3(x, 0, z)))
 
 func _plan(list: Array[Callable], road: int, from: float, to: float) -> void:
 	for section in route.roads[road].sections:
@@ -170,14 +187,14 @@ func _extras(road: int) -> Array:
 	match road:
 		Ardennes.OUT:
 			return [[0.0, _ends.bind(0)], [0.0, _portal_out], [70.0, _signs.bind(0)], [hills.span(road, "redoute").from + 1.0, _climb_arches.bind(0)], [marks.viaduct, _viaduct], [hills.span(road, "foot").from + 20.0, _zoo], [hills.span(road, "redoute").from + 260.0, _names],
-				[bar_s, _champagne], [marks.attic - 60.0, attic.build.bind(self)], [hills.span(road, "fagnes").from + 5.0, _milestones.bind(road)], [chalet_s - 130.0, _chalet], [marks.fall - 90.0, _waterfall], [hills.span(road, "circuit").from + 30.0, _circuit_start],
+				[bar_s, _champagne], [marks.attic - 60.0, attic.build.bind(self)], [hills.span(road, "fagnes").from + 5.0, _milestones.bind(road)], [chalet_s - 130.0, _chalet], [hills.span(road, "circuit").from + 30.0, _circuit_start],
 				[hills.span(road, "town").from + 5.0, _abbey], [hills.span(road, "town").from + 140.0, _square_life], [last - 170.0, _velodrome], [last - 170.0, _cars_road], [last - 170.0, _signs.bind(3)], [ardennes.metro_join_s - 70.0, _metro_exit], [ardennes.join_s - 60.0, _wedge.bind(1)], [ardennes.join_s - 60.0, _rosier_arch]]
 		Ardennes.BACK:
 			return [[0.0, _velodrome], [61.0, _metro_station], [80.0, _signs.bind(1)], [180.0, _town_exit], [ardennes.valley_s - 60.0, _valley_signpost], [ardennes.flat_s - 60.0, _flat_signpost], [last - 80.0, _side_street], [hills.span(road, "stockeu").from + 1.0, _climb_arches.bind(1)], [monument_s, _monument], [ardennes.fork_s - 30.0, _wedge.bind(0)], [ardennes.fork_s - 60.0, _signpost], [last - 200.0, _ends.bind(1)], [last - 200.0, _signs.bind(2)], [hills.span(road, "faucons").from - 30.0, _figures.bind(1)]]
 		Ardennes.VALLEY:
 			return [[0.0, _wedge.bind(2)], [70.0, _railway_signs], [halt_s - 20.0, _halt], [last - 150.0, _wedge.bind(3)]]
 		Ardennes.FLAT:
-			return [[0.0, _wedge.bind(4)], [ardennes.gate_s, _wedge.bind(6)], [last - 170.0, _wedge.bind(5)], [marks.bridge - 25.0, _stone_bridge], [ardennes.gate_s - 60.0, _gate_signpost]] + works.places()
+			return [[0.0, _wedge.bind(4)], [ardennes.gate_s, _wedge.bind(6)], [last - 170.0, _wedge.bind(5)], [marks.bridge - 25.0, _stone_bridge], [ardennes.gate_s - 60.0, _gate_signpost]] + works.places() + river.places() + safari.places() + jump.places()
 		Ardennes.GATE:
 			return [[0.0, _east_gate]]
 		_:
@@ -206,7 +223,7 @@ func paint(key: String) -> Material:
 			shader.set_shader_parameter("grain", load(ART + "asphalt.png"))
 			if key != "plain": shader.set_shader_parameter("skin", load((FOLDER if key != "facades" else ART) + key + ".png"))
 			shader.set_shader_parameter("glow", 0.9 if key in ["ard_fronts", "works_walls"] else 0.35)
-		"ard_arches", "ard_boards", "works_signs", "works_boards":
+		"ard_arches", "ard_boards", "works_signs", "works_boards", "doyenne_winners":
 			var cloth := StandardMaterial3D.new()
 			cloth.vertex_color_use_as_albedo = true
 			cloth.vertex_color_is_srgb = true
@@ -268,6 +285,11 @@ func ribbon(road: int, from: float, to: float, y := 0.0, half := -1.0, offset :=
 	if road in [Ardennes.LOOP, Ardennes.VALLEY, Ardennes.FLAT, Ardennes.GATE] and (from < 40.0 or to > route.roads[road].length - 40.0): low -= 0.014
 	super.ribbon(road, from, to, low, half, offset, cobbles, line)
 
+## Beside the river the road is painted like the real ones here: no overtaking in the bends.
+func _marking(road: int, s: float) -> float:
+	if road != Ardennes.FLAT or route.roads[road].section(s).key in ["works", "town"]: return 1.0
+	return 0.8 if absf(route.curvature(road, s - 12.0)) > 0.006 or absf(route.curvature(road, s + 12.0)) > 0.006 else 0.7
+
 func _verges(road: int, a: float, b: float, mud := 0.2, paved := false) -> void:
 	var out := batch("plain" if paved else "land")
 	var count := maxi(1, ceili((b - a) / (4.0 if not paved else 7.0)))
@@ -320,9 +342,10 @@ func _stretch(road: int, a: float, b: float, key: String) -> void:
 		"plaza": _plaza(road, a, b)
 		"border": _border(road, a, b)
 		"ravel": _ravel(road, a, b)
-		"ambleve", "riverside", "ravin": _riverside(road, a, b)
+		"ambleve", "riverside", "ravin", "safari": _riverside(road, a, b)
 		"works": _works_road(road, a, b)
-		"bridge": ribbon(road, a, b)
+		"bridge": ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0, true)
+	if road == Ardennes.FLAT: river.winners(a, b)
 	if key not in ["town", "plaza"]: _field_trees(road, a, b)
 	if key not in ["town", "plaza", "works", "bridge"]: nature.roadside(road, a, b, 3.0 if key in ["redoute", "stockeu", "faucons", "rosier"] else 0.0)
 	commit("%s %d %d" % [key, road, int(a)])
@@ -388,7 +411,8 @@ func _works_road(road: int, a: float, b: float) -> void:
 	for side in [-1.0, 1.0]:
 		pavement(road, a, b, side, 1.8)
 		people(road, a, b, side, 0.9, 1, 0.22, false, 0.1)
-	_rows(road, a, b, "plane", 15.0, 8.4, [-1.0, 1.0], true)
+	var tower := a > works.from + 640.0 # Nothing stands in front of the radio tower there.
+	_rows(road, a, b, "plane", 15.0, 8.4, [-1.0] if tower else [-1.0, 1.0], true)
 	lamp(frame(road, (a + b) * 0.5, 5.6 if int(a / CHUNK) % 2 else -5.6).rotated_local(Vector3.UP, -PI * 0.5 if int(a / CHUNK) % 2 else PI * 0.5))
 
 ## Three arches of rubble stone with a hump, as over every stream here.
@@ -461,7 +485,7 @@ func _flat_signpost() -> void:
 	_gantry(Ardennes.BACK, ardennes.flat_s - 36.0, [Color("14545e"), "↖  VILLERS PRATTE", "PAR L'AMBLÈVE  ·  PLAT", 92], [Color("123a7c"), "GAND  ↑", "ROCHE-AUX-FAUCONS"])
 
 func _gate_signpost() -> void:
-	_gantry(Ardennes.FLAT, ardennes.gate_s - 36.0, [Color("14545e"), "↖  ENCORE UN TOUR", "6,7 km  ·  PLAT", 96], [WINE, "VÉLODROME  ↗", "PORTE EST", 112])
+	_gantry(Ardennes.FLAT, ardennes.gate_s - 36.0, [Color("14545e"), "↖  ENCORE UN TOUR", "7,0 km  ·  PLAT", 96], [WINE, "VÉLODROME  ↗", "PORTE EST", 112])
 
 ## The east gate of the Vélodrome: a door in the side of the hall, and a car park before it.
 func _east_gate() -> void:
@@ -512,7 +536,8 @@ func _descent(road: int, a: float, b: float) -> void:
 func _riverside(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b, 0.0, -1.0, 0.0, 0.0, true)
 	_verges(road, a, b, 0.25)
-	for side in [-1.0, 1.0]: people(road, a, b, side, 0.9, 1, 0.12)
+	if route.roads[road].section((a + b) * 0.5).key != "safari": # Nobody goes for a walk among the bears.
+		for side in [-1.0, 1.0]: people(road, a, b, side, 0.9, 1, 0.12)
 	_guard(road, a, b)
 
 ## Above the Roche-aux-Faucons there is no room for camper vans: a strip of grass, and then
@@ -574,6 +599,7 @@ func _tent(place: Transform3D) -> void:
 
 ## Where the land falls away: posts with a rail.
 func _guard(road: int, a: float, b: float, away := 1.75) -> void:
+	if road == Ardennes.FLAT: return _steel(road, a, b)
 	var out := batch("plain")
 	var wood := Color("6f5a43")
 	for side in [-1.0, 1.0]:
@@ -586,6 +612,31 @@ func _guard(road: int, a: float, b: float, away := 1.75) -> void:
 				out.block(Transform3D(Basis(route.right(road, s), Vector3.UP, route.direction(road, s)), u - Vector3.UP * 0.3), Vector3(0.16, 1.02, 0.16), wood)
 				out.bar(u + Vector3.UP * 0.56, w + Vector3.UP * 0.56, 0.13, wood.lightened(0.10))
 			s = e
+
+## Along the Amblève: a steel rail on the side of the water, with a plank underneath for whoever slides.
+func _steel(road: int, a: float, b: float) -> void:
+	var out := batch("plain")
+	var steel := Color("b4bbbd")
+	var wood := Color("8d8a80")
+	for side in [-1.0, 1.0]:
+		var count := maxi(1, ceili((b - a) / 2.0))
+		for i in count:
+			var s := lerpf(a, b, float(i) / count)
+			var e := lerpf(a, b, float(i + 1) / count)
+			if ardennes.lie(road, s, side) != Ardennes.VALE or ardennes.lie(road, e, side) != Ardennes.VALE or ardennes.in_wedge(road, s, side): continue
+			var u := route.at(road, s, side * (route.half_width(road, s) + 0.95))
+			var w := route.at(road, e, side * (route.half_width(road, e) + 0.95))
+			var x: Vector3 = route.right(road, s) * side
+			var z: Vector3 = route.right(road, e) * side
+			var row := [[0.44, 0.0], [0.52, -0.08], [0.60, 0.0], [0.68, -0.08], [0.76, 0.0]] # Two waves of a pressed sheet.
+			for k in 4:
+				var p: Array = row[k]
+				var q: Array = row[k + 1]
+				var tone := steel.darkened(0.10 if k % 2 else 0.0)
+				out.quad(u + x * p[1] + Vector3.UP * p[0], w + z * p[1] + Vector3.UP * p[0], w + z * q[1] + Vector3.UP * q[0], u + x * q[1] + Vector3.UP * q[0], -x + Vector3.UP * (0.6 if k % 2 else -0.3), tone)
+			out.quad(u + Vector3.UP * 0.44, w + Vector3.UP * 0.44, w + Vector3.UP * 0.76, u + Vector3.UP * 0.76, x, steel.darkened(0.25))
+			out.quad(u + Vector3.UP * 0.06, w + Vector3.UP * 0.06, w + Vector3.UP * 0.34, u + Vector3.UP * 0.34, -x, wood.darkened(0.06 * (i % 2)))
+			if i % 2 == 0: out.bar(u + x * 0.10 - Vector3.UP * 0.4, u + x * 0.10 + Vector3.UP * 0.74, 0.11, Color("8b9294"))
 
 func _rosier(road: int, a: float, b: float) -> void:
 	ribbon(road, a, b)
@@ -779,10 +830,21 @@ func _tarmac(road: int, s: float, lateral: float, text: String, tall: float) -> 
 	label.modulate = Color(0.93, 0.93, 0.90, 0.88)
 	label.shaded = true
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	label.transform = Transform3D(Basis(right * clampf(9.0 / (maxf(text.length(), 4.0) * tall * 0.6), 0.2, 0.62), ahead * 1.5, right.cross(ahead)), route.at(road, s, lateral) + Vector3.UP * 0.022)
+	label.transform = Transform3D(Basis(right, ahead * 1.5, right.cross(ahead)), route.at(road, s, lateral) + Vector3.UP * 0.022)
 	label.visibility_range_end = 90.0
+	label.set_meta("room", 2.0 * (route.half_width(road, s) - absf(lateral) - PAINT_EDGE_M))
+	_fit(label)
 	add_child(label)
 	return label
+
+## Whatever is painted stays on the road: as narrow as the name is long.
+static func _fit(label: Label3D) -> void:
+	var wide := label.font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size
+	label.basis.x = label.basis.x.normalized() * minf(0.62, float(label.get_meta("room")) / maxf(wide, 0.01))
+
+func trees(kind: String, places: Array[Vector3], view := VIEW_M, shadows := false) -> void:
+	super(kind, places, view, shadows)
+	curtain.grow(kind, places)
 
 ## Next door to the climb lies a zoo, really. One of the neighbours has heard the race coming.
 func _zoo() -> void:
@@ -957,28 +1019,12 @@ func _circuit_start() -> void:
 	commit("Old start", 160.0)
 	_board(0, s - 14.0, 6.2, Vector2(3.0, 1.5), Color("f2efe6"), [["ANCIEN CIRCUIT", 1.02, 82, SAIRA, WINE], ["1921 - 1978", 0.58, 66, SAIRA, INK], ["voitures : prudence", 0.22, 44, SAIRA, INK]])
 
-func _waterfall() -> void:
-	landmark_here("falls.glb", fall, 600.0)
-	var water := batch("falling")
-	var width := 4.6
-	for k in 9:
-		var y0 := 14.9 - k * 1.66
-		var y1 := y0 - 1.66
-		var z0 := -5.6 + 4.9 * pow(k / 9.0, 0.7)
-		var z1 := -5.6 + 4.9 * pow((k + 1) / 9.0, 0.7)
-		var w0 := width * (0.42 + 0.05 * k)
-		var w1 := width * (0.42 + 0.05 * (k + 1))
-		water.quad(fall * Vector3(-w1, y1, z1 + 0.5), fall * Vector3(w1, y1, z1 + 0.5), fall * Vector3(w0, y0, z0 + 0.5), fall * Vector3(-w0, y0, z0 + 0.5), fall.basis.z, Color.WHITE, Rect2(0.0, k / 9.0, 1.0, 1.0 / 9.0))
-	commit("Waterfall", 600.0)
-	var pool := batch("water")
-	pool.quad(fall * Vector3(-9.5, 0.12, 0.0), fall * Vector3(9.5, 0.12, 0.0), fall * Vector3(6.0, 0.12, 9.0), fall * Vector3(-6.0, 0.12, 9.0), Vector3.UP)
-	commit("Pool", 300.0)
-	life.spray(fall)
-	_board(0, hills.data.marks.fall - 46.0, -6.6, Vector2(2.8, 1.2), Color("5b3a26"), [["CASCADE", 0.72, 104, SAIRA], ["vue de face : 0,8 s", 0.28, 52, SAIRA, YELLOW]])
-
 # --- Villers Pratte --------------------------------------------------------------------------------------------
 
-## Fronts of stone and timber, 6.4 m wide, under roofs of slate.
+## The walls that go with the fronts in ard_fronts.png, see make_art.py.
+const STONES: Array[Color] = [Color("8e887c"), Color("cec4ac"), Color("a49680"), Color("ded4bc"), Color("827e78"), Color("d6c096"), Color("b2765c"), Color("e8e2d0"), Color("989286"), Color("e2d6b8"), Color("888072"), Color("eee6d2"), Color("aa8068"), Color("ccba98"), Color("787674"), Color("d8cab0"), Color("928a7c"), Color("e6dec8"), Color("a8987e"), Color("d0be9e"), Color("7e7c78"), Color("f0eada"), Color("ac7058"), Color("dcceac")]
+
+## Fronts of stone and timber, 6.4 m wide, under roofs of slate. Three out of eight are shops.
 func _town_row(road: int, a: float, b: float, side: float, away: float) -> void:
 	var fronts := batch("ard_fronts")
 	var out := batch("plain")
@@ -993,12 +1039,13 @@ func _town_row(road: int, a: float, b: float, side: float, away: float) -> void:
 		var x := Vector3.UP.cross(z) * wide * 0.5
 		var margin := away - 0.7
 		if not is_free(p2(o), margin) or not is_free(p2(o - z * 9.0 + x), margin) or not is_free(p2(o - z * 9.0 - x), margin): continue
-		var k := rng.randi_range(0, 7)
+		var who := neighbour(road, middle, side, 0.375, 16, 8)
+		var k := who if who >= 0 else 15 - who # After the sixteen shops come eight houses.
 		var tall := rng.randf_range(7.7, 9.0)
 		var up := Vector3.UP
 		var tint := Color.WHITE.darkened(rng.randf() * 0.10)
-		var wall: Color = [Color("8e887c"), Color("cec4ac"), Color("a49680"), Color("ded4bc"), Color("827e78"), Color("d6c096"), Color("b2765c"), Color("e8e2d0")][k]
-		fronts.quad(o - x, o + x, o + x + up * tall, o - x + up * tall, z, tint, Rect2((k % 4) * 0.25 + 0.001, (k / 4) * 0.5 + 0.001, 0.248, 0.498))
+		var wall := STONES[k]
+		fronts.quad(o - x, o + x, o + x + up * tall, o - x + up * tall, z, tint, Rect2((k % 4) * 0.25 + 0.001, (k / 4) / 6.0 + 0.0004, 0.248, 1.0 / 6.0 - 0.0008))
 		var back := o - z * 9.0
 		var ridge := o - z * 4.5 + up * (tall + 3.9)
 		for e in [-1.0, 1.0]:
@@ -1095,7 +1142,7 @@ func _border(road: int, a: float, b: float) -> void:
 		people(road, a, b, side, 0.7, 1, 0.55 if mouth - b < 130.0 else 0.3)
 		var end := minf(b, mouth - 17.0) if side > 0.0 else b
 		if end > a: pavement(road, a, end, side, 1.9)
-		if mouth - b < 150.0: terrace_row(road, a, minf(b, mouth - 16.0), side, 7.4, 2, 0.1)
+		if mouth - b < 150.0: terrace_row(road, a, minf(b, mouth - 16.0), side, 7.4, 2) # Ghent: no French shops there.
 
 func _side_street() -> void:
 	var length := route.roads[Ardennes.SIDE_STREET].length
@@ -1420,13 +1467,21 @@ func new_lap(metres: float) -> void:
 	works.reset()
 	for item in sights: item.seen = false
 
+## Where many people stand together, whatever the road is called there.
+func cheers(here: Dictionary) -> float:
+	return 0.5 * clampf(1.3 - absf(here.s - jump.s0) / 60.0, 0.0, 1.0) if here.road == Ardennes.FLAT else 0.0
+
 func animate(dt: float, ride: Node) -> void:
 	if life == null: return
 	if hut_name != null and hut_name.text.is_empty():
 		var known := String(ride.game.player_display_name).strip_edges().to_upper()
 		hut_name.text = "ALLEZ " + (known if known not in ["", "JIJ", "YOU"] and known.length() < 12 else "TOI")
-		hut_name.basis.x = hut_name.basis.x.normalized() * clampf(9.0 / (hut_name.text.length() * 2.7 * 0.6), 0.2, 0.62)
+		_fit(hut_name)
 	life.animate(dt, ride)
 	nature.animate(dt, ride)
-	works.animate(dt, ride, route.locate(ride.progress, ride.way))
+	var here := route.locate(ride.progress, ride.way)
+	works.animate(dt, ride, here)
+	safari.animate(dt, ride, here)
+	jump.animate(dt, ride, here)
+	curtain.animate(here, ride.game.camera)
 	if attic.ready_: attic.animate(dt, ride)

@@ -148,7 +148,7 @@ func _watch_flanders() -> void:
 
 const HEARD_GHENT := {"heist": "HEIST", "judges": "JUDGES", "wetteren": "WETTEREN", "heist_again": "HEIST_AGAIN", "heist_back": "HEIST_BACK", "baptist": "BAPTIST", "returned": "RETURNED"}
 
-const HEARD := {"truck": "TRUCK", "boar": "BOARS", "deer": "DEER", "eddy": "EDDY", "kannibaal": "KANNIBAAL", "adieu": "ADIEU", "1980": "GHOST", "racer": "RACER", "kayak": "KAYAK"}
+const HEARD := {"truck": "TRUCK", "boar": "BOARS", "deer": "DEER", "eddy": "EDDY", "kannibaal": "KANNIBAAL", "gentleman": "GENTLEMAN", "adieu": "ADIEU", "racer": "RACER", "kayak": "KAYAK", "bmx": "BMX", "hiker": "HITCHHIKER"}
 
 func _watch_ardennes() -> void:
 	var spot: Dictionary = ride.route.locate(ride.progress, ride.way)
@@ -157,7 +157,7 @@ func _watch_ardennes() -> void:
 		if item == "kayak" and (busy > 0.0 or not queue.is_empty() or next_up or ride.progress < 250.0): continue # Later, if he is still there.
 		if item == "kannibaal" and spot.road == 4: say("KANNIBAAL_FLAT")
 		elif item == "eddy" and ride.way not in [0, 1, 2, 6, 7]: say("EDDY_VALLEY")
-		elif HEARD.has(item): say(HEARD[item], {}, item in ["boar", "deer"])
+		elif HEARD.has(item): say(HEARD[item], {}, item in ["boar", "deer", "bmx", "hiker"])
 	var key: String = ride.route.roads[spot.road].section(spot.s).key
 	var there: Node = ride.wallonia
 	var near := func(road: int, s: float, before: float) -> bool: return spot.road == road and absf(s - before - spot.s) < 14.0
@@ -167,7 +167,6 @@ func _watch_ardennes() -> void:
 	if near.call(0, there.bar_s, 34.0): say("CHAMPAGNE")
 	if near.call(0, there.hills.data.marks.attic, 44.0): say("ATTIC", {}, true)
 	if near.call(0, there.chalet_s, 70.0): say("CHALET")
-	if near.call(0, there.hills.data.marks.fall, 60.0): say("WATERFALL")
 	if near.call(1, there.monument_s, 30.0): say("MONUMENT")
 	if spot.road == 3 and spot.s > 90.0 and spot.s < 200.0: say("RAVEL")
 	if near.call(3, there.halt_s, 40.0): say("HALT")
@@ -175,8 +174,14 @@ func _watch_ardennes() -> void:
 		var works: float = there.works.from
 		if spot.s > 60.0 and spot.s < 160.0: say("FLAT")
 		if near.call(4, ride.route.span(4, "ambleve").from, 50.0): say("AMBLEVE")
-		if near.call(4, there.hills.data.marks.bridge, 60.0): say("BRIDGE")
-		for item in [["ZONING", -30.0], ["KOPWERK", 58.0], ["PATATE", 168.0], ["PURSOET", 292.0], ["GILBERT", 372.0], ["POSTMAN", 505.0], ["PRONO", 552.0], ["PRAAT", 618.0]]:
+		var marks: Dictionary = there.hills.data.marks
+		if near.call(4, 330.0, 0.0): say("DOYENNE") # After the time trial has started.
+		if near.call(4, marks.falls, 62.0): say("WATERFALL")
+		if near.call(4, marks.cave, 70.0): say("CAVE")
+		if near.call(4, marks.bridge, 60.0): say("BRIDGE")
+		if near.call(4, marks.ponies, 52.0): say("PONY_MEADOW")
+		if near.call(4, marks.safari, 46.0): say("SAFARI")
+		for item in [["ZONING", -30.0], ["KOPWERK", 58.0], ["PATATE", 168.0], ["PURSOET", 292.0], ["GILBERT", 372.0], ["POSTMAN", 505.0], ["PRONO", 552.0], ["PRAAT", 664.0]]:
 			if near.call(4, works + item[1], 0.0): say(item[0], {}, item[0] in ["POSTMAN", "PRONO"])
 		if ride.laps > 0 and spot.s > ride.route.gate_s + 40.0: say("AGAIN_FLAT")
 	if spot.road == 0 and key == "town": say("VILLERS")

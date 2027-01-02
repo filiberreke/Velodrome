@@ -25,6 +25,8 @@ var fps_label: Label
 var fps_wait := 0.0
 var preset_hint: Label
 var crowd_slider: HSlider
+var stadium_volume := 0.8 ## Public, speaker and music during races; see stadium_atmosphere.gd.
+var stadium_slider: HSlider
 var crowd_label: Label
 var panel_root: Control
 var close_button: Button
@@ -91,6 +93,7 @@ func _load_settings() -> void:
 	fullscreen = bool(device.get_value("display", "fullscreen", true))
 	crowd_density = clampf(float(device.get_value("arena", "crowd_density", 0.60)), 0.0, 1.0)
 	simple_infield = bool(device.get_value("arena", "simple_infield", false))
+	stadium_volume = clampf(float(device.get_value("sound", "stadium", 0.8)), 0.0, 1.0)
 	always_show_intro = bool(cfg.get_value("presentation", "always_show_intro", false))
 	race_lighting = bool(device.get_value("arena", "race_lighting", true))
 	var limit := int(device.get_value("display", "max_fps", 90))
@@ -129,6 +132,7 @@ func _save_settings() -> Error:
 	device.set_value("display", "max_fps", max_fps)
 	device.set_value("display", "show_fps", show_fps)
 	device.set_value("arena", "crowd_density", crowd_density)
+	device.set_value("sound", "stadium", stadium_volume)
 	device.set_value("arena", "simple_infield", simple_infield)
 	device.set_value("arena", "race_lighting", race_lighting)
 	cfg.set_value("presentation", "always_show_intro", always_show_intro)
@@ -273,6 +277,7 @@ func _build_menu() -> void:
 	crowd_slider.value_changed.connect(func(v: float): crowd_label.text = "%d%%" % roundi(v * 100.0))
 	box.add_child(crowd_slider)
 	crowd_label.text = "%d%%" % roundi(crowd_density * 100.0)
+	_add_stadium_volume(box)
 	var preset_button := Button.new()
 	preset_button.name = "OudereComputer"
 	preset_button.text = "DISPLAY_SETTINGS_SETTINGS_FOR_AN_OLDER_COMPUTER"
@@ -454,6 +459,7 @@ func _on_apply() -> void:
 	always_show_intro = intro_check.button_pressed
 	race_lighting = race_lighting_check.button_pressed
 	crowd_density = float(crowd_slider.value)
+	stadium_volume = float(stadium_slider.value)
 	simple_infield = simple_infield_check.button_pressed
 	show_fps = fps_check.button_pressed
 	max_fps = FPS_LIMITS[maxi(0, fps_choice.selected)]
@@ -462,11 +468,33 @@ func _on_apply() -> void:
 	if _save_settings() != OK:
 		save_status.text = "DISPLAY_SETTINGS_YOUR_SELECTION_COULD_NOT_BE_SAVED_PLEASE_TRY_AGAIN"
 		return
+	var hall := get_parent().get_node_or_null("StadiumAtmosphere")
+	if hall != null: hall.load_volume()
 	var selected_locale: String = LANGUAGES[language_choice.selected]
 	if selected_locale != TranslationServer.get_locale():
 		TranslationServer.set_locale(selected_locale)
 		sync_client.queue_change({"locale": selected_locale})
 	_close_settings()
+
+## Public, speaker and music in the stadiums. Heard at once after applying; 0 % is silence.
+func _add_stadium_volume(box: VBoxContainer) -> void:
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	var heading := Label.new()
+	heading.text = "SETTINGS_STADIUM_ATMOSPHERE"
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(heading)
+	var value := Label.new()
+	header.add_child(value)
+	stadium_slider = HSlider.new()
+	stadium_slider.name = "StadiumVolume"
+	stadium_slider.min_value = 0.0
+	stadium_slider.max_value = 1.0
+	stadium_slider.step = 0.05
+	stadium_slider.value = stadium_volume
+	stadium_slider.value_changed.connect(func(v: float): value.text = "%d%%" % roundi(v * 100.0))
+	box.add_child(stadium_slider)
+	value.text = "%d%%" % roundi(stadium_volume * 100.0)
 
 ## Fills in the lightest settings; nothing is stored until Apply.
 func apply_older_computer_preset() -> void:

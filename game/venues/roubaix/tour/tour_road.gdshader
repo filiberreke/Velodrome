@@ -1,6 +1,6 @@
 // Road surface for the ride through Roubaix. One draw call holds asphalt, cobbles and markings.
 //   UV    -> metres along the road, metres from the middle
-//   COLOR -> r: cobbles, g: half width / 12, b: dirt along the edges, a: centre line
+//   COLOR -> r: cobbles, g: half width / 12, b: dirt along the edges, a: lines, see _marking() in tour_kit.gd
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 
@@ -25,7 +25,9 @@ void fragment() {
 	// tar joints and old repairs
 	float seam = smoothstep(0.035, 0.0, abs(abs(UV.y) - half_width * 0.52 - 0.05 * sin(UV.x * 0.3)));
 	road *= 1.0 - 0.28 * seam * step(0.45, blotch(vec2(UV.x * 0.05, 3.0)));
-	float dash = step(fract(UV.x / 4.5), 0.42) * smoothstep(0.075, 0.055, side) * step(0.5, COLOR.a);
+	float country = step(0.5, COLOR.a) * step(COLOR.a, 0.9); // White along the edges too, as on the roads of the Ardennes.
+	float dash = max(step(fract(UV.x / 4.5), 0.42), country * step(0.75, COLOR.a)) * smoothstep(0.075, 0.055, side) * step(0.5, COLOR.a);
+	dash = max(dash, country * smoothstep(0.065, 0.045, abs(side - half_width + 0.24)));
 	road = mix(road, vec3(0.62), dash * (0.65 + 0.3 * patches));
 
 	vec2 at = UV / 2.56;

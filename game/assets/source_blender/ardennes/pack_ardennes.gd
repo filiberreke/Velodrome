@@ -18,7 +18,7 @@ func _initialize() -> void:
 	for river in raw.rivers:
 		var course := PackedVector3Array()
 		for i in river.x.size(): course.append(Vector3(river.x[i], river.y[i], river.z[i]))
-		data.rivers.append({"road": int(river.road), "course": course, "white": PackedFloat32Array(river.white), "wide": PackedFloat32Array(river.wide)})
+		data.rivers.append({"road": int(river.road), "course": course, "white": PackedFloat32Array(river.white), "wide": PackedFloat32Array(river.wide), "open": PackedByteArray(river.open)})
 	for road in raw.roads:
 		var points := PackedVector2Array()
 		for i in road.x.size(): points.append(Vector2(road.x[i], road.z[i]))

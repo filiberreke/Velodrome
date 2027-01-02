@@ -54,10 +54,10 @@ Standaard kijk je vooruit. Buiten de piste kijk je zolang je de knop vasthoudt d
   Tour d'Ambiance en de twee pizzavrienden aan de reling. De helikopter van EuroMax landt op het helideck achteraan
   terwijl jij komt aanrijden, en stijgt weer op als je voorbij bent. Aan boord speelt
   "Tour d'Ambiance - Van het Hageland tot Tour de France" van Niels Hurkmans.
-- **Muziek langs de weg** werkt bij het yacht en het château zoals bij de club in Berlijn: het nummer begint telkens vooraan,
-  zwelt aan tijdens het naderen, staat ernaast op volle kracht terwijl al het andere omgevingsgeluid bijna wegvalt, en sterft
-  in 10 s weer uit. Bij het yacht duurt dat in totaal zo'n 30 s, bij het château zo'n 35 s. Bestand, plaats en lengte staan
-  per nummer in `SONGS` in `tour_sound.gd`.
+- **Muziek langs de weg** werkt bij het yacht, het château en het chalet in de Ardennen zoals bij de club in Berlijn: het nummer
+  begint telkens op dezelfde plaats, zwelt aan tijdens het naderen, staat ernaast op volle kracht terwijl al het andere
+  omgevingsgeluid bijna wegvalt, en sterft in 10 s weer uit. Bij het yacht duurt dat in totaal zo'n 30 s, bij het château zo'n
+  35 s, bij het chalet zo'n 27 s. Bestand, beginpunt (`from`), plaats en lengte staan per nummer in `SONGS` in `tour_sound.gd`.
 - **De Ronde van Vlaanderen Brug:** waar het jaagpad ophoudt, 1185 m na het vertrek uit Gent, rijd je met een dubbele ophaalbrug over
   het kanaal. Vanop het jaagpad zie je ze openstaan voor een zeilboot. Ze zakt ruim voor de eerste wagen er is, hoe snel je
   ook rijdt, dus je hoeft nooit te wachten. Achter de koers gaat ze weer open. Tussen de twee kleppen is er 19 m: genoeg
@@ -111,7 +111,7 @@ loopt zoals vroeger van tunnel tot tunnel; het stukje door de stad telt niet mee
 ## Door het centrum van Gent, voorbij de piste
 Een weg van 1170 m door de oude stad, in beide richtingen te rijden.
 - **Van Roubaix:** net voorbij de brug **links houden** (zonder sturen ga je naar 't Kuipke). Je rijdt
-  langs Sint-Niklaas, het Belfort en Sint-Baafs, langs de Leie met de Graslei en het Gravensteen, en voorbij de Dulle Griet.
+  langs de Sint-Niklaaskerk, het Belfort en Sint-Baafs, langs de Leie met de Graslei en het Gravensteen, en voorbij de Dulle Griet.
   Je komt uit op de straat vanuit 't Kuipke, 90 m voor de wegwijzer Roubaix / Ardennen.
 - **Nog een ronde:** in het grensdorp, 78 m voor de tunnel naar Roubaix, **rechts houden**. Een tweede tunnel onder dezelfde
   spoorweg brengt je terug naar het begin van de hellingen. Zo'n ronde langs alle vijf de hellingen is 10,2 km; de streep
@@ -146,8 +146,8 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 | Rondje Luik (Vélodrome - Vélodrome) | 5,1 km | Stockeu, Col du Rosier |
 | Villers Pratte - Gent | 4,1 km | Stockeu, Roche-aux-Faucons |
 | Villers Pratte - Gent (vallei) | 4,3 km | Roche-aux-Faucons |
-| Rondje Amblève (Vélodrome - Vélodrome) | 6,8 km, elke extra ronde 6,7 km | geen; enkel een brug |
-| Rondje Stockeu en Amblève | 6,7 km | Stockeu |
+| Rondje Amblève (Vélodrome - Vélodrome) | 7,1 km, elke extra ronde 7,0 km | geen; enkel een brug |
+| Rondje Stockeu en Amblève | 6,9 km | Stockeu |
 
 | Helling | Lengte in het spel | Gemiddeld | Steilste stuk | In het echt |
 |---|---|---|---|---|
@@ -165,30 +165,64 @@ Het Vélodrome staat in **Villers Pratte**, een verzonnen stadje naar het voorbe
 - **Tim** zit op zolder langs de Col du Rosier, links van de weg, op zijn Zwift Ride. Op zijn scherm staat de koers zoals
   ze op dat moment echt voorbijrijdt. Hij zwaait als je passeert.
 - **Eddy** (nummer 51, oranje) wacht naast zijn lege monument op de Stockeu en rijdt mee tot het stadion. Achter hem zit
-  je uit de wind. Elke top en elke boog is voor hem.
+  je uit de wind. De boog in Villers Pratte is voor hem. Om een helling met segmenttijd koersen de andere drie tegen jou: daar
+  houdt hij zich in en komt hij net achter jou boven. Rijd je alleen, dan pakt hij ook elke top. EuroMax noemt hem alleen
+  winnaar als hij echt eerst is.
 - **De hond** van het Vélodrome loopt mee tot aan de voet van de Stockeu. Je hoort de echte blaf van Mies: zes keer als hij
   komt meelopen, twee keer als hij naar huis draait (`make_bark.py`).
 - **Everzwijnen en reeën** steken in de bossen over, lopen even mee en duiken dan vlak voor de renners weer over de weg.
-- **De GO** heeft langs het oude circuit een buitenverblijf, Chalet d'Ambiance, met hottub en helikopterplatform.
+- **De GO** heeft langs het oude circuit een buitenverblijf, Chalet d'Ambiance, met hottub en helikopterplatform. Er speelt een
+  kerstsingle: "Tour d'Ambiance - Elke dag tel ik af tot de Omloop" van Niels Hurkmans, vanaf 0'40", met of zonder sneeuw.
 - **Champagnebar** op de top van La Redoute. Rijd dicht langs het dienblad voor een coupe.
-- Geschiedenis van Luik-Bastenaken-Luik: mijlpalen met winnaars, het bord van 20 april 1980, en in de sneeuw heel even
-  een eenzame renner uit dat jaar.
-- Verder onderweg: giraffen naast La Redoute, een file op het viaduct, een racewagen op het oude circuit, een waterval,
+- Geschiedenis van Luik-Bastenaken-Luik: mijlpalen met winnaars en het bord van 20 april 1980. Alle winnaars hangen langs
+  de Amblève.
+- Verder onderweg: giraffen naast La Redoute, een file op het viaduct, een racewagen op het oude circuit,
   sneeuwmannen, en carnaval in Villers Pratte (van december tot begin januari met kerstmarkt).
+- De namen op La Redoute blijven op het asfalt, hoe lang je eigen naam ook is: `_fit()` in `ardennes_world.gd` meet de
+  tekst en versmalt hem tot hij binnen de weg past.
 - De winnaar in het Vélodrome krijgt het Gouden Everzwijn.
 - Geen echte merken: Eddy's trui is oranje en zwart zonder sponsornaam.
 
 ## Vlak rondje langs de Amblève
 1. Uit het Vélodrome aan de eerste wegwijzer **links**, de vallei in (of neem eerst de Stockeu).
 2. Voor de voet van de Roche-aux-Faucons **links**: "Villers Pratte, langs de Amblève".
-3. De weg volgt een kronkelend riviertje, gaat over een oude stenen brug en door het industrieterrein.
+3. De weg slingert tussen de helling en de rivier, gaat over een oude stenen brug en door het industrieterrein, onder een
+   BMX-sprong door en dwars door een safaripark.
 4. Terug in het stadje, aan de wegwijzer: **rechts houden** is door de oostpoort het Vélodrome in. Zonder sturen rijd je
    gewoon door voor **nog een ronde**; je komt dan vanzelf weer in de vallei terecht.
 
-Elke ronde krijgt een eigen tijd, genomen aan die laatste wegwijzer. De eerste 1,2 km langs het water is ook een getimede
+Elke ronde krijgt een eigen tijd, genomen aan die laatste wegwijzer. De eerste 1,4 km langs het water is ook een getimede
 tijdrit (nummer 14 op de kaart).
 
-**Het industrieterrein** (2060 tot 2840 m na de afslag), in volgorde:
+**Onderweg**, in meter na de afslag:
+
+| Waar | Wat |
+|---|---|
+| 90 - 4529 | Spandoeken met alle 88 winnaars van Luik-Bastenaken-Luik, in volgorde van 1892 tot 2026: 82 mannen en 6 vrouwen. Wie meer dan eens won, hangt er een keer, met al zijn jaren. De grootsten hangen over de weg. |
+| 584 | De waterval, die nu in de Amblève zelf valt |
+| 1014 | Een grot. Zodra je eraan komt, varen er kajakkers uit een ondergronds riviertje de Amblève op |
+| 1640 | De stenen brug; daarna ligt de rivier rechts |
+| 1811 | Een ponywei, met de pony's van Berlijn en het bord "La course n'est pas un camp de poneys". Eén pony loopt met je mee |
+| 2234 - 3014 | Het industrieterrein |
+| 3138 | "Le grand saut": vier BMX'ers komen van de heuvel, springen 5 à 6 m hoog over de weg, over de renners voor je, en landen aan de andere kant |
+| 3278 - 3597 | Het safaripark, met een wildrooster aan begin en einde. Zo'n 65 herten en 30 everzwijnen, twee kuddes die oversteken, een vissende beer en een beer die naar Berlijn wil liften |
+
+- De weg tussen die plekken heeft bochten van 31 m straal en meer; je kijkt nergens honderden meters ver. De rivier ligt de
+  ene keer vlak naast je, de andere keer achter de bomen. Aan de andere kant is het bijna overal helling of rots.
+  Lijn: `VALLEY_LINE` en `WIND` in `make_ardennes.py`; de plekken staan in `PLACES`, in meters langs die lijn.
+- **De BMX'ers** hebben hun eigen klok. Hun rit is een keer uitgerekend (`_plan_jump()`); `PASS_M` zegt hoe ver jij nog bent
+  als elk van hen boven de weg hangt. Rijd je sneller of trager, dan passen ze hun aanloop aan, niet hun sprong.
+- **Het wildrooster** doet het stuur trillen (`rattle()`) en ratelt hoger naarmate je sneller rijdt.
+- **Het water** hoor je naar gelang de afstand en het schuim: kabbelen (`brook.wav`) en ruisen (`waterfall.wav`), zie
+  `water()` in `ardennes_nature.gd`. Aan de waterval is het het luidst.
+- **Wat achter bomen of een helling zit, wordt niet getekend** (`ardennes_curtain.gd`). Om de 8 m kijkt het spel met 120 stralen
+  rond over een kaart van de grond en van elke geplante boom, en onthoudt dat voor de volgende ronde. Gemeten: 10 tot 16 %
+  minder tekenopdrachten, op stilstaande beelden zonder zichtbaar verschil. Het werkt alleen op deze weg en alleen vanuit de
+  gewone camera; vanuit de lucht staat alles er.
+- Code: `ardennes_river.gd` (spandoeken, waterval, grot), `ardennes_safari.gd` (pony's, park, beren), `ardennes_jump.gd`
+  (BMX) en `ardennes_curtain.gd`. Modellen: `build_river.py`. Spandoeken: `make_winners.py`. Test: `test_tour_river.gd`.
+
+**Het industrieterrein** (2234 tot 3014 m na de afslag), in volgorde:
 
 | Kant | Gebouw |
 |---|---|
@@ -197,7 +231,7 @@ tijdrit (nummer 14 op de kaart).
 | rechts | Pursoet, limonadefabriek, tussen de weg en de rivier |
 | links | Cristalleries Val-Saint-Gilbert: glazen bollen voor Peloton Predictor |
 | links | Hoofdkwartier van Wielerprono: gevel in verval, design uit 2003, en één man aan de uitslagen |
-| rechts | WielerPraat, met schotels en een zendtoren die je al van ver ziet |
+| rechts | WielerPraat, met schotels. De zendtoren staat aan de overkant van de rivier en is 50 m hoog, zodat je de top ziet |
 
 Het logo van Wielerprono is nagetekend van de hoofding van wielerprono.be (`make_works.py`).
 
@@ -225,8 +259,8 @@ tunnel en in Berlijn dezelfde zijstraat. In Berlijn is het altijd avond en nooit
   eiland, draaimolen, apenrots, terras, doolhof, Tropenhaus, zebra's, pinguïns, volière, nachtdierenhuis en een leeg berenverblijf
   ("zurzeit in Kreuzberg"). Ertussen liggen paden, perken, struiken, banken en kraampjes. In de ponywei staat het bord
   "Kein Ponyhof". Eén pony loopt achter de omheining met je mee; de andere kijken op, op een na.
-- **Leo** de leeuw wandelt in de eerste ronde zijn kooi uit en loopt een stuk achter en naast je mee, tot hij de
-  currywurst ruikt. De ronde daarna blijft hij bij het kraam zitten, daarna begint het opnieuw. Hij raakt niemand.
+- **Leo** de leeuw wandelt in de eerste ronde zijn kooi uit en volgt je door de smalle poort van de Zoo. Op de brede laan
+  komt hij één keer rechts naast je lopen, en slaat dan af naar de currywurst, 128 m voorbij zijn kooi. De ronde daarna blijft hij bij het kraam zitten, daarna begint het opnieuw. Hij raakt niemand.
   Wie aan het kraam staat, ziet hem komen: een seconde vooraf gaan de handen omhoog en rent iedereen het gras op, om van
   op afstand toe te kijken (`berlin_city_fans.gd`). Hij loopt over het voetpad tot aan de toog en gaat daar zitten.
 - **Currywurst** en **Berliner bollen** (die daar Pfannkuchen heten; de buren betogen ervoor): rechts nemen, werkt als een bidon.
@@ -264,6 +298,14 @@ Borden langs en boven de weg staan in de taal van de plaats, zoals in het echt: 
 Vélodrome (Gent heet daar **Gand**), Nederlands in Vlaanderen en in Gent, Duits in Berlijn. Aan elke splitsing staat onderaan in beeld
 dezelfde keuze in de taal van de speler. Merken houden hun eigen slogan, en Wielerprono blijft Nederlandstalig.
 
+## Winkels en gewone huizen
+- In Roubaix, Gent en Villers Pratte staan nooit twee dezelfde winkels of gevels naast elkaar, zoals in Berlijn. Wie waar
+  woont, volgt uit de plaats in de straat: `tenant()` in `tour_kit.gd`. Alle soorten komen aan de beurt voor er een terugkomt.
+- De meeste huizen zijn gewone huizen zonder uithangbord. In Villers Pratte is ruim een op de drie een winkel, in Gent een op
+  de vijf, in Roubaix een op de zeven. Aan de rand van Gent staan geen Franse winkels meer.
+- Er zijn 16 soorten winkels in Villers Pratte, 12 in Gent en 8 in Roubaix. Tekeningen: `fronts()` in de twee `make_art.py` en
+  `facades()` in `make_textures.py`. Test: `test_tour_shops.gd`.
+
 ## Koers om de segmenten
 - Op elk stuk met tijdmeting laten BEL, NED en SLO hun vaste plaats los en rijden ze om het eerst naar de streep
   (`tour_duel.gd`). Helling, kasseien, bochten en slipstream werken voor hen zoals voor jou.
@@ -287,6 +329,8 @@ dezelfde keuze in de taal van de speler. Merken houden hun eigen slogan, en Wiel
 - In Vlaanderen en de Ardennen toont de kaart rechts het profiel van de **hele weg** tot het volgende stadion, met bovenaan
   "naar Gent". Een driehoekje wijst de volgende helling aan. In het blauw staat hoever ze nog is, in het geel hoeveel je
   op de helling zelf nog te gaan hebt. Pas vanaf 3,5 % krijgt een stuk kleur.
+  Onder het profiel staat dezelfde weg als plattegrond (`_draw_plan()` in `tour_hud.gd`), met jouw rode pijl, de anderen, de
+  hellingen in het geel en het stadion als gele stip. Het plan is zo gedraaid dat het de kaart vult; het noorden ligt dus niet boven.
 - Een zin van EuroMax die langer dan 7 seconden moet wachten, valt weg: dan ben je er al voorbij.
 
 ## De drie medevluchters

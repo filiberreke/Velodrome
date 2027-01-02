@@ -319,8 +319,8 @@ func _avenue_houses(z0: float, z1: float, side: float, maufait: float) -> void:
 		var p := _on_avenue(m, side * 17.3)
 		var back := _on_avenue(m, side * 27.0)
 		if not is_free(p2(back), 9.0) or not is_free(p2(p), 7.5): continue
-		var front := rng.randi_range(0, 5)
-		if rng.randf() < 0.22: front = [7, 8, 10, 11][rng.randi_range(0, 3)]
+		var who := neighbour(-1, m, side, 0.25, SHOPS.size(), HOMES.size())
+		var front := SHOPS[who] if who >= 0 else HOMES[-1 - who]
 		house(Transform3D(Basis(Vector3.UP.cross(facing), Vector3.UP, facing), p), width * 1.02, 2 + int(rng.randf() < 0.45), front, 9.5)
 
 ## The green along the strip: railings, poplars and the pump track behind them.
@@ -454,7 +454,7 @@ func _gardens() -> void:
 		var x: float = row[0].x
 		while x < row[1].x:
 			var width := rng.randf_range(6.0, 8.0)
-			house(Transform3D(Basis(Vector3.UP.cross(row[2]), Vector3.UP, row[2]), Vector3(x, 0, row[0].z)), width, 2, rng.randi_range(0, 5), 9.0)
+			house(Transform3D(Basis(Vector3.UP.cross(row[2]), Vector3.UP, row[2]), Vector3(x, 0, row[0].z)), width, 2, HOMES[-1 - tenant(floori(x / PLOT_M), 0.0, 1, 6)], 9.0)
 			x += width
 		commit("Rooftops", 0.0)
 	var edge := batch("hedge")

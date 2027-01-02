@@ -135,6 +135,9 @@ func half_width(road: int, s: float) -> float:
 			return width
 	return 3.0
 
+## Steel bars under your wheels here, 0 to 1: you feel them and you hear them, but they do not slow you down.
+func rattle(_road: int, _s: float) -> float: return 0.0
+
 func crr(road: int, s: float) -> float: return roads[road].section(s).crr
 
 ## The crown and the beaten verge run easier than the cobbles in between.

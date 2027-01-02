@@ -103,7 +103,7 @@ def asphalt(size=512):
     save("asphalt.png", np.stack([v, v * 0.995, v * 0.975], -1))
 
 
-# ---------------------------------------------------------------- facades: 4 x 4 cells of 512 px
+# ---------------------------------------------------------------- facades: 4 x 5 cells of 512 px
 CELL = 512
 
 
@@ -203,7 +203,8 @@ def facade(kind, seed):
                 d.line([214, y, 438, y], fill=(186, 184, 176), width=3)
     else:
         signs = {7: ("BOULANGERIE", (116, 44, 34), (250, 226, 160)), 8: ("ESTAMINET DU PAVÉ", (28, 58, 44), (238, 210, 130)),
-                 10: ("CYCLES", NAVY, WHITE), 11: ("FRITERIE", RED, (252, 226, 90))}
+                 10: ("CYCLES", NAVY, WHITE), 11: ("FRITERIE", RED, (252, 226, 90)),
+                 16: ("BOUCHERIE", (150, 26, 34), WHITE), 17: ("TABAC - PRESSE", (36, 40, 46), (240, 92, 60)), 18: ("COIFFEUR", (70, 116, 128), WHITE), 19: ("PHARMACIE", (34, 122, 74), WHITE)}
         text, back, ink = signs[kind]
         for x in (62, 212, 362):
             window(d, x, 72, 90, 132, frame, glass, 1, arch, blind=random.choice([0, .2, 0]))
@@ -218,7 +219,7 @@ def facade(kind, seed):
             d.rectangle([x0 + 5, 335, x1 - 5, 480], fill=(120, 116, 104))
             for _ in range(26):
                 px, py = random.uniform(x0 + 14, x1 - 14), random.uniform(410, 470)
-                c = {7: (206, 150, 82), 8: (188, 146, 66), 10: (150, 160, 170), 11: (240, 206, 92)}[kind]
+                c = {7: (206, 150, 82), 8: (188, 146, 66), 10: (150, 160, 170), 11: (240, 206, 92), 16: (196, 88, 76), 17: (226, 222, 210), 18: (186, 120, 70), 19: (206, 226, 214)}[kind]
                 d.ellipse([px - 9, py - 6, px + 9, py + 6], fill=c)
             d.polygon([(x0 + 5, 335), (x0 + 80, 335), (x0 + 5, 430)], fill=(166, 168, 162))
         door(d, 212, 90, 330, back)
@@ -230,8 +231,8 @@ def facade(kind, seed):
 
 
 def facades():
-    atlas = Image.new("RGB", (4 * CELL, 4 * CELL))
-    for k in range(12):
+    atlas = Image.new("RGB", (4 * CELL, 5 * CELL))
+    for k in [*range(12), *range(16, 20)]:  # Row 4 is for walls and roofs, row 5 for the shops that came later.
         atlas.paste(facade(k, 100 + k * 7), ((k % 4) * CELL, (k // 4) * CELL))
     # row 4: plain gable brick, clay tiles, slate, garden wall / mill brick
     atlas.paste(Image.fromarray(np.clip(bricks(CELL, CELL, (138, 78, 64), 12, 1.14, 5), 0, 255).astype(np.uint8)), (0, 3 * CELL))

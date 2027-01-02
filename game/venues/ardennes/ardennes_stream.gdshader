@@ -1,6 +1,6 @@
 // A stream of the Ardennes: brown as tea where it is deep, bright over the pebbles, white
 // where it falls. UV.x runs across (-1..1), UV.y downstream in metres; COLOR.r = falling
-// water, COLOR.g = what the lemonade factory lets go.
+// water, COLOR.g = what the lemonade factory lets go, COLOR.b = under the ground, where only lamps are.
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
@@ -25,6 +25,9 @@ void fragment() {
 	foam = max(foam, shore * smoothstep(0.62, 0.95, b * 0.6 + c * 0.5) * 0.55);
 	ALBEDO = mix(water, vec3(0.90, 0.95, 0.97), foam);
 	EMISSION = mix(water * 0.12, vec3(0.42, 0.46, 0.47), foam);
+	vec3 lamps = vec3(0.03, 0.10, 0.12) + vec3(0.55, 0.36, 0.17) * smoothstep(0.35, 0.95, a * 0.5 + c * 0.5) * (0.4 + 0.6 * sin(UV.y * 0.42 + 1.0) * sin(UV.y * 0.42 + 1.0));
+	EMISSION = mix(EMISSION, lamps, COLOR.b);
+	ALBEDO *= 1.0 - 0.92 * COLOR.b;
 	ROUGHNESS = mix(0.25, 0.9, foam);
 	SPECULAR = 0.22 * (1.0 - foam);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((a - 0.5) * 0.10, 0.0, (c - 0.5) * 0.10, 0.0)).xyz);

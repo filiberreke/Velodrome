@@ -19,6 +19,7 @@ class Beast extends RefCounted:
 	var lateral := 0.0
 	var speed := 0.0
 	var delay := 0.0
+	var row := 0 ## Of the second family: one place further from the road.
 	var phase := 0.0
 	var size := 1.0
 	var heading := 0.0
@@ -31,6 +32,8 @@ class Herd extends RefCounted:
 	var state := 0 ## 0 waiting in the wood, 1 on the move, 2 gone.
 	var clock := 0.0
 	var beasts: Array[Beast] = []
+	var until := INF ## Station where the park ends: from there on nobody runs along any more.
+	var late := 0.0 ## Seconds between two families.
 	var tired := 0.0
 	var bolt := 0.0 ## Seconds since they lost patience and dived back over the road.
 
@@ -58,7 +61,7 @@ var eddy_state := 0 ## 0 waiting, 1 with you, 2 waving goodbye.
 var eddy_arms := 0.0
 var eddy_side := 1.0
 var eddy_drift := 0.0 ## Sideways, in m/s.
-var ghost := Convoy.Mover.new()
+var eddy_leaves := INF ## The line that the others race you for: he lets you fight it out.
 var racer := Convoy.Mover.new()
 var racer_state := 0
 var wheels: Array[Node3D] = []
@@ -80,8 +83,11 @@ func build(owner_world: Node3D) -> void:
 	_herd("deer", Ardennes.LOOP, loop.from + 210.0, 1.0)
 	_herd("boar", Ardennes.LOOP, loop.from + 520.0, -1.0)
 	_herd("deer", Ardennes.VALLEY, route.span(Ardennes.VALLEY, "woods").from + 260.0, 1.0)
+	# Through the safari park: more of them, and they stay on this side of the cattle grid.
+	for item in [["deer", 52.0, -1.0, 2], ["boar", 178.0, -1.0, 2]]:
+		_herd(item[0], Ardennes.FLAT, route.park.x + item[1], item[2], item[3])
+		herds[-1].until = world.safari.hiker_s - 16.0
 	eddy.node = _bike("Eddy", {"skinsuit_png": KITS + "cannibal_suit.png", "helmet_png": KITS + "retro_helmet.png", "visor": "donker", "bike_frame_color": "#d8742a", "bike_accent_color": "#17181b", "bike_disc_color": "#e8e4da"}, 2)
-	ghost.node = _bike("Nineteen eighty", {"jersey_color": "#f5c518", "jersey_secondary": "#17181b", "shorts_color": "#17181b", "helmet_color": "#c8202c", "visor": "donker", "bike_frame_color": "#f2f0e8", "bike_accent_color": "#f5c518", "bike_disc_color": "#2a2c30"}, 1)
 	racer.node = Node3D.new()
 	racer.node.name = "OldRacer"
 	add_child(racer.node)
@@ -95,7 +101,7 @@ func build(owner_world: Node3D) -> void:
 		wheels.append(copy)
 	wheel.free()
 	_warm(model, 260.0)
-	for node in [eddy.node, ghost.node, racer.node]: node.hide()
+	for node in [eddy.node, racer.node]: node.hide()
 	dog = Dog.new()
 	add_child(dog)
 	dog.hide()
@@ -118,19 +124,24 @@ func _bike(title: String, look: Dictionary, index: int) -> Node3D:
 	node.add_child(visual)
 	return node
 
-func _herd(kind: String, road: int, s: float, side: float) -> void:
+func _herd(kind: String, road: int, s: float, side: float, families := 1) -> void:
 	var herd := Herd.new()
 	herd.kind = kind
 	herd.road = road
 	herd.s = s
 	herd.side = side
 	var list: Array = [["boar.glb", 1.25, 0.0], ["boar.glb", 1.08, 0.30], ["piglet.glb", 1.35, 0.55], ["piglet.glb", 1.3, 0.72], ["piglet.glb", 1.4, 0.92], ["piglet.glb", 1.25, 1.15], ["piglet.glb", 1.15, 1.75]] if kind == "boar" else [["deer.glb", 1.12, 0.0], ["deer.glb", 1.0, 0.55], ["deer.glb", 0.85, 1.05]]
+	var size := list.size()
+	herd.late = (families - 1) * (1.2 if kind == "boar" else 0.9)
+	for k in families - 1: # The neighbours come along: a moment later, and then beside them, further from the road.
+		for item in list.slice(0, size): list.append([item[0], item[1] * 0.95, item[2], k + 1])
 	for item in list:
 		var beast := Beast.new()
 		beast.node = (load(FOLDER + item[0]) as PackedScene).instantiate() as Node3D
 		beast.node.name = String(item[0]).get_basename().capitalize()
 		beast.size = item[1]
 		beast.delay = item[2]
+		beast.row = item[3] if item.size() > 3 else 0
 		beast.phase = item[2] * 7.0
 		var small: float = 0.40 if item[0] == "piglet.glb" else 1.0
 		var leg := beast.node.get_node("Leg") as Node3D
@@ -161,8 +172,6 @@ func reset(on_way: int) -> void:
 		for beast in herd.beasts: beast.node.hide()
 	racer_state = 0
 	racer.node.hide()
-	ghost.node.hide()
-	ghost.progress = 0.0
 	dog_state = 0
 	dog.visible = false
 	dog_s = 0.0
@@ -171,12 +180,14 @@ func reset(on_way: int) -> void:
 	eddy.away = false
 	eddy_arms = 0.0
 	eddy_drift = 0.0
+	eddy_leaves = INF
 	_post_eddy(on_way)
 	eddy.node.show()
 
 ## Another round: everybody moves back by as much as the riders, the animals are ready again.
 func new_lap(metres: float) -> void:
 	eddy.progress -= metres
+	eddy_leaves = INF
 	for herd in herds:
 		if herd.state == 2: herd.state = 0
 	if eddy_state != 1:
@@ -415,7 +426,6 @@ func animate(dt: float, ride: Node) -> void:
 	for herd in herds: _run_herd(herd, dt, ride)
 	_run_dog(dt, ride, here)
 	_run_eddy(dt, ride)
-	_run_ghost(dt, ride)
 	_run_racer(dt, ride)
 	if revellers != null:
 		var near: float = square.x - here.s if here.road == Ardennes.OUT else INF
@@ -455,7 +465,7 @@ func _run_herd(herd: Herd, dt: float, ride: Node) -> void:
 	if herd.state == 0:
 		var first: float = ride.convoy.car.progress if not ride.convoy.car.away else ride.convoy.bunch(ride.progress).y
 		var ahead: float = at - first
-		if ahead < 0.0 or ahead > maxf(26.0, ride.speed * 4.6) or ride.speed < 1.0: return
+		if ahead < 0.0 or ahead > maxf(26.0, ride.speed * (4.6 + herd.late)) or ride.speed < 1.0: return
 		herd.state = 1
 		herd.clock = 0.0
 		herd.tired = 0.0
@@ -475,23 +485,23 @@ func _run_herd(herd: Herd, dt: float, ride: Node) -> void:
 	if eddy_state == 1: riders = maxf(riders, eddy.progress - ride.progress)
 	var motorbike: float = ride.convoy.lead.progress - ride.progress if not ride.convoy.lead.away else riders + 18.0
 	var middle := clampf((riders + motorbike) * 0.5, riders + 4.4, riders + 4.8)
-	if herd.tired > 0.0 and herd.bolt < 2.0: ride.convoy.room_ahead = 9.0
+	if herd.tired > 0.0 and herd.bolt < 2.0 + herd.late * 0.5: ride.convoy.room_ahead = 9.0
 	if herd.bolt > 0.0: herd.bolt += dt
-	elif herd.tired > 9.0: # No room: back into the wood on this side.
+	elif herd.tired > 9.0 or my_s + middle > herd.until: # No room, or no park left: back into the wood on this side.
 		herd.side = -herd.side
 		herd.bolt = 10.0
 	elif herd.tired > 3.5 and motorbike - riders > 12.0 and herd.beasts.all(func(beast: Beast) -> bool: return absf(beast.s - my_s - middle) < 2.6): herd.bolt = dt
 	for beast in herd.beasts:
-		var t := herd.clock - beast.delay
+		var t := herd.clock - beast.delay - beast.row * herd.late
 		if t < 0.0:
 			gone = false
 			continue
 		var forward := 1.6
 		var across := 0.0
-		var verge := -herd.side * 6.3
+		var verge := -herd.side * (6.3 + beast.row * 1.9)
 		var deer := herd.kind == "deer"
-		var reached := beast.lateral * -herd.side >= 6.2
-		if herd.bolt > beast.delay * 0.5: # Back over the road, one after the other.
+		var reached := beast.lateral * -herd.side >= 6.2 + beast.row * 1.5
+		if herd.bolt > beast.delay * 0.5 + beast.row * 0.1: # Back over the road, one after the other.
 			across = herd.side * (9.5 if deer else 7.5)
 			forward = clampf(ride.speed + (my_s + middle - beast.s) * 0.6, ride.speed * 0.9, 22.0) if beast.lateral * herd.side < 4.6 else maxf(5.0, ride.speed * 0.8)
 		elif not reached: across = -herd.side * (9.0 if deer else 7.2)
@@ -569,7 +579,12 @@ func _run_eddy(dt: float, ride: Node) -> void:
 		if arch > ride.progress - 4.0: line = minf(line, arch)
 		var left: float = line - ride.progress
 		var gap := 1.5
-		if left < 85.0 and left > -4.0: gap = 13.5 # The Cannibal leaves nothing for the others.
+		# On a climb the others race you for the line. He stays out of that, and comes over it behind you.
+		if line < INF and not ride.convoy.duel.watts.is_empty(): eddy_leaves = line
+		var fair := absf(line - eddy_leaves) < 1.0
+		if fair:
+			if left < 130.0: gap = -3.4
+		elif left < 85.0 and left > -4.0: gap = 13.5 # Otherwise the Cannibal leaves nothing for anybody.
 		# He keeps to his side of you as long as there is road; otherwise he changes over, in front of you.
 		if ride.lateral * eddy_side > 1.25: eddy_side = -eddy_side
 		var beside: float = eddy.lateral - ride.lateral
@@ -593,8 +608,10 @@ func _run_eddy(dt: float, ride: Node) -> void:
 		eddy_drift = lerpf(eddy_drift, clampf((aim - eddy.lateral) * 2.4, -rate, rate), 1.0 - exp(-dt * 7.0))
 		eddy.lateral += eddy_drift * dt
 		if before < line and eddy.progress >= line and line < INF:
-			eddy_arms = 2.6
-			events.append("kannibaal")
+			if not fair and ride.progress < line and ride.convoy.rivals.all(func(rival): return rival.away or rival.progress < line): # Only who is really first.
+				eddy_arms = 2.6
+				events.append("kannibaal")
+			elif fair: events.append("gentleman")
 		if ride.progress > total - (118.0 if ride.way not in Ardennes.TO_GENT else 95.0):
 			eddy_state = 2
 			events.append("adieu")
@@ -618,24 +635,6 @@ func shelter(progress: float, lateral: float) -> float:
 	var gap := eddy.progress - progress
 	var aside := absf(lateral - eddy.lateral)
 	return 0.5 * minf(1.0, (14.0 - gap) / 10.0) * pow(1.0 - aside, 2.0) if aside < 1.0 and gap > 1.5 and gap < 14.0 else 0.0
-
-## Only in the snow, only on the high fens: somebody is riding out there beside the road, alone.
-## You never catch him. He has nine minutes and twenty-four seconds.
-func _run_ghost(dt: float, ride: Node) -> void:
-	var from := route.progress_of(Ardennes.LOOP, 150.0, ride.way)
-	var into: float = ride.progress - from
-	if from == INF or snow < 0.6 or into < 0.0 or into > 440.0:
-		ghost.node.hide()
-		return
-	if not ghost.node.visible:
-		ghost.node.show()
-		events.append("1980")
-	ghost.progress = ride.progress + 17.0 + 70.0 * pow(into / 440.0, 2.0) + 6.0 * smoothstep(60.0, 0.0, into)
-	ghost.speed = ride.speed
-	ghost.lateral = -lerpf(11.0, 6.4, smoothstep(0.0, 70.0, into)) # Out of the white, and back into it.
-	var spot := route.locate(ghost.progress, ride.way)
-	ride.convoy._place(ghost, spot.road, spot.s, dt, 1.0)
-	ghost.node.get_child(0).pedal(dt, 82.0, 340.0)
 
 ## A single-seater that never heard the old circuit was closed.
 func _run_racer(dt: float, ride: Node) -> void:

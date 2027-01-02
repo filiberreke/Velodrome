@@ -13,10 +13,13 @@ const SECTORS := {"crupelandt": ["1", "ESPACE CHARLES CRUPELANDT", 1], "arbre": 
 	"redoute": ["19%", "CÔTE DE LA REDOUTE", 5], "rosier": ["9%", "COL DU ROSIER", 4], "rosier_top": ["9%", "COL DU ROSIER · 300 M", 3], "stockeu": ["18%", "CÔTE DE STOCKEU", 5], "faucons": ["12%", "ROCHE-AUX-FAUCONS", 4], "ambleve": ["0%", "L'AMBLÈVE", 1],
 	"juni": ["17", "STRASSE DES 17. JUNI", 2], "allee": ["B1", "KARL-MARX-ALLEE", 2], "charlie": ["C", "CHECKPOINT CHARLIE", 1]}
 const LEGS := {"hell": "TOUR_LONG", "city": "TOUR_SHORT", "gent": "TOUR_LEG_GENT_NAME", "home": "TOUR_LEG_HOME_NAME", "ardennes": "TOUR_LEG_ARDENNES_NAME", "luik": "TOUR_LEG_LUIK_NAME", "doyenne": "TOUR_LEG_DOYENNE_NAME", "valley": "TOUR_LEG_VALLEY_NAME", "flat": "TOUR_LEG_FLAT_NAME", "hills": "TOUR_LEG_HILLS_NAME", "berlin": "TOUR_LEG_BERLIN_NAME", "velodrom": "TOUR_LEG_VELODROM_NAME", "heimweg": "TOUR_LEG_HEIMWEG_NAME", "kiez": "TOUR_LEG_KIEZ_NAME", "grand": "TOUR_LEG_GRAND_NAME", "retour": "TOUR_LEG_RETOUR_NAME", "weerom": "TOUR_LEG_WEEROM_NAME", "ronde": "TOUR_LEG_RONDE_NAME"}
+const CARD_H := 340.0 ## Of the map, or of the heights of the road ...
+const PLAN_H := 176.0 ## ... with the same road from above below them.
 const GOLD := Color("face16") ## The climbs of Flanders and the Ardennes.
 var tour: Node
 var map: Control
 var map_line := {}
+var plans := {} ## Place -> its roads seen from above.
 var plate: Control
 var board: Control
 var trophy: Control
@@ -183,6 +186,7 @@ func refresh(dt: float) -> void:
 	trophy.visible = trophy_left > 0.0 and not tour.outside
 	trophy.modulate.a = clampf(trophy_left, 0.0, 1.0)
 	map.visible = tour.outside and not tour.indoors()
+	map.offset_bottom = map.offset_top + CARD_H + (PLAN_H if tour.place in ["flanders", "ardennes"] else 0.0)
 	for side in glances:
 		var on: bool = tour.glance(side)
 		if on and not glances[side].visible: glances[side].queue_redraw()
@@ -472,7 +476,7 @@ func _draw_profile() -> void:
 	_card(map, Rect2(Vector2.ZERO, map.size - Vector2(0, 8)), Color(MenuStyle.NAVY, 0.86))
 	_text(map, Vector2(18, 34), goal, 22, Color.WHITE)
 	_text(map, Vector2(map.size.x - 218, 34), "%.1f km" % (ahead_m / 1000.0), 24, MenuStyle.TRACK_GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 200)
-	var area := Rect2(18, 128, map.size.x - 36, map.size.y - 176)
+	var area := Rect2(18, 128, map.size.x - 36, CARD_H - 176)
 	if map_line.is_empty():
 		var low := INF
 		var high := -INF
@@ -518,8 +522,45 @@ func _draw_profile() -> void:
 		for i in 9: peak = minf(peak, place.call(lerpf(next[1], next[2], i / 8.0)).y)
 		var mark := Vector2(place.call((next[1] + next[2]) * 0.5).x, peak - 8.0)
 		map.draw_colored_polygon(PackedVector2Array([mark, mark + Vector2(-8, -12), mark + Vector2(8, -12)]), paint)
-		_text(map, Vector2(18, map.size.y - 22), "%s  ·  %s" % [SECTORS[next[0]][1], tr("TOUR_SECTOR_AHEAD") % roundi(ahead) if ahead > 0.0 else tr("TOUR_SECTOR_LEFT") % roundi(next[2] - tour.progress)], 17, paint, HORIZONTAL_ALIGNMENT_LEFT, map.size.x - 30.0)
+		_text(map, Vector2(18, CARD_H - 22), "%s  ·  %s" % [SECTORS[next[0]][1], tr("TOUR_SECTOR_AHEAD") % roundi(ahead) if ahead > 0.0 else tr("TOUR_SECTOR_LEFT") % roundi(next[2] - tour.progress)], 17, paint, HORIZONTAL_ALIGNMENT_LEFT, map.size.x - 30.0)
 	if tour.bidons > 0: _text(map, Vector2(map.size.x - 168, 110), "%d× bidon" % tour.bidons, 18, MenuStyle.SKY, HORIZONTAL_ALIGNMENT_RIGHT, 150)
+	_draw_plan(Rect2(16, CARD_H - 4, map.size.x - 32, PLAN_H - 18))
+
+## The same road from above, with everybody on it: where are you? Turned so that it fills the card.
+func _draw_plan(area: Rect2) -> void:
+	var route: Path = tour.route
+	if not plans.has(tour.place): plans[tour.place] = _survey(route, [0, 1, 4, 3, 7] if tour.place == "flanders" else [0, 1, 2, 3, 4, 5, 9])
+	var plan: Dictionary = plans[tour.place]
+	map.draw_line(area.position, Vector2(area.end.x, area.position.y), Color(1, 1, 1, 0.25), 2.0)
+	area = area.grow_individual(-10, -14, -10, -6)
+	var by := minf(area.size.x / plan.bounds.size.x, area.size.y / plan.bounds.size.y)
+	var place := func(p: Vector2) -> Vector2: return area.get_center() + (p.rotated(plan.turn) - plan.bounds.get_center()) * by
+	var draw_road := func(road: int, from: float, to: float, color: Color, wide: float) -> void:
+		var line := PackedVector2Array()
+		var count := maxi(2, ceili((to - from) / 30.0))
+		for i in count + 1: line.append(place.call(route.roads[road].at(lerpf(from, to, float(i) / count))))
+		map.draw_polyline(line, color, wide, true)
+	for road in plan.roads: draw_road.call(road, 0.0, route.roads[road].length, Color("6f8bab"), 3.0)
+	for part in route.ways[tour.way]: draw_road.call(part[0], part[1], part[2], Color.WHITE, 4.0)
+	for item in route.sectors: if item.road in plan.roads: draw_road.call(item.road, item.from, item.to, GOLD, 5.0)
+	var town: Vector2 = place.call(route.roads[1].at(0.0)) # Where the way back begins: the stadium.
+	map.draw_circle(town, 7.0, MenuStyle.NAVY)
+	map.draw_circle(town, 5.0, MenuStyle.TRACK_GOLD)
+	for rider in tour.convoy.rivals: if not rider.away: _city_dot(place, rider.progress, Color("ef8a2f"), 3.5)
+	_me(func(at: float) -> Vector2: return _city_point(place, at))
+
+func _survey(route: Path, roads: Array) -> Dictionary:
+	var points := PackedVector2Array()
+	for road in roads:
+		for i in int(route.roads[road].length / 60.0) + 1: points.append(route.roads[road].at(i * 60.0))
+	var best := {"fit": 0.0}
+	for i in 12:
+		var turn := deg_to_rad(i * 15.0 - 90.0)
+		var bounds := Rect2(points[0].rotated(turn), Vector2.ZERO)
+		for p in points: bounds = bounds.expand(p.rotated(turn))
+		var fit := minf(316.0 / bounds.size.x, 138.0 / bounds.size.y)
+		if fit > best.fit: best = {"fit": fit, "turn": turn, "bounds": bounds, "roads": roads}
+	return best
 
 func _draw_dial() -> void:
 	var c := dial.size * 0.5
@@ -568,7 +609,7 @@ func _draw_voice() -> void:
 	voice.draw_string(EuroMax.font("xb"), Vector2(18, 58), "CYCLING LIVE", HORIZONTAL_ALIGNMENT_LEFT, 150, 16, EuroMax.YELLOW)
 	var font: Font = EuroMax.font("sb")
 	var type := 25
-	while type > 15 and font.get_string_size(voice_text, HORIZONTAL_ALIGNMENT_LEFT, -1, type).x > size.x - 250.0: type -= 1
+	while type > 13 and font.get_string_size(voice_text, HORIZONTAL_ALIGNMENT_LEFT, -1, type).x > size.x - 250.0: type -= 1
 	voice.draw_string(font, Vector2(212, size.y * 0.5 + type * 0.36), voice_text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 240.0, type, Color.WHITE)
 
 func _draw_board() -> void:

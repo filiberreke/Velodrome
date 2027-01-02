@@ -17,6 +17,20 @@ var heard := {}
 var closest := {}
 var seen := {}
 
+## The song of the chalet: swells, has the road to itself, and fades. It starts at 0:40.
+var music := {"seconds": 0.0, "full": 0.0, "beside": 0.0, "others": -99.0, "jump": 0.0, "level": -60.0, "file": "", "at": 0.0}
+func _listen(behind: float) -> void:
+	var voice: AudioStreamPlayer = tour.sound.voices.song
+	if voice.volume_db > -40.0: music.seconds += DT
+	if voice.volume_db > -0.5: music.full += DT
+	if behind > -40.0 and behind < 65.0:
+		music.beside = minf(music.beside, voice.volume_db)
+		music.file = voice.stream.resource_path.get_file() if voice.stream != null else "nothing"
+		music.at = voice.get_playback_position()
+		for key in ["crowd", "cobbles", "helicopter", "wind"]: music.others = maxf(music.others, tour.sound.voices[key].volume_db)
+	if voice.volume_db > -50.0: music.jump = maxf(music.jump, absf(voice.volume_db - music.level)) # Never a jump.
+	music.level = voice.volume_db
+
 func check(ok: bool, message: String) -> void:
 	if ok: return
 	failures += 1
@@ -38,6 +52,7 @@ func _look_around() -> void:
 	for item in tour.heard: heard[item] = int(heard.get(item, 0)) + 1
 	if tour.place == "ardennes":
 		var spot: Dictionary = tour.route.locate(tour.progress, tour.way)
+		if spot.road == Ardennes.OUT and not seen.has("sung"): _listen(spot.s - tour.wallonia.chalet_s)
 		if tour.heard.has("kayak") and tour.route.roads[spot.road].section(spot.s).key in ["tunnel", "plaza", "town"]: seen["kayak in town"] = true
 		if tour.commentary.said.has("ATTACK"): seen["cobbles"] = true
 	for mover in [tour.convoy.car, tour.convoy.lead, tour.convoy.second]:
@@ -45,6 +60,9 @@ func _look_around() -> void:
 	if tour.place != "ardennes" or not tour.outside: return
 	var life: Node3D = tour.wallonia.life
 	var me: Vector3 = tour.to_local(game.bikes[0].global_position)
+	var ahead: float = tour.convoy.rivals.map(func(rival): return -INF if rival.away else rival.progress).max()
+	if tour.heard.has("kannibaal") and life.eddy.progress < maxf(ahead, tour.progress): seen["false winner"] = int(seen.get("false winner", 0)) + 1
+	if tour.heard.has("gentleman"): seen["eddy behind"] = tour.progress - life.eddy.progress
 	if life.eddy.node.is_visible_in_tree(): # Whoever changes his mind all the time, flickers.
 		var moved: float = life.eddy.lateral - float(seen.get("eddy was", 0.0))
 		if signf(moved) == seen.get("eddy went", 0.0): seen["eddy was"] = life.eddy.lateral
@@ -65,8 +83,13 @@ func _look_around() -> void:
 			_keep("herd", me.distance_to(beast.node.position))
 			for mover in tour.convoy.everyone():
 				if not mover.away: _keep("herd and race", beast.node.position.distance_to(tour.to_local(mover.node.global_position)))
-	for item in [["eddy", life.eddy.node], ["1980", life.ghost.node], ["racer", life.racer.node], ["dog", life.dog], ["car", tour.convoy.car.node], ["lead", tour.convoy.lead.node], ["second", tour.convoy.second.node]]:
+	for item in [["eddy", life.eddy.node], ["racer", life.racer.node], ["dog", life.dog], ["car", tour.convoy.car.node], ["lead", tour.convoy.lead.node], ["second", tour.convoy.second.node]]:
 		if item[1].is_visible_in_tree(): _keep(item[0], me.distance_to(tour.to_local(item[1].global_position)))
+	for jumper in tour.wallonia.jump.jumpers: # Over the heads of everyone.
+		if not jumper.node.is_visible_in_tree() or jumper.at <= 0.0: continue
+		_keep("bmx", me.distance_to(jumper.node.position))
+		for mover in tour.convoy.everyone():
+			if not mover.away: _keep("bmx and race", jumper.node.position.distance_to(tour.to_local(mover.node.global_position)))
 	if tour.air.helicopter.visible: _keep("pad", tour.air.helicopter.position.distance_to(seen.get("pad", Vector3.INF)))
 
 func _keep(key: String, metres: float) -> void: closest[key] = minf(closest.get(key, INF), metres)
@@ -184,6 +207,8 @@ func _test_loop() -> void:
 	check(await ride_until(func(): return not tour.travelling.is_empty() or not tour.outside), "All the way round")
 	check(await ride_until(func(): return tour.place == "velodrome", 20.0) and game.arena == arena, "The Vélodrome still stands")
 	check(closest.get("pad", INF) < 0.5, "The helicopter lands behind the house of the GO (%.2f m)" % closest.get("pad", INF))
+	seen["sung"] = true
+	if tour.sound.enabled: check(music.file == "tour_dambiance_omloop.mp3" and music.at >= 40.0 and music.at < 90.0 and music.seconds > 20.0 and music.seconds < 60.0 and music.full > 2.0 and music.beside > -0.5 and music.others < -18.0 and music.jump < 2.5 and tour.sound.hush == 1.0 and not tour.sound.voices.song.playing, "The chalet plays its Christmas song from 0:40: %s" % music)
 	check(tour.stadium_full, "With full stands")
 	check(await ride_until(func(): return not tour.outside, 40.0), "Up the ramp and onto the track")
 	check(await ride_until(func(): return tour.finale.is_empty(), 90.0) and tour.hud.trophy_rank > 0, "Two laps for the Golden Boar")
@@ -226,7 +251,10 @@ func _test_flat() -> void:
 	check(tour.laps == 2 and tour.records.times("pc", "flat").size() == 2, "Two rounds, two times")
 	check(await ride_until(func(): return not tour.outside, 40.0) and tour.finale.leg == "flat", "Up into the Vélodrome")
 	check(await ride_until(func(): return tour.finale.is_empty(), 90.0), "And a finish after two rounds")
-	for item in ["kayak", "prono"]: check(heard.has(item), "Along the river you meet: %s" % item)
+	for item in ["kayak", "prono", "boar", "deer", "bmx", "grid", "hiker"]: check(heard.has(item), "Along the river you meet: %s" % item)
+	check(int(heard.grid) == 4 and int(heard.hiker) == 2 and int(heard.bmx) == 8, "Two cattle grids, one hitchhiker and four jumps in every round (%d, %d, %d)" % [heard.grid, heard.hiker, heard.bmx])
+	for item in ["DOYENNE", "WATERFALL", "CAVE", "PONY_MEADOW", "BMX", "SAFARI", "HITCHHIKER"]: check(tour.commentary.said.has(item), "They talk about it: %s" % item)
+	for item in [["bmx", 3.4], ["bmx and race", 3.4], ["herd", 1.6], ["herd and race", 1.5]]: check(closest.get(item[0], 0.0) > item[1], "%s keeps clear along the river (%.2f m)" % [item[0], closest.get(item[0], 0.0)])
 	check(not seen.has("kayak in town"), "Nobody announces a kayak between the houses")
 	check(not seen.has("cobbles"), "No talk of cobbles on the asphalt of the Ardennes")
 	for label in tour.wallonia.find_children("*", "Label3D", true, false):
@@ -284,7 +312,9 @@ func _test_to_villers() -> void:
 	check(scene.session.laps[-1].leg == "ardennes" and is_equal_approx(scene.session.LAP, 250.0), "Laps of 250 m again")
 	check(await ride_until(func(): return tour.finale.is_empty(), 90.0), "And a finish")
 	for item in ["truck", "boar", "deer", "bark", "bark_home", "eddy", "kannibaal", "adieu", "racer"]: check(heard.has(item), "On the way you meet: %s" % item)
-	for item in [["herd", 1.6], ["herd and race", 1.5], ["eddy", 0.6], ["1980", 0.6], ["racer", 1.7], ["dog", 0.7], ["car", 4.0], ["lead", 1.5], ["second", 2.5]]:
+	check(heard.has("gentleman") and float(seen.get("eddy behind", 0.0)) > 1.0, "Eddy leaves the climbs to those who race for them (%.1f m behind)" % float(seen.get("eddy behind", 0.0)))
+	check(not seen.has("false winner"), "He only wins when he is first")
+	for item in [["herd", 1.6], ["herd and race", 1.5], ["eddy", 0.6], ["racer", 1.7], ["dog", 0.7], ["car", 4.0], ["lead", 1.5], ["second", 2.5]]:
 		check(closest.get(item[0], INF) > item[1], "%s keeps clear of you (%.2f m)" % [item[0], closest.get(item[0], INF)])
 
 ## The flat way around the Stockeu, and looking about on the way.
@@ -364,7 +394,7 @@ func _test_roads() -> void:
 		climbed += maxf(0.0, up)
 		if up > (0.075 if absf(s - route.data.marks.bridge) < 80.0 else 0.015): check(false, "The river road is flat (%.1f %% at %d m)" % [up * 100.0, s])
 	check(climbed < 6.0, "Only the bridge is a hill (%.0f m)" % climbed)
-	check(absf(route.total(Ardennes.WAY_GATE) - 7000.0) < 250.0 and absf(route.lap(Ardennes.WAY_FLAT) - 6700.0) < 150.0, "A round is about seven kilometres (%.0f and %.0f m)" % [route.total(Ardennes.WAY_GATE), route.lap(Ardennes.WAY_FLAT)])
+	check(absf(route.total(Ardennes.WAY_GATE) - 7100.0) < 150.0 and absf(route.lap(Ardennes.WAY_FLAT) - 7000.0) < 50.0, "A round is about seven kilometres (%.0f and %.0f m)" % [route.total(Ardennes.WAY_GATE), route.lap(Ardennes.WAY_FLAT)])
 	for way in route.ways:
 		var before := Vector3.INF
 		for s in range(0, int(route.total(way))):

@@ -80,7 +80,8 @@ LAP_IN = 300.0     # on the way out of town again, for whoever rides another lap
 GATE_TURN = 119.0  # radius of the last bend; straight on is the east gate of the Velodrome
 '''
 cut('ROAD_OUT = dict(', '\n\ndef walk(road):', ROADS.strip() + '\n')
-change('roads = [ROAD_OUT, ROAD_BACK]\nfor name, r in zip(("out", "back"), roads):', '''
+cut('# --- the canal: out of a wood', 'for name, r in zip(("out", "back"), roads):', '')  # No canal in these hills.
+change('roads = [ROAD_OUT, ROAD_BACK]\n\nfor name, r in zip(("out", "back"), roads):', '''
 def station(road, key, at_end=True):
     s = [q for q in road["spans"] if q["key"] == key][0]
     return s["to"] if at_end else s["from"]
@@ -169,8 +170,10 @@ def lay_the_railway():
 
 
 # The flat way home: around the outside of the railway, along the river, over its old stone bridge
-# and through the industrial estate. The last bend leads into town for another lap.
-ROAD_FLAT, ROAD_GATE = {}, {}
+# and through the industrial estate. The last bend leads into town for another lap. First a smooth
+# line through the valley (VALLEY_LINE); the river keeps to that, and the road winds around it: now
+# beside the water, now a meadow or a wood away from it. Places are given in metres along the smooth line.
+ROAD_FLAT, ROAD_GATE, VALLEY_LINE = {}, {}, {}
 def ease_limit(road):
     limit = np.minimum(np.sqrt(7.5 / np.maximum(np.abs(road["bend"]), 1e-4)), 40.0)
     for i in range(len(limit) - 2, -1, -1): limit[i] = min(limit[i], np.sqrt(limit[i + 1] ** 2 + 2 * 3.5 * STEP))
@@ -210,18 +213,37 @@ def lay_the_river_road():
     x, z = np.interp(s, run, line[:, 0]), np.interp(s, run, line[:, 1])
     x, z = iron(x, z, 700)
     angle = np.unwrap(np.arctan2(np.gradient(x), -np.gradient(z)))
+    VALLEY_LINE.update(x=x, z=z, angle=angle)
+    # Now the bends: from one turning point to the next like a wave.
+    along = np.arange(n) * STEP
+    turns, off = (np.array(q, float) for q in zip(*WIND))
+    q = np.clip(np.searchsorted(turns, along, side="right") - 1, 0, len(turns) - 2)
+    t = np.clip((along - turns[q]) / (turns[q + 1] - turns[q]), 0, 1)
+    off = gaussian_filter1d(off[q] + (off[q + 1] - off[q]) * (1 - np.cos(np.pi * t)) / 2, 9 / STEP)
+    x, z = x + np.cos(angle) * off, z + np.sin(angle) * off
+    run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(z)))])
+    n = int(run[-1] / STEP); s = np.arange(n) * STEP * (run[-1] / ((n - 1) * STEP)); length = n * STEP
+    x, z, along = np.interp(s, run, x), np.interp(s, run, z), np.interp(s, run, along)
+    angle = np.unwrap(np.arctan2(np.gradient(x), -np.gradient(z)))
     s = np.arange(n) * STEP
+    station = lambda u: float(round(np.interp(u, along, s)))  # On the road, beside this spot of the smooth line.
+    global BRIDGE, WORKS, PLACES
+    BRIDGE, WORKS = station(BRIDGE), (station(WORKS[0]), station(WORKS[1]))
+    PLACES = {name: station(u) for name, u in PLACES.items()}
     gate_s = float(np.argmin(np.hypot(x - k[0], z - k[1])) * STEP) - 12.0
     # A hand's width down every metre, with a slow swell; only the bridge is a hill.
     y0, y1 = ROAD_BACK["y"][i], ROAD_BACK["y"][j]
-    y = np.interp(s, [0, 120, 1000, 2000, 3000, 3900, gate_s - 60, gate_s + 170, length], [y0, y0, y0 - 6.0, y0 - 12.0, y0 - 18.0, y1 + 3.0, y1 - .35, y1 - .5, y1])
+    gate_u, end_u = along[int(gate_s / STEP)], along[-1]
+    y = np.interp(along, [0, 120, 1000, 2000, 3000, 3900, gate_u - 60, gate_u + 170, end_u], [y0, y0, y0 - 6.0, y0 - 12.0, y0 - 18.0, y1 + 3.0, y1 - .35, y1 - .5, y1])
     y = gaussian_filter1d(y, 110 / STEP / 2, mode="nearest")
     y += .55 * np.sin(s / 95.0) * smooth_(150, 400, s) * smooth_(gate_s - 150, gate_s - 500, s)
     hump = 2.7 * smooth_(BRIDGE - 72, BRIDGE - 8, s) * smooth_(BRIDGE + 72, BRIDGE + 8, s)
+    VALLEY_LINE["gate"] = gate_u
+    VALLEY_LINE["y"] = np.interp(np.arange(len(VALLEY_LINE["x"])) * STEP, along, y)  # Without the bridge.
     y = y + hump
     blend = smooth_(length - 40, length, s); y = y * (1 - blend) + (y1 - (length - s) * ROAD_BACK["grade"][j] / 100) * blend
     ROAD_FLAT.update(start=tuple(a), x=x, z=z, y=y, bend=np.gradient(angle, STEP), angle=angle, grade=np.gradient(y, STEP) * 100)
-    marks = [("woods", 3.1, .4, 200), ("ambleve", 3.1, .2, BRIDGE - 80), ("riverside", 3.1, .2, BRIDGE - 26), ("bridge", 3.3, 0, BRIDGE + 26), ("ravin", 3.1, .3, WORKS[0]), ("works", 3.8, 0, WORKS[1]), ("riverside", 3.1, .2, gate_s - 330), ("woods", 3.1, .4, gate_s - 120), ("town", 3.7, 0, length)]
+    marks = [("woods", 3.1, .4, 200), ("ambleve", 3.1, .2, BRIDGE - 80), ("riverside", 3.1, .2, BRIDGE - 26), ("bridge", 3.3, 0, BRIDGE + 26), ("ravin", 3.1, .3, WORKS[0]), ("works", 3.8, 0, WORKS[1]), ("riverside", 3.1, .2, PLACES["safari"]), ("safari", 3.1, .2, PLACES["safari_end"]), ("riverside", 3.1, .2, gate_s - 330), ("woods", 3.1, .4, gate_s - 120), ("town", 3.7, 0, length)]
     spans, at = [], 0.0
     for key_, half_, bank_, to in marks:
         spans.append(dict(key=key_, **{"from": float(at), "to": float(to)}, half=half_, crr=0, bank=bank_, steep=3.0, grade=0.0)); at = to
@@ -265,8 +287,15 @@ change('STEP = 0.5\n', '''STEP = 0.5
 LOOP_PULL = (560.0, 620.0)
 VIA = ((210.0, 72.0), (640.0, 155.0), (1190.0, -190.0))
 RIVER_ROAD = ((1020, -3436), (1250, -3462), (1480, -3565), (1635, -3760), (1610, -3985), (1715, -4190), (1840, -4395), (1805, -4635), (1625, -4805), (1400, -4830), (1190, -4885), (1010, -5045), (785, -5140), (535, -5085), (290, -5012))
-BRIDGE = 1500.0       # On the flat road: middle of the stone bridge.
-WORKS = (2060.0, 2840.0)  # The industrial estate.
+# All along that smooth line: lay_the_river_road() turns them into stations of the road itself.
+BRIDGE = 1500.0       # Middle of the stone bridge.
+WORKS = (2060.0, 2840.0)  # The industrial estate; there the road does not wind.
+BRIDGE_U, WORKS_U, FALLS_U, CAVE_U = BRIDGE, WORKS, 549.0, 934.0
+PLACES = dict(falls=549.0, cave=934.0, ponies=1668.0, jump=2960.0, safari=3085.0, safari_end=3375.0)
+# Where the road turns back: [metres along the line, metres to the right of it]. The river lies 40 m to the
+# left as far as the bridge, then 40 m to the right.
+WIND = ((150, 0), (226, 23), (306, -17), (392, 31), (466, 2), (530, -17), (616, 30), (692, -14), (770, 24), (828, 10), (906, -18), (994, 32), (1072, -12), (1152, 27), (1232, -17), (1318, 21), (1420, 0),
+        (1575, 0), (1664, -30), (1748, 14), (1838, -31), (1930, 13), (2030, 0), (2870, 0), (2958, -32), (3046, 14), (3124, -22), (3206, 15), (3290, -26), (3368, 12), (3456, -31), (3536, 16), (3620, -28), (3700, 15), (3784, -27), (3866, 12), (3950, -17), (4032, 13), (4112, -12), (4190, 0))
 ''')
 change('default_rng(1913)  # first Tour of Flanders', 'default_rng(1892)  # first Liege-Bastogne-Liege')
 change('REACH = 620.0', 'REACH = 540.0')
@@ -284,8 +313,7 @@ def lift(road, s, lateral, ahead, wide, long, high):
     land = land * (1 - m) + np.maximum(land, roads[road]["y"][i] + high) * m
 
 
-FALL_S = station(ROAD_OUT, "circuit", False) + 560.0
-lift(0, FALL_S, -62.0, 0.0, 52.0, 62.0, 17.0)
+lift(4, PLACES["jump"], -62.0, 0.0, 44.0, 30.0, 17.0)  # From here they come down on their bicycles.
 def dig(road, s, lateral, wide, long, deep):
     """The land falls away beside the road: there stands the house with the attic at eye level."""
     global land
@@ -314,7 +342,17 @@ for side_ in (-1, 1): lift(0, VIADUCT_S, side_ * 250.0, side_ * 60.0, 120.0, 40.
 ''')
 change('kinds = [((108, 138, 58), 7), ((92, 124, 50), 7), ((124, 148, 66), 5), ((74, 106, 44), 4), ((134, 112, 78), 4), ((118, 96, 68), 3), ((170, 158, 92), 2), ((196, 186, 50), 1.6), ((150, 142, 98), 1.6)]',
        'kinds = [((98, 126, 58), 8), ((84, 114, 50), 8), ((112, 134, 66), 6), ((70, 98, 46), 5), ((120, 104, 74), 1.2), ((132, 128, 78), 2.4), ((150, 142, 98), 1.2)]')
+cut('for end in (fairway[150]', 'shade = np.ones((H, W)', '')
+cut('k = smooth(26, 36, open_water', 'cv2.imwrite(OUT + "/land.jpg"', '')
+change('mask &= (near > 85) & (open_water.query(np.c_[gx.ravel(), gz.ravel()])[0].reshape(gx.shape) > 38)', 'mask &= near > 85')
+change('canal=np.round(canal_line, 2).ravel().tolist(), canal_y=round(canal_y, 3), ', '')
+cut('    cv2.polylines(view, [np.round((canal_line', '    for r in roads:', '')
 change('wood = cv2.GaussianBlur(woods, (0, 0), 2.0).astype(np.float32)[..., None] / 255\nwood *= smooth(70, 90, np.where(d < 60, d, 99))[..., None]', '''
+def clearing(p, wide):
+    global forest
+    forest &= np.hypot(gx - p[0], gz - p[1]) > wide
+
+
 def disc(road, s, lateral, wide):
     """No woods around this place."""
     global forest
@@ -323,9 +361,11 @@ def disc(road, s, lateral, wide):
 
 
 forest = (near > np.where(begin < 1, 21, begin) + 3.0 * rough) & (flow > 17.5) & (near > 18.5)
-for item in ((0, station(ROAD_OUT, "circuit", False) + 250, 88, 46), (0, FALL_S, -26, 24), (0, ATTIC_S, -16, 30), (1, station(ROAD_BACK, "stockeu") + 34, -7.5, 24), (3, 390, -9, 26), (3, 390, 9, 20)): disc(*item)
+for item in ((0, station(ROAD_OUT, "circuit", False) + 250, 88, 46), (0, ATTIC_S, -16, 30), (1, station(ROAD_BACK, "stockeu") + 34, -7.5, 24), (3, 390, -9, 26), (3, 390, 9, 20)): disc(*item)
 for s_ in np.arange(-300, 300, 12): disc(0, VIADUCT_S, s_, 15)
 disc(1, 2, 0, 125)
+for s_ in np.arange(-78, 30, 9): disc(4, PLACES["jump"], s_, 15)
+clearing(fall_p + fall_d * 14, 23); clearing(cave_p + cave_d * 14, 24); clearing(cave_p + cave_d * 36, 24)
 wood = np.clip(cv2.resize(cv2.GaussianBlur(forest.astype(np.float32), (0, 0), .7), (W, H), interpolation=cv2.INTER_LINEAR), 0, 1)[..., None]
 ''')
 change('image = image * (1 - wood) + np.array([52, 72, 34], np.float32)', 'image = image * (1 - wood) + np.array([46, 58, 34], np.float32)')
@@ -333,5 +373,5 @@ change('mask = cv2.resize(wood[..., 0], (nx, nz), interpolation=cv2.INTER_AREA) 
 change('canopy = np.where(inner, land + 11 + noise(20, 9) * 2.0 + noise(10, 11) * 1.3, land - 0.5)', 'canopy = np.where(inner, land + 7.5 + noise(20, 9) * 1.5 + noise(10, 11) * 1.6, land - 0.5)\nburied = cv2.erode(inner.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0')
 change('mesh = tiles(land, near < REACH, "land")', 'mesh = tiles(land, (near < REACH) & ~buried, "land")')
 change('stay = (~mask[j, i])', 'stay = (~mask[j, i]) & (near[j, i] > 26) & ~((prow[who2] == 4) & (near[j, i] < 100))')
-change('data["timed"] = TIMED', 'data["timed"] = TIMED\ndata["marks"] = dict(fork=fork_s, join=join_s, fall=FALL_S, viaduct=VIADUCT_S, attic=ATTIC_S, valley=valley_s, valley_join=valley_join_s, flat=FLAT, lap_in=LAP_IN, gate=gate_s, bridge=BRIDGE)\ndata["forest"] = np.where(forest & (near < 130), 2, np.where(forest & (near < 330), 1, 0)).astype(int).ravel().tolist()\ndata["rivers"] = [dict(road=r["road"], x=np.round(r["x"], 2).tolist(), z=np.round(r["z"], 2).tolist(), y=np.round(r["y"], 3).tolist(), white=np.round(r["white"], 2).tolist(), wide=np.round(r["wide"], 2).tolist()) for r in rivers]\nfor road_, r in zip(data["roads"], roads):\n    road_["left"], road_["right"] = (np.round(r[k][::10], 3).tolist() for k in ("left", "right"))\nfor index, road_ in enumerate(data["roads"]): road_["lie"] = [lie[index][k][::10].tolist() for k in (0, 1)]')
+change('data["timed"] = TIMED', 'data["timed"] = TIMED\ndata["marks"] = dict(fork=fork_s, join=join_s, viaduct=VIADUCT_S, attic=ATTIC_S, valley=valley_s, valley_join=valley_join_s, flat=FLAT, lap_in=LAP_IN, gate=gate_s, bridge=BRIDGE, **PLACES)\nfor name_, i_, p_, d_ in (("fall_at", fall_i, fall_p, fall_d), ("cave_at", cave_i, cave_p, cave_d)): data["marks"][name_] = [float(p_[0]), float(MAIN["y"][i_]), float(p_[1]), float(np.arctan2(-d_[0], -d_[1]))]\ndata["forest"] = np.where(forest & (near < 130), 2, np.where(forest & (near < 330), 1, 0)).astype(int).ravel().tolist()\ndata["rivers"] = [dict(road=r["road"], x=np.round(r["x"], 2).tolist(), z=np.round(r["z"], 2).tolist(), y=np.round(r["y"], 3).tolist(), white=np.round(r["white"], 2).tolist(), wide=np.round(r["wide"], 2).tolist(), open=r.get("open", np.zeros(len(r["x"]))).astype(int).tolist()) for r in rivers]\nfor road_, r in zip(data["roads"], roads):\n    road_["left"], road_["right"] = (np.round(r[k][::10], 3).tolist() for k in ("left", "right"))\nfor index, road_ in enumerate(data["roads"]): road_["lie"] = [lie[index][k][::10].tolist() for k in (0, 1)]')
 exec(compile(source, str(SOURCE), 'exec'), {'__name__': 'ardennes', '__file__': str(SOURCE)})

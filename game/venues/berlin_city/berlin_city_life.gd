@@ -49,6 +49,7 @@ var leo_lateral := 0.0
 var leo_speed := 0.0
 var leo_heading := 0.0
 var leo_side := 1.0
+var leo_near := false ## He has been beside you.
 var leo_clock := 0.0
 var leo_phase := 0.0
 var leo_sits := 0.0 ## 0 = on four legs, 1 = on his backside.
@@ -290,20 +291,23 @@ func _run_leo(dt: float, ride: Node) -> void:
 				leo_state = CHASE
 				leo_clock = 0.0
 				leo_side = 1.0
+				leo_near = false
 				events.append("roar")
 			elif me < door - 80.0: _go_home()
 		CHASE:
 			ride.convoy.room_behind = 13.0 # The second motorbike suddenly keeps its distance.
-			# Behind you, beside you, behind you again; and once more before the smell of sausage.
-			var turn := fposmod(leo_clock, 17.0)
-			var beside := smoothstep(3.5, 5.5, turn) * (1.0 - smoothstep(12.0, 14.0, turn))
+			# Behind everybody as long as the path of the Zoo is narrow; on the avenue he comes beside you, once, and
+			# stays there until he smells the sausages. On the right: that is where they are.
+			var beside := smoothstep(3.1, 4.2, route.half_width(Berlin.ROUND, leo_s + 12.0))
 			var gap := lerpf(-7.6, 0.4 + 0.5 * sin(leo_clock * 1.7), beside)
-			if turn > 5.4 and turn - dt <= 5.4: events.append("near")
-			leo_speed = lerpf(leo_speed, clampf(ride.speed + (me + gap - leo_s) * 0.9, 1.2, 20.0), 1.0 - exp(-dt * 4.0))
-			_keep_apart(ride, dt, in_m, ride.lateral + (CLOSE * _free_side(ride) if beside > 0.0 else 0.0))
+			if not leo_near and me - leo_s < 3.0:
+				leo_near = true
+				events.append("near")
+			leo_speed = lerpf(leo_speed, clampf(ride.speed + (me + gap - leo_s) * 0.9, 1.2, maxf(20.0, ride.speed + 7.0)), 1.0 - exp(-dt * 4.0))
+			_keep_apart(ride, dt, in_m, minf(ride.lateral + CLOSE + 0.3, route.half_width(Berlin.ROUND, leo_s) - 0.45))
 			leo_s += leo_speed * dt
 			leo_heading = lerp_angle(leo_heading, 0.0, 1.0 - exp(-dt * 6.0))
-			if leo_s > stand - 46.0:
+			if leo_s > stand - 9.0 - maxf(14.0, ride.speed * ride.speed / 9.0): # Time to brake.
 				leo_state = DASH
 				leo_clock = 0.0
 				events.append("sausage")
@@ -347,8 +351,12 @@ func _keep_apart(ride: Node, dt: float, in_m: float, wish: float) -> void:
 	for k in 15:
 		var spot := lerpf(-half + 0.45, half - 0.45, k / 14.0)
 		var room := INF
-		for other in others: if other[0] - leo_s < 4.6 and other[0] - leo_s > -2.4: room = minf(room, absf(spot - other[1]))
-		var worth := minf(room, CLOSE + 0.3) * 2.0 - absf(spot - wish) * 0.35 - absf(spot - leo_lateral) * 0.12
+		var inside := 0.0 # With somebody between him and the sausages.
+		for other in others:
+			if other[0] - leo_s > 4.6 or other[0] - leo_s < -2.4: continue
+			room = minf(room, absf(spot - other[1]))
+			if other[1] > spot: inside = 2.5
+		var worth := minf(room, CLOSE + 0.3) * 2.0 - absf(spot - wish) * 0.35 - absf(spot - leo_lateral) * 0.12 - inside
 		if worth > best:
 			best = worth
 			aim = spot
@@ -359,9 +367,6 @@ func _keep_apart(ride: Node, dt: float, in_m: float, wish: float) -> void:
 		if absf(ahead) < 2.7 and absf(leo_lateral - float(other[1])) < CLOSE - 0.35:
 			leo_speed = minf(leo_speed, maxf(1.0, ride.speed - 2.5)) if ahead > -0.6 else leo_speed + 2.0 * dt
 			leo_lateral = move_toward(leo_lateral, float(other[1]) + (CLOSE if leo_lateral >= float(other[1]) else -CLOSE), dt * 4.0)
-
-## Beside you, but on which side? Where the road is widest.
-func _free_side(ride: Node) -> float: return -1.0 if ride.lateral > 0.05 else 1.0 if ride.lateral < -0.05 else signf(leo_lateral + 0.001)
 
 func _draw_leo(dt: float, ride: Node) -> void:
 	if leo_state in [STROLL, CHASE, DASH]:
@@ -411,7 +416,7 @@ func animate(dt: float, ride: Node) -> void:
 	_run_trains(dt, me)
 	var camera: Vector3 = to_local(ride.game.camera.global_position)
 	zoo.advance(dt, me, camera, ride.speed)
-	if here.road == Berlin.ROUND: fans.advance(dt, leo.position, leo_s, leo_speed if leo_state == DASH else 0.0, here.s, camera)
+	if here.road == Berlin.ROUND: fans.advance(dt, leo.position, leo_s, leo_speed if leo_state == DASH or leo_state == CHASE and leo_s > world.works.stand_s - 70.0 else 0.0, here.s, camera)
 	for i in necks.size():
 		var animal := necks[i].get_parent() as Node3D
 		var toward := animal.transform.affine_inverse() * camera
